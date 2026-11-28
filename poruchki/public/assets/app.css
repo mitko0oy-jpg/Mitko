@@ -1420,3 +1420,19 @@ button.stbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .cmsg.u .cwho { text-align: right; }
 .cmsg.h .ctext { background: var(--accent-soft); }
 .cmsg .corig { font-size: 12px; color: var(--muted); margin: 3px 4px 0; }
+
+/* Фактури (faktura.js, /fakturi/) */
+dialog.modal.invmodal { width: min(880px, calc(100vw - 24px)); }
+.invmodal .invlines td { padding: 4px; vertical-align: middle; }
+.invmodal .invlines input, .invmodal .invlines select { min-height: 32px; padding: 4px 6px; }
+.invmodal .invlines th { padding: 4px; }
+.note.warnnote { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); color: var(--text); }
+.invtbl td { vertical-align: middle; }
+.invtbl .kindc { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); }
+.invtbl tr.credited td:not(:last-child) { color: var(--muted); }
+.invsets { display: grid; gap: 12px; }
+.invsets .grid2 { gap: 10px; }
+.invsets label { display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }
+.invsets input[type="text"], .invsets input[type="email"], .invsets textarea { width: 100%; }
+.invsets textarea { font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--surface); color: var(--text); }
+.invsets .nextno { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Фактури – OrderDesk</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/icon-180.png">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#151a20" media="(prefers-color-scheme: dark)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="OrderDesk">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="description" content="Поръчките от всички магазини, товарителници, склад и незавършени колички на едно място.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="OrderDesk">
+  <meta property="og:title" content="Фактури – OrderDesk">
+  <meta property="og:description" content="Поръчките от всички магазини, товарителници, склад и незавършени колички на едно място.">
+  <meta property="og:image" content="https://mitko-poruchki.netlify.app/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="OrderDesk – поръчки, товарителници и склад">
+  <meta property="og:locale" content="bg_BG">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/theme.js"></script>
+</head>
+<body>
+  <main class="stack" id="app">
+    <div class="pagehead">
+      <div class="row">
+        <h1>Фактури</h1>
+        <button class="roundbtn" id="newInv" title="Нова фактура без поръчка" aria-label="Нова фактура без поръчка">+</button>
+      </div>
+      <div class="head-tools" id="listTools">
+        <input type="search" id="q" placeholder="Търси по клиент, ЕИК, № на фактура или поръчка" aria-label="Търси">
+        <select id="month" aria-label="Месец"><option value="">Всички месеци</option></select>
+        <a class="btn" id="excel" href="#" hidden>Excel</a>
+      </div>
+    </div>
+    <div class="seg" id="tabs" role="tablist">
+      <button type="button" data-tab="list" class="on" role="tab">Издадени</button>
+      <button type="button" data-tab="nastroiki" role="tab">Настройки</button>
+    </div>
+
+    <section id="listView" class="stack">
+      <div class="note" id="setupNote" hidden></div>
+      <section class="tiles" id="tiles" aria-label="Накратко"></section>
+      <section class="card"><div class="scroll" id="list"><div class="empty">Зареждам…</div></div></section>
+      <p class="muted small" style="margin:0">Фактура към поръчка се издава от самата поръчка (бутон „Издай фактура“ или ⋮ → „Фактура“) – клиентът, продуктите, доставката и отстъпката се попълват сами. „+“ горе е за фактура без поръчка (напр. продажба на фирма по банков път).</p>
+    </section>
+
+    <section id="setView" class="card invsets" hidden></section>
+  </main>
+  <script type="module" src="/assets/fakturi.js"></script>
+</body>
+</html>

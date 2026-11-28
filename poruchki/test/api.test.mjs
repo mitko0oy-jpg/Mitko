@@ -2237,3 +2237,146 @@ test("Middleware: the one-time import adds only what is missing, once", async ()
   assert.equal(bad.status, 400);
   assert.match(bad.data.error?.message || bad.data.message || JSON.stringify(bad.data), /401/);
 });
+
+test("invoices: data of the company first, draft from an order, issue with the next number, PDF, e-mail with the PDF, credit note, Excel", async () => {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(new Date());
+  const shift = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+  const month = today.slice(0, 7);
+  assert.equal((await fetch(B + "/api/invoices")).status, 401);
+  // The e-mail key (as in the cart reminders) – the invoice goes through Brevo with the PDF attached.
+  await api("/api/leads/email", { key: "brevo-key-123", fromEmail: "shop@example.com", fromName: "Тест" });
+
+  const o = (await api("/api/orders?tab=&q=5090")).data.orders.find((x) => x.order_no === "5090");
+  assert.ok(o, "the Еду Бел-like order from the accounting test");
+
+  // Without the address of the company nothing is issued.
+  let s = (await api("/api/invoices/settings")).data;
+  assert.deepEqual(s.settings.missing, ["адрес"], "name and ЕИК come from Счетоводство");
+  assert.equal(s.settings.next, 1);
+  let r = await api("/api/invoices", { orderId: o.id, buyer: { type: "person", name: "Иван" }, lines: [{ name: "X", qty: 1, gross: 10, rate: 20 }] });
+  assert.equal(r.status, 400);
+  assert.match(r.data.message, /данните на фирмата/);
+
+  // Settings: wrong values are refused; the numbering goes on from the invoices made elsewhere (Excel), with their date.
+  assert.equal((await api("/api/invoices/settings", { seller: { iban: "123" } })).status, 400);
+  assert.equal((await api("/api/invoices/settings", { nextNumber: "0" })).status, 400);
+  r = await api("/api/invoices/settings", {
+    seller: { address: "гр. София, ул. Осогово 5", mol: "Димитър Димитров", vatNo: "bg 123456789", phone: "0899000000", iban: "BG80 BNBG 9661 1020 3456 78" },
+    place: "София", compiler: "Димитър Димитров", nextNumber: "7", prevDate: shift(today, -15),
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  s = r.data.settings;
+  assert.deepEqual(s.missing, []);
+  assert.equal(s.next, 7);
+  assert.equal(s.seller.vatNo, "BG123456789");
+  assert.equal(s.seller.iban, "BG80 BNBG 9661 1020 3456 78");
+
+  // The draft: the customer, the lines with VAT from the order (they add up to what was paid), cash on delivery.
+  const d = (await api(`/api/invoices/draft?order=${o.id}`)).data;
+  assert.equal(d.order.order_no, "5090");
+  assert.equal(d.buyer.name, o.customer_name);
+  assert.equal(d.buyer.type, "person");
+  assert.equal(d.payment, "Наложен платеж");
+  assert.equal(d.settings.next, 7);
+  assert.equal(Math.round(d.lines.reduce((a, l) => a + l.gross, 0) * 100) / 100, 60.3);
+  assert.ok(d.lines.some((l) => l.name === "Доставка"));
+
+  // A company needs its ЕИК and address; a date before the last invoice is refused.
+  const company = { type: "company", name: "Купувач ЕООД", eik: "200000001", vatNo: "BG200000001", address: "гр. Пловдив, ул. Тест 1", mol: "Мария Петрова", email: "firma@example.com" };
+  r = await api("/api/invoices", { orderId: o.id, buyer: { ...company, eik: "" }, lines: d.lines });
+  assert.equal(r.status, 400);
+  assert.match(r.data.message, /ЕИК/);
+  r = await api("/api/invoices", { orderId: o.id, buyer: company, lines: d.lines, issueDate: shift(today, -20), taxDate: shift(today, -20) });
+  assert.equal(r.status, 400);
+  assert.match(r.data.message, /по-ранна дата/);
+  r = await api("/api/invoices", { orderId: o.id, buyer: company, lines: [{ name: "Без ДДС", qty: 1, gross: 5, rate: 0 }] });
+  assert.equal(r.status, 400, "0% needs its legal basis");
+
+  r = await api("/api/invoices", { orderId: o.id, buyer: company, lines: d.lines, issueDate: today, taxDate: d.taxDate, payment: d.payment });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const inv = r.data;
+  assert.equal(inv.no, "0000000007");
+  assert.equal(inv.total, 60.3);
+  assert.equal(Math.round((inv.net + inv.vat) * 100) / 100, 60.3);
+  for (const x of inv.rates) assert.equal(Math.round((x.base + x.vat) * 100) / 100, x.gross);
+  assert.equal(Math.round(inv.lines.reduce((a, l) => a + l.net, 0) * 100) / 100, inv.net, "the lines add up to the base");
+  assert.equal(inv.seller.vatNo, "BG123456789");
+  assert.equal(inv.order_no, "5090");
+
+  // The next draft for the same customer remembers the company and warns that there is an invoice already.
+  const d2 = (await api(`/api/invoices/draft?order=${o.id}`)).data;
+  assert.equal(d2.buyerFrom, "previous");
+  assert.equal(d2.buyer.eik, "200000001");
+  assert.ok(d2.warnings.some((w) => /вече има фактура № 0000000007/.test(w)));
+  assert.equal(d2.settings.next, 8);
+
+  // PDF (inline and as a download).
+  const pdf = await fetch(`${B}/api/invoices/${inv.id}/pdf`, { headers: { cookie } });
+  assert.equal(pdf.status, 200);
+  assert.equal(pdf.headers.get("content-type"), "application/pdf");
+  const bytes = Buffer.from(await pdf.arrayBuffer());
+  assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
+  assert.ok(bytes.length > 3000);
+  assert.match((await fetch(`${B}/api/invoices/${inv.id}/pdf?dl=1`, { headers: { cookie } })).headers.get("content-disposition"), /attachment; filename="faktura-0000000007.pdf"/);
+
+  // E-mail: filled from the settings, the PDF attached, written in the order's history.
+  const em = (await api(`/api/invoices/${inv.id}/email`)).data;
+  assert.equal(em.to, "firma@example.com");
+  assert.match(em.subject, /Фактура № 0000000007 от Тест ЕООД/);
+  assert.match(em.text, /поръчка № 5090/);
+  const n = sent.length;
+  r = await api(`/api/invoices/${inv.id}/send`, { to: "", copyMe: true });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.emailed_to, "firma@example.com");
+  const mail = sent.slice(n).find((x) => x.path === "/email/smtp/email").body;
+  assert.equal(mail.to[0].email, "firma@example.com");
+  assert.equal(mail.attachment[0].name, "faktura-0000000007.pdf");
+  assert.equal(Buffer.from(mail.attachment[0].content, "base64").subarray(0, 5).toString(), "%PDF-");
+  assert.equal(mail.cc[0].email, "m@example.com");
+  const ev = (await api(`/api/orders/${o.id}`)).data.events.filter((e) => e.kind === "invoice").map((e) => e.text);
+  assert.ok(ev.some((t) => /Фактура № 0000000007/.test(t)));
+  assert.ok(ev.some((t) => /изпратена на firma@example.com/.test(t)));
+
+  // Credit note for the whole invoice: the next number, the same lines with a minus, only once.
+  assert.equal((await api(`/api/invoices/${inv.id}/credit`, { reason: "" })).status, 400);
+  r = await api(`/api/invoices/${inv.id}/credit`, { reason: "Върната пратка" });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.no, "0000000008");
+  assert.equal(r.data.kind, "credit");
+  assert.equal(r.data.total, -60.3);
+  assert.equal(r.data.ref.number, 7);
+  assert.equal((await api(`/api/invoices/${inv.id}/credit`, { reason: "пак" })).status, 400);
+  const cpdf = await fetch(`${B}/api/invoices/${r.data.id}/pdf?dl=1`, { headers: { cookie } });
+  assert.match(cpdf.headers.get("content-disposition"), /kreditno-izvestie-0000000008/);
+
+  // Before the VAT registration: no VAT, and the seller has no VAT number.
+  await api("/api/acc/settings", { vatFrom: "2099-01" });
+  const d3 = (await api("/api/invoices/draft")).data;
+  assert.equal(d3.order, null);
+  assert.equal(d3.registered, false);
+  assert.ok(d3.buyers.some((b) => b.name === "Купувач ЕООД"), "earlier customers to pick from");
+  r = await api("/api/invoices", { buyer: { type: "person", name: "Петър Петров", address: "гр. Варна" }, lines: [{ name: "Карти", qty: 2, gross: 43.8, rate: 20 }], payment: "По банков път" });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.no, "0000000009");
+  assert.equal(r.data.vat, 0);
+  assert.equal(r.data.total, 43.8);
+  assert.equal(r.data.seller.vatNo, "");
+  assert.equal(r.data.lines[0].price, 21.9);
+  assert.equal((await fetch(`${B}/api/invoices/${r.data.id}/pdf`, { headers: { cookie } })).status, 200);
+  await api("/api/acc/settings", { vatFrom: "" });
+
+  // The numbering cannot go back; the list and Excel for the month.
+  assert.equal((await api("/api/invoices/settings", { nextNumber: 5 })).status, 400);
+  const l = (await api(`/api/invoices?month=${month}`)).data;
+  assert.equal(l.totals.count, 3);
+  assert.equal(l.totals.total, 43.8, "60,30 − 60,30 + 43,80");
+  assert.deepEqual(l.invoices.map((x) => x.no), ["0000000009", "0000000008", "0000000007"]);
+  assert.equal(l.invoices.find((x) => x.no === "0000000007").credit_number, 8);
+  assert.equal((await api("/api/invoices?q=Купувач")).data.invoices.length, 2);
+  assert.equal((await api(`/api/invoices?order=${o.id}`)).data.invoices.length, 2);
+  const raw = Buffer.from(await (await fetch(`${B}/api/invoices/export?month=${month}`, { headers: { cookie } })).arrayBuffer());
+  assert.deepEqual([...raw.subarray(0, 3)], [0xef, 0xbb, 0xbf], "a BOM, so Excel opens the Cyrillic");
+  const csv = raw.toString("utf8").replace(/^\ufeff/, "");
+  assert.ok(csv.startsWith("Вид;Номер;Дата"));
+  assert.match(csv, /Кредитно известие;0000000008;.*;-60,30;/);
+});

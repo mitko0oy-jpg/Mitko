@@ -167,3 +167,34 @@ test("warehouse: the starting list opens only with its key", async () => {
   assert.equal(openSeed(sealed, key.toString("base64url")).items[0].qty, 2437);
   assert.throws(() => openSeed(sealed, randomBytes(32).toString("base64url")));
 });
+
+test("invoice: the sum in words like the Excel template, 10-digit numbers, VAT per rate adds up to what was paid", async () => {
+  const { amountWords, invoiceNo, price } = await import("../netlify/lib/invoice-words.mts");
+  const { compute } = await import("../netlify/lib/invoices.mts");
+  assert.equal(amountWords(32.4), "Тридесет и две евро и четиридесет цента");
+  assert.equal(amountWords(135), "Сто тридесет и пет евро");
+  assert.equal(amountWords(21.9), "Двадесет и едно евро и деветдесет цента");
+  assert.equal(amountWords(1250.01), "Хиляда двеста и петдесет евро и един цент");
+  assert.equal(amountWords(2005), "Две хиляди и пет евро");
+  assert.equal(amountWords(-27), "Минус двадесет и седем евро");
+  assert.equal(invoiceNo(7), "0000000007");
+  assert.equal(price(4.0833333), "4,0833");
+  assert.equal(price(3.75), "3,75");
+  // 2 × 4,90 + 4,50 delivery at 20%; a 9% book: each rate is rounded once, the lines add up to the base.
+  const c = compute([
+    { name: "Пластири", qty: 2, unit: "бр.", gross: 9.8, rate: 20 },
+    { name: "Доставка", qty: 1, unit: "бр.", gross: 4.5, rate: 20 },
+    { name: "Книга", qty: 3, unit: "бр.", gross: 29.97, rate: 9 },
+  ]);
+  assert.equal(c.total, 44.27);
+  const r20 = c.rates.find((r) => r.rate === 20);
+  assert.deepEqual([r20.base, r20.vat], [11.92, 2.38]);
+  const r9 = c.rates.find((r) => r.rate === 9);
+  assert.deepEqual([r9.base, r9.vat], [27.5, 2.47]);
+  assert.equal(Math.round((c.net + c.vat) * 100) / 100, c.total);
+  assert.equal(Math.round(c.lines.filter((l) => l.rate === 20).reduce((a, l) => a + l.net, 0) * 100) / 100, 11.92);
+  assert.equal(c.lines[0].priceGross, 4.9);
+  assert.equal(c.lines[0].price, 4.0833);
+  assert.equal(c.lines[1].price, 3.75);
+  assert.equal(c.lines[2].price, 9.1651);
+});

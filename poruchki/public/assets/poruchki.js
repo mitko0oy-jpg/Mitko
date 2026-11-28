@@ -4,6 +4,7 @@ import { openSms } from "./sms.js";
 import { openOrderForm } from "./order-form.js";
 import { panelHtml } from "./order-panel.js";
 import { openStageMenu } from "./stage-menu.js";
+import { openInvoice } from "./faktura.js";
 
 const $ = (id) => document.getElementById(id);
 const FIELDS = ["q", "shop", "region", "courier", "from", "to", "confirmed", "sort", "product"];
@@ -219,6 +220,7 @@ function moreMenu(o) {
   if (!o.confirmed_at && o.phone && !["requested", "calling"].includes(o.call?.state)) items.push(["ai", "📞 Обади се (Александра)"]);
   items.push(["edit", "Редактирай"]);
   items.push(["note", "Бележка"]);
+  if (!["abandoned", "duplicate"].includes(o.stage)) items.push(["invoice", "🧾 Фактура"]);
   if (canShip(o)) items.push(["ship", "Създай товарителница"]);
   if (o.tracking_no && (c === "speedy" || c === "econt")) items.push(["print", "Печат на етикета"]);
   if (canCancel(o)) items.push(["cancel", "Анулирай товарителницата"]);
@@ -535,6 +537,7 @@ async function act(what, id, btn) {
         load(true);
       }
     }
+    else if (what === "invoice") await openInvoice(id);
     else if (what === "cancel" && (await cancelWaybill(id, o?.tracking_no))) load(true);
     else if (what === "redirect" && (await openRedirect(id))) load(true);
   } catch (e) {

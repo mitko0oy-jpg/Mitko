@@ -5,6 +5,7 @@ import { openSms } from "./sms.js";
 import { openOrderForm } from "./order-form.js";
 import { openStageMenu } from "./stage-menu.js";
 import { progress } from "./order-panel.js";
+import { invoicesCard, openInvoice } from "./faktura.js";
 
 const $ = (id) => document.getElementById(id);
 const id = Number(qs().get("id"));
@@ -95,6 +96,7 @@ function render(o) {
             : `<button class="btn primary" id="confirmBtn">✓ Потвърди</button>${o.phone && !CALL_WAIT[o.call?.state] ? `<button class="btn" id="aiBtn" title="Александра звъни на клиента за потвърждение на поръчката">📞 Обади се</button>` : CALL_WAIT[o.call?.state] ? `<span class="conf no">${CALL_WAIT[o.call.state]}</span>` : ""}`
         }
         <button class="btn" id="smsBtn">SMS</button>
+        <button class="btn" id="invBtn" title="Издай фактура към тази поръчка">🧾 Фактура</button>
         <button class="btn" id="noteBtn">Бележка</button>
         <button class="btn" id="dupBtn">Дублирай</button>
         ${o.canceled_at ? `<button class="btn" id="uncancelBtn" title="Поръчката не е отказана">Махни отказа</button>` : canRefuse(o) ? `<button class="btn danger" id="cancelOrderBtn" title="Клиентът не иска поръчката">✕ Откажи</button>` : ""}
@@ -145,6 +147,7 @@ function render(o) {
         ? `<section class="card"><h2>Бележки от магазина</h2><ul class="timeline">${o.shop_notes.map((n) => `<li>${esc(n.text)}${n.at ? `<div class="muted small">${when(n.at)}</div>` : ""}</li>`).join("")}</ul></section>`
         : ""
     }
+    <section class="card" id="invoicesCard"></section>
     ${journeyCard(o)}
     ${nekCard(o)}
     <section class="card" id="historyCard"></section>
@@ -183,6 +186,9 @@ function render(o) {
       }
     };
   renderHistory($("historyCard"), o);
+  const refreshAll = async () => render(await api(`/api/orders/${id}`));
+  invoicesCard($("invoicesCard"), o, refreshAll);
+  $("invBtn").onclick = async () => (await openInvoice(id)) && refreshAll();
   const reloadNow = async () => render(await api(`/api/orders/${id}`));
   const post = async (action, body = {}) => {
     try {
