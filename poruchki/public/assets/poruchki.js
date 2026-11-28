@@ -220,7 +220,7 @@ function moreMenu(o) {
   if (!o.confirmed_at && o.phone && !["requested", "calling"].includes(o.call?.state)) items.push(["ai", "📞 Обади се (Александра)"]);
   items.push(["edit", "Редактирай"]);
   items.push(["note", "Бележка"]);
-  if (!["abandoned", "duplicate"].includes(o.stage)) items.push(["invoice", "🧾 Фактура"]);
+  if (!["abandoned", "duplicate"].includes(o.stage)) items.push(["invoice", "🧾 Фактура"], ["proforma", "Проформа (плащане по банка)"]);
   if (canShip(o)) items.push(["ship", "Създай товарителница"]);
   if (o.tracking_no && (c === "speedy" || c === "econt")) items.push(["print", "Печат на етикета"]);
   if (canCancel(o)) items.push(["cancel", "Анулирай товарителницата"]);
@@ -538,6 +538,7 @@ async function act(what, id, btn) {
       }
     }
     else if (what === "invoice") await openInvoice(id);
+    else if (what === "proforma") await openInvoice(id, { kind: "proforma" });
     else if (what === "cancel" && (await cancelWaybill(id, o?.tracking_no))) load(true);
     else if (what === "redirect" && (await openRedirect(id))) load(true);
   } catch (e) {

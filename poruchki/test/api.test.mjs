@@ -2380,3 +2380,111 @@ test("invoices: data of the company first, draft from an order, issue with the n
   assert.ok(csv.startsWith("Вид;Номер;Дата"));
   assert.match(csv, /Кредитно известие;0000000008;.*;-60,30;/);
 });
+
+test("proformas: own numbering, due date, bank details in the PDF and the e-mail, invoice from a paid proforma, annul", async () => {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(new Date());
+  const shift = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+  const month = today.slice(0, 7);
+  const o = (await api("/api/orders?tab=&q=5090")).data.orders.find((x) => x.order_no === "5090");
+  let s = (await api("/api/invoices/settings")).data.settings;
+  const invNext = s.next;
+  assert.equal(s.proformaNextNo, 1, "proformas have a series of their own");
+  assert.equal(s.proformaDays, 7);
+
+  // Settings: from which number the proformas go on and the default due days; the BIC of the bank.
+  assert.equal((await api("/api/invoices/settings", { proformaDays: 0 })).status, 400);
+  let r = await api("/api/invoices/settings", { proformaNext: "9", proformaDays: 5, seller: { bank: "ОББ", bic: "ubbs bgsf" } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  s = r.data.settings;
+  assert.equal(s.proformaNextNo, 9, "the same numbers as invoices 7–9 – the series do not clash");
+  assert.equal(s.seller.bic, "UBBSBGSF");
+
+  // The draft from the order knows the proforma's number and due date.
+  const d = (await api(`/api/invoices/draft?order=${o.id}`)).data;
+  assert.equal(d.settings.proformaNext, 9);
+  assert.equal(d.dueDate, shift(today, 5));
+  assert.deepEqual(d.openProformas, []);
+
+  const company = { type: "company", name: "Платец ООД", eik: "200000002", address: "гр. Русе, ул. Тест 2", mol: "Иван Иванов", email: "plashta@example.com" };
+  assert.equal((await api("/api/invoices/proforma", { orderId: o.id, buyer: company, lines: d.lines, dueDate: shift(today, -1) })).status, 400, "due before the issue date");
+  r = await api("/api/invoices/proforma", { orderId: o.id, buyer: company, lines: d.lines, payment: "По банков път" });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const pf = r.data;
+  assert.equal(pf.kind, "proforma");
+  assert.equal(pf.no, "0000000009");
+  assert.equal(pf.due_date, shift(today, 5));
+  assert.equal(pf.total, 60.3);
+  // …and the invoices keep their numbering.
+  assert.equal((await api("/api/invoices/settings")).data.settings.next, invNext);
+
+  // PDF and e-mail: „ПРОФОРМА“, the IBAN, the BIC and the reason for the payment.
+  const pdf = await fetch(`${B}/api/invoices/${pf.id}/pdf?dl=1`, { headers: { cookie } });
+  assert.equal(pdf.status, 200);
+  assert.match(pdf.headers.get("content-disposition"), /proforma-0000000009\.pdf/);
+  const em = (await api(`/api/invoices/${pf.id}/email`)).data;
+  assert.equal(em.to, "plashta@example.com");
+  assert.match(em.subject, /^Проформа фактура № 0000000009/);
+  assert.match(em.text, /IBAN: BG80 BNBG 9661 1020 3456 78/);
+  assert.match(em.text, /BIC: UBBSBGSF/);
+  assert.match(em.text, /Основание: Проформа № 0000000009/);
+  assert.match(em.text, new RegExp(`до ${shift(today, 5).split("-").reverse().join("\\.")}`));
+  r = await api(`/api/invoices/${pf.id}/send`, {});
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const mail = sent.filter((x) => x.path === "/email/smtp/email").pop().body;
+  assert.equal(mail.attachment[0].name, "proforma-0000000009.pdf");
+
+  // The lists: proformas apart from the invoices; not in the Excel for the accountant.
+  let lp = (await api("/api/invoices?type=proforma")).data;
+  assert.deepEqual(lp.invoices.map((x) => x.no), ["0000000009"]);
+  assert.ok((await api("/api/invoices?type=docs")).data.invoices.every((x) => x.kind !== "proforma"));
+  const csv = Buffer.from(await (await fetch(`${B}/api/invoices/export?month=${month}`, { headers: { cookie } })).arrayBuffer()).toString("utf8");
+  assert.doesNotMatch(csv, /Платец/);
+  assert.match((await api(`/api/invoices/${pf.id}/credit`, { reason: "x" })).data.message, /към фактура/, "no credit note for a proforma");
+
+  // The order now offers the invoice from the open proforma.
+  const d2 = (await api(`/api/invoices/draft?order=${o.id}`)).data;
+  assert.deepEqual(d2.openProformas.map((x) => x.no), ["0000000009"]);
+
+  // Paid: the invoice from the proforma – its customer and lines, the next invoice number, linked both ways, only once.
+  const fd = (await api(`/api/invoices/draft?proforma=${pf.id}`)).data;
+  assert.equal(fd.buyer.name, "Платец ООД");
+  assert.equal(fd.proforma.no, "0000000009");
+  assert.equal(fd.order.id, o.id);
+  assert.equal(fd.taxDate, today);
+  r = await api("/api/invoices", { proformaId: pf.id, buyer: fd.buyer, lines: fd.lines, issueDate: today, taxDate: today, payment: fd.payment });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const inv = r.data;
+  assert.equal(inv.kind, "invoice");
+  assert.equal(inv.no, String(invNext).padStart(10, "0"));
+  assert.equal(inv.order_id, o.id, "the order comes from the proforma");
+  assert.equal(inv.proforma.number, 9);
+  assert.equal(inv.total, 60.3);
+  assert.equal((await api(`/api/invoices/${pf.id}`)).data.invoice.id, inv.id);
+  assert.equal((await api("/api/invoices", { proformaId: pf.id, buyer: fd.buyer, lines: fd.lines })).status, 400, "one invoice per proforma");
+  assert.equal((await api(`/api/invoices/draft?proforma=${pf.id}`)).status, 400);
+  assert.equal((await api(`/api/invoices/${pf.id}/void`, { reason: "x" })).status, 400, "a paid proforma is not annulled");
+  assert.equal((await fetch(`${B}/api/invoices/${inv.id}/pdf`, { headers: { cookie } })).status, 200);
+
+  // An unpaid one is annulled: not sent, no invoice from it, not counted.
+  r = await api("/api/invoices/proforma", { buyer: { type: "person", name: "Мария Колева", address: "гр. Бургас" }, lines: [{ name: "Карти", qty: 1, gross: 21.9, rate: 20 }], dueDate: shift(today, 3) });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.no, "0000000010");
+  const pf2 = r.data;
+  r = await api(`/api/invoices/${pf2.id}/void`, { reason: "Клиентът не плати" });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.ok(r.data.voided_at);
+  assert.equal((await api(`/api/invoices/${pf2.id}/send`, { to: "a@example.com" })).status, 400);
+  assert.equal((await api("/api/invoices", { proformaId: pf2.id, buyer: pf2.buyer, lines: pf2.lines })).status, 400);
+  assert.equal((await fetch(`${B}/api/invoices/${pf2.id}/pdf`, { headers: { cookie } })).status, 200, "the annulled PDF says АНУЛИРАНА");
+  lp = (await api("/api/invoices?type=proforma")).data;
+  assert.equal(lp.totals.count, 2);
+  assert.equal(lp.totals.total, 60.3, "the annulled one is not counted");
+  // Proforma numbers cannot go back either.
+  assert.equal((await api("/api/invoices/settings", { proformaNext: 5 })).status, 400);
+
+  // The order's history and its invoices card (all kinds).
+  const ev = (await api(`/api/orders/${o.id}`)).data.events.filter((e) => e.kind === "invoice").map((e) => e.text);
+  assert.ok(ev.some((t) => /Проформа № 0000000009 – 60,30 €/.test(t)));
+  assert.ok(ev.some((t) => /от проформа № 0000000009/.test(t)));
+  assert.ok((await api(`/api/invoices?order=${o.id}`)).data.invoices.some((x) => x.kind === "proforma" && x.invoice_number === invNext));
+});

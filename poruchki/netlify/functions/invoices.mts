@@ -2,17 +2,23 @@ import type { Config } from "@netlify/functions";
 import { requireUser } from "../lib/auth.mts";
 import { bad, body, forbidden, handle, json, notFound, sub } from "../lib/http.mts";
 import {
-  blankDraft, creditNote, draftFor, emailDraft, exportCsv, getInvoice, invoiceSettings, issueInvoice, list, months, pdfOf, PAYMENTS, saveInvoiceSettings, sendInvoice,
+  blankDraft, creditNote, draftFor, draftFromProforma, emailDraft, exportCsv, getInvoice, invoiceSettings, issueInvoice, issueProforma, list, months, pdfOf, PAYMENTS,
+  saveInvoiceSettings, sendInvoice, voidProforma,
 } from "../lib/invoices.mts";
 
 // Фактури към клиентите (собственикът и служителите; настройките – само собственикът).
-// GET  /api/invoices?month=2026-11&q=&order=      – списък
+// GET  /api/invoices?month=2026-11&q=&order=&type=docs|proforma – списък (type: фактури и известия / проформи; без него – всичко)
 // GET  /api/invoices/settings | POST /api/invoices/settings
 // GET  /api/invoices/draft?order=ID                – чернова от поръчка (без order – празна, „Нова фактура“)
-// GET  /api/invoices/export?month=                 – Excel (CSV) за месеца
-// POST /api/invoices                               – издаване { orderId?, buyer, lines, issueDate, taxDate, payment, note, vatNote }
+// GET  /api/invoices/draft?proforma=ID             – фактура от платена проформа
+// GET  /api/invoices/export?month=                 – Excel (CSV) за месеца (без проформите)
+// POST /api/invoices                               – издаване { orderId?, proformaId?, buyer, lines, issueDate, taxDate, payment, note, vatNote }
+// POST /api/invoices/proforma                      – проформа { orderId?, buyer, lines, issueDate, dueDate, payment, note, vatNote }
 // GET  /api/invoices/:id | GET /api/invoices/:id/pdf | GET /api/invoices/:id/email
 // POST /api/invoices/:id/send { to, subject?, text?, copyMe? } | POST /api/invoices/:id/credit { reason, issueDate? }
+// POST /api/invoices/:id/void { reason }           – анулира проформа
+const listType = (v: string | null) => (v === "proforma" || v === "docs" ? v : undefined);
+
 export default handle(async (req) => {
   const user = await requireUser(req);
   const url = new URL(req.url);
@@ -22,12 +28,23 @@ export default handle(async (req) => {
     if (!a) {
       const order = Number(url.searchParams.get("order") || 0);
       const month = url.searchParams.get("month") || "";
-      const [invoices, ms] = await Promise.all([list({ month, q: url.searchParams.get("q") || "", order: Number.isSafeInteger(order) && order > 0 ? order : undefined }), months()]);
-      const sum = (k: "net" | "vat" | "total") => Math.round(invoices.reduce((x, i) => x + i[k], 0) * 100) / 100;
+      const type = listType(url.searchParams.get("type"));
+      const [invoices, ms] = await Promise.all([
+        list({ month, q: url.searchParams.get("q") || "", order: Number.isSafeInteger(order) && order > 0 ? order : undefined, type }),
+        months(type),
+      ]);
+      // An annulled proforma is not counted.
+      const counted = invoices.filter((i) => !i.voided_at);
+      const sum = (k: "net" | "vat" | "total") => Math.round(counted.reduce((x, i) => x + i[k], 0) * 100) / 100;
       return json({ invoices, months: ms, totals: { count: invoices.length, net: sum("net"), vat: sum("vat"), total: sum("total") } });
     }
     if (a === "settings") return json({ settings: await invoiceSettings(), payments: PAYMENTS, canEdit: user.role === "admin" });
     if (a === "draft") {
+      if (url.searchParams.get("proforma")) {
+        const id = Number(url.searchParams.get("proforma"));
+        if (!Number.isSafeInteger(id) || id <= 0) throw notFound("Няма такава проформа.");
+        return json(await draftFromProforma(id));
+      }
       if (!url.searchParams.get("order")) return json(await blankDraft());
       const id = Number(url.searchParams.get("order"));
       if (!Number.isSafeInteger(id) || id <= 0) throw notFound("Няма такава поръчка.");
@@ -61,10 +78,12 @@ export default handle(async (req) => {
     return json({ settings: await saveInvoiceSettings(data), payments: PAYMENTS, canEdit: true });
   }
   if (!a) return json(await issueInvoice(data, user));
+  if (a === "proforma") return json(await issueProforma(data, user));
   const id = Number(a);
   if (!Number.isSafeInteger(id)) throw notFound();
   if (b === "send") return json(await sendInvoice(id, data, user));
   if (b === "credit") return json(await creditNote(id, data, user));
+  if (b === "void") return json(await voidProforma(id, data, user));
   throw notFound();
 });
 

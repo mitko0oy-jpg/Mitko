@@ -1429,6 +1429,10 @@ dialog.modal.invmodal { width: min(880px, calc(100vw - 24px)); }
 .note.warnnote { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); color: var(--text); }
 .invtbl td { vertical-align: middle; }
 .invtbl .kindc { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); }
+.invtbl .kindok { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
+.invtbl .kindwarn { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.invmodal .mb { grid-auto-rows: max-content; }
+.invmodal #kType { justify-self: start; }
 .invtbl tr.credited td:not(:last-child) { color: var(--muted); }
 .invsets { display: grid; gap: 12px; }
 .invsets .grid2 { gap: 10px; }

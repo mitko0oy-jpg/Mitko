@@ -9,9 +9,12 @@ import { amountWords, bgDate, invoiceNo, money, price, qtyText } from "./invoice
 export type PdfParty = { name?: string; eik?: string; vatNo?: string; address?: string; mol?: string; phone?: string; email?: string; iban?: string; bank?: string; bic?: string };
 export type PdfInvoice = {
   number: number;
-  kind: "invoice" | "credit";
+  kind: "invoice" | "credit" | "proforma";
   issue_date: string;
   tax_date: string;
+  due_date?: string | null; // проформа: платима до
+  voided_at?: string | null; // проформа: анулирана
+  proforma?: { number: number; issue_date: string } | null; // фактура, издадена от проформа
   place: string;
   seller: PdfParty & { registered?: boolean };
   buyer: PdfParty & { type?: string };
@@ -38,6 +41,7 @@ const INK = rgb(0.12, 0.14, 0.17);
 const GRAY = rgb(0.42, 0.45, 0.5);
 const LINE = rgb(0.8, 0.82, 0.85);
 const SHADE = rgb(0.94, 0.95, 0.96);
+const RED = rgb(0.75, 0.13, 0.13);
 
 // The fonts have Latin, Cyrillic and the usual signs; anything else becomes "?" instead of an empty box.
 const OK = /[ -~ -ſЀ-џ‐-‧‰‹›€№−×]/;
@@ -121,10 +125,12 @@ export async function invoicePdf(inv: PdfInvoice): Promise<Uint8Array> {
   const reg = await doc.embedFont(Buffer.from(REGULAR, "base64"), { subset: true });
   const bold = await doc.embedFont(Buffer.from(BOLD, "base64"), { subset: true });
   const credit = inv.kind === "credit";
+  const proforma = inv.kind === "proforma";
   const registered = inv.seller.registered !== false;
   const cur = inv.currency || "EUR";
   const no = invoiceNo(inv.number);
-  doc.setTitle(`${credit ? "Кредитно известие" : "Фактура"} № ${no}`);
+  const name = proforma ? "Проформа фактура" : credit ? "Кредитно известие" : "Фактура";
+  doc.setTitle(`${name} № ${no}`);
   doc.setAuthor(safe(inv.seller.name || ""));
   doc.setCreator("OrderDesk");
   doc.setProducer("OrderDesk");
@@ -133,22 +139,36 @@ export async function invoicePdf(inv: PdfInvoice): Promise<Uint8Array> {
 
   // ---- header ----
   let y = A4[1] - 58;
-  text(c, credit ? "КРЕДИТНО ИЗВЕСТИЕ" : "ФАКТУРА", L, y, { size: credit ? 20 : 24, bold: true });
-  const orig = "ОРИГИНАЛ";
-  const ow = bold.widthOfTextAtSize(orig, 10) + 16;
-  c.page.drawRectangle({ x: R - ow, y: y - 4, width: ow, height: 20, borderColor: INK, borderWidth: 1 });
-  text(c, orig, R - ow / 2, y + 2.5, { size: 10, bold: true, center: true });
+  text(c, name.toUpperCase(), L, y, { size: credit || proforma ? 20 : 24, bold: true });
+  // A proforma is not a tax document – no „ОРИГИНАЛ“; an annulled one says so in red.
+  const stamp = proforma ? (inv.voided_at ? "АНУЛИРАНА" : "") : "ОРИГИНАЛ";
+  if (stamp) {
+    const color = inv.voided_at ? RED : INK;
+    const ow = bold.widthOfTextAtSize(stamp, 10) + 16;
+    c.page.drawRectangle({ x: R - ow, y: y - 4, width: ow, height: 20, borderColor: color, borderWidth: 1 });
+    text(c, stamp, R - ow / 2, y + 2.5, { size: 10, bold: true, center: true, color });
+  }
+  if (proforma) text(c, "Не е данъчен документ", L, y - 15, { size: 8.5, color: GRAY });
 
   y -= 34;
-  const meta: [string, string, boolean?][] = [
-    [credit ? "Кредитно известие №" : "Фактура №", no, true],
-    ["Дата на издаване", bgDate(inv.issue_date)],
-    ["Дата на данъчно събитие", bgDate(inv.tax_date)],
-    ["Място на издаване", inv.place || ""],
-  ];
+  const meta: [string, string, boolean?][] = proforma
+    ? [
+        ["Проформа №", no, true],
+        ["Дата на издаване", bgDate(inv.issue_date)],
+        ...(inv.due_date ? ([["Платима до", bgDate(inv.due_date), true]] as [string, string, boolean][]) : []),
+        ["Място на издаване", inv.place || ""],
+      ]
+    : [
+        [credit ? "Кредитно известие №" : "Фактура №", no, true],
+        ["Дата на издаване", bgDate(inv.issue_date)],
+        ["Дата на данъчно събитие", bgDate(inv.tax_date)],
+        ["Място на издаване", inv.place || ""],
+      ];
   if (credit && inv.ref) meta.push(["Към фактура №", `${invoiceNo(inv.ref.number)} от ${bgDate(inv.ref.issue_date)}`, true]);
+  if (!proforma && !credit && inv.proforma) meta.push(["По проформа №", `${invoiceNo(inv.proforma.number)} от ${bgDate(inv.proforma.issue_date)}`]);
   const valW = Math.max(110, ...meta.map(([, v, strong]) => (strong ? bold : reg).widthOfTextAtSize(safe(v), strong ? 11 : 9.5)));
-  for (const [k, v, strong] of meta) {
+  for (const [i, [k, v, strong]] of meta.entries()) {
+    if (strong && i > 0) y -= 2; // a bold row in the middle („Платима до“) needs a bit more room above
     text(c, k, R - valW - 16, y, { size: 9, color: GRAY, right: true });
     text(c, v, R, y, { size: strong ? 11 : 9.5, bold: strong, right: true });
     y -= strong ? 16 : 14;
@@ -265,6 +285,7 @@ export async function invoicePdf(inv: PdfInvoice): Promise<Uint8Array> {
   const left: [string, string][] = [["Начин на плащане", inv.payment || ""]];
   if (s.iban) left.push(["IBAN", s.iban]);
   if (s.bank || s.bic) left.push(["Банка / BIC", [s.bank, s.bic].filter(Boolean).join(" / ")]);
+  if (proforma && s.iban) left.push(["Основание", `Проформа № ${no}`]);
   if (inv.order_no) left.push(["Поръчка №", inv.order_no]);
 
   const blockH = Math.max(sums.length * 15, left.length * 14) + 8;
@@ -307,6 +328,7 @@ export async function invoicePdf(inv: PdfInvoice): Promise<Uint8Array> {
   if (credit) para("Основание:", inv.reason);
   if (!registered) para("Забележка:", "Документът е издаден от лице, което не е регистрирано по ЗДДС – не се начислява ДДС.");
   else para("Основание за 0% ДДС:", inv.vat_note);
+  if (proforma) para("Важно:", `Проформа фактурата не е данъчен документ. Фактурата се издава след получаване на плащането${inv.due_date ? `, което се очаква до ${bgDate(inv.due_date)}` : ""}.`);
   para("Бележка:", inv.note);
 
   // ---- signatures ----
@@ -317,19 +339,23 @@ export async function invoicePdf(inv: PdfInvoice): Promise<Uint8Array> {
   y -= 26;
   text(c, "Съставил:", L, y, { size: 8.5, color: GRAY });
   text(c, inv.compiler || "", L + 92, y, { size: 9.5 });
-  text(c, "Получил:", L + half + 14, y, { size: 8.5, color: GRAY });
-  text(c, b.mol || (b.type === "person" ? b.name || "" : ""), L + half + 14 + 60, y, { size: 9.5 });
+  if (!proforma) {
+    text(c, "Получил:", L + half + 14, y, { size: 8.5, color: GRAY });
+    text(c, b.mol || (b.type === "person" ? b.name || "" : ""), L + half + 14 + 60, y, { size: 9.5 });
+  }
   y -= 26;
   text(c, "Подпис:", L, y, { size: 8.5, color: GRAY });
   c.page.drawLine({ start: { x: L + 92, y: y - 2 }, end: { x: L + half - 10, y: y - 2 }, thickness: 0.5, color: LINE });
-  text(c, "Подпис:", L + half + 14, y, { size: 8.5, color: GRAY });
-  c.page.drawLine({ start: { x: L + half + 14 + 60, y: y - 2 }, end: { x: R, y: y - 2 }, thickness: 0.5, color: LINE });
+  if (!proforma) {
+    text(c, "Подпис:", L + half + 14, y, { size: 8.5, color: GRAY });
+    c.page.drawLine({ start: { x: L + half + 14 + 60, y: y - 2 }, end: { x: R, y: y - 2 }, thickness: 0.5, color: LINE });
+  }
 
   // ---- page numbers ----
   if (c.pages.length > 1)
     c.pages.forEach((p, i) => {
       c.page = p;
-      text(c, `${credit ? "Кредитно известие" : "Фактура"} № ${no} · страница ${i + 1} от ${c.pages.length}`, R, 24, { size: 7.5, color: GRAY, right: true });
+      text(c, `${name} № ${no} · страница ${i + 1} от ${c.pages.length}`, R, 24, { size: 7.5, color: GRAY, right: true });
     });
   return doc.save();
 }
