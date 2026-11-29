@@ -439,7 +439,8 @@ export async function accountReport(account: string, days: number, now = new Dat
     if (!obj || obj.account_id !== account) continue;
     shopsSeen.set(o.shop, (shopsSeen.get(o.shop) || 0) + 1);
     const real = o.stage !== "canceled";
-    if (o.day >= ratioFrom && real && m?.ad && tracked.has(m.ad.id)) per14.orders++;
+    // Tied to this account at all (ad, or only its ad set / campaign): it came from an ad with utm parameters.
+    if (o.day >= ratioFrom && real && (!m?.ad || tracked.has(m.ad.id))) per14.orders++;
     if (real) aov.push(o.total || 0);
     if (o.stage === "delivered" || o.stage === "returned") {
       done30++;
