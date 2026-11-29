@@ -184,6 +184,7 @@ export const ICONS = {
   truck: I('<path d="M2 6h11v10H2zM13 10h4l4 4v2h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>'),
   chat: I('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.7A8 8 0 1 1 21 12z"/>'),
   bubble: I('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>'),
+  phone: I('<path d="M5 3.5h3.2l1.6 4.3-2.2 1.4a11.5 11.5 0 0 0 5.2 5.2l1.4-2.2 4.3 1.6v3.2a1.8 1.8 0 0 1-2 1.8A16.5 16.5 0 0 1 3.2 5.5 1.8 1.8 0 0 1 5 3.5z"/><path d="M15 3.5a5.5 5.5 0 0 1 5.5 5.5M15 7a2 2 0 0 1 2 2"/>'),
   chart: I('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
   route: I('<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8.5a3.5 3.5 0 0 0 0-7h-9a3.5 3.5 0 0 1 0-7H16"/>'),
   users: I('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>'),
@@ -249,9 +250,10 @@ function menuGroups(u) {
     {
       t: "Клиенти",
       ic: ICONS.users,
-      c: "chats",
+      c: "clients",
       items: [
         ["/klienti/", "Всички клиенти", "klienti", ICONS.users, "История, риск, VIP"],
+        ["/kol-centar/", "Кол център", "kolcentar", ICONS.phone, "Обаждания, SMS, ъпсел, повторни поръчки", "calls"],
         ["/chat/", "Чат", "chat", ICONS.bubble, "Въпроси от сайтовете", "chats"],
       ],
     },
@@ -479,7 +481,7 @@ function phoneMenu(groups, here) {
           `<a href="${h}" class="tab${k === here ? " on" : ""}" data-k="${k}" title="${t}"${k === here ? ' aria-current="page"' : ""}>${ic}<span>${PHONE_SHORT[k] || t}</span><b class="tdot"${PHONE_TAG[k] ? ` data-count="${PHONE_TAG[k]}"` : ""} hidden></b></a>`,
       )
       .join("") +
-    `<button type="button" class="tab${cur ? " on" : ""}" id="moreBtn" aria-expanded="false" aria-controls="moreSheet">${ICONS.more}<span>Още</span><b class="tdot" data-count="chats" hidden></b></button>`;
+    `<button type="button" class="tab${cur ? " on" : ""}" id="moreBtn" aria-expanded="false" aria-controls="moreSheet">${ICONS.more}<span>Още</span><b class="tdot" data-count="clients" hidden></b></button>`;
   const sheet = document.createElement("div");
   sheet.className = "sheet";
   sheet.id = "moreSheet";
@@ -535,16 +537,17 @@ async function bell(top) {
     [a.toShip, "потвърдени без товарителница", "/poruchki/?tab=active&stage=new&nowaybill=1"],
     [a.duplicates, "дублирани поръчки чакат преглед", "/poruchki/?tab=&stage=duplicate"],
     [a.chats, "разговора в чата чакат човек", "/chat/"],
+    [a.calls, "обаждания искат внимание", "/kol-centar/#namesa"],
     [a.soon, "пратки чакат в офиса 5+ дни – скоро се връщат", "/poruchki/?tab=&soon=1"],
     [a.toPrint, "етикета чакат печат", "/pechat/"],
     [a.leads, "незавършени поръчки", "/nezavarsheni/"],
   ];
-  const n = (a.ai || 0) + (a.unconfirmed || 0) + (a.toPrint || 0) + (a.leads || 0) + (a.soon || 0) + (a.duplicates || 0) + (a.chats || 0);
+  const n = (a.ai || 0) + (a.unconfirmed || 0) + (a.toPrint || 0) + (a.leads || 0) + (a.soon || 0) + (a.duplicates || 0) + (a.chats || 0) + (a.calls || 0);
   const dot = top.querySelector("#bellN");
   dot.hidden = !n;
   dot.textContent = n > 99 ? "99+" : String(n);
   // The same numbers in the menu (group, its line) and on the phone's bottom bar: [data-count="<what>"].
-  const counts = { orders: (a.ai || 0) + (a.unconfirmed || 0), leads: a.leads || 0, toPrint: a.toPrint || 0, chats: a.chats || 0 };
+  const counts = { orders: (a.ai || 0) + (a.unconfirmed || 0), leads: a.leads || 0, toPrint: a.toPrint || 0, chats: a.chats || 0, calls: a.calls || 0, clients: (a.chats || 0) + (a.calls || 0) };
   document.querySelectorAll("[data-count]").forEach((d) => {
     const v = counts[d.dataset.count] || 0;
     d.hidden = !v;

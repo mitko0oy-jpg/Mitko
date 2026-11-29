@@ -9,6 +9,7 @@ import { getRates, refreshRates, type Rates } from "./fx.mts";
 import { pullMiddleware } from "./mw.mts";
 import { syncAllProducts } from "./products.mts";
 import { purgeLeads } from "./leads.mts";
+import { purgeCallTexts } from "./calls.mts";
 import { purgeVisits } from "./visits.mts";
 import { runCartReminders } from "./reminders.mts";
 import { runOfficeReminders, runReorderReminders, runShippedSms } from "./auto-sms.mts";
@@ -110,6 +111,8 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
   // Unfinished orders are kept 30 days.
   await purgeLeads().catch((e) => console.error("purge leads", e.message));
   await purgeVisits().catch((e) => console.error("purge visits", e.message));
+  // Кол център: transcripts and summaries go after 90 days (the numbers stay).
+  await purgeCallTexts().catch((e) => console.error("purge calls", e.message));
 
   const companies = [...new Set(shops.map((s) => Number(s.company_id)))];
 

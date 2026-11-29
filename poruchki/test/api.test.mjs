@@ -138,6 +138,12 @@ const courier = createServer((req, res) => {
     }
     sent.push({ path: u.pathname, body: b });
     const json = (x) => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(x));
+    // A call's recording, through the agent (it holds the ElevenLabs key).
+    if (u.pathname.startsWith("/agent/api/audio/")) {
+      if (req.headers.authorization !== "Bearer agent-token-agent-token-agent-token-0000") return res.writeHead(404).end("not found");
+      if (u.pathname !== "/agent/api/audio/conv_t1") return res.writeHead(404, { "content-type": "application/json" }).end('{"error":"no audio"}');
+      return res.writeHead(200, { "content-type": "audio/mpeg" }).end(Buffer.from("ID3fake-mp3-bytes-0123456789"));
+    }
     switch (u.pathname) {
       // The phone agent (mitko-obazhdania): „📞 Обади се“ starts the call at once.
       // Middleware (only for the one-time import of the orders that are only there).
@@ -145,6 +151,14 @@ const courier = createServer((req, res) => {
         if (req.headers.authorization !== "Bearer mw-token" || req.headers["x-tenant-id"] !== "tenant-1") return res.writeHead(401).end("{}");
         const page = Number(u.searchParams.get("page")) || 1;
         return json({ data: page === 1 ? mwOrders : [], meta: { total: mwOrders.length, last_page: 1, per_page: 100 } });
+      }
+      // The agent's call history from ElevenLabs (two pages) – for Кол център → „Изтегли историята“.
+      case "/agent/api/history": {
+        if (req.headers.authorization !== "Bearer agent-token-agent-token-agent-token-0000") return res.writeHead(404).end("not found");
+        const at = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+        if (!b.cursor)
+          return json({ calls: [{ ext_id: "conv_hist1", kind: "confirm", persona: "aleksandra", phone: "0888100061", started_at: at(30), duration_secs: 70, talked: true, outcome: "canceled", summary: "Отказа – поръча по грешка." }], next_cursor: "p2", scanned: 3 });
+        return json({ calls: [{ ext_id: "conv_hist2", kind: "inbound", direction: "in", persona: "stela", phone: "0888100062", started_at: at(28), duration_secs: 40, outcome: "question", fields: { intent: "question" } }, { ext_id: "conv_t1", kind: "confirm", started_at: at(1), outcome: "confirmed" }], next_cursor: null, scanned: 2 });
       }
       case "/agent/api/call-now":
         if (req.headers.authorization !== "Bearer agent-token-agent-token-agent-token-0000") return res.writeHead(404).end("not found");
@@ -2503,4 +2517,114 @@ test("the office in full: the courier's own name and its address (street, block�
   assert.equal(un.status, 200, JSON.stringify(un.data));
   assert.equal((await api(`/api/orders/${un.data.id}`)).data.office, null);
   for (const id of [ec.data.id, sp.data.id, un.data.id]) await api(`/api/orders/${id}/archive`, {});
+});
+
+test("Кол център: the agent's calls come in (many at once, again = update) linked to the order; list, filters, stats, the call with the customer's SMS, the recording, the review, „Готово“, the history", async () => {
+  assert.equal((await fetch(B + "/api/agent/calls", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status, 403, "not without the agent's token");
+  assert.equal((await fetch(B + "/api/calls")).status, 401, "not without a login");
+  const found = (await api("/api/orders?q=5060")).data.orders;
+  const o = found.find((x) => x.order_no === "5060" && x.stage !== "duplicate");
+  const at = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+  const r = await agent("calls", {
+    calls: [
+      {
+        ext_id: "conv_t1", kind: "confirm", persona: "elena", order_no: o.order_no, phone: "+359 888 100 060", started_at: at(1), duration_secs: 95, talked: true, attempt: 1,
+        outcome: "confirmed", summary: "Потвърди поръчката и взе още една кутия лепенки.", upsell: "one_box", upsell_eur: 4.9, has_audio: true, cost: 512,
+        transcript: [{ role: "agent", message: "Здравейте, обаждам се за поръчката ви.", time_in_call_secs: 0 }, { role: "user", message: "Да, слушам.", time_in_call_secs: 3.4 }],
+        fields: { questions: "", cancel_reason: "" },
+      },
+      { ext_id: `na:bg/${o.order_no}:2`, kind: "confirm", persona: "elena", order_id: o.id, started_at: at(3), answered: false, attempt: 2, outcome: "no-answer" },
+      { ext_id: "conv_t3", kind: "feedback", persona: "nikolay", phone: "0888100060", started_at: at(2), duration_secs: 64, outcome: "side_effect", summary: "Получи зачервяване.", flags: { side_effect: true, failed_checks: ["health_claim"] }, fields: { fb_satisfaction: "2" } },
+      { ext_id: "conv_t4", kind: "feedback", persona: "nikolay", phone: "0888100099", name: "Повторен", started_at: at(5), duration_secs: 120, outcome: "reorder", sale_eur: 59.9, sale: { pack: "3+2", text: "Пакет 3+2" }, flags: { callback_due: new Date(Date.now() + 5 * 86400e3).toISOString() }, fields: { satisfaction: "5", callback_when: "след месец" } },
+    ],
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.saved, 4);
+  assert.equal(r.data.calls[0].order_id, o.id, "linked to the order by its number and phone");
+  assert.equal(r.data.calls[1].order_id, o.id, "linked by the order id");
+  assert.equal((await agent("calls", { calls: Array.from({ length: 101 }, () => ({})) })).status, 400);
+  assert.equal((await agent("calls", { ext_id: "bad id!", started_at: at(1) })).status, 400);
+  // The same call again (the post-call webhook, then the history) updates it and keeps what is there.
+  const again = await agent("calls", { ext_id: "conv_t1", kind: "confirm", started_at: at(1), outcome: "confirmed" });
+  assert.equal(again.data.calls[0].inserted, false);
+  assert.equal(again.data.calls[0].id, r.data.calls[0].id);
+  // The coach's review a few minutes later.
+  const rv = await agent("calls/review", { ext_id: "conv_t1", review: { natural: 4, clear: 2, correct: 5, issues: [{ kind: "too_long", quote: "И още нещо…", fix: "По-кратко." }], good: ["Учтиво начало"] } });
+  assert.equal(rv.data.ok, true);
+
+  const list = (await api("/api/calls")).data;
+  assert.equal(list.total, 4);
+  const t1 = list.calls.find((c) => c.ext_id === "conv_t1");
+  assert.equal(t1.upsell_eur, 4.9);
+  assert.equal(t1.order_stage, o.stage);
+  assert.ok(t1.attention && t1.reasons.includes("ниска оценка на разговора"));
+  assert.equal(list.calls.find((c) => c.ext_id.startsWith("na:")).talked, false);
+  assert.equal((await api("/api/calls?res=noanswer")).data.total, 1);
+  assert.equal((await api("/api/calls?res=upsell")).data.total, 1);
+  assert.equal((await api("/api/calls?kind=feedback")).data.total, 2);
+  assert.equal((await api("/api/calls?q=0888100099")).data.total, 1);
+  assert.equal((await api("/api/calls?q=зачервяване")).data.total, 1);
+  const att = (await api("/api/calls?attention=1")).data;
+  assert.deepEqual(att.calls.map((c) => c.ext_id).sort(), ["conv_t1", "conv_t3"]);
+  assert.ok(att.calls.find((c) => c.ext_id === "conv_t3").reasons.some((x) => /нежелана реакция/.test(x)));
+  assert.equal((await api("/api/stats/alerts")).data.calls, 2, "in the bell");
+
+  const st = (await api("/api/calls/stats")).data;
+  assert.equal(st.agent, true);
+  assert.equal(st.total.calls, 4);
+  assert.equal(st.total.talked, 3);
+  assert.equal(st.confirm.orders, 1);
+  assert.equal(st.confirm.confirmed, 1);
+  assert.equal(st.upsell.accepted, 1);
+  assert.equal(st.upsell.eur, 4.9);
+  assert.equal(st.feedback.reorders, 1);
+  assert.equal(st.feedback.saleEur, 59.9);
+  assert.equal(st.feedback.conversion, 50);
+  assert.deepEqual(st.feedback.satDist, [0, 1, 0, 0, 1]);
+  assert.equal(st.feedback.sideEffects, 1);
+  assert.equal(st.feedback.callbacks.length, 1);
+  assert.equal(st.feedback.callbacks[0].said, "след месец");
+  assert.equal(st.personas.elena.confirmRate, 100, "of the confirmation calls in which the customer spoke");
+  assert.equal(st.quality.reviewed, 1);
+  assert.equal(st.quality.issues[0][0], "too_long");
+  assert.equal(st.days.reduce((a, d) => a + d.out, 0), 4);
+
+  // The call: transcript with times, the review, the customer's other calls and SMS in one timeline.
+  const d = (await api(`/api/calls/${t1.id}`)).data;
+  assert.deepEqual(d.call.transcript, [{ r: "a", t: "Здравейте, обаждам се за поръчката ви.", s: 0 }, { r: "c", t: "Да, слушам.", s: 3.4 }]);
+  assert.equal(d.call.review.clear, 2);
+  assert.equal(d.call.audio, true);
+  assert.equal(d.call.o_no, o.order_no);
+  assert.ok(d.calls.some((c) => c.kind === "feedback"), "the customer's other calls");
+  assert.ok(d.sms.some((x) => /Zdraveyte/.test(x.text)), "the SMS sent to the customer from the order");
+  // The recording comes through the agent, with Range for seeking.
+  const au = await fetch(`${B}/api/calls/${t1.id}/audio`, { headers: { cookie } });
+  assert.equal(au.status, 200);
+  assert.equal(au.headers.get("content-type"), "audio/mpeg");
+  const part = await fetch(`${B}/api/calls/${t1.id}/audio`, { headers: { cookie, range: "bytes=3-6" } });
+  assert.equal(part.status, 206);
+  assert.equal(await part.text(), "fake");
+  const na = list.calls.find((c) => c.ext_id.startsWith("na:"));
+  assert.equal((await fetch(`${B}/api/calls/${na.id}/audio`, { headers: { cookie } })).status, 404);
+
+  // SMS: the ones from the orders, with the parts and the price.
+  const sms = (await api("/api/calls/sms?from=2020-01-01")).data;
+  assert.ok(sms.totals.sent >= 1);
+  assert.ok(sms.sms.every((x) => x.dir === "out" && x.label));
+  assert.equal(sms.inbound.connected, false);
+
+  // „Готово“ takes it off the list and the bell.
+  await api(`/api/calls/${t1.id}/handled`, { handled: true });
+  assert.deepEqual((await api("/api/calls?attention=1")).data.calls.map((c) => c.ext_id), ["conv_t3"]);
+  assert.equal((await api("/api/stats/alerts")).data.calls, 1);
+
+  // The history from ElevenLabs, page by page; what is here already is not added twice.
+  const h1 = (await api("/api/calls/history", { days: 60 })).data;
+  assert.deepEqual([h1.saved, h1.added, h1.done, h1.next_cursor], [1, 1, false, "p2"]);
+  const h2 = (await api("/api/calls/history", { cursor: "p2", days: 60 })).data;
+  assert.deepEqual([h2.saved, h2.added, h2.done], [2, 1, true]);
+  const stela = (await api("/api/calls?dir=in")).data.calls[0];
+  assert.equal(stela.ext_id, "conv_hist2");
+  assert.equal(stela.talked, true, "talked: not a no-talk outcome and it lasted");
+  assert.equal((await api(`/api/calls/${t1.id}`)).data.call.review.clear, 2, "the history does not wipe the review");
 });

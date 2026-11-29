@@ -10,6 +10,7 @@ import { createFor, matchOffice, searchOffices } from "../lib/waybills.mts";
 import { one } from "../lib/db.mts";
 import { ownOrder } from "../lib/tenant.mts";
 import { pickupResult, pickupToCall } from "../lib/pickup.mts";
+import { saveCall, saveReview } from "../lib/calls.mts";
 
 const idOf = (v: unknown) => {
   const n = Number(v);
@@ -46,7 +47,19 @@ export default handle(async (req) => {
   }
 
   if (req.method !== "POST") throw notFound();
-  const b = await body(req);
+  // A call with its transcript can be big (Кол център).
+  const b = await body(req, what === "calls" ? 3_000_000 : 64_000);
+
+  // Кол център: every call when it ends (one or a list), and the coach's review of a call a few minutes later.
+  if (what === "calls") {
+    if (idStr === "review") return json(await saveReview(str(b.ext_id, 120), b.review));
+    if (idStr) throw notFound();
+    const list = Array.isArray(b.calls) ? b.calls : [b];
+    if (list.length > 100) throw bad("calls", "Най-много 100 разговора наведнъж.");
+    const saved = [];
+    for (const c of list) saved.push(await saveCall(c));
+    return json({ ok: true, saved: saved.length, calls: saved });
+  }
 
   // An order taken over the phone: confirmed already; the waybill follows when the delivery is complete.
   if (what === "orders" && !idStr) {
