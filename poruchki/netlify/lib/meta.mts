@@ -1,0 +1,289 @@
+// Meta Marketing API (Graph API) for Рекламен мениджър: read the ad accounts, campaigns, ad sets, ads and their
+// numbers, and change them (pause / start, daily budget, copies, new ads). Only Meta's official API.
+// The token is a System User token from Business Manager (Settings → System users → Generate token, never expires),
+// kept encrypted in settings `meta@<company>`. META_API_URL / META_API_VERSION are for the tests.
+import { getSetting, setSetting } from "./db.mts";
+import { env, HttpError } from "./http.mts";
+import { seal, unseal } from "./secret.mts";
+import { cKey } from "./tenant.mts";
+
+const BASE = () => `${(env("META_API_URL") || "https://graph.facebook.com").replace(/\/$/, "")}/${env("META_API_VERSION") || "v24.0"}`;
+
+// Currencies Meta counts without cents (a daily budget of 2000 HUF is sent as "2000", 5 EUR as "500").
+const NO_CENTS = new Set(["CLP", "COP", "CRC", "HUF", "ISK", "IDR", "JPY", "KRW", "PYG", "TWD", "VND"]);
+export const minorFactor = (currency: string) => (NO_CENTS.has(String(currency || "").toUpperCase()) ? 1 : 100);
+export const toMinor = (amount: number, currency: string) => String(Math.round(amount * minorFactor(currency)));
+export const fromMinor = (v: unknown, currency: string) => (v == null || v === "" ? null : Number(v) / minorFactor(currency));
+
+export class MetaError extends Error {
+  code: number;
+  sub: number;
+  constructor(message: string, code = 0, sub = 0) {
+    super(message);
+    this.code = code;
+    this.sub = sub;
+  }
+}
+
+/** Meta's error → words Mitko understands. */
+export function metaMessage(e: any): string {
+  const code = Number(e?.code) || 0;
+  if (code === 190) return "Токенът за Meta не е валиден или е изтекъл – сложи нов в „Връзка с Meta“.";
+  if (code === 4 || code === 17 || code === 32 || code === 613 || code === 80004) return "Meta ограничи заявките за малко (твърде много наведнъж). Ще опитам пак след няколко минути.";
+  if (code === 10 || code === 200 || code === 294) return `Токенът няма права за това: ${e?.message || ""}. Провери правата (ads_management) и достъпа до профила в Business Manager.`;
+  return String(e?.message || e || "Грешка от Meta.");
+}
+
+type Conf = { sealed: string; added_at: string; me?: { id: string; name: string }; last_ok?: string; last_error?: string };
+
+export async function metaConf(): Promise<Conf | null> {
+  return getSetting<Conf>(cKey("meta"));
+}
+
+export async function metaToken(): Promise<string | null> {
+  const c = await metaConf();
+  if (!c?.sealed) return null;
+  try {
+    return unseal<string>(c.sealed);
+  } catch {
+    return null;
+  }
+}
+
+export async function saveToken(token: string, me: { id: string; name: string }) {
+  await setSetting(cKey("meta"), { sealed: seal(token), added_at: new Date().toISOString(), me, last_ok: new Date().toISOString() } satisfies Conf);
+}
+
+export async function forgetToken() {
+  await setSetting(cKey("meta"), null);
+}
+
+export async function noteTokenState(error: string | null) {
+  const c = await metaConf();
+  if (!c) return;
+  if (error) c.last_error = error.slice(0, 300);
+  else {
+    delete c.last_error;
+    c.last_ok = new Date().toISOString();
+  }
+  await setSetting(cKey("meta"), c);
+}
+
+type Params = Record<string, unknown>;
+const enc = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
+
+/** One call. GET params go in the address, POST params as a form (as Meta expects). */
+export async function graph<T = any>(token: string, method: "GET" | "POST" | "DELETE", path: string, params: Params = {}, timeoutMs = 25_000): Promise<T> {
+  const url = path.startsWith("http") ? new URL(path) : new URL(`${BASE()}/${path.replace(/^\//, "")}`);
+  const init: RequestInit = { method, signal: AbortSignal.timeout(timeoutMs) };
+  if (method === "GET" || method === "DELETE") {
+    for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) url.searchParams.set(k, enc(v));
+    if (!url.searchParams.has("access_token")) url.searchParams.set("access_token", token);
+  } else {
+    const form = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) form.set(k, enc(v));
+    form.set("access_token", token);
+    init.body = form;
+    init.headers = { "content-type": "application/x-www-form-urlencoded" };
+  }
+  let res: Response;
+  try {
+    res = await fetch(url, init);
+  } catch (e: any) {
+    throw new MetaError(`Meta не отговаря (${e?.name === "TimeoutError" ? "изтече времето" : e?.message || "мрежа"}).`);
+  }
+  const data: any = await res.json().catch(() => null);
+  if (!res.ok || data?.error) {
+    const err = data?.error || {};
+    throw new MetaError(metaMessage({ ...err, message: err.error_user_msg || err.message || `HTTP ${res.status}` }), Number(err.code) || res.status, Number(err.error_subcode) || 0);
+  }
+  return data as T;
+}
+
+/** All pages of a list (Meta's paging.next), up to `max` rows. */
+export async function graphAll<T = any>(token: string, path: string, params: Params, max = 5000, deadline = Date.now() + 60_000): Promise<T[]> {
+  const out: T[] = [];
+  let page: any = await graph(token, "GET", path, params);
+  for (;;) {
+    out.push(...(page?.data || []));
+    const next = page?.paging?.next;
+    if (!next || out.length >= max || Date.now() > deadline) break;
+    page = await graph(token, "GET", next, {});
+  }
+  return out;
+}
+
+export async function whoAmI(token: string) {
+  return graph<{ id: string; name: string }>(token, "GET", "me", { fields: "id,name" });
+}
+
+export async function listAdAccounts(token: string) {
+  return graphAll<any>(token, "me/adaccounts", { fields: "id,name,currency,timezone_name,account_status", limit: 100 }, 500);
+}
+
+const NOT_GONE = [{ field: "effective_status", operator: "NOT_IN", value: ["DELETED", "ARCHIVED"] }];
+
+export async function listCampaigns(token: string, account: string) {
+  return graphAll<any>(token, `${account}/campaigns`, {
+    fields: "id,name,status,effective_status,daily_budget,lifetime_budget,objective,bid_strategy,created_time",
+    filtering: NOT_GONE,
+    limit: 200,
+  });
+}
+
+export async function listAdsets(token: string, account: string) {
+  const fields = "id,name,campaign_id,status,effective_status,daily_budget,lifetime_budget,optimization_goal,bid_strategy,created_time";
+  try {
+    return await graphAll<any>(token, `${account}/adsets`, { fields: `${fields},learning_stage_info`, filtering: NOT_GONE, limit: 200 });
+  } catch (e: any) {
+    // An older API or a missing permission for the learning phase: the rest still works.
+    if (e instanceof MetaError && e.code === 100) return graphAll<any>(token, `${account}/adsets`, { fields, filtering: NOT_GONE, limit: 200 });
+    throw e;
+  }
+}
+
+export async function listAds(token: string, account: string) {
+  return graphAll<any>(token, `${account}/ads`, {
+    fields:
+      "id,name,adset_id,campaign_id,status,effective_status,created_time," +
+      "creative{id,name,title,body,thumbnail_url,image_url,object_story_spec,effective_object_story_id,asset_feed_spec,call_to_action_type,link_url,url_tags}",
+    filtering: NOT_GONE,
+    limit: 200,
+  });
+}
+
+/** Per ad and day: spend, impressions, link clicks and the pixel's events. */
+export async function adInsights(token: string, account: string, since: string, until: string) {
+  return graphAll<any>(
+    token,
+    `${account}/insights`,
+    {
+      level: "ad",
+      time_increment: 1,
+      time_range: { since, until },
+      fields: "ad_id,adset_id,campaign_id,spend,impressions,reach,inline_link_clicks,actions,action_values",
+      limit: 500,
+    },
+    20_000,
+  );
+}
+
+/** The last 7 days together per ad: frequency and CTR need the whole period, not a sum of days. */
+export async function adWeek(token: string, account: string) {
+  return graphAll<any>(token, `${account}/insights`, { level: "ad", date_preset: "last_7d", fields: "ad_id,frequency,reach,impressions,inline_link_click_ctr", limit: 500 }, 5000);
+}
+
+// The pixel's purchase can come under several names; the first one present is taken (they overlap).
+const PURCHASE = ["omni_purchase", "purchase", "offsite_conversion.fb_pixel_purchase"];
+const ATC = ["omni_add_to_cart", "add_to_cart", "offsite_conversion.fb_pixel_add_to_cart"];
+const CHECKOUT = ["omni_initiated_checkout", "initiate_checkout", "offsite_conversion.fb_pixel_initiate_checkout"];
+const LPV = ["landing_page_view", "omni_landing_page_view"];
+export function actionValue(list: any[] | undefined, names: string[]): number {
+  if (!Array.isArray(list)) return 0;
+  for (const n of names) {
+    const a = list.find((x) => x?.action_type === n);
+    if (a) return Number(a.value) || 0;
+  }
+  return 0;
+}
+export const metaEvents = (row: any) => ({
+  purchases: actionValue(row.actions, PURCHASE),
+  purchase_value: actionValue(row.action_values, PURCHASE),
+  atc: actionValue(row.actions, ATC),
+  checkouts: actionValue(row.actions, CHECKOUT),
+  lpv: actionValue(row.actions, LPV),
+});
+
+/** The landing page, picture and texts of an ad's creative, from whichever shape Meta gives. */
+export function creativeInfo(c: any) {
+  if (!c) return {};
+  const s = c.object_story_spec || {};
+  const ld = s.link_data || {};
+  const vd = s.video_data || {};
+  const feed = c.asset_feed_spec || {};
+  const link = ld.link || vd.call_to_action?.value?.link || feed.link_urls?.[0]?.website_url || c.link_url || "";
+  const pageId = s.page_id || (c.effective_object_story_id ? String(c.effective_object_story_id).split("_")[0] : "");
+  return {
+    creative_id: c.id || "",
+    link: String(link || "").slice(0, 500),
+    thumb: String(c.thumbnail_url || c.image_url || ld.picture || vd.image_url || "").slice(0, 1000),
+    title: String(c.title || ld.name || feed.titles?.[0]?.text || "").slice(0, 300),
+    body: String(c.body || ld.message || vd.message || feed.bodies?.[0]?.text || "").slice(0, 2000),
+    page_id: String(pageId || ""),
+    instagram_id: String(s.instagram_user_id || s.instagram_actor_id || ""),
+    cta: String(c.call_to_action_type || ld.call_to_action?.type || "").slice(0, 40),
+    url_tags: String(c.url_tags || "").slice(0, 500),
+  };
+}
+
+// ---------- changes ----------
+
+export const setStatus = (token: string, id: string, status: "ACTIVE" | "PAUSED") => graph(token, "POST", id, { status });
+export const setDailyBudget = (token: string, id: string, minor: string) => graph(token, "POST", id, { daily_budget: minor });
+export const rename = (token: string, id: string, name: string) => graph(token, "POST", id, { name });
+
+/** A copy of an ad set (with its ads) or a campaign (with its ad sets and ads), paused. */
+export async function copyObject(token: string, level: "adset" | "campaign", id: string, suffix: string) {
+  const r: any = await graph(token, "POST", `${id}/copies`, {
+    deep_copy: true,
+    status_option: "PAUSED",
+    rename_options: { rename_suffix: suffix, rename_strategy: "ONLY_TOP_LEVEL_RENAME" },
+  });
+  return String(level === "adset" ? r.copied_adset_id || r.ad_object_ids?.[0]?.copied_id || "" : r.copied_campaign_id || r.ad_object_ids?.[0]?.copied_id || "");
+}
+
+/** A picture into the ad account's library → its hash (used by the creative) and address. */
+export async function uploadImage(token: string, account: string, base64: string, name: string) {
+  const r: any = await graph(token, "POST", `${account}/adimages`, { bytes: base64, name }, 60_000);
+  const img: any = Object.values(r?.images || {})[0];
+  if (!img?.hash) throw new MetaError("Meta не върна снимката.");
+  return { hash: String(img.hash), url: String(img.url || img.permalink_url || "") };
+}
+
+export type NewAd = {
+  account: string;
+  adsetId: string;
+  name: string;
+  pageId: string;
+  instagramId?: string;
+  imageHash: string;
+  link: string;
+  primary: string;
+  headline: string;
+  description?: string;
+  cta: string;
+  urlTags: string;
+  status: "ACTIVE" | "PAUSED";
+};
+
+/** Creative (picture + texts + link) and the ad in the ad set. */
+export async function createAd(token: string, a: NewAd) {
+  const link_data: Record<string, unknown> = {
+    image_hash: a.imageHash,
+    link: a.link,
+    message: a.primary,
+    name: a.headline,
+    call_to_action: { type: a.cta || "ORDER_NOW", value: { link: a.link } },
+  };
+  if (a.description) link_data.description = a.description;
+  const spec: Record<string, unknown> = { page_id: a.pageId, link_data };
+  if (a.instagramId) spec.instagram_user_id = a.instagramId;
+  const creative: any = await graph(token, "POST", `${a.account}/adcreatives`, { name: a.name.slice(0, 100), object_story_spec: spec, url_tags: a.urlTags });
+  const ad: any = await graph(token, "POST", `${a.account}/ads`, { name: a.name.slice(0, 400), adset_id: a.adsetId, creative: { creative_id: creative.id }, status: a.status });
+  return { creativeId: String(creative.id), adId: String(ad.id) };
+}
+
+/** Pages the token may advertise with (for new ads when the ad set has none to copy). */
+export async function listPages(token: string) {
+  return graphAll<any>(token, "me/accounts", { fields: "id,name", limit: 100 }, 200).catch(() => []);
+}
+
+/** Token errors are worth remembering on the connection; the rest belong to the account or the action. */
+export function isTokenError(e: unknown) {
+  return e instanceof MetaError && (e.code === 190 || e.code === 102);
+}
+
+export function asHttp(e: unknown): HttpError {
+  if (e instanceof HttpError) return e;
+  return new HttpError(502, "meta", e instanceof Error ? e.message : String(e));
+}

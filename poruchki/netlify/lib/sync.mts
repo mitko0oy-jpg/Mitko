@@ -20,6 +20,8 @@ import { syncAbandoned } from "./abandoned.mts";
 import { runMonthlyMail } from "./accmail.mts";
 import { runNekChecks } from "./nekorekten.mts";
 import { upsertOrders } from "./orders.mts";
+import { runAds } from "./ads.mts";
+import { runDailyAi } from "./ads-ai.mts";
 import { ensureShops, shopError, type Shop } from "./shops.mts";
 
 const DAY = 86400;
@@ -157,7 +159,17 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
     accountant[company] = await withCompany(company, () => runMonthlyMail()).catch((e) => ({ error: e.message }));
   }
 
-  const info = { ...c, shops: shops.length, errors, duplicates, mw, products, nekorekten, abandoned, sources, reminders, office, accountant };
+  // 8) Рекламен мениджър: fresh numbers from Meta, then the semi-automatic / automatic accounts whose time has come.
+  const ads: Record<number, unknown> = {};
+  for (const company of opts.onlyShop || opts.job === "sync-manual" ? [] : companies) {
+    if (Date.now() > deadline - 4000) break;
+    ads[company] = await withCompany(company, async () => ({
+      run: await runAds(deadline - 2000).catch((e) => ({ error: e.message })),
+      ai: Date.now() < deadline - 20000 ? await runDailyAi(deadline - 2000).catch((e) => ({ error: e.message })) : { skipped: "time" },
+    }));
+  }
+
+  const info = { ...c, shops: shops.length, errors, duplicates, mw, products, nekorekten, abandoned, sources, reminders, office, accountant, ads };
   await logJob(opts.job || "sync", Object.keys(errors).length === 0 && !(mw as any).error, info);
   return info;
 }

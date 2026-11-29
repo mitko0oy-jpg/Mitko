@@ -1,0 +1,423 @@
+// Рекламен мениджър: връзка с Meta (фалшив Graph API), синхронизация, поръчките по реклама, решенията,
+// трите режима (ръчен / полуавтоматичен / автоматичен), връщане, нови реклами с AI текстове, AI анализ.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { build } from "esbuild";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const PORT = 9400 + Math.floor(Math.random() * 300);
+const FAKE_PORT = PORT + 700;
+const B = `http://localhost:${PORT}`;
+const TOKEN = "EAAtest" + "x".repeat(80);
+const sofia = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+const TODAY = sofia();
+const YDAY = sofia(new Date(Date.now() - 86400e3));
+const OLD = new Date(Date.now() - 10 * 86400e3).toISOString();
+
+// ---------- фалшив Meta Graph API ----------
+const objs = {
+  c1: { id: "1001", name: "ABO Гел", status: "ACTIVE", effective_status: "ACTIVE", created_time: OLD, objective: "OUTCOME_SALES" },
+  c2: { id: "1002", name: "CBO Winners", status: "ACTIVE", effective_status: "ACTIVE", daily_budget: "2000", created_time: OLD },
+  s1: { id: "2001", name: "Коляно", campaign_id: "1001", status: "ACTIVE", effective_status: "ACTIVE", daily_budget: "1000", created_time: OLD, learning_stage_info: { status: "SUCCESS" } },
+  s2: { id: "2002", name: "Рамо", campaign_id: "1001", status: "ACTIVE", effective_status: "ACTIVE", daily_budget: "500", created_time: OLD },
+  s3: { id: "2003", name: "Всички", campaign_id: "1002", status: "ACTIVE", effective_status: "ACTIVE", created_time: OLD },
+};
+const creative = (n) => ({ id: "cr" + n, title: "Гел с пчелна отрова", body: `Текст ${n}`, thumbnail_url: `https://img.test/${n}.jpg`, object_story_spec: { page_id: "555", link_data: { link: "https://shop.test/gel?x=1", message: `Текст ${n}` } } });
+const ads = {
+  a1: { id: "3001", name: "Winner", adset_id: "2001", campaign_id: "1001", status: "ACTIVE", effective_status: "ACTIVE", created_time: OLD, creative: creative(1) },
+  a2: { id: "3002", name: "Loser", adset_id: "2001", campaign_id: "1001", status: "ACTIVE", effective_status: "ACTIVE", created_time: OLD, creative: creative(2) },
+  a3: { id: "3003", name: "Young", adset_id: "2001", campaign_id: "1001", status: "ACTIVE", effective_status: "ACTIVE", created_time: new Date().toISOString(), creative: creative(3) },
+  a4: { id: "3004", name: "Meh", adset_id: "2002", campaign_id: "1001", status: "ACTIVE", effective_status: "ACTIVE", created_time: OLD, creative: creative(4) },
+  a5: { id: "3005", name: "Meta only", adset_id: "2003", campaign_id: "1002", status: "ACTIVE", effective_status: "ACTIVE", created_time: OLD, creative: creative(5) },
+};
+// spend per day (today and yesterday), Meta purchases per day
+const SPEND = { 3001: [10, 4], 3002: [12, 0], 3003: [1.5, 0], 3004: [15, 1], 3005: [20, 8] };
+const writes = [];
+const notes = [];
+const claude = [];
+const meta = createServer(async (req, res) => {
+  let raw = "";
+  for await (const c of req) raw += c;
+  const u = new URL(req.url, "http://x");
+  const out = (data, status = 200) => {
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(JSON.stringify(data));
+  };
+  // Telegram through the call agent.
+  if (u.pathname === "/agent/api/notify") {
+    notes.push(JSON.parse(raw));
+    return out({ ok: true });
+  }
+  // Claude (Messages API).
+  if (u.pathname === "/claude/v1/messages") {
+    const b = JSON.parse(raw);
+    claude.push(b);
+    if (b.tools?.[0]?.name === "ad_texts")
+      return out({ id: "m1", type: "message", role: "assistant", model: "fake", stop_reason: "tool_use", usage: { input_tokens: 1, output_tokens: 1 },
+        content: [{ type: "tool_use", id: "t1", name: "ad_texts", input: { variants: [
+          { angle: "зимна кука", primary: "Студът се върна – и коленете го усещат. 5 гела + 36 пластира.", headline: "Зимна оферта", description: "Безплатна доставка" },
+          { angle: "механизъм", primary: "Не купуваш поредния крем. Купуваш формула.", headline: "Формулата", description: "" },
+          { angle: "ежедневие", primary: "Обуването на чорапите не трябва да е изпитание.", headline: "Всяка сутрин", description: "" },
+        ] } }] });
+    return out({ id: "m2", type: "message", role: "assistant", model: "fake", stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 },
+      content: [{ type: "text", text: "КАКВО СТАВА\n**Winner** носи поръчките.\nПЛАН ЗА ДНЕС\n1. Вдигни Коляно." }] });
+  }
+  const p = u.pathname.replace(/^\/v\d+\.\d+\//, "");
+  const params = Object.fromEntries(new URLSearchParams(req.method === "GET" ? u.search : raw));
+  if (params.access_token !== TOKEN) return out({ error: { message: "Invalid OAuth access token.", type: "OAuthException", code: 190 } }, 400);
+  if (req.method === "GET") {
+    if (p === "me") return out({ id: "61594927709904", name: "Tablo App" });
+    if (p === "me/adaccounts")
+      return out({ data: [
+        { id: "act_111", name: "BeeVenom", currency: "EUR", timezone_name: "Europe/Sofia", account_status: 1 },
+        { id: "act_222", name: "Унгария", currency: "HUF", timezone_name: "Europe/Budapest", account_status: 1 },
+      ] });
+    if (p === "act_111/campaigns") return out({ data: [objs.c1, objs.c2] });
+    if (p === "act_111/adsets") return out({ data: [objs.s1, objs.s2, objs.s3] });
+    if (p === "act_111/ads") {
+      // Two pages, to check the paging.
+      if (u.searchParams.get("after") === "p2") return out({ data: [ads.a4, ads.a5, ...Object.values(ads).filter((a) => a.id.startsWith("39"))] });
+      return out({ data: [ads.a1, ads.a2, ads.a3], paging: { next: `http://127.0.0.1:${FAKE_PORT}/v24.0/act_111/ads?after=p2&access_token=${TOKEN}` } });
+    }
+    if (p === "act_111/insights") {
+      if (params.date_preset === "last_7d") return out({ data: Object.keys(SPEND).map((id) => ({ ad_id: id, frequency: id === "3001" ? "1.4" : "2.1", inline_link_click_ctr: "1.2" })) });
+      const rows = [];
+      for (const [id, [sp, pu]] of Object.entries(SPEND)) {
+        const ad = Object.values(ads).find((a) => a.id === id);
+        for (const day of [YDAY, TODAY])
+          rows.push({ ad_id: id, adset_id: ad.adset_id, campaign_id: ad.campaign_id, date_start: day, spend: String(sp), impressions: "2000", reach: "1500", inline_link_clicks: "30",
+            actions: pu ? [{ action_type: "purchase", value: String(pu / 2) }, { action_type: "offsite_conversion.fb_pixel_purchase", value: String(pu / 2) }] : [], action_values: pu ? [{ action_type: "purchase", value: String(pu * 15) }] : [] });
+      }
+      return out({ data: rows });
+    }
+    if (/^act_222\//.test(p)) return out({ data: [] });
+    return out({ error: { message: "Unknown path " + p, code: 100 } }, 400);
+  }
+  // Writes.
+  writes.push({ path: p, params });
+  if (p === "act_111/adimages") return out({ images: { "banner.jpg": { hash: "hash123", url: "https://img.test/new.jpg" } } });
+  if (p === "act_111/adcreatives") return out({ id: "4001" });
+  if (p === "act_111/ads") {
+    const id = "39" + String(writes.length).padStart(3, "0");
+    ads["n" + id] = { id, name: params.name, adset_id: params.adset_id, campaign_id: "1001", status: params.status, effective_status: params.status, created_time: new Date().toISOString(), creative: creative(9) };
+    return out({ id });
+  }
+  const copy = /^(\d+)\/copies$/.exec(p);
+  if (copy) return out({ copied_adset_id: "2999" });
+  const all = [...Object.values(objs), ...Object.values(ads)];
+  const o = all.find((x) => x.id === p);
+  if (!o) return out({ error: { message: "Unsupported post request.", code: 100 } }, 400);
+  if (params.status) o.status = o.effective_status = params.status;
+  if (params.daily_budget) o.daily_budget = params.daily_budget;
+  return out({ success: true });
+});
+
+let server;
+let dbUrl = "";
+let cookie = "";
+async function api(p, body, method) {
+  const r = await fetch(B + p, { method: method || (body ? "POST" : "GET"), headers: { ...(body ? { "content-type": "application/json" } : {}), cookie }, body: body ? JSON.stringify(body) : undefined });
+  const set = r.headers.get("set-cookie");
+  if (set) cookie = set.split(";")[0];
+  return { status: r.status, data: await r.json().catch(() => null) };
+}
+
+test.before(async () => {
+  await new Promise((ok) => meta.listen(FAKE_PORT, ok));
+  server = spawn(process.execPath, ["scripts/dev-server.mjs", String(PORT)], {
+    cwd: root,
+    env: {
+      ...process.env,
+      DEMO: "",
+      PRINT_DB: "1",
+      SETUP_CODE: "ads-setup-code-123",
+      META_API_URL: `http://127.0.0.1:${FAKE_PORT}`,
+      ANTHROPIC_API_KEY: "test-key",
+      ANTHROPIC_BASE_URL: `http://127.0.0.1:${FAKE_PORT}/claude`,
+      AGENT_TOKEN: "agent-token-agent-token-agent-token-0000",
+      AGENT_URL: `http://127.0.0.1:${FAKE_PORT}/agent`,
+      CB_SITES: JSON.stringify([{ id: "bg", label: "BeeVenom BG", domain: "shop.test", key: "k" }]),
+    },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  await new Promise((ok, fail) => {
+    server.stdout.on("data", (d) => {
+      const m = /db (postgres\S+)/.exec(String(d));
+      if (m) dbUrl = m[1];
+      if (String(d).includes("dev server on")) ok();
+    });
+    server.on("exit", () => fail(new Error("server exited")));
+  });
+});
+test.after(() => {
+  server?.kill();
+  meta.close();
+});
+
+test("the engine: verdicts, budgets within the cap, new creatives", async () => {
+  const out = path.join(root, "tmp/ads-engine.mjs");
+  await build({ entryPoints: [path.join(root, "netlify/lib/ads-engine.mts")], bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "warning" });
+  const E = await import(pathToFileURL(out).href + `?t=${Date.now()}`);
+  const g = E.cleanGoals({ targetCpa: 10, maxCpa: 15, dailyCap: 40, minBudget: 5, maxBudget: 30, scaleStep: 20, minActiveAds: 2 });
+  const ad = (x) => ({ adsetId: "s1", campaignId: "c1", active: true, ageH: 200, impressions: 4000, clicks: 60, freq: 1.5, ...x });
+  const r = E.decide({
+    goals: g,
+    now: new Date(),
+    days: 3,
+    totalBudget: 35,
+    ordersPerDay: 2,
+    ads: [
+      ad({ id: "w", name: "W", spend: 20, conv: 4, cpa: 5 }),
+      ad({ id: "k", name: "K", spend: 16, conv: 0, cpa: null }),
+      ad({ id: "y", name: "Y", spend: 3, conv: 0, cpa: null, ageH: 5 }),
+      ad({ id: "f", name: "F", spend: 9, conv: 0.5, cpa: 18, freq: 4.2 }),
+    ],
+    boxes: [
+      { id: "s1", level: "adset", name: "S1", active: true, budget: 20, lastUpAt: null, spend: 48, conv: 6, value: 160 },
+      { id: "s2", level: "adset", name: "S2", active: true, budget: 15, lastUpAt: null, spend: 30, conv: 0, value: 0 },
+    ],
+    adsets: [{ id: "s1", name: "S1", active: true, activeAds: 4 }],
+    drafts: [{ id: 7, adsetId: "s1", name: "Нова" }],
+  });
+  assert.equal(r.verdicts.get("w").v, "win");
+  assert.equal(r.verdicts.get("k").v, "kill");
+  assert.equal(r.verdicts.get("y").v, "learn");
+  assert.equal(r.verdicts.get("f").v, "fatigue");
+  const pause = r.actions.filter((a) => a.kind === "pause").map((a) => a.id);
+  assert.deepEqual(pause, ["k"]);
+  const s1 = r.actions.find((a) => a.kind === "budget" && a.id === "s1");
+  // 20 → 24 wanted, but S2 is cut first (15 → 11.25) – the cap of 40 is respected either way.
+  assert.equal(s1.to, 24);
+  const s2 = r.actions.find((a) => a.kind === "budget" && a.id === "s2");
+  assert.equal(s2.to, 11.25);
+  // A recent increase: not again.
+  const again = E.decide({ goals: g, now: new Date(), days: 3, totalBudget: 35, ordersPerDay: 2, ads: [], boxes: [{ id: "s1", level: "adset", name: "S1", active: true, budget: 20, lastUpAt: new Date().toISOString(), spend: 48, conv: 4.5, value: 120 }], adsets: [], drafts: [] });
+  assert.equal(again.actions.length, 0);
+  // Over the cap: the worst comes down.
+  const over = E.decide({ goals: { ...g, dailyCap: 25 }, now: new Date(), days: 3, totalBudget: 35, ordersPerDay: 2, ads: [], boxes: [
+    { id: "s1", level: "adset", name: "S1", active: true, budget: 20, lastUpAt: new Date().toISOString(), spend: 30, conv: 3, value: 90 },
+    { id: "s2", level: "adset", name: "S2", active: true, budget: 15, lastUpAt: null, spend: 10, conv: 0.6, value: 10 },
+  ], adsets: [], drafts: [] });
+  assert.ok(over.actions.some((a) => a.id === "s2" && a.to === 5 && /тавана/.test(a.reason)), JSON.stringify(over.actions));
+  // Min working ads: a ready draft is launched, the rest asked for.
+  const few = E.decide({ goals: { ...g, minActiveAds: 3 }, now: new Date(), days: 3, totalBudget: 0, ordersPerDay: 0, ads: [], boxes: [], adsets: [{ id: "s1", name: "S1", active: true, activeAds: 1 }], drafts: [{ id: 7, adsetId: "s1", name: "Нова" }] });
+  assert.deepEqual(few.actions.map((a) => a.kind), ["launch_draft", "need_creatives"]);
+  // Limits.
+  assert.equal(E.cleanGoals({ targetCpa: "8,5", maxCpa: 2 }).maxCpa, 8.5, "the max is never below the target");
+  assert.equal(E.purchaseRatio(2, 10), 0.3);
+  assert.equal(E.convOf(1, 8, 0.5), 4);
+});
+
+test("connect, sync, the report with real orders, the three modes, undo, new ads, AI", async () => {
+  assert.equal((await api("/api/auth/setup", { email: "m@example.com", name: "Митко", password: "a-long-password", code: "ads-setup-code-123" })).status, 200);
+  await api("/api/shops");
+  let ov = (await api("/api/ads")).data;
+  assert.equal(ov.connected, false);
+  assert.equal((await api("/api/ads/report?account=act_111&days=3")).status, 404);
+
+  // A wrong token is refused, the right one connects and lists the accounts.
+  const bad = await api("/api/ads/connect", { token: "EAAwrong" + "y".repeat(60) });
+  assert.equal(bad.status, 400);
+  assert.match(bad.data.message, /токен/i);
+  const ok = await api("/api/ads/connect", { token: TOKEN });
+  assert.equal(ok.status, 200, JSON.stringify(ok.data));
+  assert.equal(ok.data.accounts, 2);
+  ov = ok.data.overview;
+  assert.equal(ov.connected, true);
+  assert.equal(ov.me.name, "Tablo App");
+  assert.deepEqual(ov.accounts.map((a) => a.id).sort(), ["act_111", "act_222"]);
+  assert.equal(ov.accounts.find((a) => a.id === "act_222").lang, "hu");
+  assert.ok(!JSON.stringify(ov).includes(TOKEN), "the token never goes back to the browser");
+
+  // Goals for the account.
+  const set = await api("/api/ads/settings", { accounts: { act_111: { managed: true, shop: "bg", goals: { targetCpa: 12, maxCpa: 20, dailyCap: 50, minBudget: 5, maxBudget: 40 } } } });
+  assert.equal(set.status, 200, JSON.stringify(set.data));
+  const a111 = set.data.accounts.find((a) => a.id === "act_111");
+  assert.equal(a111.goals.targetCpa, 12);
+  assert.equal(a111.goals.scaleStep, 20, "the rest are the defaults");
+  assert.deepEqual(Object.keys(a111.ownGoals).sort(), ["dailyCap", "maxBudget", "maxCpa", "targetCpa"]);
+
+  // Real orders tied to the ads (by the ad id, and by the names).
+  const pg = (await import("pg")).default;
+  const db = new pg.Client({ connectionString: dbUrl });
+  await db.connect();
+  const order = (n, status, src, total = 30) =>
+    db.query(
+      `INSERT INTO orders (shop, cb_id, order_no, ordered_at, day, cb_status, total, total_eur, src) VALUES ('bg', $1, $2, now() - interval '2 hours', (now() AT TIME ZONE 'Europe/Sofia')::date, $3, $4, $4, $5)`,
+      [n, String(n), status, total, JSON.stringify(src)],
+    );
+  for (let i = 1; i <= 4; i++) await order(100 + i, i <= 2 ? "completed" : "pending", { channel: "meta", ad_id: "3001", campaign: "ABO Гел" });
+  await order(105, "pending", { channel: "meta", campaign: "ABO Гел", adset: "Рамо", ad: "Meh" });
+  await order(106, "canceled", { channel: "meta", ad: "Loser", campaign: "1001" });
+  await order(107, "pending", { channel: "google_ads", ad: "Winner" });
+  await db.end();
+
+  // Sync: the structure (two pages of ads), the days, the frequency.
+  const sy = await api("/api/ads/sync", { account: "act_111" });
+  assert.equal(sy.status, 200, JSON.stringify(sy.data));
+  assert.equal(sy.data.act_111.ads, 5);
+  assert.equal(sy.data.act_111.stats, 10);
+  assert.equal(sy.data.act_111.full, true);
+
+  let rep = (await api("/api/ads/report?account=act_111&days=3")).data;
+  assert.equal(rep.totalBudget, 35, "10 + 5 (ad sets) + 20 (CBO campaign)");
+  const camp = rep.tree.find((c) => c.name === "ABO Гел");
+  const s1 = camp.adsets.find((s) => s.name === "Коляно");
+  const w = s1.ads.find((a) => a.name === "Winner");
+  assert.equal(w.orders, 4);
+  assert.equal(w.delivered, 2);
+  assert.equal(w.spend, 20);
+  assert.equal(w.cpa, 5);
+  assert.equal(w.verdict.v, "win");
+  assert.equal(w.freq, 1.4);
+  assert.equal(w.thumb, "https://img.test/1.jpg");
+  assert.equal(w.landing.path, "/gel");
+  const loser = s1.ads.find((a) => a.name === "Loser");
+  assert.equal(loser.orders, 0, "a cancelled order is not an order");
+  assert.equal(loser.canceled, 1);
+  assert.equal(loser.verdict.v, "kill");
+  assert.equal(s1.ads.find((a) => a.name === "Young").verdict.v, "learn");
+  const meh = camp.adsets.find((s) => s.name === "Рамо").ads[0];
+  assert.equal(meh.orders, 1, "matched by the names");
+  assert.equal(meh.verdict.v, "kill");
+  const metaOnly = rep.tree.find((c) => c.name === "CBO Winners").adsets[0].ads[0];
+  assert.equal(metaOnly.orders, 0);
+  assert.equal(metaOnly.estimated, true);
+  // 5 real orders vs 13 Meta purchases in 14 days → 0.38
+  assert.equal(rep.ratio, 0.38);
+  assert.equal(metaOnly.conv, 3.1);
+  const kinds = rep.actions.map((a) => `${a.kind}:${a.name}`);
+  assert.ok(kinds.includes("pause:Loser") && kinds.includes("pause:Meh"), kinds.join());
+  const up = rep.actions.find((a) => a.kind === "budget");
+  assert.equal(up.id, "2001");
+  assert.equal(up.from, 10);
+  assert.equal(up.to, 12);
+  assert.ok(rep.actions.some((a) => a.kind === "need_creatives"));
+
+  // Manual: nothing happens by itself.
+  const man = await api("/api/ads/run", { account: "act_111" });
+  assert.equal(man.data.mode, "manual");
+  assert.equal(writes.length, 0);
+
+  // Semi-automatic: proposals (once), a note in Telegram, approve one, reject one.
+  await api("/api/ads/settings", { accounts: { act_111: { mode: "semi" } } });
+  const semi = await api("/api/ads/run", { account: "act_111" });
+  assert.equal(semi.status, 200, JSON.stringify(semi.data));
+  assert.equal(semi.data.proposed, 3);
+  assert.equal(notes.length, 1);
+  assert.match(notes[0].text, /3 предложения чакат одобрение/);
+  assert.match(notes[0].text, /Бюджет „Коляно“: 10 → 12 €/);
+  assert.equal((await api("/api/ads/run", { account: "act_111" })).data.proposed, 0, "not twice");
+  rep = (await api("/api/ads/report?account=act_111&days=3")).data;
+  assert.equal(rep.proposals.length, 3);
+  const budgetP = rep.proposals.find((p) => p.kind === "budget");
+  const appr = await api(`/api/ads/proposals/${budgetP.id}/approve`, {});
+  assert.equal(appr.status, 200, JSON.stringify(appr.data));
+  assert.deepEqual(writes.at(-1), { path: "2001", params: { daily_budget: "1200", access_token: TOKEN } });
+  const mehP = rep.proposals.find((p) => p.object_name === "Meh");
+  assert.equal((await api(`/api/ads/proposals/${mehP.id}/reject`, {})).status, 200);
+  assert.equal((await api(`/api/ads/proposals/${mehP.id}/approve`, {})).status, 400, "already decided");
+
+  // Automatic: does what is left; the raised budget is not raised again so soon.
+  await api("/api/ads/settings", { accounts: { act_111: { mode: "auto" } } });
+  const before = writes.length;
+  const auto = await api("/api/ads/run", { account: "act_111" });
+  assert.equal(auto.status, 200, JSON.stringify(auto.data));
+  assert.equal(auto.data.mode, "auto");
+  const made = writes.slice(before).map((x) => `${x.path}:${x.params.status || x.params.daily_budget}`);
+  assert.deepEqual(made.sort(), ["3002:PAUSED", "3004:PAUSED"]);
+  assert.match(notes.at(-1).text, /автоматичен/);
+  rep = (await api("/api/ads/report?account=act_111&days=3")).data;
+  assert.ok(!rep.actions.some((a) => a.kind === "budget" && a.id === "2001"), "raised less than 12 h ago");
+  assert.equal(rep.tree[0].adsets[0].budget, 12);
+
+  // The log, and undo.
+  let log = (await api("/api/ads/log?account=act_111")).data.log;
+  const bLog = log.find((x) => x.kind === "budget");
+  assert.equal(bLog.status, "done");
+  const und = await api(`/api/ads/undo/${bLog.id}`, {});
+  assert.equal(und.status, 200, JSON.stringify(und.data));
+  assert.deepEqual(writes.at(-1).params.daily_budget, "1000");
+  log = (await api("/api/ads/log?account=act_111")).data.log;
+  assert.equal(log.find((x) => x.id === bLog.id).status, "undone");
+  assert.ok(log.some((x) => x.by === "auto" && x.kind === "pause" && x.status === "done"));
+
+  // By hand: budget, pause, start, copy.
+  assert.equal((await api("/api/ads/do", { account: "act_111", kind: "budget", level: "adset", id: "2002", to: 7.5 })).status, 200);
+  assert.equal(writes.at(-1).params.daily_budget, "750");
+  assert.equal((await api("/api/ads/do", { account: "act_111", kind: "budget", level: "adset", id: "2003", to: 9 })).status, 400, "no budget on a CBO ad set");
+  assert.equal((await api("/api/ads/do", { account: "act_111", kind: "activate", level: "ad", id: "3002" })).status, 200);
+  assert.equal(writes.at(-1).params.status, "ACTIVE");
+  const cp = await api("/api/ads/do", { account: "act_111", kind: "copy", level: "adset", id: "2001" });
+  assert.equal(cp.status, 200, JSON.stringify(cp.data));
+  assert.equal(cp.data.after.id, "2999");
+  assert.equal(writes.at(-1).params.deep_copy, "true");
+  assert.equal((await api("/api/ads/do", { account: "act_999", kind: "pause", level: "ad", id: "3001" })).status, 404);
+
+  // New ad: picture, AI texts, into the queue, launched by the automatic mode when the ad set needs it.
+  const def = (await api("/api/ads/adset?account=act_111&id=2001")).data;
+  assert.equal(def.link, "https://shop.test/gel");
+  assert.equal(def.page_id, "555");
+  const up2 = await api("/api/ads/upload", { account: "act_111", name: "banner.jpg", data: "data:image/jpeg;base64," + "A".repeat(400) });
+  assert.equal(up2.status, 200, JSON.stringify(up2.data));
+  assert.equal(up2.data.hash, "hash123");
+  const tx = await api("/api/ads/texts", { account: "act_111", adset: "2001", brief: "зимна кука", n: 3 });
+  assert.equal(tx.status, 200, JSON.stringify(tx.data));
+  assert.equal(tx.data.variants.length, 3);
+  assert.equal(tx.data.lang, "bg");
+  const sys = claude.at(-1).system;
+  assert.match(sys, /Регламент 1223\/2009/, "the company's rules go to Claude");
+  assert.match(claude.at(-1).messages[0].content, /Текст 1/, "the ad set's ads are the examples");
+  const v = tx.data.variants[0];
+  const dr = await api("/api/ads/drafts", { account: "act_111", adset_id: "2001", name: "Зимна кука", image_hash: "hash123", image_url: "https://img.test/new.jpg", link: "https://shop.test/gel", page_id: "555", texts: v, cta: "ORDER_NOW", status: "ready" });
+  assert.equal(dr.status, 200, JSON.stringify(dr.data));
+  assert.equal((await api("/api/ads/drafts", { account: "act_111", link: "http://bad" })).status, 400);
+  await api("/api/ads/settings", { accounts: { act_111: { goals: { targetCpa: 12, maxCpa: 20, dailyCap: 50, minBudget: 5, maxBudget: 40, minActiveAds: 3 } } } });
+  const w0 = writes.length;
+  const auto2 = await api("/api/ads/run", { account: "act_111" });
+  assert.equal(auto2.status, 200, JSON.stringify(auto2.data));
+  const cr = writes.slice(w0).find((x) => x.path === "act_111/adcreatives");
+  assert.ok(cr, "the queued ad was launched: " + JSON.stringify(writes.slice(w0)));
+  assert.match(cr.params.url_tags, /utm_id=\{\{ad\.id\}\}/);
+  const spec = JSON.parse(cr.params.object_story_spec);
+  assert.equal(spec.page_id, "555");
+  assert.equal(spec.link_data.image_hash, "hash123");
+  assert.equal(spec.link_data.name, "Зимна оферта");
+  const newAd = writes.slice(w0).find((x) => x.path === "act_111/ads");
+  assert.equal(newAd.params.adset_id, "2001");
+  assert.equal(newAd.params.status, "ACTIVE");
+  const drafts = (await api("/api/ads/drafts?account=act_111")).data.drafts;
+  assert.equal(drafts[0].status, "launched");
+
+  // A launched draft by hand, on pause.
+  const dr2 = await api("/api/ads/drafts", { account: "act_111", adset_id: "2002", name: "Ръчна", image_hash: "hash123", link: "https://shop.test/gel", page_id: "555", texts: v });
+  const l2 = await api(`/api/ads/drafts/${dr2.data.id}/launch`, { status: "PAUSED" });
+  assert.equal(l2.status, 200, JSON.stringify(l2.data));
+  assert.equal(writes.at(-1).params.status, "PAUSED");
+  assert.equal((await api(`/api/ads/drafts/${dr2.data.id}/launch`, {})).status, 400, "not twice");
+
+  // AI analysis.
+  const an = await api("/api/ads/analyze", { account: "act_111" });
+  assert.equal(an.status, 200, JSON.stringify(an.data));
+  assert.match(an.data.text, /Winner носи поръчките/);
+  assert.match(claude.at(-1).messages[0].content, /"targetCpa":12/);
+  assert.equal((await api("/api/ads/notes?account=act_111")).data.notes.length, 1);
+
+  // An expired token is shown on the connection.
+  const sy2 = await fetch(`http://127.0.0.1:${FAKE_PORT}/v24.0/me?access_token=wrong`).then((r) => r.json());
+  assert.equal(sy2.error.code, 190);
+
+  // Disconnect.
+  assert.equal((await api("/api/ads/disconnect", {})).status, 200);
+  assert.equal((await api("/api/ads")).data.connected, false);
+  assert.equal((await api("/api/ads/run", { account: "act_111" })).status, 200, "manual evaluation still reads the stored data");
+});
+
+test("not logged in: nothing", async () => {
+  const r = await fetch(`${B}/api/ads`);
+  assert.equal(r.status, 401);
+});

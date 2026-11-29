@@ -1558,3 +1558,80 @@ dialog.modal.kc-modal { width: min(1080px, calc(100vw - 24px)); }
 .kc-smstext { max-width: 520px; font-size: 13px; color: var(--text-2); white-space: pre-wrap; }
 .kc-empty { padding: 28px 12px; text-align: center; color: var(--muted); }
 .kc-empty b { color: var(--text); display: block; margin-bottom: 6px; font-size: 16px; }
+/* ---------- Рекламен мениджър (/menidzhar/) ---------- */
+.am-mode { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }
+.am-mode.semi { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.am-mode.auto { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+.am-modebar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.am-modes { display: inline-flex; background: var(--surface-2); border-radius: 12px; padding: 3px; gap: 3px; }
+.am-modes button { border: 0; background: transparent; color: var(--text-2); padding: 7px 14px; border-radius: 9px; font: inherit; font-size: 14px; cursor: pointer; }
+.am-modes button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+.am-modes button.on.semi { color: var(--warn); }
+.am-modes button.on.auto { color: var(--good); }
+.am-modes button:disabled { cursor: default; }
+.am-modetxt { flex: 1 1 260px; }
+.am-tiles { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.am-chart { display: flex; align-items: stretch; gap: 6px; height: 150px; margin-top: 10px; }
+.am-col { flex: 1 1 0; min-width: 0; max-width: 64px; display: grid; grid-template-rows: 16px 1fr 16px; justify-items: center; }
+.am-col .am-cb { align-self: end; width: 70%; background: var(--accent); opacity: 0.8; border-radius: 4px 4px 0 0; }
+.am-col .am-cn { font-size: 11px; color: var(--text-2); align-self: end; grid-row: 1; }
+.am-col .am-cd { font-size: 11px; color: var(--muted); }
+.am-col { position: relative; }
+.am-acts { display: grid; gap: 8px; }
+.am-act { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border-left: 3px solid var(--accent); }
+.am-act.pause { border-left-color: var(--bad); }
+.am-act.budget { border-left-color: var(--good); }
+.am-act.need_creatives { border-left-color: var(--warn); }
+.am-actmain { flex: 1 1 320px; min-width: 0; }
+.am-tbl td { vertical-align: middle; }
+.am-tbl tr.am-c td { background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
+.am-name { display: flex; align-items: center; gap: 8px; min-width: 260px; }
+.am-tw { border: 0; background: none; cursor: pointer; color: var(--text-2); width: 18px; padding: 0; font-size: 14px; }
+.am-thumb { width: 38px; height: 38px; border-radius: 6px; object-fit: cover; background: var(--surface-2); flex: none; }
+.am-sw { position: relative; display: inline-block; width: 32px; height: 18px; flex: none; cursor: pointer; }
+.am-sw input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.am-sw span { position: absolute; inset: 0; border-radius: 999px; background: var(--line); transition: background 0.15s; }
+.am-sw span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); transition: transform 0.15s; }
+.am-sw input:checked + span { background: var(--good); }
+.am-sw input:checked + span::after { transform: translateX(14px); }
+.am-sw input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.am-sw input:disabled + span { opacity: 0.6; }
+.am-budget { font-weight: 600; color: var(--accent); border-bottom: 1px dashed currentColor; }
+.am-v { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }
+.am-v.win { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+.am-v.kill, .am-v.weak { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+.am-v.fatigue { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.am-v.learn { background: var(--accent-soft); color: var(--accent); }
+.am-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.am-goals { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 18px; }
+.am-f { display: grid; gap: 4px; font-size: 14px; color: var(--text-2); }
+.am-f textarea, .am-f input[type="text"], .am-f input[type="url"], .am-f input[type="password"], .am-f select { width: 100%; }
+.am-in { display: flex; align-items: center; gap: 6px; }
+.am-in input { width: 110px; }
+.am-chk { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
+.am-allow { display: grid; gap: 6px; }
+.am-imgs { display: flex; gap: 10px; flex-wrap: wrap; }
+.am-img { position: relative; margin: 0; width: 120px; }
+.am-img img { width: 120px; height: 120px; object-fit: cover; border-radius: 10px; display: block; background: var(--surface-2); }
+.am-img figcaption { font-size: 12px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; }
+.am-img .iconbtn { position: absolute; top: 4px; right: 4px; width: 26px; height: 24px; }
+.am-vars { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.am-var { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; }
+.am-pre { white-space: pre-wrap; }
+.am-note { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.am-note summary { cursor: pointer; }
+.am-note .am-pre { margin-top: 8px; font-size: 14px; line-height: 1.5; }
+.am-pop button { text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: 8px; cursor: pointer; font: inherit; color: inherit; }
+.am-pop button:hover { background: var(--surface-2); }
+@media (max-width: 760px) {
+  .am-name { min-width: 200px; }
+  .am-modes button { padding: 7px 10px; }
+}
+#view label.am-chk { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
+#view label.am-chk input { flex: none; }
+#view label.am-sw { display: inline-block; gap: 0; }
+.am-tbl { min-width: 920px; }
+.am-modes { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.am-modes button { white-space: nowrap; flex: none; }
+.head-tools:has(#acc) { flex-wrap: wrap; }
+#syncBtn { white-space: nowrap; }

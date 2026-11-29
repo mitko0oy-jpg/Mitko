@@ -1,0 +1,184 @@
+// Рекламен мениджър: /api/ads/* – връзката с Meta, целите и режимите, отчетът, действията, предложенията,
+// новите реклами и AI анализът. Четенето – собственик и служител; промените – само собственикът на фирмата.
+import type { Config } from "@netlify/functions";
+import { requireUser } from "../lib/auth.mts";
+import { bad, body, handle, HttpError, json, notFound, str, sub } from "../lib/http.mts";
+import { one } from "../lib/db.mts";
+import { companyId } from "../lib/tenant.mts";
+import { forgetToken, listAdAccounts, metaConf, metaToken, saveToken, uploadImage, whoAmI, MetaError } from "../lib/meta.mts";
+import {
+  accountReport,
+  accountsList,
+  actionLog,
+  adsetDefaults,
+  adsSettings,
+  decideProposal,
+  doAction,
+  evaluateAccount,
+  launchDraft,
+  listDrafts,
+  saveAdsSettings,
+  saveDraft,
+  syncAccounts,
+  syncMeta,
+  undo,
+  UTM_TAGS,
+  DEFAULT_RULES,
+} from "../lib/ads.mts";
+import { analyzeAccount, notes, writeTexts } from "../lib/ads-ai.mts";
+import { DEFAULT_GOALS, GOAL_LIMITS, VERDICTS } from "../lib/ads-engine.mts";
+import { q } from "../lib/db.mts";
+import { startJob } from "../lib/jobs.mts";
+
+const ACC = /^act_\d{3,30}$/;
+const ID = /^\d{3,30}$/;
+const account = (v: unknown) => {
+  const a = str(v, 40);
+  if (!ACC.test(a)) throw bad("account", "Избери рекламен профил.");
+  return a;
+};
+
+async function overview() {
+  const conf = await metaConf();
+  const s = await adsSettings();
+  const shops = await q<any>("SELECT id, label FROM shops WHERE company_id = $1 ORDER BY position, id", [companyId()]);
+  return {
+    connected: Boolean(conf?.sealed),
+    me: conf?.me || null,
+    addedAt: conf?.added_at || null,
+    lastOk: conf?.last_ok || null,
+    lastError: conf?.last_error || null,
+    accounts: conf?.sealed ? await accountsList() : [],
+    settings: { mode: s.mode, defaults: s.defaults, copyRules: s.copyRules, notify: s.notify, aiDaily: s.aiDaily },
+    defaultRules: DEFAULT_RULES,
+    baseGoals: DEFAULT_GOALS,
+    limits: GOAL_LIMITS,
+    verdicts: VERDICTS,
+    shops,
+    utm: UTM_TAGS,
+  };
+}
+
+export default handle(async (req, ctx) => {
+  const u = await requireUser(req);
+  const isAdmin = u.role === "admin";
+  const parts = sub(req, "/api/ads/");
+  const [what, idPart, verb] = parts;
+  const sp = new URL(req.url).searchParams;
+  const by = `user:${u.id}`;
+  const owner = () => {
+    if (!isAdmin) throw new HttpError(403, "forbidden", "Само собственикът на фирмата може да променя рекламите.");
+  };
+
+  if (req.method === "GET") {
+    if (!what) return json(await overview());
+    if (what === "report") {
+      const days = Math.min(30, Math.max(1, Number(sp.get("days")) || 7));
+      return json(await accountReport(account(sp.get("account")), days));
+    }
+    if (what === "log") return json({ log: await actionLog(account(sp.get("account"))) });
+    if (what === "drafts") return json({ drafts: await listDrafts(account(sp.get("account"))) });
+    if (what === "notes") return json({ notes: await notes(account(sp.get("account"))) });
+    if (what === "adset") {
+      const id = str(sp.get("id"), 30);
+      if (!ID.test(id)) throw bad("adset", "Избери ад сет.");
+      return json(await adsetDefaults(account(sp.get("account")), id));
+    }
+    throw notFound();
+  }
+
+  owner();
+  // Upload: the picture is up to ~6 MB as text.
+  const b: any = await body(req, what === "upload" ? 7_000_000 : 200_000);
+
+  switch (what) {
+    case "connect": {
+      const token = str(b.token, 1000).replace(/\s+/g, "");
+      if (token.length < 50) throw bad("token", "Това не прилича на токен от Meta – копирай го целия.");
+      let me;
+      let accounts;
+      try {
+        me = await whoAmI(token);
+        accounts = await listAdAccounts(token);
+      } catch (e: any) {
+        throw bad("token", e instanceof MetaError ? e.message : "Meta не прие токена.");
+      }
+      await saveToken(token, { id: String(me.id), name: String(me.name || "") });
+      await syncAccounts(token);
+      // Fill in the numbers in the background (35 days), so the page is not empty for long.
+      startJob("sync", ctx?.site?.url).catch(() => false);
+      return json({ ok: true, me, accounts: accounts.length, overview: await overview() });
+    }
+    case "disconnect":
+      await forgetToken();
+      return json({ ok: true });
+    case "settings":
+      await saveAdsSettings(b);
+      return json(await overview());
+    case "sync": {
+      if (!(await metaToken())) throw bad("not_connected", "Първо свържи OrderDesk с Meta.");
+      const only = b.account ? account(b.account) : "*";
+      return json(await syncMeta(Date.now() + 18000, only));
+    }
+    case "do": {
+      const kind = str(b.kind, 20);
+      if (!["pause", "activate", "budget", "copy"].includes(kind)) throw bad("kind", "Непознато действие.");
+      const id = str(b.id, 30);
+      if (!ID.test(id)) throw bad("id", "Невалиден обект.");
+      return json(await doAction({ account: account(b.account), kind, level: str(b.level, 10), id, to: b.to != null ? Number(b.to) : undefined, reason: str(b.reason, 300) || "ръчно" }, by));
+    }
+    case "run":
+      return json(await evaluateAccount(account(b.account), { force: true, by }));
+    case "proposals": {
+      if (idPart === "all") {
+        const acc = account(b.account);
+        const open = await q<any>("SELECT id FROM ads_actions WHERE company_id = $1 AND account_id = $2 AND status = 'proposed' ORDER BY created_at", [companyId(), acc]);
+        const out = [];
+        for (const p of open) out.push(await decideProposal(Number(p.id), b.approve !== false, by).catch((e) => ({ id: p.id, error: e.message })));
+        return json({ results: out });
+      }
+      const id = Number(idPart);
+      if (!Number.isSafeInteger(id) || !["approve", "reject"].includes(verb)) throw notFound();
+      return json(await decideProposal(id, verb === "approve", by));
+    }
+    case "undo": {
+      const id = Number(idPart);
+      if (!Number.isSafeInteger(id)) throw notFound();
+      return json(await undo(id, by));
+    }
+    case "upload": {
+      const token = await metaToken();
+      if (!token) throw bad("not_connected", "Първо свържи OrderDesk с Meta.");
+      const acc = account(b.account);
+      const data = String(b.data || "").replace(/^data:image\/[a-z+]+;base64,/i, "");
+      if (data.length < 100 || !/^[A-Za-z0-9+/=]+$/.test(data)) throw bad("image", "Невалидна снимка.");
+      try {
+        return json(await uploadImage(token, acc, data, str(b.name, 100) || "banner.jpg"));
+      } catch (e: any) {
+        throw new HttpError(502, "meta", e.message);
+      }
+    }
+    case "texts": {
+      const adset = str(b.adset, 30);
+      return json(await writeTexts(account(b.account), ID.test(adset) ? adset : "", { brief: str(b.brief, 2000), link: str(b.link, 500), n: Number(b.n) || 3 }));
+    }
+    case "drafts": {
+      if (!idPart) return json(await saveDraft(b));
+      const id = Number(idPart);
+      if (!Number.isSafeInteger(id)) throw notFound();
+      if (verb === "launch") return json(await launchDraft(id, b.status === "PAUSED" ? "PAUSED" : "ACTIVE", by));
+      if (verb === "delete") {
+        const r = await one<any>("DELETE FROM ads_drafts WHERE id = $1 AND company_id = $2 AND status <> 'launched' RETURNING id", [id, companyId()]);
+        if (!r) throw notFound("Няма такава чернова.");
+        return json({ ok: true });
+      }
+      throw notFound();
+    }
+    case "analyze":
+      return json(await analyzeAccount(account(b.account)));
+    default:
+      throw notFound();
+  }
+});
+
+export const config: Config = { path: ["/api/ads", "/api/ads/*"] };

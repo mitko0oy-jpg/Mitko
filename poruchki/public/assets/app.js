@@ -186,6 +186,7 @@ export const ICONS = {
   bubble: I('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>'),
   phone: I('<path d="M5 3.5h3.2l1.6 4.3-2.2 1.4a11.5 11.5 0 0 0 5.2 5.2l1.4-2.2 4.3 1.6v3.2a1.8 1.8 0 0 1-2 1.8A16.5 16.5 0 0 1 3.2 5.5 1.8 1.8 0 0 1 5 3.5z"/><path d="M15 3.5a5.5 5.5 0 0 1 5.5 5.5M15 7a2 2 0 0 1 2 2"/>'),
   chart: I('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
+  target: I('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/><path d="M12 3v3M21 12h-3"/>'),
   route: I('<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8.5a3.5 3.5 0 0 0 0-7h-9a3.5 3.5 0 0 1 0-7H16"/>'),
   users: I('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>'),
   gear: I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
@@ -262,6 +263,7 @@ function menuGroups(u) {
       t: "Маркетинг",
       ic: ICONS.megaphone,
       items: [
+        ["/menidzhar/", "Рекламен мениджър", "menidzhar", ICONS.target, "Meta реклами: бюджети, решения, автоматика"],
         ["/zhivo/", "На живо", "zhivo", ICONS.live, "Кой е в сайтовете сега"],
         ["/reklami/", "Реклами", "reklami", ICONS.chart, "Поръчки по реклама и страница"],
         ["/pat/", "Път на клиента", "pat", ICONS.route, "Откъде идват поръчките"],
@@ -285,6 +287,7 @@ function menuGroups(u) {
         ["/magazini/", "Магазини", "magazini", ICONS.store, "Свързаните магазини и касата"],
         ["/kurieri/", "Куриери", "kurieri", ICONS.truck, "Спиди, Еконт, изпращане"],
         ["/nastroiki/#sms", "SMS", "sms", ICONS.chat, "Шаблони и автоматични SMS"],
+        u.role === "admin" && ["/menidzhar/#vruzka", "Връзка с Meta", "meta", ICONS.target, "Токен и рекламни профили"],
         ["/potrebiteli/", "Потребители", "potrebiteli", ICONS.users, "Хора и права"],
         // Only the platform owner manages companies.
         u.owner && ["/firmi/", "Фирми", "firmi", ICONS.building, "Профилите на фирмите"],
@@ -303,7 +306,7 @@ function menuGroups(u) {
 }
 
 /** On the settings page the SMS line means the #sms part; any other part is „Общи настройки“. */
-const hereOf = (active) => (active === "nastroiki" && location.hash === "#sms" ? "sms" : active);
+const hereOf = (active) => (active === "nastroiki" && location.hash === "#sms" ? "sms" : active === "menidzhar" && location.hash === "#vruzka" ? "meta" : active);
 const keysOf = (g) => (g.items ? g.items.map(([, , k]) => k) : [g.k]);
 const countTag = (c) => (c ? `<b class="ncount" data-count="${c}" hidden></b>` : "");
 
