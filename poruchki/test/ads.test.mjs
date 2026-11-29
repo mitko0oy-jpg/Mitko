@@ -261,8 +261,8 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   await order(105, "pending", { channel: "meta", campaign: "ABO Гел", adset: "Рамо", ad: "Meh" });
   await order(106, "canceled", { channel: "meta", ad: "Loser", campaign: "1001" });
   await order(107, "pending", { channel: "google_ads", ad: "Winner" });
-  // The tracking began days ago (an older order with a known source).
-  await db.query(`INSERT INTO orders (shop, cb_id, order_no, ordered_at, day, cb_status, total, total_eur, src) VALUES ('bg', 99, '99', now() - interval '9 days', (now() - interval '9 days')::date, 'completed', 30, 30, '{"channel":"unknown"}')`);
+  // The tracking began days ago (an older order tied to an ad).
+  await db.query(`INSERT INTO orders (shop, cb_id, order_no, ordered_at, day, cb_status, total, total_eur, src) VALUES ('bg', 99, '99', now() - interval '9 days', (now() - interval '9 days')::date, 'completed', 30, 30, '{"channel":"meta","campaign":"Стара кампания"}')`);
   await db.end();
 
   // Sync: the structure (two pages of ads), the days, the frequency.

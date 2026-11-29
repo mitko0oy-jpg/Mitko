@@ -413,8 +413,12 @@ export async function accountReport(account: string, days: number, now = new Dat
       [co, account],
     ),
     q<any>("SELECT id, adset_id, name FROM ads_drafts WHERE company_id = $1 AND account_id = $2 AND status = 'ready'", [co, account]),
-    // Since when orders are tied to their ads at all (the utm tracking began 23.11.2026).
-    one<any>(`SELECT (min(o.ordered_at) AT TIME ZONE 'Europe/Sofia')::date::text AS d FROM orders o JOIN shops sh ON sh.id = o.shop WHERE sh.company_id = $1 AND o.src IS NOT NULL`, [co]),
+    // Since when orders are tied to their ads at all: the first order with an ad (the utm tracking began 23.11.2026).
+    one<any>(
+      `SELECT (min(o.ordered_at) AT TIME ZONE 'Europe/Sofia')::date::text AS d FROM orders o JOIN shops sh ON sh.id = o.shop
+        WHERE sh.company_id = $1 AND (o.src ? 'ad_id' OR o.src ? 'ad' OR o.src ? 'campaign')`,
+      [co],
+    ),
   ]);
 
   // Orders → ads.
