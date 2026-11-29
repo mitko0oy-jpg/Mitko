@@ -477,7 +477,7 @@ async function openCall(id) {
     <div class="mb">
       <div class="col">
         ${c.reasons?.length ? `<div class="note warnnote">⚠ ${esc(c.reasons.join(" · "))}</div>` : ""}
-        ${c.audio ? `<audio controls preload="none" id="cAudio" src="/api/calls/${c.id}/audio"></audio>` : c.talked ? `<div class="muted small">${c.has_audio ? "Записът се пуска през агента – той не е свързан." : "Няма запис на този разговор."}</div>` : ""}
+        ${c.audio ? `<audio controls preload="none" id="cAudio" src="/api/calls/${c.id}/audio"></audio>` : c.talked ? `<div class="muted small">${c.has_audio ? "Записът се пуска през агента – той не е свързан." : "Няма запис – ElevenLabs не е запазил звука на този разговор."}</div>` : ""}
         ${c.summary ? `<div><div class="kc-sub">Резюме</div><div>${esc(c.summary)}</div></div>` : ""}
         <div><div class="kc-sub">Разговорът${tr.length ? ` <span class="muted">(${num(tr.length)} реплики${c.audio ? " · клик върху реплика пуска записа оттам" : ""})</span>` : ""}</div>
           ${tr.length ? `<div class="kc-tr" id="cTr">${tr.map((m, i) => `<div class="kc-msg ${m.r === "c" ? "c" : "a"}${c.audio && m.s != null ? " seek" : ""}" data-i="${i}" data-s="${m.s ?? ""}"><div class="w">${m.r === "c" ? "Клиент" : esc(personaName(c.persona))}${m.s != null ? ` · ${secs(m.s)}` : ""}</div><div class="t">${esc(spoken(m.t))}</div></div>`).join("")}</div>` : `<div class="muted small">${c.talked ? "Стенограмата не е запазена (пазят се 90 дни)." : "Клиентът не вдигна – няма разговор."}</div>`}
