@@ -731,14 +731,16 @@ const BUMPS = [
 ];
 
 /* ---------- „ДОБАВИ И ДРУГ ПРОДУКТ“ НА СПЕЦИАЛНА ЦЕНА (падащото меню на страницата на продукта) ----------
-   store = скритият продукт в магазина „… – допълнителен продукт“ със специалната цена (магазинът смята сумата).
-   Тези продукти стоят най-горе в менюто. Само 1 брой и само заедно с друг продукт: втори брой е на редовна
-   цена, а ако в количката не остане друг продукт, сайтът сам го връща на редовна цена.
-   Без номер (store: 0) продуктът е в менюто на редовна цена.                                          */
+   Клиентът може да добави няколко продукта от менюто. Кремовете тук са най-горе и всеки следващ е по-евтин:
+   1-вият крем е на prices[0], 2-рият на prices[1], 3-тият на prices[2] (по реда в количката).
+   stores = скритите продукти в магазина „… – специална цена към поръчката“ със същите цени (магазинът смята сумата).
+   От всеки крем – 1 брой на специална цена, и само заедно с друг продукт: втори брой е на редовна цена,
+   а ако в количката не остане друг продукт, сайтът сам го връща на редовна цена.
+   Без номер (stores[0] = 0) продуктът е в менюто на редовна цена.                                       */
 const ADDON = {
-  vein: { store: 77, price: 5.90 },   // Крем с конски кестен (редовно 12,90 €)
-  hyal: { store: 78, price: 9.90 },   // Хиалуронов крем за стави (редовно 19,90 €)
-  skin: { store: 79, price: 5.90 }    // Крем BeeVenom за кожа (редовно 15,90 €)
+  vein: { stores: [77, 80, 81], prices: [5.90, 4.90, 3.90] },   // Крем с конски кестен (редовно 12,90 €)
+  hyal: { stores: [78, 82, 83], prices: [9.90, 8.90, 7.90] },   // Хиалуронов крем за стави (редовно 19,90 €)
+  skin: { stores: [79, 84, 85], prices: [5.90, 4.90, 3.90] }    // Крем BeeVenom за кожа (редовно 15,90 €)
 };
 
 /* ---------- ОФЕРТА СЛЕД ПОРЪЧКАТА (ъпсел и даунсел във фунията /kasa) ----------
@@ -1608,10 +1610,10 @@ const inComboOf = store => Object.keys(PATCH_IN_COMBO).find(id => PATCH_IN_COMBO
 const comboGift = c => (c && c.gift && bfOn() ? c.gift : 0);
 const comboBoxes = c => c.n + comboGift(c);
 // ids: видовете на всички кутии (може да се повтарят), заедно с подаръка
-async function addCombo(n, ids, { go = false, btn = null } = {}) {
+async function addCombo(n, ids, { go = false, btn = null, extra = [] } = {}) {
   const c = PATCH_COMBOS.find(x => x.n === n);
   if (!c || !c.store || ids.length !== comboBoxes(c)) return;
-  await addFlow({ store: c.store, qty: 1, btn, value: c.price, contentId: `combo${n}:${ids.join('+')}`, extra: ids.map(id => PATCH_IN_COMBO[id]), go });
+  await addFlow({ store: c.store, qty: 1, btn, value: c.price, contentId: `combo${n}:${ids.join('+')}`, extra: ids.map(id => PATCH_IN_COMBO[id]).concat(extra), go });
 }
 // всеки вид в комплект трябва да има свой комплект: без комплекта редовете за 0 € се махат
 async function syncCombos() {
@@ -1636,7 +1638,7 @@ function storeInfo(id) {
   const b = BUNDLES.find(x => x.store === id);
   // комплект: p = първият продукт в него (за предложенията в количката), url = страницата му, ако има
   if (b) return { name: b.title, img: b.img || (b.collage && b.collage[0][0]) || P('gel').img, p: P(b.items[0][0]), ...(b.page ? { url: `/${b.page}` } : {}) };
-  if (ADDON_OF[id]) { const ap = P(ADDON_OF[id]); return { name: ap.name, img: productLook(ap).img, url: productUrl(ap.id), p: ap, addon: true }; }
+  if (ADDON_OF[id]) { const ap = P(ADDON_OF[id].id); return { name: ap.name, img: productLook(ap).img, url: productUrl(ap.id), p: ap, addon: true, tier: ADDON_OF[id].tier }; }
   const bump = BUMPS.find(x => x.store === id);
   if (bump) return { name: bump.title, img: productLook(P(bump.id)).img, url: productUrl(bump.id), p: P(bump.id) };
   if (id === UPSELL.store) return { name: P(UPSELL.product).name, img: productLook(P(UPSELL.product)).img };
@@ -1810,7 +1812,7 @@ function drawCart(o) {
       <div class="sp-line__txt"><b>${esc(info.name || i.title)}</b>
         ${c ? `<small>${parts.map(esc).join(' · ')}${comboGift(c) ? ` <span class="sp-line__giftbox">🎁 ${comboGift(c) === 1 ? '1 кутия е подарък' : `${comboGift(c)} кутии са подарък`}</span>` : ''}</small>` : ''}
         ${info.half ? `<small class="sp-half-tag"><b class="zn-50">−50%</b> – поръчката е от ${fmt(HALF_FROM)} нагоре</small>` : ''}
-        ${info.addon ? `<small class="sp-half-tag">Специална цена към поръчката</small>` : ''}
+        ${info.addon ? `<small class="sp-half-tag">${info.tier ? `Специална цена · ${['', '2-ри', '3-ти'][info.tier] || `${info.tier + 1}-ти`} крем` : 'Специална цена към поръчката'}</small>` : ''}
         <div class="sp-line__row">${c ? '<span class="sp-line__fixed">1 комплект</span>' : info.addon ? '<span class="sp-line__fixed">1 бр.</span>' : `<div class="sp-qty"><button type="button" data-q="-1" aria-label="По-малко">−</button><span>${i.quantity || 1}</span><button type="button" data-q="1" aria-label="Повече">+</button></div>`}
           <span class="sp-line__price">${info.half || info.addon ? `<s>${fmt(info.p.price * (i.quantity || 1))}</s> ` : ''}${fmt(+i.price || 0)}</span></div>
         <button class="sp-line__rm" type="button" data-rm>${ICON.trash} Премахни</button></div></div>`;
@@ -2146,24 +2148,42 @@ function halfPlan(items) {
   return { want, unlocked, saved, left: unlocked ? 0 : Math.max(0, HALF_FROM - fixed - all) };
 }
 /* ---------- „Добави и друг продукт“ на специална цена (ADDON в data.js) ----------
-   По 1 брой и само заедно с друг продукт: втори брой отива на редовна цена, а ако в количката не остане
-   друг продукт (не подарък), продуктът се връща на редовната си цена.                                  */
-const ADDON_OF = {}; // скрит номер → id на продукта
-Object.keys(typeof ADDON === 'object' ? ADDON : {}).forEach(id => { if (ADDON[id].store && P(id)) ADDON_OF[ADDON[id].store] = id; });
+   Всеки следващ крем е по-евтин: k-тият (по реда в количката) е на ADDON[id].prices[k] (скрития продукт stores[k]).
+   От всеки крем 1 брой и само заедно с друг продукт: втори брой отива на редовна цена, а ако в количката
+   не остане друг продукт (не подарък), кремовете се връщат на редовната си цена.                          */
+const ADDON_OF = {}; // скрит номер → { id на продукта, кой поред е }
+Object.keys(typeof ADDON === 'object' ? ADDON : {}).forEach(id => { if (P(id)) (ADDON[id].stores || []).forEach((s, k) => { if (s) ADDON_OF[s] = { id, tier: k }; }); });
+const addonOn = id => !!(typeof ADDON === 'object' && ADDON[id] && ADDON[id].stores && ADDON[id].stores[0] && P(id));
+const addonIdOf = store => (ADDON_OF[store] ? ADDON_OF[store].id : null);
+// цената и продуктът за k-тия крем (ако за това място няма продукт – последното, което има)
+function addonTier(id, k) {
+  const a = ADDON[id];
+  let t = Math.min(k, a.stores.length - 1);
+  while (t > 0 && !a.stores[t]) t--;
+  return { store: a.stores[t], price: a.prices[t] };
+}
 const isAddon = i => !!ADDON_OF[i.productId];
 async function syncAddons() {
   if (!cbReady() || !Object.keys(ADDON_OF).length) return false;
   const items = (await Cart.get()).items || [];
   const adds = items.filter(isAddon);
   if (!adds.length) return false;
-  const alone = !items.some(i => !isGift(i) && !isAddon(i));
-  let changed = false;
-  for (const a of adds) {
-    const q = a.quantity || 1, reg = P(ADDON_OF[a.productId]).store;
-    if (alone) { changed = true; await Cart.remove(a.productId, true); await Cart.add(reg, q, true); }
-    else if (q > 1) { changed = true; await Cart.remove(a.productId, true); await Cart.add(a.productId, 1, true); await Cart.add(reg, q - 1, true); }
+  if (!items.some(i => !isGift(i) && !isAddon(i))) {
+    for (const a of adds) { await Cart.remove(a.productId, true); await Cart.add(P(addonIdOf(a.productId)).store, a.quantity || 1, true); }
+    return true;
   }
-  return changed;
+  const order = [], extra = {};
+  adds.forEach(a => {
+    const id = addonIdOf(a.productId), q = a.quantity || 1;
+    if (!order.includes(id)) { order.push(id); if (q > 1) extra[id] = (extra[id] || 0) + q - 1; } else extra[id] = (extra[id] || 0) + q;
+  });
+  const ok = !Object.keys(extra).length && order.every((id, k) => adds.filter(a => addonIdOf(a.productId) === id).every(a => a.productId === addonTier(id, k).store));
+  if (ok) return false;
+  // наново, в същия ред: така следващата проверка вижда същия ред и нищо не се мести
+  for (const a of adds) await Cart.remove(a.productId, true);
+  for (let k = 0; k < order.length; k++) await Cart.add(addonTier(order[k], k).store, 1, true);
+  for (const id of Object.keys(extra)) await Cart.add(P(id).store, extra[id], true);
+  return true;
 }
 // бележка в количката, когато поръчката падне под прага и сайтът върне редовната цена
 let halfNote = '';
@@ -2209,7 +2229,7 @@ function halfOffers(items) {
   const inCart = (items || []).map(i => i.productId);
   const giftIn = bfOn() && (items || []).some(isGift);
   const rest = PRODUCTS.filter(p => HALF[p.id] && !first.includes(p) && !inCart.includes(p.store) && !inCart.includes(HALF[p.id]) && !BUMPS.some(b => b.id === p.id && inCart.includes(b.store)));
-  const addonIn = p => !!(typeof ADDON === 'object' && ADDON[p.id] && ADDON[p.id].store && inCart.includes(ADDON[p.id].store));
+  const addonIn = p => addonOn(p.id) && ADDON[p.id].stores.some(st => st && inCart.includes(st));
   return first.concat(rest).filter(p => !(giftIn && p.id === 'plastiri') && !addonIn(p));
 }
 
@@ -2266,7 +2286,7 @@ async function addFlow({ store, qty = 1, go = false, btn = null, value = 0, cont
     if (!skip) await Cart.add(store, qty);
     for (const x of extra) {
       // продукт на специална цена от менюто: само 1 брой в поръчката
-      if (ADDON_OF[x] && ((await Cart.get()).items || []).some(i => i.productId === x)) continue;
+      if (ADDON_OF[x] && ((await Cart.get()).items || []).some(i => addonIdOf(i.productId) === addonIdOf(x))) continue;
       await Cart.add(x, 1);
     }
     mark('add_to_cart');

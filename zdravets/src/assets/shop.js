@@ -41,10 +41,10 @@ const inComboOf = store => Object.keys(PATCH_IN_COMBO).find(id => PATCH_IN_COMBO
 const comboGift = c => (c && c.gift && bfOn() ? c.gift : 0);
 const comboBoxes = c => c.n + comboGift(c);
 // ids: видовете на всички кутии (може да се повтарят), заедно с подаръка
-async function addCombo(n, ids, { go = false, btn = null } = {}) {
+async function addCombo(n, ids, { go = false, btn = null, extra = [] } = {}) {
   const c = PATCH_COMBOS.find(x => x.n === n);
   if (!c || !c.store || ids.length !== comboBoxes(c)) return;
-  await addFlow({ store: c.store, qty: 1, btn, value: c.price, contentId: `combo${n}:${ids.join('+')}`, extra: ids.map(id => PATCH_IN_COMBO[id]), go });
+  await addFlow({ store: c.store, qty: 1, btn, value: c.price, contentId: `combo${n}:${ids.join('+')}`, extra: ids.map(id => PATCH_IN_COMBO[id]).concat(extra), go });
 }
 // всеки вид в комплект трябва да има свой комплект: без комплекта редовете за 0 € се махат
 async function syncCombos() {
@@ -69,7 +69,7 @@ function storeInfo(id) {
   const b = BUNDLES.find(x => x.store === id);
   // комплект: p = първият продукт в него (за предложенията в количката), url = страницата му, ако има
   if (b) return { name: b.title, img: b.img || (b.collage && b.collage[0][0]) || P('gel').img, p: P(b.items[0][0]), ...(b.page ? { url: `/${b.page}` } : {}) };
-  if (ADDON_OF[id]) { const ap = P(ADDON_OF[id]); return { name: ap.name, img: productLook(ap).img, url: productUrl(ap.id), p: ap, addon: true }; }
+  if (ADDON_OF[id]) { const ap = P(ADDON_OF[id].id); return { name: ap.name, img: productLook(ap).img, url: productUrl(ap.id), p: ap, addon: true, tier: ADDON_OF[id].tier }; }
   const bump = BUMPS.find(x => x.store === id);
   if (bump) return { name: bump.title, img: productLook(P(bump.id)).img, url: productUrl(bump.id), p: P(bump.id) };
   if (id === UPSELL.store) return { name: P(UPSELL.product).name, img: productLook(P(UPSELL.product)).img };
@@ -243,7 +243,7 @@ function drawCart(o) {
       <div class="sp-line__txt"><b>${esc(info.name || i.title)}</b>
         ${c ? `<small>${parts.map(esc).join(' · ')}${comboGift(c) ? ` <span class="sp-line__giftbox">🎁 ${comboGift(c) === 1 ? '1 кутия е подарък' : `${comboGift(c)} кутии са подарък`}</span>` : ''}</small>` : ''}
         ${info.half ? `<small class="sp-half-tag"><b class="zn-50">−50%</b> – поръчката е от ${fmt(HALF_FROM)} нагоре</small>` : ''}
-        ${info.addon ? `<small class="sp-half-tag">Специална цена към поръчката</small>` : ''}
+        ${info.addon ? `<small class="sp-half-tag">${info.tier ? `Специална цена · ${['', '2-ри', '3-ти'][info.tier] || `${info.tier + 1}-ти`} крем` : 'Специална цена към поръчката'}</small>` : ''}
         <div class="sp-line__row">${c ? '<span class="sp-line__fixed">1 комплект</span>' : info.addon ? '<span class="sp-line__fixed">1 бр.</span>' : `<div class="sp-qty"><button type="button" data-q="-1" aria-label="По-малко">−</button><span>${i.quantity || 1}</span><button type="button" data-q="1" aria-label="Повече">+</button></div>`}
           <span class="sp-line__price">${info.half || info.addon ? `<s>${fmt(info.p.price * (i.quantity || 1))}</s> ` : ''}${fmt(+i.price || 0)}</span></div>
         <button class="sp-line__rm" type="button" data-rm>${ICON.trash} Премахни</button></div></div>`;

@@ -846,21 +846,61 @@ function gelIntro(p, d) {
     <a class="bv-btn bv-btn--xl gi__cta" href="#sp-top">Избери комплект <span class="bv-arr">↓</span></a>
   </div></section>`;
 }
-/* „Добави и друг продукт“ – падащо меню с останалите продукти (по раздели); добавя се заедно с избрания пакет. */
+/* „Добави и друг продукт“ – падащо меню с останалите продукти (по раздели); може няколко продукта, всеки
+   избран стои в списък над менюто. Кремовете със специална цена (ADDON в data.js) са най-горе и всеки следващ е
+   по-евтин – цените в менюто и в списъка се смятат с кремовете, които вече са в количката. Добавят се с пакета. */
 function addonSelect(p) {
-  // продуктите със специална цена (ADDON в data.js) са най-горе, с редовната цена до тях
-  const special = Object.keys(typeof ADDON === 'object' ? ADDON : {}).filter(id => ADDON[id].store && id !== p.id && P(id)).map(P);
-  const opt = x => {
-    const a = special.includes(x) ? ADDON[x.id] : null;
-    return `<option value="${a ? a.store : x.store}">${esc(x.shortName)} – ${fmt(a ? a.price : x.price)}${a ? ` (вместо ${fmt(x.price)})` : ''}</option>`;
-  };
-  const top = special.length ? `<optgroup label="Специална цена към поръчката">${special.map(opt).join('')}</optgroup>` : '';
+  const special = Object.keys(typeof ADDON === 'object' ? ADDON : {}).filter(id => id !== p.id && addonOn(id)).map(P);
+  const opt = x => `<option value="${special.includes(x) ? ADDON[x.id].stores[0] : x.store}">${esc(x.shortName)} – ${fmt(special.includes(x) ? ADDON[x.id].prices[0] : x.price)}${special.includes(x) ? ` (вместо ${fmt(x.price)})` : ''}</option>`;
+  const top = special.length ? `<optgroup label="Специална цена – всеки следващ крем е по-евтин">${special.map(opt).join('')}</optgroup>` : '';
   const groups = CATEGORIES.map(c => {
     const list = PRODUCTS.filter(x => x.cat === c.id && x.id !== p.id && !special.includes(x));
     return list.length ? `<optgroup label="${esc(c.name)}">${list.map(opt).join('')}</optgroup>` : '';
   }).join('');
-  return `<label class="sp-addon"><span class="sp-lbl">Добави и друг продукт към поръчката</span>
-    <select data-addon aria-label="Добави и друг продукт"><option value="">– не, благодаря –</option>${top}${groups}</select></label>`;
+  return `<div class="sp-addon"><label class="sp-lbl" for="sp-addon-${esc(p.id)}">Добави и други продукти към поръчката</label>
+    <ul class="sp-addon-list" data-addon-list hidden></ul>
+    <select id="sp-addon-${esc(p.id)}" data-addon aria-label="Добави и друг продукт"><option value="">– не, благодаря –</option>${top}${groups}</select></div>`;
+}
+// менюто „Добави и друг продукт“ на страницата на продукта: връща () => номерата в магазина за количката
+function bindAddons(top) {
+  const sel = $('[data-addon]', top), list = $('[data-addon-list]', top);
+  const chosen = []; // номерата от менюто, по реда на избора
+  let inCart = [];   // кремовете със специална цена, които вече са в количката (id), и номерата на останалите
+  if (!sel) return { stores: () => [], done: () => {} };
+  const plain = s => PRODUCTS.find(x => x.store === s);
+  const draw = () => {
+    const order = inCart.filter(x => typeof x === 'string');
+    const price = {};
+    chosen.forEach(s => {
+      const id = addonIdOf(s);
+      if (id) { if (!order.includes(id)) order.push(id); price[s] = addonTier(id, order.indexOf(id)).price; } else price[s] = (plain(s) || {}).price || 0;
+    });
+    list.hidden = !chosen.length;
+    list.innerHTML = chosen.map(s => {
+      const x = addonIdOf(s) ? P(addonIdOf(s)) : plain(s);
+      return `<li><img src="${productLook(x).img}" alt="" width="44" height="44" loading="lazy"><span class="sp-addon-list__n">${esc(x.shortName)}</span>
+        <span class="sp-addon-list__p">${addonIdOf(s) ? `<s>${fmt(x.price)}</s> ` : ''}<b>${fmt(price[s])}</b></span>
+        <button type="button" data-addon-rm="${s}" aria-label="Махни ${esc(x.shortName)}">✕</button></li>`;
+    }).join('');
+    $$('[data-addon-rm]', list).forEach(b => b.addEventListener('click', () => { chosen.splice(chosen.indexOf(+b.dataset.addonRm), 1); draw(); }));
+    $$('option', sel).forEach(op => {
+      const s = +op.value;
+      if (!s) { op.textContent = chosen.length ? '+ добави още един продукт' : '– не, благодаря –'; return; }
+      const id = addonIdOf(s), there = id ? inCart.includes(id) : false;
+      op.disabled = chosen.includes(s) || there;
+      if (id) { const x = P(id); op.textContent = `${x.shortName} – ${fmt(addonTier(id, order.length).price)} (вместо ${fmt(x.price)})${there ? ' · вече е в количката' : ''}`; }
+    });
+  };
+  const refresh = () => Cart.get().then(o => {
+    inCart = [];
+    (o.items || []).forEach(i => { const id = addonIdOf(i.productId); if (id && !inCart.includes(id)) inCart.push(id); });
+    // каквото вече е влязло в количката, излиза от списъка
+    for (let k = chosen.length - 1; k >= 0; k--) { const id = addonIdOf(chosen[k]); if (id ? inCart.includes(id) : (o.items || []).some(i => i.productId === chosen[k])) chosen.splice(k, 1); }
+    draw();
+  }, () => {});
+  sel.addEventListener('change', () => { const s = +sel.value; if (s && !chosen.includes(s)) chosen.push(s); sel.value = ''; draw(); });
+  refresh();
+  return { stores: () => chosen.slice(), done: refresh };
 }
 /* Уелнес пластирите: 2 кутии и 3 кутии (+ подарък по време на Черния петък) – еднакви или различни, по избор.
    Като при конкурентите: „за N месеца“ и цена на кутия. */
@@ -1054,14 +1094,16 @@ function bindTop(root, p) {
     $$('[data-ghalf]', top).forEach(x => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
     if (on) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }
   }));
+  const addons = bindAddons(top);
   const act = (goNow, btn) => {
     const x = o();
-    const ad = +(($('[data-addon]', top) || {}).value || 0), extra = ad ? [ad] : [];
+    const extra = addons.stores();
     const gh = $('[data-ghalf].on', top);
     if (gh && !$('[data-gift-yes]', top).hidden) extra.push(HALF[gh.dataset.ghalf]);
-    if (x.kind === 'pack') return addFlow({ store: x.store, qty: 1, go: goNow, btn, value: x.price, contentId: x.key, bf: x.bf, extra });
-    if (x.kind === 'qty') return addFlow({ store: p.store, qty, go: goNow, btn, value: p.price * qty, contentId: p.id, extra });
-    return addCombo(x.n, [p.id].concat(slotIds(x.boxes - 1)), { go: goNow, btn });
+    const run = x.kind === 'pack' ? addFlow({ store: x.store, qty: 1, go: goNow, btn, value: x.price, contentId: x.key, bf: x.bf, extra })
+      : x.kind === 'qty' ? addFlow({ store: p.store, qty, go: goNow, btn, value: p.price * qty, contentId: p.id, extra })
+      : addCombo(x.n, [p.id].concat(slotIds(x.boxes - 1)), { go: goNow, btn, extra });
+    return Promise.resolve(run).then(addons.done, addons.done);
   };
   $$('[data-sp-add]', root).forEach(b => b.addEventListener('click', () => act(false, b)));
   $$('[data-sp-buy]', root).forEach(b => b.addEventListener('click', () => act(true, b)));
