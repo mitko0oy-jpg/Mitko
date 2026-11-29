@@ -28,7 +28,7 @@ const objs = {
 };
 const creative = (n) => ({ id: "cr" + n, title: "Гел с пчелна отрова", body: `Текст ${n}`, thumbnail_url: `https://img.test/${n}.jpg`, object_story_spec: { page_id: "555", link_data: { link: "https://shop.test/gel?x=1", message: `Текст ${n}` } },
   // Ads 1–4 carry the utm parameters; ad 5 does not (its orders are not known to OrderDesk).
-  ...(n < 5 ? { url_tags: "utm_source=facebook&utm_id={{ad.id}}" } : {}) });
+  ...(n === 3 ? { url_tags: "utm_source=facebook&utm_campaign=gel_bf&utm_term={{adset.id}}&utm_content=mlady" } : n < 5 ? { url_tags: "utm_source=facebook&utm_id={{ad.id}}" } : {}) });
 const ads = {
   a1: { id: "3001", name: "Winner", adset_id: "2001", campaign_id: "1001", status: "ACTIVE", effective_status: "ACTIVE", created_time: OLD, creative: creative(1) },
   a2: { id: "3002", name: "Loser", adset_id: "2001", campaign_id: "1001", status: "ACTIVE", effective_status: "ACTIVE", created_time: OLD, creative: creative(2) },
@@ -260,6 +260,8 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   for (let i = 1; i <= 4; i++) await order(100 + i, i <= 2 ? "completed" : "pending", { channel: "meta", ad_id: "3001", campaign: "ABO Гел" });
   await order(105, "pending", { channel: "meta", campaign: "ABO Гел", adset: "Рамо", ad: "Meh" });
   await order(106, "canceled", { channel: "meta", ad: "Loser", campaign: "1001" });
+  // An ad with its own label in utm_content (like Slovakia's "rano"): found by the label, the ad set by its id.
+  await order(108, "canceled", { channel: "meta", campaign: "gel_bf", adset: "2001", ad: "mlady", ad_id: "1001" });
   await order(107, "pending", { channel: "google_ads", ad: "Winner" });
   // The tracking began days ago (an older order tied to an ad).
   await db.query(`INSERT INTO orders (shop, cb_id, order_no, ordered_at, day, cb_status, total, total_eur, src) VALUES ('bg', 99, '99', now() - interval '9 days', (now() - interval '9 days')::date, 'completed', 30, 30, '{"channel":"meta","campaign":"Стара кампания"}')`);
@@ -293,7 +295,9 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   assert.equal(loser.orders, 0, "a cancelled order is not an order");
   assert.equal(loser.canceled, 1);
   assert.equal(loser.verdict.v, "kill");
-  assert.equal(s1.ads.find((a) => a.name === "Young").verdict.v, "learn");
+  const young = s1.ads.find((a) => a.name === "Young");
+  assert.equal(young.verdict.v, "learn");
+  assert.equal(young.canceled, 1, "found by its own utm_content label");
   const meh = camp.adsets.find((s) => s.name === "Рамо").ads[0];
   assert.equal(meh.orders, 1, "matched by the names");
   assert.equal(meh.verdict.v, "kill");

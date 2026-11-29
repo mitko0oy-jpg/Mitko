@@ -298,7 +298,26 @@ export async function syncMeta(deadline: number, only = "", quick = false) {
 
 // ---------- orders ↔ ads ----------
 
-type Obj = { id: string; level: string; account_id: string; campaign_id: string; adset_id: string; name: string };
+type Obj = { id: string; level: string; account_id: string; campaign_id: string; adset_id: string; name: string; tags?: string; link?: string };
+
+/** The fixed utm values an ad carries (its URL parameters in Meta, or its link): {utm_content: "rano", …}.
+ * Values made by Meta's macros ({{ad.name}}) are left out – those are matched by the name or id. */
+export function fixedUtm(tags = "", link = "") {
+  const out: Record<string, string> = {};
+  const q = [tags, link.includes("?") ? link.slice(link.indexOf("?") + 1) : ""].join("&");
+  for (const part of q.split("&")) {
+    const i = part.indexOf("=");
+    if (i < 1) continue;
+    const k = part.slice(0, i).trim().toLowerCase();
+    let v = part.slice(i + 1);
+    try {
+      v = decodeURIComponent(v.replace(/\+/g, " "));
+    } catch {}
+    v = v.trim();
+    if (/^utm_/.test(k) && v && !v.includes("{{") && !out[k]) out[k] = v;
+  }
+  return out;
+}
 const norm = (s: unknown) => String(s ?? "").trim().toLowerCase();
 const isId = (s: unknown) => /^\d{3,}$/.test(String(s ?? "").trim());
 
@@ -323,6 +342,16 @@ export function matcher(objs: Obj[]) {
     }
     return [];
   };
+  // Ads with their own label in utm_content (e.g. Slovakia: utm_content=rano) → the label finds the ad.
+  const byLabel = new Map<string, Obj[]>();
+  for (const o of objs) {
+    if (o.level !== "ad") continue;
+    const label = fixedUtm(o.tags, o.link).utm_content;
+    if (!label) continue;
+    const k = norm(label);
+    if (!byLabel.has(k)) byLabel.set(k, []);
+    byLabel.get(k)!.push(o);
+  }
   return (src: any): { ad?: Obj; adset?: Obj; campaign?: Obj } | null => {
     if (!src) return null;
     const ids = [src.ad_id, src.ad, src.adset, src.campaign].filter(isId);
@@ -333,6 +362,7 @@ export function matcher(objs: Obj[]) {
     const camps = find("campaign", [src.campaign, ...ids]);
     const sets = find("adset", [src.adset, ...ids]);
     let ads = find("ad", [src.ad]);
+    if (!ads.length && src.ad) ads = byLabel.get(norm(src.ad)) || [];
     const narrow = (f: (a: Obj) => boolean) => {
       const l = ads.filter(f);
       if (l.length) ads = l;
@@ -386,7 +416,11 @@ export async function accountReport(account: string, days: number, now = new Dat
 
   const [objs, allObjs, stats, stats14, daily, orders, shops, lastUps, drafts, track] = await Promise.all([
     q<any>("SELECT * FROM meta_objects WHERE company_id = $1 AND account_id = $2 AND status <> 'ARCHIVED'", [co, account]),
-    q<any>("SELECT id, level, account_id, coalesce(campaign_id, '') AS campaign_id, coalesce(adset_id, '') AS adset_id, name FROM meta_objects WHERE company_id = $1", [co]),
+    q<any>(
+      `SELECT id, level, account_id, coalesce(campaign_id, '') AS campaign_id, coalesce(adset_id, '') AS adset_id, name,
+              coalesce(info->>'url_tags', '') AS tags, coalesce(info->>'link', '') AS link FROM meta_objects WHERE company_id = $1`,
+      [co],
+    ),
     q<any>(
       `SELECT ad_id, sum(spend)::float AS spend, sum(impressions)::int AS impressions, sum(clicks)::int AS clicks, sum(reach)::int AS reach, sum(purchases)::float AS purchases,
               sum(purchase_value)::float AS value, sum(lpv)::float AS lpv, sum(atc)::float AS atc, sum(checkouts)::float AS checkouts
