@@ -804,6 +804,8 @@ body { -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss01
 .nav a.open .chev { transform: rotate(180deg); opacity: 0.9; }
 .nav a.end { margin-left: auto; }
 .ncount { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #e5484d; color: #fff; font-size: 10.5px; font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+/* A count that is just information (today's orders next to „Поръчки“), not something waiting: blue, not red. */
+.ncount.info, .tdot.info { background: var(--bar); }
 .navpop { min-width: 270px; padding: 6px; gap: 1px; }
 .navpop a { display: flex; align-items: center; gap: 11px; padding: 7px 10px 7px 7px; border-radius: 10px; }
 .navpop .ni-ic { flex: 0 0 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--surface-2); color: var(--text-2); }

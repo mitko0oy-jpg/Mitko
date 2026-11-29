@@ -749,7 +749,9 @@ test("filters like Middleware: sorting, product, sent today, saved filters", asy
 
 test("bell counts and the Excel export", async () => {
   const a = (await api("/api/stats/alerts")).data;
-  for (const k of ["unconfirmed", "ai", "toShip", "leads", "toPrint"]) assert.equal(typeof a[k], "number", k);
+  for (const k of ["unconfirmed", "ai", "toShip", "leads", "toPrint", "today"]) assert.equal(typeof a[k], "number", k);
+  // The number next to „Поръчки“ is today's orders, the same as „Днес“ on the dashboard.
+  assert.equal(a.today, (await api("/api/stats/summary")).data.periods.today.orders, "today's orders");
   const r = await fetch(`${B}/api/orders/export?tab=&sort=old`, { headers: { cookie } });
   assert.equal(r.status, 200);
   assert.match(r.headers.get("content-type"), /text\/csv/);

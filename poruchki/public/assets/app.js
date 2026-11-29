@@ -550,11 +550,16 @@ async function bell(top) {
   dot.hidden = !n;
   dot.textContent = n > 99 ? "99+" : String(n);
   // The same numbers in the menu (group, its line) and on the phone's bottom bar: [data-count="<what>"].
-  const counts = { orders: (a.ai || 0) + (a.unconfirmed || 0), leads: a.leads || 0, toPrint: a.toPrint || 0, chats: a.chats || 0, calls: a.calls || 0, clients: (a.chats || 0) + (a.calls || 0) };
+  // „Поръчки“ (the group, „Всички поръчки“ and the phone tab) shows today's orders – not something waiting, so it is blue.
+  const counts = { orders: a.today || 0, leads: a.leads || 0, toPrint: a.toPrint || 0, chats: a.chats || 0, calls: a.calls || 0, clients: (a.chats || 0) + (a.calls || 0) };
   document.querySelectorAll("[data-count]").forEach((d) => {
     const v = counts[d.dataset.count] || 0;
     d.hidden = !v;
     d.textContent = v > 99 ? "99+" : String(v || "");
+    if (d.dataset.count === "orders") {
+      d.classList.add("info");
+      d.title = `${v} поръчки днес`;
+    }
   });
   top.querySelector("#bellMenu").innerHTML =
     lines.filter(([k]) => k).map(([k, t, h]) => `<a href="${h}"><b>${num(k)}</b> ${t}</a>`).join("") || `<div class="muted small">Няма нищо, което да чака.</div>`;

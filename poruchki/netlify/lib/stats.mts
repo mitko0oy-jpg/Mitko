@@ -173,9 +173,10 @@ export async function summary(region?: string) {
   return { today, periods: out, syncedAt: sync?.at || null };
 }
 
-/** The bell in the top bar: orders and leads waiting for someone, and labels waiting for the printer. */
+/** The bell in the top bar: orders and leads waiting for someone, and labels waiting for the printer.
+ *  `today` (the number next to „Поръчки“ in the menu) is not something waiting: it is today's orders, counted as on the dashboard. */
 export async function alerts() {
-  const [o, leads, print, soon, dup, chats, calls] = await Promise.all([
+  const [o, leads, print, soon, dup, chats, calls, today] = await Promise.all([
     one<any>(
       `SELECT count(*) FILTER (WHERE o.confirmed_at IS NULL AND coalesce(o.call->>'state', '') NOT IN ('requested', 'calling'))::int AS unconfirmed,
               count(*) FILTER (WHERE o.confirmed_at IS NULL AND o.call->>'state' IN ('needs_human', 'change_requested', 'callback_later', 'wrong_person', 'wrong_number', 'canceled', 'gave_up'))::int AS ai,
@@ -197,6 +198,12 @@ export async function alerts() {
     one<any>(`SELECT count(*)::int AS n FROM chats c JOIN shops s ON s.id = c.shop WHERE s.company_id = ${companyId()} AND c.status = 'human'`).catch(() => null),
     // Кол център: calls of the last 14 days that need a person (asked for one, side effect, low score…).
     attentionCount().catch(() => 0),
+    // Today's orders (Sofia day), the same as „Днес“ on the dashboard: every shop, no abandoned carts or duplicates.
+    one<any>(
+      `SELECT count(*)::int AS n FROM orders o JOIN shops s ON s.id = o.shop
+        WHERE s.active AND s.company_id = ${companyId()} AND o.stage NOT IN ('abandoned', 'duplicate') AND o.day = $1`,
+      [sofiaDay(new Date())],
+    ),
   ]);
-  return { unconfirmed: o?.unconfirmed || 0, ai: o?.ai || 0, toShip: o?.to_ship || 0, leads, toPrint: print, soon: soon?.n || 0, duplicates: dup?.n || 0, chats: chats?.n || 0, calls };
+  return { unconfirmed: o?.unconfirmed || 0, ai: o?.ai || 0, toShip: o?.to_ship || 0, leads, toPrint: print, soon: soon?.n || 0, duplicates: dup?.n || 0, chats: chats?.n || 0, calls, today: today?.n || 0 };
 }
