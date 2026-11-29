@@ -11,6 +11,7 @@ import { getRates } from "../lib/fx.mts";
 import { bad, handle, json, notFound, str, sub } from "../lib/http.mts";
 import { STAGES, upsertOrders } from "../lib/orders.mts";
 import { runTracking } from "../lib/track.mts";
+import { officeDetails } from "../lib/waybills.mts";
 import { addEvent, editOrder, resetOrder } from "../lib/edit.mts";
 import { releaseDuplicate } from "../lib/duplicates.mts";
 import { askAgentToCall } from "../lib/agent.mts";
@@ -383,9 +384,13 @@ async function detail(id: number) {
       digital: Boolean(it.digital || r.shippingRequired === false || r.type === "digital"),
     };
   });
+  // The office/automat as the courier names it, with its full address (street, block…).
+  const d = o.delivery || {};
+  const office = d.type === "address" ? null : await officeDetails(d.courier || o.courier, d.officeId);
   return {
     ...rest,
     id: Number(o.id),
+    office,
     events,
     cb_total: o.cb_total == null ? null : Number(o.cb_total),
     cb_shipping: o.cb_shipping == null ? null : Number(o.cb_shipping),

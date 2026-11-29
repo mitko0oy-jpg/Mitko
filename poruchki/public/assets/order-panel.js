@@ -33,6 +33,20 @@ function promo(o, cur) {
   return `${o.discount_code ? `<span class="code">${esc(o.discount_code)}</span>` : `<span class="muted">без код</span>`}${parts.length ? ` <span class="muted">(${parts.join(", ")})</span>` : ""}`;
 }
 
+/**
+ * The office/automat in full: „№ 829 Бургас – Славейков (жк)“ and under it the courier's address
+ * („гр. Бургас жк Славейков бл. 113 ДО БИЛЛА“). `o.office` comes from the courier's office list;
+ * without it – what the order itself has.
+ */
+export function officeHtml(o) {
+  const d = o.delivery || {};
+  const f = o.office;
+  const id = f?.id || d.officeId || "";
+  const name = f?.name || d.officeName || "";
+  if (!id && !name) return "";
+  return `${id ? `№ ${esc(id)} ` : ""}${esc(name)}${f?.address ? `<span class="offaddr">${esc(f.address)}</span>` : ""}`;
+}
+
 // Where the order is: Създадена → Потвърдена → Изготвена → Изпратена → В офис → Взета (as on the order page).
 const STEPS = [
   ["new", "Създадена"],
@@ -60,7 +74,7 @@ export function panelHtml(o) {
   const c = courierOfDetail(o);
   const cur = o.currency || "EUR";
   const where = d.type === "office" ? "До офис" : d.type === "automat" ? "До автомат" : d.type === "address" ? "До адрес" : "";
-  const office = d.officeName || d.officeId ? `${d.officeId ? `№ ${esc(d.officeId)} ` : ""}${esc(d.officeName || "")}` : "";
+  const office = officeHtml(o);
   const address = [o.address, o.address2].filter((x) => x && !/^\s*До офис/i.test(x)).join(", ");
 
   // The delivery price the client paid, and in brackets what the courier really takes.

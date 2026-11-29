@@ -816,6 +816,35 @@ export async function econtProfiles(creds: Creds): Promise<any[]> {
   }));
 }
 
+/**
+ * The courier's own full name and address of one office/automat, for the order panel and the order page
+ * („№ 829 Бургас – Славейков (жк)“ + „гр. Бургас жк Славейков бл. 113 ДО БИЛЛА“). From the daily office lists
+ * (the same ones the shops' office picker uses), remembered in the function for a few hours.
+ * Never throws: no access to the courier, an unknown office or a slow answer → null, and the page shows what the order has.
+ */
+const officeMemo = new Map<string, { at: number; v: { id: string; name: string; address: string; automat: boolean } | null }>();
+export async function officeDetails(courier: unknown, id: unknown) {
+  const c = String(courier || "");
+  const code = String(id || "").trim();
+  if ((c !== "speedy" && c !== "econt") || !/^\d{1,8}$/.test(code)) return null;
+  const key = `${c}:${code}`;
+  const memo = officeMemo.get(key);
+  if (memo && Date.now() - memo.at < 6 * 3600000) return memo.v;
+  try {
+    const find = (async () => {
+      const creds = await credsFor(c);
+      const list: any[] = c === "econt" ? await econtAll(creds) : await speedyAll(creds);
+      return list.find((o) => String(o.id) === code) || null;
+    })();
+    const o = await Promise.race([find, new Promise<null>((r) => setTimeout(() => r(null), 6000))]);
+    const v = o ? { id: code, name: niceCase(String(o.name || "").trim()), address: String(o.address || "").replace(/\s+/g, " ").trim(), automat: Boolean(o.automat) } : null;
+    officeMemo.set(key, { at: o ? Date.now() : Date.now() - 5.5 * 3600000, v }); // a miss is asked again in half an hour
+    return v;
+  } catch {
+    return null;
+  }
+}
+
 export async function officesFor(courier: string, query: string) {
   if (courier !== "speedy" && courier !== "econt") throw fail("Непознат куриер.");
   if (query.trim().length < 2) return [];

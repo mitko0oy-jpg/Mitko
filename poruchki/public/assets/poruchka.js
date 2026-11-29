@@ -4,7 +4,7 @@ import { mountProducts, renderHistory } from "./order-edit.js";
 import { openSms } from "./sms.js";
 import { openOrderForm } from "./order-form.js";
 import { openStageMenu } from "./stage-menu.js";
-import { progress } from "./order-panel.js";
+import { officeHtml, progress } from "./order-panel.js";
 import { invoicesCard, openInvoice } from "./faktura.js";
 
 const $ = (id) => document.getElementById(id);
@@ -80,7 +80,7 @@ function render(o) {
   const deliveryText = [
     d.type === "office" ? "До офис" : d.type === "automat" ? "До автомат" : d.type === "address" ? "До адрес" : "",
     COURIER[d.courier] || "",
-    d.officeName ? `„${d.officeName}“` : "",
+    o.office?.name || d.officeName ? `„${o.office?.name || d.officeName}“` : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -116,7 +116,11 @@ function render(o) {
           <dt>Телефон</dt><dd>${o.phone ? `<a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>` : "–"}</dd>
           ${o.email ? `<dt>Имейл</dt><dd>${esc(o.email)}</dd>` : ""}
           <dt>Доставка</dt><dd>${esc(deliveryText || o.shipping_name || "–")}</dd>
-          <dt>Адрес</dt><dd>${esc([o.city, o.address, o.address2].filter((x) => x && !/^\s*До офис/i.test(x)).join(", ") || "–")}</dd>
+          ${
+            d.type !== "address" && officeHtml(o)
+              ? `<dt>${d.type === "automat" ? "Автомат" : "Офис"}</dt><dd>${officeHtml(o)}</dd>`
+              : `<dt>Адрес</dt><dd>${esc([o.city, o.address, o.address2].filter((x) => x && !/^\s*До офис/i.test(x)).join(", ") || "–")}</dd>`
+          }
           ${o.extra_fields.map((f) => `<dt>${esc(f.field)}</dt><dd>${esc(f.value)}</dd>`).join("")}
         </dl>
       </section>

@@ -2488,3 +2488,19 @@ test("proformas: own numbering, due date, bank details in the PDF and the e-mail
   assert.ok(ev.some((t) => /от проформа № 0000000009/.test(t)));
   assert.ok((await api(`/api/invoices?order=${o.id}`)).data.invoices.some((x) => x.kind === "proforma" && x.invoice_number === invNext));
 });
+
+test("the office in full: the courier's own name and its address (street, block…) come with the order", async () => {
+  const make = (phone, delivery) => api("/api/orders", { shop: "bg", name: "Клиент Офис", phone, city: "София", delivery, items: [{ name: "BeeVenom Care Gel", qty: 1, price: 20 }] });
+  const ec = await make("0877 555 101", { courier: "econt", type: "office", officeId: "1234", officeName: "Осогово" });
+  assert.equal(ec.status, 200, JSON.stringify(ec.data));
+  assert.deepEqual((await api(`/api/orders/${ec.data.id}`)).data.office, { id: "1234", name: "София Осогово", address: "гр. София, ул. Осогово 2", automat: false });
+  // Speedy writes the names in capitals – shown as „Ботевград - Склад“, the address as Speedy has it.
+  const sp = await make("0877 555 102", { courier: "speedy", type: "office", officeId: "141", officeName: "Ботевград" });
+  assert.equal(sp.status, 200, JSON.stringify(sp.data));
+  assert.deepEqual((await api(`/api/orders/${sp.data.id}`)).data.office, { id: "141", name: "Ботевград - Склад", address: "гр. БОТЕВГРАД жк Васил Левски", automat: false });
+  // An office the courier does not know: no full data – the page shows what the order has.
+  const un = await make("0877 555 103", { courier: "econt", type: "office", officeId: "4242", officeName: "Някъде" });
+  assert.equal(un.status, 200, JSON.stringify(un.data));
+  assert.equal((await api(`/api/orders/${un.data.id}`)).data.office, null);
+  for (const id of [ec.data.id, sp.data.id, un.data.id]) await api(`/api/orders/${id}/archive`, {});
+});
