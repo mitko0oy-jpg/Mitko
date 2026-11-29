@@ -34,7 +34,8 @@ export default async (_req: Request, context: Context) => {
   // Learning from the calls (lib/coach.mjs): review up to two finished calls per run,
   // and once a day after the last calls send Mitko the report with proposed rules.
   const ai = { store: deps.store, env };
-  const reviews = await reviewPending(ai, now, { max: 2 }).catch((e) => ({ error: e.message }));
+  const onReview = deps.platform.enabled ? (id: string, review: unknown) => deps.platform.pushReview(id, review) : undefined;
+  const reviews = await reviewPending({ ...ai, onReview }, now, { max: 2 }).catch((e) => ({ error: e.message }));
   // Every feedback call without a sale: why, and one proposed rule for Mitko (lib/sales-coach.mjs).
   const sales = await salesReviewPending({ ...ai, notify: deps.notify }, now, { max: 1 }).catch((e) => ({ error: e.message }));
   let digest = "";

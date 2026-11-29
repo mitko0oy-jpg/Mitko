@@ -12,6 +12,7 @@ import { moneyBG } from "./format.mjs";
 import { lineBusy } from "./line.mjs";
 import { getSettings, saveSettings } from "./store.mjs";
 import { phoneDigits } from "./callback.mjs";
+import { noAnswerRecord, pushCalls } from "./calls-push.mjs";
 
 export const PICKUP_DAY = 6; // after the second SMS (OrderDesk: day 4 and day 6)
 export const MAX_TRIES = 2;
@@ -150,6 +151,7 @@ export async function runPickupQueue(deps, now = new Date()) {
       const again = (r.rec.tries || 0) < MAX_TRIES;
       if (await update(store, r, again ? { status: "waiting", notBefore: new Date(now.getTime() + RETRY_AFTER_MIN * 60_000).toISOString() } : { status: "no_answer", finishedAt: now.toISOString() })) {
         await report(deps, r.rec, { outcome: "no_answer", final: !again });
+        await pushCalls(deps, [noAnswerRecord({ key: r.key, kind: "pickup", order: r.rec.order, orderId: r.rec.order.id, attempt: r.rec.tries, startedAt: r.rec.startedAt, outcome: "no_answer", persona: "elena" })]);
         if (!again) await deps.notify(`📦 Невзета пратка #${esc(r.rec.order.orderNo)} ${esc(first(r.rec.order.name))} – 📵 не вдигна и на втория опит. Пратката чака ${esc(officeText(r.rec.order))}.`);
       }
     } else busy = true;
@@ -202,19 +204,19 @@ export async function handlePickupCall(deps, call, now = new Date()) {
   ].filter(Boolean);
   if (v.test === "yes" || v.order_key === "test") {
     await deps.notify(lines.join("\n"));
-    return { pickup: "test" };
+    return { pickup: "test", outcome };
   }
   const entry = await deps.store.getWithMetadata(String(v.order_key || ""), { type: "json" });
   const rec = entry?.data;
   if (!rec) {
     await deps.notify(lines.join("\n"));
-    return { pickup: "no record" };
+    return { pickup: "no record", outcome };
   }
   // Dropped before the customer said anything: once more later, like a missed call.
   if (outcome === "no_conversation" && !spoke && (rec.tries || 0) < MAX_TRIES) {
     await deps.store.setJSON(v.order_key, { ...rec, status: "waiting", notBefore: new Date(now.getTime() + RETRY_AFTER_MIN * 60_000).toISOString() }, { onlyIfMatch: entry.etag });
     await report(deps, rec, { outcome: "no_conversation", final: false });
-    return { pickup: "dropped, retry" };
+    return { pickup: "dropped, retry", outcome };
   }
   await deps.store.setJSON(v.order_key, { ...rec, status: "done", outcome, finishedAt: now.toISOString(), conversationId: call.conversationId }, { onlyIfMatch: entry.etag });
   const pr = await report(deps, rec, {
@@ -227,7 +229,7 @@ export async function handlePickupCall(deps, call, now = new Date()) {
   });
   if (pr?.error) lines.push(`⚠️ Не успях да го запиша в OrderDesk: ${esc(pr.error)}`);
   await deps.notify(lines.join("\n"));
-  return { pickup: outcome };
+  return { pickup: outcome, outcome };
 }
 
 // ---- Telegram ----

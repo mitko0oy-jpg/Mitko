@@ -324,7 +324,7 @@ export async function handleFeedbackCall(deps, call, now = new Date()) {
   const dropped = outcome === "no_conversation" && !/^Клиент:/m.test(call.transcript || "");
   if (v.test !== "yes" && dropped && (await retryDropped(deps.store, v.order_key, call, now))) {
     await deps.notify(`📵 Разговорът с ${esc(v.customer_name)} (#${esc(v.order_number)}) прекъсна, преди клиентът да каже нещо. Ще звънна пак след ${DROP_RETRY_MIN} минути.`);
-    return { feedback: "dropped, retry" };
+    return { feedback: "dropped, retry", outcome: "no_conversation" };
   }
   let again = null;
   if (v.test !== "yes") {
@@ -357,5 +357,7 @@ export async function handleFeedbackCall(deps, call, now = new Date()) {
     });
   }
   await deps.notify(feedbackMessage(call, again));
-  return { feedback: key };
+  // For Кол център: „reorder“ without a pack is not an order yet – a person must read the call.
+  const shown = outcome === "reorder" && !/[135]/.test(String(f.reorder_pack || "")) ? "unclear_order" : outcome;
+  return { feedback: key, outcome: shown, callbackDue: again ? again.due.toISOString() : null };
 }

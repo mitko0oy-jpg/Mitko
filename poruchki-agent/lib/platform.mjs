@@ -11,12 +11,12 @@ export function platform({ env, fetchImpl = fetch }) {
   const token = env("PLATFORM_TOKEN") || "";
   const enabled = Boolean(base && token);
 
-  async function call(path, body) {
+  async function call(path, body, timeoutMs = 15000) {
     const res = await fetchImpl(`${base}/api/agent/${path}`, {
       method: body ? "POST" : "GET",
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
       body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const data = await res.json().catch(() => null);
     if (!res.ok) throw new Error(`Платформа ${path.split("?")[0]}: ${data?.message || `HTTP ${res.status}`}`);
@@ -61,6 +61,10 @@ export function platform({ env, fetchImpl = fetch }) {
     },
     /** What the customer said about the waiting parcel (OrderDesk writes it in the order and a note when someone must act). */
     pickupResult: (id, body) => call(`orders/${id}/pickup`, body),
+    /** Кол център: finished calls (lib/calls-push.mjs), up to 100 at once; the same call again updates it. */
+    pushCalls: (calls) => call("calls", { calls }, 8000),
+    /** Кол център: the coach's review of a call, a few minutes after it. */
+    pushReview: (extId, review) => call("calls/review", { ext_id: extId, review }, 8000),
     /** Offices of a town, best matches for the words first. */
     async offices(courier, city, query = "") {
       const d = await call(`offices?courier=${encodeURIComponent(courier)}&city=${encodeURIComponent(city)}&q=${encodeURIComponent(query)}`);

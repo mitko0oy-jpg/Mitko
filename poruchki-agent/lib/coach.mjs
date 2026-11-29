@@ -107,9 +107,10 @@ const clamp = (n) => Math.max(1, Math.min(5, Math.round(Number(n) || 0))) || nul
 
 /**
  * Review calls that are not reviewed yet (today and yesterday), at most `max` per run.
+ * `onReview(conversationId, review)` is told about each new review (OrderDesk's Кол център).
  * @returns {Promise<{reviewed: number, aiOff?: boolean}>}
  */
-export async function reviewPending({ store, env, fetchImpl }, now = new Date(), { max = 2 } = {}) {
+export async function reviewPending({ store, env, fetchImpl, onReview }, now = new Date(), { max = 2 } = {}) {
   const days = [sofiaDay(now), sofiaDay(new Date(now.getTime() - 86_400_000))];
   let reviewed = 0;
   for (const day of days) {
@@ -137,6 +138,8 @@ export async function reviewPending({ store, env, fetchImpl }, now = new Date(),
         await store.setJSON(key, { ...rec, reviewed: true, review });
         await markReviewDone(store, "reviewdone", key);
         reviewed++;
+        // Кол център in OrderDesk shows the review next to the call (best effort).
+        if (onReview) await Promise.resolve(onReview(rec.conversationId, review)).catch((err) => console.error("push review", err.message));
       } catch (err) {
         if (err.code === "ai_unavailable") return { reviewed, aiOff: true };
         console.error("review failed", key, err.message);

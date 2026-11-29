@@ -14,6 +14,7 @@ import { feedbackVariables } from "./feedback.mjs";
 import { normalizePhoneBG, sofiaNow, inCallingHours } from "./format.mjs";
 import { getSettings, saveSettings } from "./store.mjs";
 import { phoneDigits } from "./callback.mjs";
+import { noAnswerRecord, pushCalls } from "./calls-push.mjs";
 import { lineBusy } from "./line.mjs";
 import { salesStats, salesText } from "./sales-coach.mjs";
 import { alreadyCalled, callbackDue, dateBG } from "./feedback-callbacks.mjs";
@@ -288,7 +289,10 @@ export async function runFeedbackQueue(deps, now = new Date()) {
       const digits = phoneDigits(r.rec.order.phone);
       if (digits) await store.delete(`pending/${digits}`);
       const again = (r.rec.tries || 0) < MAX_TRIES;
-      await update(store, r, again ? { status: "waiting", notBefore: new Date(now.getTime() + RETRY_AFTER_MIN * 60_000).toISOString() } : { status: "no_answer", finishedAt: now.toISOString() });
+      if (await update(store, r, again ? { status: "waiting", notBefore: new Date(now.getTime() + RETRY_AFTER_MIN * 60_000).toISOString() } : { status: "no_answer", finishedAt: now.toISOString() })) {
+        // Кол център: a callback nobody answered never reaches ElevenLabs.
+        await pushCalls(deps, [noAnswerRecord({ key: r.key, kind: "feedback", order: { ...r.rec.order, orderNo: r.rec.label }, attempt: r.rec.tries, startedAt: r.rec.startedAt, persona: r.rec.persona || "" })]);
+      }
     } else {
       busy = true;
     }

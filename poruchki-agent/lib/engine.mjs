@@ -12,6 +12,7 @@ import { handleFeedbackCall } from "./feedback.mjs";
 import { runFeedbackQueue } from "./feedback-queue.mjs";
 import { handlePickupCall, runPickupQueue } from "./pickup-calls.mjs";
 import { NO_ANSWER_MIN } from "./callback.mjs";
+import { callRecord, contextFor, noAnswerRecord, pushCalls } from "./calls-push.mjs";
 
 const seenKey = (site, orderNo) => `seen/${site}/${orderNo}`;
 const doneKey = (key) => key.replace(/^order\//, "done/");
@@ -181,6 +182,10 @@ export async function runDueCalls(/** @type {Deps} */ deps, now = new Date()) {
       const r = applyOutcome(rec, { outcome: unanswered ? "no-answer" : "no_conversation" }, now);
       await save(store, key, r.rec, { onlyIfMatch: entry.etag });
       if (!asTest(rec)) await toPlatform(deps, "report", rec, reportBody(rec, r.rec, null, r.rec.lastOutcome));
+      // Кол център: a callback nobody answered never reaches ElevenLabs – only we know it happened.
+      if (unanswered && !asTest(rec)) {
+        await pushCalls(deps, [noAnswerRecord({ key, kind: "confirm", order: rec, orderId: rec.platformId, attempt: rec.attempts, startedAt: rec.callingSince, persona: rec.manual ? "aleksandra" : rec.persona || "" })]);
+      }
       if (r.notify) await notify(buildMessage(r.rec, r.label, null, { testMode: asTest(rec) }));
       report.stale++;
       continue;
@@ -267,8 +272,30 @@ export async function runDueCalls(/** @type {Deps} */ deps, now = new Date()) {
   return report;
 }
 
-/** Handle one ElevenLabs webhook (already signature-checked). */
+/** Handle one ElevenLabs webhook (already signature-checked); then the call goes to Кол център in OrderDesk. */
 export async function handleWebhook(/** @type {Deps} */ deps, payload, now = new Date()) {
+  const ctx = {};
+  const result = await routeWebhook(deps, payload, now, ctx);
+  await pushWebhookCall(deps, payload, ctx, now).catch((err) => console.error("push call", err.message));
+  return result;
+}
+
+/** The finished call in OrderDesk's words (lib/calls-push.mjs), with what the handlers decided. */
+async function pushWebhookCall(deps, payload, ctx, now) {
+  const data = payload?.data || {};
+  if (!deps.platform?.enabled || ctx.skip || !data.conversation_id) return;
+  if (payload.type === "post_call_transcription") {
+    const v = data.conversation_initiation_client_data?.dynamic_variables || {};
+    const known = ctx.order ? ctx : { ...(await contextFor(deps.store, v)), ...ctx };
+    await pushCalls(deps, [callRecord(payload, known, now)]);
+  } else if (payload.type === "call_initiation_failure" && ctx.order) {
+    // Busy or not answered: no conversation, no transcript.
+    const rec = noAnswerRecord({ key: ctx.key, kind: "confirm", order: ctx.order, orderId: ctx.orderId, attempt: ctx.attempt, startedAt: now, outcome: ctx.outcome || "no-answer", persona: ctx.order.manual ? "aleksandra" : "" });
+    await pushCalls(deps, [{ ...rec, ext_id: data.conversation_id, agent_id: data.agent_id || "" }]);
+  }
+}
+
+async function routeWebhook(deps, payload, now, ctx) {
   const { store, notify } = deps;
   const type = payload?.type;
   const data = payload?.data || {};
@@ -289,6 +316,7 @@ export async function handleWebhook(/** @type {Deps} */ deps, payload, now = new
   // „Невзета пратка“ (lib/pickup-calls.mjs): OrderDesk and Telegram, then the next parcel.
   if (call?.variables?.campaign === "pickup") {
     const r = await handlePickupCall(deps, call, now);
+    ctx.outcome = r.outcome;
     if (call.variables.test !== "yes" && deps.call) {
       r.next = (await runPickupQueue(deps, now).catch((err) => ({ pickup: `error: ${err.message}` }))).pickup;
     }
@@ -297,6 +325,8 @@ export async function handleWebhook(/** @type {Deps} */ deps, payload, now = new
 
   if (call?.variables?.campaign === "feedback") {
     const r = await handleFeedbackCall(deps, call, now);
+    ctx.outcome = r.outcome;
+    ctx.callbackDue = r.callbackDue;
     // One after another: the next customer is called as soon as this result is in.
     if (call.variables.test !== "yes" && deps.call) {
       r.next = (await runFeedbackQueue(deps, now).catch((err) => ({ feedback: `error: ${err.message}` }))).feedback;
@@ -320,6 +350,7 @@ export async function handleWebhook(/** @type {Deps} */ deps, payload, now = new
   const entry = await store.getWithMetadata(key, { type: "json" });
   if (entry === null) return { ignored: "no record" };
   const rec = entry.data;
+  Object.assign(ctx, { key, order: rec, orderId: rec.platformId ?? null, attempt: rec.attempts || null });
   // Ignore duplicates and results for an older attempt.
   if (rec.state !== "calling" || (conversationId && rec.conversationIds?.length && rec.conversationIds.at(-1) !== conversationId)) {
     return { ignored: "not waiting for this call" };
@@ -342,11 +373,13 @@ export async function handleWebhook(/** @type {Deps} */ deps, payload, now = new
         history: [...(rec.history || []), { at: now.toISOString(), event: "line fault", ring }],
       };
       await save(store, key, next, { onlyIfMatch: entry.etag });
+      ctx.skip = true; // the line, not a call: it is tried again in a few minutes
       return { key, state: "queued", lineFault: true };
     }
   }
 
   const r = applyOutcome(rec, { outcome }, now);
+  ctx.outcome = r.rec.lastOutcome;
   if (call) r.rec.lastSummary = call.summary;
   await save(store, key, r.rec, { onlyIfMatch: entry.etag });
   // OrderDesk writes the comment, confirms, adds the extra box and makes the waybill.
