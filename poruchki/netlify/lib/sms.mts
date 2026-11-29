@@ -142,6 +142,16 @@ export function toLatin(text: string): string {
 }
 
 const GSM = /^[A-Za-z0-9 @£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ!"#¤%&'()*+,\-./:;<=>?¡ÄÖÑÜ§¿äöñüà\n\r^{}\\[~\]|€]*$/;
+const GSM_EXTRA = new Set([..."@£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ¤¡ÄÖÑÜ§¿äöñüà€"]);
+/** Latin letters with marks that the SMS alphabet does not have lose them (č → c, ý → y, ő → o); é, ä, ö, ü stay.
+ *  So a Slovak, Slovenian or Hungarian SMS stays at 160 letters a part instead of 70. */
+export function gsmSafe(text: string): string {
+  return text
+    .replace(/[„“”«»]/g, '"')
+    .replace(/[‘’‚]/g, "'")
+    .replace(/[–—]/g, "-")
+    .replace(/[^\x00-\x7f]/g, (ch) => (GSM_EXTRA.has(ch) ? ch : ch.normalize("NFD").replace(/\p{M}/gu, "")));
+}
 /** How many SMS a text costs. */
 export function smsParts(text: string): { chars: number; parts: number; unicode: boolean } {
   const unicode = !GSM.test(text);

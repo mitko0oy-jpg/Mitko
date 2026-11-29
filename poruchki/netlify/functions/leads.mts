@@ -5,13 +5,15 @@ import { requireUser } from "../lib/auth.mts";
 import { emailSettings, saveEmailSettings } from "../lib/email.mts";
 import { bad, body, handle, json, notFound, str, sub } from "../lib/http.mts";
 import { listLeads, setLead } from "../lib/leads.mts";
-import { cartStream, reminderSettings, remind, saveReminderSettings } from "../lib/reminders.mts";
+import { cartStream, LANG_NAMES, reminderSettings, reminderShops, remind, saveReminderSettings } from "../lib/reminders.mts";
 import { smsSettings } from "../lib/sms.mts";
 
 async function reminderInfo() {
   const e = await emailSettings();
   return {
     settings: await reminderSettings(),
+    shops: await reminderShops(),
+    langNames: LANG_NAMES,
     email: { configured: e.configured, source: e.source, fromEmail: e.fromEmail, fromName: e.fromName },
     sms: { configured: Boolean((await smsSettings()).token) },
   };

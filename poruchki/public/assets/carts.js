@@ -364,22 +364,30 @@ function fill(text, l) {
     "{количка}": (l.cart || []).map((c) => `• ${c}`).join("\n"),
     "{сума}": String(l.total || ""),
   };
+  // {отписване} stays as it is: the server puts the customer's own link there.
   return Object.entries(v)
     .reduce((t, [k, x]) => t.split(k).join(x), text)
-    .replace(/^Здравейте, !/, "Здравейте!")
+    .replace(/^([^\n,!?]{1,30}), ([!?.])/, "$1$2")
+    .replace(/^,\s*(\p{L})/u, (_m, c) => c.toUpperCase())
     .replace(/[ \t]+([,.!])/g, "$1")
     .trim();
 }
+/** The texts for a cart's shop: Bulgarian for the shops in Bulgaria, the shop's language abroad. */
+const langOf = (r, shop) => r.shops?.find((x) => x.id === shop)?.lang || "bg";
+const textsOf = (r, shop) => {
+  const lang = langOf(r, shop);
+  return lang === "bg" ? r.settings : r.settings.langs[lang];
+};
 
 /** The SMS or e-mail window for a cart (l = the row from /api/leads with shop_domain and page). */
 export async function openMessage(channel, l) {
   const r = await reminderInfo();
   const ready = channel === "sms" ? r.sms.configured : r.email.configured;
   const d = $("dlg");
-  const s = r.settings;
+  const s = textsOf(r, l.shop);
   d.innerHTML = `<div class="mh"><h2>${channel === "sms" ? "SMS" : "Имейл"} до ${esc(l.name || "клиента")}</h2><button class="iconbtn" data-x aria-label="Затвори">✕</button></div>
     <form class="mb" id="msgForm">
-      <div class="muted small">До: <b>${esc(channel === "sms" ? l.phone : l.email)}</b> · ${esc(l.shop_label)}</div>
+      <div class="muted small">До: <b>${esc(channel === "sms" ? l.phone : l.email)}</b> · ${esc(l.shop_label)}${langOf(r, l.shop) !== "bg" ? ` · на ${esc(r.langNames?.[langOf(r, l.shop)] || langOf(r, l.shop))}` : ""}</div>
       ${ready ? "" : `<div class="note err">${channel === "sms" ? "SMS не е свързан – добави токена от SMSAPI в Настройки → SMS." : "Имейлът не е свързан – добави ключ от Brevo в „Напомняния“."}</div>`}
       ${channel === "email" ? `<label>Тема<input type="text" name="subject" value="${esc(fill(s.emailSubject, l))}"></label>` : ""}
       <label>Текст<textarea name="text" rows="${channel === "sms" ? 4 : 9}" style="width:100%;font:inherit;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface)">${esc(fill(channel === "sms" ? s.sms : s.emailText, l))}</textarea></label>
@@ -417,6 +425,11 @@ export async function openMessage(channel, l) {
 }
 
 // ---- the reminder settings (owner) ----
+const LANGS = ["bg", "sk", "sl", "hu"];
+const LANG_SHORT = { bg: "БГ", sk: "SK", sl: "SI", hu: "HU" };
+// The same as gsmSafe() on the server: letters with marks that SMS does not have lose them.
+const GSM_KEEP = new Set([..."@£$¥èéùìòÇØøÅåΔ_ÆæßÉ¤¡ÄÖÑÜ§¿äöñüà€"]);
+const gsm = (t) => t.replace(/[^\x00-\x7f]/g, (ch) => (GSM_KEEP.has(ch) ? ch : ch.normalize("NFD").replace(/\p{M}/gu, "")));
 export async function openReminderSettings(isAdmin) {
   const r = await reminderInfo(true);
   const s = r.settings;
@@ -449,11 +462,32 @@ export async function openReminderSettings(isAdmin) {
         <p class="muted small">Не се праща, ако клиентът вече е поръчал, ако количката е скрита или ако се е отписал. Проверката е на всеки 30 минути.</p>
       </fieldset>
       <fieldset class="form">
+        <legend>Магазини</legend>
+        <p class="muted small">Кой магазин какво праща. Текстът е на езика на магазина.</p>
+        <table class="remshops"><thead><tr><th>Магазин</th><th>Език</th><th>SMS</th><th>Имейл</th></tr></thead><tbody>
+          ${(r.shops || [])
+            .map((sh) => {
+              const o = s.shops?.[sh.id] || { sms: true, email: true };
+              return `<tr data-shop="${esc(sh.id)}"><td>${esc(sh.label)}</td><td class="muted small">${esc(r.langNames?.[sh.lang] || sh.lang)}</td>
+                <td><input type="checkbox" class="shs" aria-label="SMS – ${esc(sh.label)}" ${o.sms ? "checked" : ""} ${dis}></td>
+                <td><input type="checkbox" class="she" aria-label="Имейл – ${esc(sh.label)}" ${o.email ? "checked" : ""} ${dis}></td></tr>`;
+            })
+            .join("")}
+        </tbody></table>
+      </fieldset>
+      <fieldset class="form">
         <legend>Текстове</legend>
-        <label>SMS<textarea name="sms" rows="3" ${dis}>${esc(s.sms)}</textarea></label>
-        <label>Тема на имейла<input type="text" name="emailSubject" value="${esc(s.emailSubject)}" ${dis}></label>
-        <label>Имейл<textarea name="emailText" rows="8" ${dis}>${esc(s.emailText)}</textarea></label>
-        <p class="muted small">Може: {име}, {магазин}, {линк} (страницата, от която е поръчвал), {количка}, {сума}.</p>
+        <div class="seg remlangs" role="tablist">${LANGS.map((k, i) => `<button type="button" data-lang="${k}" class="${i ? "" : "on"}">${esc(LANG_SHORT[k])}</button>`).join("")}</div>
+        ${LANGS.map((k, i) => {
+          const t = k === "bg" ? s : s.langs[k];
+          return `<div class="remtexts" data-lang="${k}" ${i ? "hidden" : ""}>
+            <label>SMS<textarea name="sms_${k}" rows="3" ${dis}>${esc(t.sms)}</textarea></label>
+            <div class="muted small smsn" data-for="sms_${k}"></div>
+            <label>Тема на имейла<input type="text" name="emailSubject_${k}" value="${esc(t.emailSubject)}" ${dis}></label>
+            <label>Имейл<textarea name="emailText_${k}" rows="8" ${dis}>${esc(t.emailText)}</textarea></label>
+          </div>`;
+        }).join("")}
+        <p class="muted small">Може: {име}, {магазин}, {линк} (страницата, от която е поръчвал), {количка}, {сума}, а в SMS и {отписване} (къс линк за отписване – удължава SMS-а). В SMS-ите за чужбина буквите като č, š, ő стават c, s, o – така едно SMS побира 160 знака, а не 70.</p>
       </fieldset>
       <p class="muted small">По закон (GDPR) рекламни SMS и имейли се пращат с основание: добре е във формата да има отметка за съгласие или поне изречението от „Как се включва на сайта“ в политиката за поверителност. Всеки имейл има линк за отписване.</p>
       <p class="err small" id="remErr"></p>
@@ -461,6 +495,24 @@ export async function openReminderSettings(isAdmin) {
     <div class="mf"><button class="btn" data-x>Затвори</button>${isAdmin ? `<button class="btn primary" id="remSave">Запази</button>` : ""}</div>`;
   d.showModal();
   d.querySelectorAll("[data-x]").forEach((b) => (b.onclick = () => d.close()));
+  d.querySelectorAll(".remlangs button").forEach(
+    (b) =>
+      (b.onclick = () => {
+        d.querySelectorAll(".remlangs button").forEach((x) => x.classList.toggle("on", x === b));
+        d.querySelectorAll(".remtexts").forEach((x) => (x.hidden = x.dataset.lang !== b.dataset.lang));
+      }),
+  );
+  // How many SMS each text costs (without the name, link and the like – roughly).
+  d.querySelectorAll(".smsn").forEach((n) => {
+    const ta = d.querySelector(`[name="${n.dataset.for}"]`);
+    const upd = () => {
+      const t = n.dataset.for === "sms_bg" ? ta.value : gsm(ta.value);
+      const uni = /[^\x00-\x7f€éèùìòäöüñàÄÖÜÑÉ]/.test(t);
+      n.textContent = `≈ ${t.length} знака без името и линка · ${uni ? "кирилица/знаци – 70 на SMS" : "160 на SMS"}`;
+    };
+    ta.addEventListener("input", upd);
+    upd();
+  });
   if (!isAdmin) return;
   $("remSave").onclick = async () => {
     const f = $("remForm");
@@ -475,9 +527,13 @@ export async function openReminderSettings(isAdmin) {
           auto: f.auto.checked,
           step1: { after: Number(f.a1.value), sms: f.s1.checked, email: f.e1.checked },
           step2: { on: f.on2.checked, after: Number(f.a2.value), sms: f.s2.checked, email: f.e2.checked },
-          sms: f.sms.value,
-          emailSubject: f.emailSubject.value,
-          emailText: f.emailText.value,
+          sms: f.sms_bg.value,
+          emailSubject: f.emailSubject_bg.value,
+          emailText: f.emailText_bg.value,
+          langs: Object.fromEntries(
+            LANGS.filter((k) => k !== "bg").map((k) => [k, { sms: f[`sms_${k}`].value, emailSubject: f[`emailSubject_${k}`].value, emailText: f[`emailText_${k}`].value }]),
+          ),
+          shops: Object.fromEntries([...d.querySelectorAll(".remshops tr[data-shop]")].map((tr) => [tr.dataset.shop, { sms: tr.querySelector(".shs").checked, email: tr.querySelector(".she").checked }])),
         },
       });
       await reminderInfo(true);

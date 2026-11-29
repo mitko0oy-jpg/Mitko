@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { cleanItems, describe } from "../netlify/lib/edit.mts";
 import { productRows } from "../netlify/lib/products.mts";
-import { fillTemplate, smsNumber, smsParts, toLatin } from "../netlify/lib/sms.mts";
+import { fillTemplate, gsmSafe, smsNumber, smsParts, toLatin } from "../netlify/lib/sms.mts";
 
 test("items: quantity × unit price, checks", () => {
   assert.deepEqual(cleanItems([{ name: " Спрей ", qty: 2, price: 12.9 }]), [{ name: "Спрей", qty: 2, total: 25.8 }]);
@@ -49,6 +49,10 @@ test("SMS: numbers, Latin, parts, templates", () => {
   assert.equal(smsNumber("00421905123456"), "421905123456");
   assert.equal(smsNumber("123"), null);
   assert.equal(toLatin("Здравейте, Щастлива Юлия! Поръчка № 5 – 12,90 €"), "Zdraveyte, Shtastliva Yuliya! Porachka No 5 - 12,90 EUR");
+  // Abroad: the marks SMS does not have go, é/ä/ö/ü stay – one part holds 160 letters.
+  assert.equal(gsmSafe("Dobrý deň! Vaša objednávka – ešte nie je dokončená"), "Dobry den! Vasa objednavka - este nie je dokoncena");
+  assert.equal(gsmSafe("Kérdése? Rendelése nem fejeződött be, Összesen"), "Kérdése? Rendelése nem fejezodött be, Összesen");
+  assert.equal(smsParts(gsmSafe("Pozdravljeni! Vaše naročilo ni dokončano.")).unicode, false);
   assert.deepEqual(smsParts("a".repeat(160)), { chars: 160, unicode: false, parts: 1 });
   assert.deepEqual(smsParts("a".repeat(161)), { chars: 161, unicode: false, parts: 2 });
   assert.deepEqual(smsParts("я".repeat(70)), { chars: 70, unicode: true, parts: 1 });

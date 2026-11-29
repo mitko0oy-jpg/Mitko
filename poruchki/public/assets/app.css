@@ -1080,6 +1080,11 @@ h2.sect { font-size: 15px; margin: 4px 0 10px; }
 .autodot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--line); margin-right: 6px; vertical-align: 1px; }
 .autodot.on { background: #22a447; box-shadow: 0 0 0 3px rgb(34 164 71 / 0.2); }
 .remstep { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.remshops { width: 100%; border-collapse: collapse; font-size: 14px; }
+.remshops th { text-align: left; font-weight: 600; color: var(--text-2); font-size: 12.5px; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.remshops td { padding: 5px 6px; border-bottom: 1px solid var(--line); }
+.remshops th:nth-child(n + 3), .remshops td:nth-child(n + 3) { text-align: center; width: 64px; }
+.remlangs { margin-bottom: 8px; }
 .remstep input[type="number"] { width: 80px; }
 .modal textarea { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--surface); color: var(--text); }
 @media (max-width: 700px) { .lane { height: 240px; } .lane .ztag { font-size: 10px; padding: 1px 6px; left: 4px; } .cartpop { width: min(320px, calc(100vw - 48px)); } .zonecounts { font-size: 12px; } }

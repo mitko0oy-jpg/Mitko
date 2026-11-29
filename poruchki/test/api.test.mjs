@@ -1086,7 +1086,42 @@ test("cart reminders: SMS and e-mail by hand, unsubscribe, automatic once per st
   assert.equal(c.reminders, 2);
   assert.ok(c.hours > 0.6 && c.hours < 0.7);
   assert.equal(st.window, 72);
-  await api("/api/leads/reminders", { auto: false });
+
+  // Shops abroad get the texts in their language (Тест HU → Hungarian), without the marks SMS does not have.
+  const info = (await api("/api/leads/reminders")).data;
+  const langs = Object.fromEntries(info.shops.map((x) => [x.id, x.lang]));
+  assert.equal(langs.bg, "bg");
+  assert.equal(langs.hu, "hu");
+  assert.match(info.settings.langs.sk.sms, /^Dobrý deň, \{име\}!/);
+  await send({ sid: "cart000004", name: "Kovács Anna", phone: "+36 30 123 4567", email: "anna@example.hu", cart: ["Gél · 1 · 12 990 Ft"], total: "14 980 Ft", page: "/gel" });
+  await db.query("UPDATE leads SET shop = 'hu' WHERE sid = 'cart000004'");
+  const hu = (await api("/api/leads?tab=open")).data.leads.find((l) => l.email === "anna@example.hu");
+  const huSms = await api(`/api/leads/${hu.id}`, { action: "sms" });
+  assert.equal(huSms.status, 200, JSON.stringify(huSms.data));
+  assert.equal(sent.filter((x) => x.path === "sms").at(-1).body.message, `Jo napot! A(z) Тест oldalon megkezdett rendelése nem fejezodött be. Itt befejezheti: https://127.0.0.1:${SHOP_PORT}/gel`);
+  const huMail = await api(`/api/leads/${hu.id}`, { action: "email" });
+  assert.equal(huMail.status, 200);
+  const huBody = sent.filter((x) => x.path === "/email/smtp/email").at(-1).body;
+  assert.equal(huBody.subject, "Befejezetlen rendelés – Тест");
+  assert.match(huBody.textContent, /Összesen: 14 980 Ft/);
+  // {отписване} in an SMS: the customer's short link.
+  await api("/api/leads/reminders", { langs: { hu: { sms: "Jó napot! {линк} Leiratkozás: {отписване}" } } });
+  await api(`/api/leads/${hu.id}`, { action: "sms" });
+  assert.match(sent.filter((x) => x.path === "sms").at(-1).body.message, /Leiratkozas: http\S+\/u\/1-301234567-\w{8}$/);
+  assert.equal((await api("/api/leads/reminders", { langs: { sk: { sms: "bez odkazu" } } })).status, 400, "every language needs {линк}");
+
+  // Per shop: the BG shop sends only e-mail automatically.
+  const perShop = await api("/api/leads/reminders", { shops: { bg: { sms: false, email: true } } });
+  assert.deepEqual(perShop.data.settings.shops.bg, { sms: false, email: true });
+  await send({ sid: "cart000005", name: "Мария", phone: "0888 777 666", email: "maria@example.com", cart: ["Гел · 1 · 19,90 €"], total: "24,40 €" });
+  await db.query("UPDATE leads SET shop = 'bg', last_at = now() - interval '40 minutes', first_at = now() - interval '45 minutes' WHERE sid = 'cart000005'");
+  const b5 = sent.length;
+  await api("/api/settings/sync", {});
+  const auto5 = sent.slice(b5);
+  assert.ok(auto5.some((x) => x.path === "/email/smtp/email" && x.body.to[0].email === "maria@example.com"), "e-mail goes");
+  assert.ok(!auto5.some((x) => x.path === "sms" && x.body.to === "359888777666"), "no SMS for this shop");
+
+  await api("/api/leads/reminders", { auto: false, shops: { bg: { sms: true, email: true } } });
   await db.end();
 });
 
