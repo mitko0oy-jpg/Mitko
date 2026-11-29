@@ -34,6 +34,22 @@ export const money = (n, cur) => {
   return new Intl.NumberFormat("bg-BG", { style: "currency", currency: cur, maximumFractionDigits: cur === "HUF" ? 0 : 2 }).format(Number(n) || 0);
 };
 export const num = (n) => new Intl.NumberFormat("bg-BG").format(Number(n) || 0);
+
+// Sets „по избор“ (e.g. „Комплект 3 кутии лепенки по избор“ on zdravets.eu): the set line carries the
+// price and every chosen box follows it as a 0 € line „… (в комплект)“ – the Black Friday gift box too.
+// inSet(line) tells such a box; setBoxes(lines) gives, per index of a set line, how many boxes it holds.
+export const inSet = (l) => /\(в комплект/i.test(String(l?.name || ""));
+export function setBoxes(lines) {
+  const out = {};
+  let head = -1;
+  (lines || []).forEach((l, i) => {
+    if (inSet(l)) {
+      if (head >= 0) out[head] = (out[head] || 0) + (Number(l.qty) || 0);
+    } else head = /^комплект/i.test(String(l?.name || "").trim()) ? i : -1;
+  });
+  return out;
+}
+export const boxesText = (n) => `общо ${n} ${n === 1 ? "кутия" : "кутии"} в комплекта`;
 export const pct = (x) => (x == null ? "–" : `${String(x).replace(".", ",")}%`);
 
 export const STAGES = {

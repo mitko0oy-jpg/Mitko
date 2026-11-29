@@ -1,5 +1,5 @@
 // The panel that opens under an order row, like Middleware: Поръчка / Получател / Продукти.
-import { CMARK, COURIER, esc, money } from "./app.js";
+import { CMARK, COURIER, boxesText, esc, inSet, money, setBoxes } from "./app.js";
 
 const COUNTRY = { BG: "България", SK: "Словакия", SI: "Словения", HU: "Унгария", RO: "Румъния", GR: "Гърция", CZ: "Чехия", PL: "Полша", HR: "Хърватия" };
 const PRINT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/></svg>`;
@@ -108,17 +108,19 @@ export function panelHtml(o) {
   const known = physical.filter((l) => l.weight);
   const total = known.reduce((n, l) => n + kg(l.weight) * l.qty, 0);
   const contents = (physical.some((l) => l.total > 0) ? physical : lines).filter((l) => l.total > 0).map((l) => l.name).join(", ");
+  const boxes = setBoxes(lines);
   const products = `<section class="pcard wide"><h3>Продукти</h3>
     <div class="plines">${lines
       .map(
-        (l) => `<div class="pline">
+        (l, i) => `<div class="pline">
         <span class="pimg">${l.image ? `<img src="${esc(l.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : BOX}</span>
         <span class="pname"><b>${l.url ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.name)}</a>` : esc(l.name)}</b>
+          ${boxes[i] ? `<span class="setn">${boxesText(boxes[i])}</span>` : ""}
           ${l.variant ? `<span class="sub">${esc(l.variant)}</span>` : ""}
           ${l.digital ? `<span class="dig">дигитален – не се изпраща</span>` : ""}
           <span class="sub">${l.sku ? `SKU: ${esc(l.sku)}` : ""}${l.weight ? `${l.sku ? " · " : ""}${weightText(kg(l.weight))}` : ""}</span></span>
         <span class="pq">${l.qty} × ${money(l.price, cur)}</span>
-        <span class="pt">${l.total ? money(l.total, cur) : `<span class="gift">подарък</span>`}</span>
+        <span class="pt">${l.total ? money(l.total, cur) : inSet(l) ? `<span class="inset">в комплекта</span>` : `<span class="gift">подарък</span>`}</span>
       </div>`,
       )
       .join("")}</div>

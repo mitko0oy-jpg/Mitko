@@ -1,6 +1,6 @@
 // Products of an order, with "Редактирай": quantities, prices, adding products from the shop,
 // shipping price and discount. Saved in the platform (the shop's API cannot change amounts).
-import { api, esc, eur, money, when } from "./app.js";
+import { api, boxesText, esc, eur, inSet, money, setBoxes, when } from "./app.js";
 
 const round2 = (x) => Math.round((Number(x) || 0) * 100) / 100;
 
@@ -20,12 +20,18 @@ export function mountProducts(el, o, onSaved) {
   const canEdit = (o.currency || "EUR") === "EUR";
 
   function view() {
+    const boxes = setBoxes(o.items);
     el.innerHTML = `
       <div class="row spread"><h2>Продукти</h2>
         <div class="row">${o.edit ? `<button class="btn sm" id="peReset">Върни сумите от магазина</button>` : ""}${canEdit ? `<button class="btn sm" id="peEdit">Редактирай</button>` : ""}</div></div>
       ${o.edit ? `<div class="note small">Коригирана в платформата${o.edit.at ? ` на ${when(o.edit.at)}` : ""}. В магазина сумата е ${money(o.cb_total, o.currency)}.</div>` : ""}
       <div class="scroll"><table class="tbl"><thead><tr><th>Продукт</th><th class="r">Брой</th><th class="r">Ед. цена</th><th class="r">Сума</th></tr></thead><tbody>
-        ${o.items.map((i) => `<tr><td>${esc(i.name)}</td><td class="r">${i.qty}</td><td class="r">${money(i.total / (i.qty || 1), o.currency)}</td><td class="r">${money(i.total, o.currency)}</td></tr>`).join("")}
+        ${o.items
+          .map(
+            (i, k) =>
+              `<tr><td>${inSet(i) ? `<span class="muted">↳</span> ` : ""}${esc(i.name)}${boxes[k] ? `<div class="setn">${boxesText(boxes[k])}</div>` : ""}</td><td class="r">${i.qty}</td><td class="r">${money(i.total / (i.qty || 1), o.currency)}</td><td class="r">${inSet(i) && !Number(i.total) ? `<span class="muted small">в комплекта</span>` : money(i.total, o.currency)}</td></tr>`,
+          )
+          .join("")}
         <tr><td class="muted">Доставка</td><td></td><td></td><td class="r">${money(o.shipping, o.currency)}</td></tr>
         ${Number(o.discount) ? `<tr><td class="muted">Отстъпка${o.discount_code ? ` (${esc(o.discount_code)})` : ""}</td><td></td><td></td><td class="r">−${money(o.discount, o.currency)}</td></tr>` : ""}
         <tr><td><b>Общо</b></td><td></td><td></td><td class="r"><b>${money(o.total, o.currency)}</b>${o.currency !== "EUR" ? `<div class="muted small">${eur(o.total_eur)}</div>` : ""}</td></tr>
