@@ -69,6 +69,7 @@ function storeInfo(id) {
   const b = BUNDLES.find(x => x.store === id);
   // комплект: p = първият продукт в него (за предложенията в количката), url = страницата му, ако има
   if (b) return { name: b.title, img: b.img || (b.collage && b.collage[0][0]) || P('gel').img, p: P(b.items[0][0]), ...(b.page ? { url: `/${b.page}` } : {}) };
+  if (ADDON_OF[id]) { const ap = P(ADDON_OF[id]); return { name: ap.name, img: productLook(ap).img, url: productUrl(ap.id), p: ap, addon: true }; }
   const bump = BUMPS.find(x => x.store === id);
   if (bump) return { name: bump.title, img: productLook(P(bump.id)).img, url: productUrl(bump.id), p: P(bump.id) };
   if (id === UPSELL.store) return { name: P(UPSELL.product).name, img: productLook(P(UPSELL.product)).img };
@@ -242,8 +243,9 @@ function drawCart(o) {
       <div class="sp-line__txt"><b>${esc(info.name || i.title)}</b>
         ${c ? `<small>${parts.map(esc).join(' · ')}${comboGift(c) ? ` <span class="sp-line__giftbox">🎁 ${comboGift(c) === 1 ? '1 кутия е подарък' : `${comboGift(c)} кутии са подарък`}</span>` : ''}</small>` : ''}
         ${info.half ? `<small class="sp-half-tag"><b class="zn-50">−50%</b> – поръчката е от ${fmt(HALF_FROM)} нагоре</small>` : ''}
-        <div class="sp-line__row">${c ? '<span class="sp-line__fixed">1 комплект</span>' : `<div class="sp-qty"><button type="button" data-q="-1" aria-label="По-малко">−</button><span>${i.quantity || 1}</span><button type="button" data-q="1" aria-label="Повече">+</button></div>`}
-          <span class="sp-line__price">${info.half ? `<s>${fmt(info.p.price * (i.quantity || 1))}</s> ` : ''}${fmt(+i.price || 0)}</span></div>
+        ${info.addon ? `<small class="sp-half-tag">Специална цена към поръчката</small>` : ''}
+        <div class="sp-line__row">${c ? '<span class="sp-line__fixed">1 комплект</span>' : info.addon ? '<span class="sp-line__fixed">1 бр.</span>' : `<div class="sp-qty"><button type="button" data-q="-1" aria-label="По-малко">−</button><span>${i.quantity || 1}</span><button type="button" data-q="1" aria-label="Повече">+</button></div>`}
+          <span class="sp-line__price">${info.half || info.addon ? `<s>${fmt(info.p.price * (i.quantity || 1))}</s> ` : ''}${fmt(+i.price || 0)}</span></div>
         <button class="sp-line__rm" type="button" data-rm>${ICON.trash} Премахни</button></div></div>`;
   };
   const gift = items.find(isGift);

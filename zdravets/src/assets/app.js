@@ -212,6 +212,26 @@ function halfPlan(items) {
   const saved = units.reduce((s, u, k) => s + (keep[k] ? 0 : u.price - halfPriceOf(regProduct(u.reg))), 0);
   return { want, unlocked, saved, left: unlocked ? 0 : Math.max(0, HALF_FROM - fixed - all) };
 }
+/* ---------- „Добави и друг продукт“ на специална цена (ADDON в data.js) ----------
+   По 1 брой и само заедно с друг продукт: втори брой отива на редовна цена, а ако в количката не остане
+   друг продукт (не подарък), продуктът се връща на редовната си цена.                                  */
+const ADDON_OF = {}; // скрит номер → id на продукта
+Object.keys(typeof ADDON === 'object' ? ADDON : {}).forEach(id => { if (ADDON[id].store && P(id)) ADDON_OF[ADDON[id].store] = id; });
+const isAddon = i => !!ADDON_OF[i.productId];
+async function syncAddons() {
+  if (!cbReady() || !Object.keys(ADDON_OF).length) return false;
+  const items = (await Cart.get()).items || [];
+  const adds = items.filter(isAddon);
+  if (!adds.length) return false;
+  const alone = !items.some(i => !isGift(i) && !isAddon(i));
+  let changed = false;
+  for (const a of adds) {
+    const q = a.quantity || 1, reg = P(ADDON_OF[a.productId]).store;
+    if (alone) { changed = true; await Cart.remove(a.productId, true); await Cart.add(reg, q, true); }
+    else if (q > 1) { changed = true; await Cart.remove(a.productId, true); await Cart.add(a.productId, 1, true); await Cart.add(reg, q - 1, true); }
+  }
+  return changed;
+}
 // бележка в количката, когато поръчката падне под прага и сайтът върне редовната цена
 let halfNote = '';
 async function syncHalf() {
@@ -256,7 +276,8 @@ function halfOffers(items) {
   const inCart = (items || []).map(i => i.productId);
   const giftIn = bfOn() && (items || []).some(isGift);
   const rest = PRODUCTS.filter(p => HALF[p.id] && !first.includes(p) && !inCart.includes(p.store) && !inCart.includes(HALF[p.id]) && !BUMPS.some(b => b.id === p.id && inCart.includes(b.store)));
-  return first.concat(rest).filter(p => !(giftIn && p.id === 'plastiri'));
+  const addonIn = p => !!(typeof ADDON === 'object' && ADDON[p.id] && ADDON[p.id].store && inCart.includes(ADDON[p.id].store));
+  return first.concat(rest).filter(p => !(giftIn && p.id === 'plastiri') && !addonIn(p));
 }
 
 // syncGift се вика от много места (бутони, формата, таймер): изпълнява се едно след друго, за да не се
@@ -264,6 +285,7 @@ function halfOffers(items) {
 let syncChain = Promise.resolve();
 function syncGift() { const run = syncChain.then(syncGiftNow, syncGiftNow); syncChain = run.catch(() => {}); return run; }
 async function syncGiftNow() {
+  await syncAddons();
   await syncHalf();
   if (!CONFIG.giftStoreId || !cbReady()) return;
   const o = await Cart.get();
@@ -309,7 +331,11 @@ async function addFlow({ store, qty = 1, go = false, btn = null, value = 0, cont
       for (const it of (o.items || []).filter(i => BF_STORE_IDS.includes(i.productId) && i.productId !== store)) await Cart.remove(it.productId);
     }
     if (!skip) await Cart.add(store, qty);
-    for (const x of extra) await Cart.add(x, 1);
+    for (const x of extra) {
+      // продукт на специална цена от менюто: само 1 брой в поръчката
+      if (ADDON_OF[x] && ((await Cart.get()).items || []).some(i => i.productId === x)) continue;
+      await Cart.add(x, 1);
+    }
     mark('add_to_cart');
     await syncGift();
     if (go) { location.href = L.checkout; return; }

@@ -848,12 +848,19 @@ function gelIntro(p, d) {
 }
 /* „Добави и друг продукт“ – падащо меню с останалите продукти (по раздели); добавя се заедно с избрания пакет. */
 function addonSelect(p) {
+  // продуктите със специална цена (ADDON в data.js) са най-горе, с редовната цена до тях
+  const special = Object.keys(typeof ADDON === 'object' ? ADDON : {}).filter(id => ADDON[id].store && id !== p.id && P(id)).map(P);
+  const opt = x => {
+    const a = special.includes(x) ? ADDON[x.id] : null;
+    return `<option value="${a ? a.store : x.store}">${esc(x.shortName)} – ${fmt(a ? a.price : x.price)}${a ? ` (вместо ${fmt(x.price)})` : ''}</option>`;
+  };
+  const top = special.length ? `<optgroup label="Специална цена към поръчката">${special.map(opt).join('')}</optgroup>` : '';
   const groups = CATEGORIES.map(c => {
-    const list = PRODUCTS.filter(x => x.cat === c.id && x.id !== p.id);
-    return list.length ? `<optgroup label="${esc(c.name)}">${list.map(x => `<option value="${x.store}">${esc(x.shortName)} – ${fmt(x.price)}</option>`).join('')}</optgroup>` : '';
+    const list = PRODUCTS.filter(x => x.cat === c.id && x.id !== p.id && !special.includes(x));
+    return list.length ? `<optgroup label="${esc(c.name)}">${list.map(opt).join('')}</optgroup>` : '';
   }).join('');
   return `<label class="sp-addon"><span class="sp-lbl">Добави и друг продукт към поръчката</span>
-    <select data-addon aria-label="Добави и друг продукт"><option value="">– не, благодаря –</option>${groups}</select></label>`;
+    <select data-addon aria-label="Добави и друг продукт"><option value="">– не, благодаря –</option>${top}${groups}</select></label>`;
 }
 /* Уелнес пластирите: 2 кутии и 3 кутии (+ подарък по време на Черния петък) – еднакви или различни, по избор.
    Като при конкурентите: „за N месеца“ и цена на кутия. */
