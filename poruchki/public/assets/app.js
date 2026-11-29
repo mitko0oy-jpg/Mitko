@@ -190,6 +190,10 @@ export const ICONS = {
   gear: I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   bell: I('<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>'),
   plus: I('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'),
+  megaphone: I('<path d="M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1z"/><path d="M17 8.5a5 5 0 0 1 0 7M7 15l1.5 5h2.5l-1-5"/>'),
+  wallet: I('<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="3" y="7.5" width="18" height="12" rx="2.5"/><path d="M16 13.5h2"/>'),
+  building: I('<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M10.5 21v-3h3v3"/>'),
+  chevron: I('<path d="M6.5 9.5l5.5 5.5 5.5-5.5"/>', 'class="chev"'),
   more: I('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>'),
   logo: `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="odg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#odg)"/><path d="M15 23.5l16-8 16 8v18.5l-16 8-16-8z" fill="none" stroke="#fff" stroke-width="3.8" stroke-linejoin="round"/><path d="M15 23.5l16 8 16-8M31 31.5v18.5" fill="none" stroke="#fff" stroke-width="3.8" stroke-linejoin="round" opacity=".6"/><circle cx="46" cy="45" r="10" fill="#fff"/><path d="M41.5 45.2l3.2 3.2 6-6.6" fill="none" stroke="#6d28d9" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 };
@@ -221,36 +225,95 @@ function popup(btn, menu) {
   document.addEventListener("keydown", (e) => e.key === "Escape" && close());
 }
 
+/**
+ * The menu, grouped by job (like Shopify and other admin panels): the daily pages first, one click away;
+ * the rest in small menus under their group; the settings apart at the right end.
+ * A group label opens its main page (the first line of its menu); pointing at it with the mouse – or the first
+ * tap on a touch screen – opens the menu. `c` = which number from the bell goes next to the line.
+ * `phone` – where the page goes in the phone's „Още“ sheet when it is not a group of its own.
+ */
+function menuGroups(u) {
+  return [
+    { k: "tablo", t: "Табло", h: "/", ic: ICONS.home },
+    {
+      t: "Поръчки",
+      ic: ICONS.cart,
+      c: "orders",
+      items: [
+        ["/poruchki/", "Всички поръчки", "poruchki", ICONS.cart, "Списък, статуси, товарителници", "orders"],
+        [NEW_ORDER, "Създай поръчка", "nova", ICONS.plus, "По телефона или за стар клиент"],
+        ["/nezavarsheni/", "Незавършени", "nezavarsheni", ICONS.hourglass, "Колички без завършена поръчка", "leads"],
+        ["/pechat/", "Печат на етикети", "pechat", ICONS.print, "Товарителници за печат", "toPrint"],
+      ],
+    },
+    {
+      t: "Клиенти",
+      ic: ICONS.users,
+      c: "chats",
+      items: [
+        ["/klienti/", "Всички клиенти", "klienti", ICONS.users, "История, риск, VIP"],
+        ["/chat/", "Чат", "chat", ICONS.bubble, "Въпроси от сайтовете", "chats"],
+      ],
+    },
+    { k: "sklad", t: "Склад", h: "/sklad/", ic: ICONS.box, phone: "Поръчки" },
+    {
+      t: "Маркетинг",
+      ic: ICONS.megaphone,
+      items: [
+        ["/zhivo/", "На живо", "zhivo", ICONS.live, "Кой е в сайтовете сега"],
+        ["/reklami/", "Реклами", "reklami", ICONS.chart, "Поръчки по реклама и страница"],
+        ["/pat/", "Път на клиента", "pat", ICONS.route, "Откъде идват поръчките"],
+      ],
+    },
+    {
+      t: "Финанси",
+      ic: ICONS.wallet,
+      items: [
+        ["/fakturi/", "Фактури", "fakturi", ICONS.receipt, "Фактури и проформи"],
+        // The books are for the owner of the company only.
+        u.role === "admin" && ["/schetovodstvo/", "Счетоводство", "schetovodstvo", ICONS.ledger, "Печалба, ДДС, НАП, банка"],
+      ],
+    },
+    {
+      t: "Настройки",
+      ic: ICONS.gear,
+      end: true,
+      items: [
+        ["/nastroiki/", "Общи настройки", "nastroiki", ICONS.gear, "Обновяване, дублирани, nekorekten, Claude"],
+        ["/magazini/", "Магазини", "magazini", ICONS.store, "Свързаните магазини и касата"],
+        ["/kurieri/", "Куриери", "kurieri", ICONS.truck, "Спиди, Еконт, изпращане"],
+        ["/nastroiki/#sms", "SMS", "sms", ICONS.chat, "Шаблони и автоматични SMS"],
+        ["/potrebiteli/", "Потребители", "potrebiteli", ICONS.users, "Хора и права"],
+        // Only the platform owner manages companies.
+        u.owner && ["/firmi/", "Фирми", "firmi", ICONS.building, "Профилите на фирмите"],
+      ],
+    },
+  ].map((g) => {
+    if (!g.items) return g;
+    const items = g.items.filter(Boolean);
+    // A group with one page left (e.g. Финанси for a worker) is just that page.
+    if (items.length === 1) {
+      const [h, t, k, ic] = items[0];
+      return { k, t, h, ic, phone: g.t };
+    }
+    return { ...g, items, h: items[0][0] };
+  });
+}
+
+/** On the settings page the SMS line means the #sms part; any other part is „Общи настройки“. */
+const hereOf = (active) => (active === "nastroiki" && location.hash === "#sms" ? "sms" : active);
+const keysOf = (g) => (g.items ? g.items.map(([, , k]) => k) : [g.k]);
+const countTag = (c) => (c ? `<b class="ncount" data-count="${c}" hidden></b>` : "");
+
 export async function shell(active) {
   const me = await api("/api/auth/me");
   if (!me.user) {
     location.href = "/vhod/?next=" + encodeURIComponent(location.pathname + location.search);
     throw new Error("login");
   }
-  const here = active === "nastroiki" && location.hash ? location.hash.slice(1) : active;
-  const links = [
-    ["/", "Табло", "tablo", ICONS.home],
-    ["/poruchki/", "Поръчки", "poruchki", ICONS.cart],
-    ["/klienti/", "Клиенти", "klienti", ICONS.users],
-    ["/reklami/", "Реклами", "reklami", ICONS.chart],
-    ["/pat/", "Път на клиента", "pat", ICONS.route],
-    ["/zhivo/", "На живо", "zhivo", ICONS.live],
-    ["/nezavarsheni/", "Незавършени", "nezavarsheni", ICONS.hourglass],
-    ["/chat/", "Чат", "chat", ICONS.bubble],
-    ["/pechat/", "Печат", "pechat", ICONS.print],
-    ["/fakturi/", "Фактури", "fakturi", ICONS.receipt],
-    ["/sklad/", "Склад", "sklad", ICONS.box],
-    ["/magazini/", "Магазини", "magazini", ICONS.store],
-    ["/kurieri/", "Куриери", "kurieri", ICONS.truck],
-    ["/nastroiki/#sms", "SMS", "sms", ICONS.chat],
-    ["/potrebiteli/", "Потребители", "potrebiteli", ICONS.users],
-    ["/nastroiki/", "Настройки", "nastroiki", ICONS.gear],
-  ];
-  // The books are for the owner of the company only.
-  if (me.user.role === "admin") links.splice(links.findIndex(([, , k]) => k === "sklad") + 1, 0, ["/schetovodstvo/", "Счетоводство", "schetovodstvo", ICONS.ledger]);
-  // Only the platform owner manages companies.
-  if (me.user.owner) links.push(["/firmi/", "Фирми", "firmi", ICONS.users]);
+  const here = hereOf(active);
   const u = me.user;
+  const groups = menuGroups(u);
   const top = document.createElement("header");
   top.className = "top";
   top.innerHTML = `<div class="bar">
@@ -269,14 +332,16 @@ export async function shell(active) {
           </div></div>
       </div>
     </div>
-    <nav class="nav" aria-label="Меню">${links.map(([h, t, k, ic]) => `<a href="${h}" class="${k === here ? "on" : ""}" data-k="${k}">${ic}<span>${t}</span></a>`).join("")}</nav>`;
+    <nav class="nav" aria-label="Меню">${groups
+      .map((g, i) => {
+        const on = keysOf(g).includes(here);
+        const cls = [on && "on", g.items && "grp", g.end && "end"].filter(Boolean).join(" ");
+        return `<a href="${g.h}" class="${cls}" data-k="${g.k || `g${i}`}"${g.items ? ` data-g="${i}" aria-haspopup="true" aria-expanded="false"` : ""}${on ? ' aria-current="page"' : ""}>${g.ic}<span>${esc(g.t)}</span>${countTag(g.c)}${g.items ? ICONS.chevron : ""}</a>`;
+      })
+      .join("")}</nav>`;
   document.body.prepend(top);
-  // Поръчки → Поръчки / Създай поръчка (like Middleware's menu).
-  navMenu(top.querySelector('.nav a[data-k="poruchki"]'), [
-    ["/poruchki/", "Поръчки"],
-    [NEW_ORDER, "Създай поръчка"],
-  ]);
-  phoneMenu(links, here);
+  groups.forEach((g, i) => g.items && navMenu(top.querySelector(`.nav a[data-g="${i}"]`), g.items, here));
+  phoneMenu(groups, here);
   themeButton(top.querySelector("#themeBtn"));
   popup(top.querySelector("#userBtn"), top.querySelector("#userMenu"));
   popup(top.querySelector("#bellBtn"), top.querySelector("#bellMenu"));
@@ -284,11 +349,11 @@ export async function shell(active) {
     await api("/api/auth/logout", { method: "POST", body: {} });
     location.href = "/vhod/";
   };
-  // On the settings page the menu items jump to their section.
+  // On the settings page the SMS line jumps to its part: mark the right line again.
   if (active === "nastroiki")
     addEventListener("hashchange", () => {
-      const h = location.hash.slice(1) || "nastroiki";
-      top.querySelectorAll(".nav a").forEach((a) => a.classList.toggle("on", (a.getAttribute("href").split("#")[1] || (a.getAttribute("href") === "/nastroiki/" ? "nastroiki" : "")) === h));
+      const k = hereOf(active);
+      document.querySelectorAll(".navpop a[data-k], .sheet-item[data-k]").forEach((a) => a.classList.toggle("on", a.dataset.k === k));
     });
   bell(top);
   return u;
@@ -304,60 +369,129 @@ function newOrderClick(e) {
   btn.click();
 }
 
-/** A small menu under a top-menu item, opened by pointing at it (the item itself still opens its page). */
-function navMenu(a, items) {
+/**
+ * The small menu of a group. It lives in <body> with position: fixed, because the bar scrolls sideways
+ * (overflow-x) and would cut it. Mouse: pointing opens it, the label itself still opens the main page.
+ * Touch / pen: the first tap opens it, the next tap on the label goes on. Keys: ↓ opens it, ↑ ↓ move, Esc closes.
+ */
+let lastPointer = "mouse";
+addEventListener("pointerdown", (e) => (lastPointer = e.pointerType || "mouse"), { capture: true, passive: true });
+function navMenu(a, items, here) {
   if (!a) return;
   const m = document.createElement("div");
   m.className = "pop navpop";
   m.hidden = true;
-  m.innerHTML = items.map(([h, t]) => `<a href="${h}">${esc(t)}</a>`).join("");
+  m.setAttribute("role", "menu");
+  m.innerHTML = items
+    .map(
+      ([h, t, k, ic, d, c]) =>
+        `<a href="${h}" role="menuitem" data-k="${k}"${k === here ? ' class="on" aria-current="page"' : ""}><span class="ni-ic">${ic}</span><span class="ni-tx"><b>${esc(t)}</b>${d ? `<small>${esc(d)}</small>` : ""}</span>${countTag(c)}</a>`,
+    )
+    .join("");
   document.body.append(m);
   m.querySelectorAll(`a[href="${NEW_ORDER}"]`).forEach((x) => x.addEventListener("click", newOrderClick));
   let timer;
   const show = () => {
     clearTimeout(timer);
-    const r = a.getBoundingClientRect();
-    m.style.left = `${Math.max(8, r.left)}px`;
-    m.style.top = `${r.bottom + 4}px`;
+    document.querySelectorAll(".pop").forEach((x) => x !== m && (x.hidden = true));
+    document.querySelectorAll('.nav a[aria-expanded="true"]').forEach((x) => x !== a && x.setAttribute("aria-expanded", "false"));
     m.hidden = false;
+    a.setAttribute("aria-expanded", "true");
+    a.classList.add("open");
+    const r = a.getBoundingClientRect();
+    const w = m.offsetWidth;
+    // Never past the right edge of the window (Настройки is at the end).
+    m.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
+    m.style.top = `${r.bottom + 4}px`;
+  };
+  const close = () => {
+    clearTimeout(timer);
+    m.hidden = true;
+    a.setAttribute("aria-expanded", "false");
+    a.classList.remove("open");
   };
   const hide = (wait = 180) => {
     clearTimeout(timer);
-    timer = setTimeout(() => !m.contains(document.activeElement) && (m.hidden = true), wait);
+    timer = setTimeout(() => !m.contains(document.activeElement) && close(), wait);
   };
-  // Only with a mouse: on a touch screen the item just opens the page.
-  if (matchMedia("(hover: hover)").matches) {
-    a.addEventListener("mouseenter", show);
-    a.addEventListener("mouseleave", () => hide());
-    m.addEventListener("mouseenter", () => clearTimeout(timer));
-    m.addEventListener("mouseleave", () => hide());
-  }
-  a.addEventListener("keydown", (e) => e.key === "ArrowDown" && (e.preventDefault(), show(), m.querySelector("a")?.focus()));
+  // Only a real mouse opens it by pointing (a tap also sends pointer events, with pointerType "touch").
+  a.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && show());
+  a.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && hide());
+  m.addEventListener("pointerenter", () => clearTimeout(timer));
+  m.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && hide());
+  a.addEventListener("click", (e) => {
+    // A tap on a touch screen opens the menu first; with the menu open, the next tap goes to the page.
+    // Enter from the keyboard (detail 0) and the mouse go straight to the page.
+    if (e.detail !== 0 && lastPointer !== "mouse" && m.hidden) {
+      e.preventDefault();
+      show();
+    }
+  });
+  const items$ = () => [...m.querySelectorAll("a")];
+  a.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowDown") return;
+    e.preventDefault();
+    show();
+    items$()[0]?.focus();
+  });
+  m.addEventListener("keydown", (e) => {
+    const list = items$();
+    const i = list.indexOf(document.activeElement);
+    if (e.key === "Escape") {
+      close();
+      a.focus();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      list[(i + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length]?.focus();
+    }
+  });
   m.addEventListener("focusout", () => hide(0));
-  m.addEventListener("keydown", (e) => e.key === "Escape" && ((m.hidden = true), a.focus()));
-  addEventListener("scroll", () => (m.hidden = true), { passive: true });
-  a.closest(".nav")?.addEventListener("scroll", () => (m.hidden = true), { passive: true });
+  document.addEventListener("click", (e) => !m.hidden && !m.contains(e.target) && !a.contains(e.target) && close());
+  document.addEventListener("keydown", (e) => e.key === "Escape" && !m.hidden && close());
+  addEventListener("scroll", close, { passive: true });
+  addEventListener("resize", close, { passive: true });
+  a.closest(".nav")?.addEventListener("scroll", close, { passive: true });
 }
 
-/** On a phone: the main pages in a bar at the bottom (like an app), the rest under „Още“. */
+/** On a phone: the main pages in a bar at the bottom (like an app), the rest under „Още“ – by the same groups. */
 const PHONE_MAIN = ["tablo", "poruchki", "nezavarsheni", "zhivo"];
-const PHONE_SHORT = { nezavarsheni: "Колички" };
-function phoneMenu(links, here) {
-  const main = links.filter(([, , k]) => PHONE_MAIN.includes(k));
-  const more = [[NEW_ORDER, "Създай поръчка", "nova", ICONS.plus], ...links.filter(([, , k]) => !PHONE_MAIN.includes(k))];
-  const cur = more.find(([, , k]) => k === here);
+const PHONE_SHORT = { nezavarsheni: "Колички", poruchki: "Поръчки", zhivo: "На живо" };
+const PHONE_TAG = { poruchki: "orders", nezavarsheni: "leads" };
+function phoneMenu(groups, here) {
+  const all = groups.flatMap((g) => (g.items ? g.items : [[g.h, g.t, g.k, g.ic]]));
+  const main = PHONE_MAIN.map((k) => all.find(([, , x]) => x === k)).filter(Boolean);
+  // The sheet: one part per group; a page on its own goes into the part named in `phone`.
+  const parts = [];
+  const part = (t) => parts.find((p) => p.t === t) || (parts.push({ t, items: [] }), parts.at(-1));
+  for (const g of groups) {
+    if (g.items) part(g.t).items.push(...g.items.filter(([, , k]) => !PHONE_MAIN.includes(k)));
+    else if (!PHONE_MAIN.includes(g.k)) part(g.phone || g.t).items.push([g.h, g.t, g.k, g.ic]);
+  }
+  const shown = parts.filter((p) => p.items.length);
+  const cur = shown.some((p) => p.items.some(([, , k]) => k === here));
   const bar = document.createElement("nav");
   bar.className = "tabbar";
   bar.setAttribute("aria-label", "Меню");
   bar.innerHTML =
-    main.map(([h, t, k, ic]) => `<a href="${h}" class="tab${k === here ? " on" : ""}" data-k="${k}" title="${t}"${k === here ? ' aria-current="page"' : ""}>${ic}<span>${PHONE_SHORT[k] || t}</span><b class="tdot" hidden></b></a>`).join("") +
-    `<button type="button" class="tab${cur ? " on" : ""}" id="moreBtn" aria-expanded="false" aria-controls="moreSheet"${cur ? ` title="${esc(cur[1])}"` : ""}>${ICONS.more}<span>Още</span></button>`;
+    main
+      .map(
+        ([h, t, k, ic]) =>
+          `<a href="${h}" class="tab${k === here ? " on" : ""}" data-k="${k}" title="${t}"${k === here ? ' aria-current="page"' : ""}>${ic}<span>${PHONE_SHORT[k] || t}</span><b class="tdot"${PHONE_TAG[k] ? ` data-count="${PHONE_TAG[k]}"` : ""} hidden></b></a>`,
+      )
+      .join("") +
+    `<button type="button" class="tab${cur ? " on" : ""}" id="moreBtn" aria-expanded="false" aria-controls="moreSheet">${ICONS.more}<span>Още</span><b class="tdot" data-count="chats" hidden></b></button>`;
   const sheet = document.createElement("div");
   sheet.className = "sheet";
   sheet.id = "moreSheet";
   sheet.hidden = true;
   sheet.innerHTML = `<div class="sheet-back"></div><div class="sheet-card" role="dialog" aria-label="Още"><div class="sheet-grip"></div>
-    <div class="sheet-grid">${more.map(([h, t, k, ic]) => `<a href="${h}" class="sheet-item${k === here ? " on" : ""}">${ic}<span>${t}</span></a>`).join("")}</div></div>`;
+    ${shown
+      .map(
+        (p) => `<div class="sheet-part"><div class="sheet-h">${esc(p.t)}</div><div class="sheet-grid">${p.items
+          .map(([h, t, k, ic, , c]) => `<a href="${h}" class="sheet-item${k === here ? " on" : ""}" data-k="${k}">${ic}<span>${esc(t)}</span>${c ? `<b class="tdot" data-count="${c}" hidden></b>` : ""}</a>`)
+          .join("")}</div></div>`,
+      )
+      .join("")}</div>`;
   document.body.append(bar, sheet);
   labelTables();
   const btn = bar.querySelector("#moreBtn");
@@ -409,16 +543,13 @@ async function bell(top) {
   const dot = top.querySelector("#bellN");
   dot.hidden = !n;
   dot.textContent = n > 99 ? "99+" : String(n);
-  // The same numbers on the phone's bottom bar.
-  const tabDot = (k, v) => {
-    const d = document.querySelector(`.tabbar [data-k="${k}"] .tdot`);
-    if (!d) return;
+  // The same numbers in the menu (group, its line) and on the phone's bottom bar: [data-count="<what>"].
+  const counts = { orders: (a.ai || 0) + (a.unconfirmed || 0), leads: a.leads || 0, toPrint: a.toPrint || 0, chats: a.chats || 0 };
+  document.querySelectorAll("[data-count]").forEach((d) => {
+    const v = counts[d.dataset.count] || 0;
     d.hidden = !v;
     d.textContent = v > 99 ? "99+" : String(v || "");
-  };
-  tabDot("poruchki", (a.ai || 0) + (a.unconfirmed || 0));
-  tabDot("nezavarsheni", a.leads || 0);
-  tabDot("chat", a.chats || 0);
+  });
   top.querySelector("#bellMenu").innerHTML =
     lines.filter(([k]) => k).map(([k, t, h]) => `<a href="${h}"><b>${num(k)}</b> ${t}</a>`).join("") || `<div class="muted small">Няма нищо, което да чака.</div>`;
 }
