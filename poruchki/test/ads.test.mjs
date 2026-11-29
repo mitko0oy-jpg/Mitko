@@ -26,7 +26,9 @@ const objs = {
   s2: { id: "2002", name: "Рамо", campaign_id: "1001", status: "ACTIVE", effective_status: "ACTIVE", daily_budget: "500", created_time: OLD },
   s3: { id: "2003", name: "Всички", campaign_id: "1002", status: "ACTIVE", effective_status: "ACTIVE", created_time: OLD },
 };
-const creative = (n) => ({ id: "cr" + n, title: "Гел с пчелна отрова", body: `Текст ${n}`, thumbnail_url: `https://img.test/${n}.jpg`, object_story_spec: { page_id: "555", link_data: { link: "https://shop.test/gel?x=1", message: `Текст ${n}` } } });
+const creative = (n) => ({ id: "cr" + n, title: "Гел с пчелна отрова", body: `Текст ${n}`, thumbnail_url: `https://img.test/${n}.jpg`, object_story_spec: { page_id: "555", link_data: { link: "https://shop.test/gel?x=1", message: `Текст ${n}` } },
+  // Ads 1–4 carry the utm parameters; ad 5 does not (its orders are not known to OrderDesk).
+  ...(n < 5 ? { url_tags: "utm_source=facebook&utm_id={{ad.id}}" } : {}) });
 const ads = {
   a1: { id: "3001", name: "Winner", adset_id: "2001", campaign_id: "1001", status: "ACTIVE", effective_status: "ACTIVE", created_time: OLD, creative: creative(1) },
   a2: { id: "3002", name: "Loser", adset_id: "2001", campaign_id: "1001", status: "ACTIVE", effective_status: "ACTIVE", created_time: OLD, creative: creative(2) },
@@ -35,7 +37,7 @@ const ads = {
   a5: { id: "3005", name: "Meta only", adset_id: "2003", campaign_id: "1002", status: "ACTIVE", effective_status: "ACTIVE", created_time: OLD, creative: creative(5) },
 };
 // spend per day (today and yesterday), Meta purchases per day
-const SPEND = { 3001: [10, 4], 3002: [12, 0], 3003: [1.5, 0], 3004: [15, 1], 3005: [20, 8] };
+const SPEND = { 3001: [10, 8], 3002: [12, 0], 3003: [1.5, 0], 3004: [15, 1], 3005: [20, 6] };
 const writes = [];
 const insightCalls = [];
 const notes = [];
@@ -259,6 +261,8 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   await order(105, "pending", { channel: "meta", campaign: "ABO Гел", adset: "Рамо", ad: "Meh" });
   await order(106, "canceled", { channel: "meta", ad: "Loser", campaign: "1001" });
   await order(107, "pending", { channel: "google_ads", ad: "Winner" });
+  // The tracking began days ago (an older order with a known source).
+  await db.query(`INSERT INTO orders (shop, cb_id, order_no, ordered_at, day, cb_status, total, total_eur, src) VALUES ('bg', 99, '99', now() - interval '9 days', (now() - interval '9 days')::date, 'completed', 30, 30, '{"channel":"unknown"}')`);
   await db.end();
 
   // Sync: the structure (two pages of ads), the days, the frequency.
@@ -279,7 +283,8 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   assert.equal(w.orders, 4);
   assert.equal(w.delivered, 2);
   assert.equal(w.spend, 20);
-  assert.equal(w.cpa, 5);
+  assert.equal(w.conv, 4.4, "4 tied orders, but Meta's 8 purchases × 0.56 say a little more");
+  assert.equal(w.cpa, 4.55);
   assert.equal(w.verdict.v, "win");
   assert.equal(w.freq, 1.4);
   assert.equal(w.thumb, "https://img.test/1.jpg");
@@ -295,9 +300,11 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   const metaOnly = rep.tree.find((c) => c.name === "CBO Winners").adsets[0].ads[0];
   assert.equal(metaOnly.orders, 0);
   assert.equal(metaOnly.estimated, true);
-  // 5 real orders vs 13 Meta purchases in 14 days → 0.38
-  assert.equal(rep.ratio, 0.38);
-  assert.equal(metaOnly.conv, 3.1);
+  // Only the ads with utm parameters teach the correction: 5 real orders vs 9 Meta purchases (ads 1 and 4) → 0.56;
+  // ad 5 (no utm) does not count – a missing order there means "not tracked", not "not real".
+  assert.equal(rep.ratio, 0.56);
+  assert.deepEqual(rep.tracking.ads, 4);
+  assert.equal(metaOnly.conv, 3.3);
   const kinds = rep.actions.map((a) => `${a.kind}:${a.name}`);
   assert.ok(kinds.includes("pause:Loser") && kinds.includes("pause:Meh"), kinds.join());
   const up = rep.actions.find((a) => a.kind === "budget");

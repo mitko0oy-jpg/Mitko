@@ -221,6 +221,7 @@ function viewTablo() {
   v.innerHTML = `
     ${notManaged ? `<div class="note">Този профил още не се управлява – данните се теглят само при „Обнови от Meta“. ${admin ? `<button class="btn sm" id="manageOn" type="button">Управлявай го</button>` : ""}</div>` : ""}
     ${r.account.last_error ? `<div class="note err">Meta: ${esc(r.account.last_error)}</div>` : ""}
+    ${r.tracking && r.tracking.of && r.tracking.ads < r.tracking.of * 0.8 ? `<div class="note">Само <b>${num(r.tracking.ads)} от ${num(r.tracking.of)}</b> работещи реклами имат utm параметрите – за останалите OrderDesk не знае кои поръчки са техни и ги смята по покупките в Meta. Сложи реда от <a href="#vruzka">„Връзка с Meta“</a> на всички реклами (в Ads Manager се маркират няколко → „Редактиране“ → „Параметри на URL адреса“).</div>` : ""}
     <section class="card am-modebar">
       <div class="am-modes" role="radiogroup" aria-label="Режим">${Object.entries(MODE)
         .map(([k, m]) => `<button type="button" role="radio" aria-checked="${r.mode === k}" data-mode="${k}" class="${r.mode === k ? "on " + k : ""}"${admin ? "" : " disabled"}><b>${m.t}</b></button>`)
@@ -230,7 +231,7 @@ function viewTablo() {
     </section>
     <section class="tiles am-tiles">
       ${tile("Разход", money(t.spend), `${r.days === 1 ? "днес" : `${r.days} дни`} · ${money(r.totalBudget)}/ден бюджет · таван ${money(g.dailyCap)}`)}
-      ${tile("Поръчки", f2(t.conv), `${num(t.orders)} реални в OrderDesk · Meta: ${f2(t.purchases)}${t.estimated ? " · с оценка" : ""}`)}
+      ${tile("Поръчки", f2(t.conv), `${num(t.orders)} вързани в OrderDesk · Meta: ${f2(t.purchases)} · 1 покупка ≈ ${f2(r.ratio)} поръчки`)}
       ${tile("Цена на поръчка", `<span class="${cpaCls}">${money(t.cpa)}</span>`, `цел ${money(g.targetCpa)} · макс. ${money(g.maxCpa)}`)}
       ${tile("Очаквани взети пари", money(t.value), `ROAS ${f2(t.roas)}${g.targetRoas ? ` (цел ${f2(g.targetRoas)})` : ""} · взети пратки ${f2(r.collect)}% · ср. поръчка ${money(r.avgOrder)}`)}
     </section>

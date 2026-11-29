@@ -384,7 +384,7 @@ export async function accountReport(account: string, days: number, now = new Dat
   const from = addDay(today, -(days - 1));
   const from30 = addDay(today, -29);
 
-  const [objs, allObjs, stats, stats14, daily, orders, shops, lastUps, drafts] = await Promise.all([
+  const [objs, allObjs, stats, stats14, daily, orders, shops, lastUps, drafts, track] = await Promise.all([
     q<any>("SELECT * FROM meta_objects WHERE company_id = $1 AND account_id = $2 AND status <> 'ARCHIVED'", [co, account]),
     q<any>("SELECT id, level, account_id, coalesce(campaign_id, '') AS campaign_id, coalesce(adset_id, '') AS adset_id, name FROM meta_objects WHERE company_id = $1", [co]),
     q<any>(
@@ -393,7 +393,7 @@ export async function accountReport(account: string, days: number, now = new Dat
          FROM meta_stats WHERE company_id = $1 AND account_id = $2 AND day BETWEEN $3::date AND $4::date GROUP BY 1`,
       [co, account, from, today],
     ),
-    one<any>(`SELECT coalesce(sum(purchases), 0)::float AS purchases FROM meta_stats WHERE company_id = $1 AND account_id = $2 AND day BETWEEN $3::date - 13 AND $3::date`, [co, account, today]),
+    q<any>(`SELECT ad_id, day::text AS day, purchases::float AS purchases FROM meta_stats WHERE company_id = $1 AND account_id = $2 AND day BETWEEN $3::date - 13 AND $3::date AND purchases > 0`, [co, account, today]),
     q<any>(
       `SELECT day::text AS day, sum(spend)::float AS spend, sum(purchases)::float AS purchases FROM meta_stats
         WHERE company_id = $1 AND account_id = $2 AND day BETWEEN $3::date - 13 AND $3::date GROUP BY 1 ORDER BY 1`,
@@ -413,12 +413,18 @@ export async function accountReport(account: string, days: number, now = new Dat
       [co, account],
     ),
     q<any>("SELECT id, adset_id, name FROM ads_drafts WHERE company_id = $1 AND account_id = $2 AND status = 'ready'", [co, account]),
+    // Since when orders are tied to their ads at all (the utm tracking began 23.11.2026).
+    one<any>(`SELECT (min(o.ordered_at) AT TIME ZONE 'Europe/Sofia')::date::text AS d FROM orders o JOIN shops sh ON sh.id = o.shop WHERE sh.company_id = $1 AND o.src IS NOT NULL`, [co]),
   ]);
 
   // Orders → ads.
   const match = matcher(allObjs);
   const per = new Map<string, M>(); // object id → orders in the period
-  const per14 = { orders: 0 };
+  // The correction of Meta's purchases is learnt only where it can be: ads that carry the utm parameters, on the days
+  // since orders are tied to ads. Elsewhere a missing order means "not tracked", not "not real".
+  const ratioFrom = [addDay(today, -13), track?.d || today].sort()[1];
+  const tracked = new Set(objs.filter((o) => o.level === "ad" && /utm_/i.test(`${o.info?.url_tags || ""} ${o.info?.link || ""}`)).map((o) => o.id));
+  const per14 = { orders: 0, purchases: stats14.filter((r: any) => r.day >= ratioFrom && tracked.has(r.ad_id)).reduce((a: number, r: any) => a + r.purchases, 0) };
   const shopsSeen = new Map<string, number>();
   const aov: number[] = [];
   let done30 = 0;
@@ -429,7 +435,7 @@ export async function accountReport(account: string, days: number, now = new Dat
     if (!obj || obj.account_id !== account) continue;
     shopsSeen.set(o.shop, (shopsSeen.get(o.shop) || 0) + 1);
     const real = o.stage !== "canceled";
-    if (o.day >= addDay(today, -13) && real) per14.orders++;
+    if (o.day >= ratioFrom && real && m?.ad && tracked.has(m.ad.id)) per14.orders++;
     if (real) aov.push(o.total || 0);
     if (o.stage === "delivered" || o.stage === "returned") {
       done30++;
@@ -446,7 +452,7 @@ export async function accountReport(account: string, days: number, now = new Dat
     };
     add(per.get(obj.id) || (per.set(obj.id, zero()), per.get(obj.id)!), row);
   }
-  const ratio = purchaseRatio(per14.orders, stats14?.purchases || 0);
+  const ratio = purchaseRatio(per14.orders, per14.purchases);
   const collect = g.collectRate ? g.collectRate / 100 : done30 >= 10 ? taken30 / done30 : 0.85;
   const avgOrder = aov.length ? aov.reduce((a, b) => a + b, 0) / aov.length : 0;
 
@@ -662,6 +668,7 @@ export async function accountReport(account: string, days: number, now = new Dat
     mode,
     goals: g,
     ratio: r2(ratio),
+    tracking: { ads: ads.filter((a) => tracked.has(a.id) && isOn(a)).length, of: ads.filter((a) => isOn(a)).length, since: track?.d || null },
     collect: r2(collect * 100),
     avgOrder: r2(avgOrder),
     totalBudget,
