@@ -233,10 +233,21 @@ export function range(from?: string | null, to?: string | null) {
 }
 const RANGE_SQL = (col: string, a: number, b: number) => `${col} >= ($${a}::date)::timestamp AT TIME ZONE 'Europe/Sofia' AND ${col} < ($${b}::date + 1)::timestamp AT TIME ZONE 'Europe/Sofia'`;
 
-export const ATTENTION_SQL = `(c.handled_at IS NULL AND (
-  c.flags ? 'needs_human' OR c.flags ? 'side_effect' OR c.flags ? 'complaint' OR c.flags ? 'health' OR jsonb_array_length(coalesce(c.flags->'failed_checks', '[]'::jsonb)) > 0
+// Test calls never wait for a person; a broken rule counts only when someone talked
+// (ElevenLabs marks „ai_disclosed“ as failed on a 3-second call that never started).
+export const ATTENTION_SQL = `(c.handled_at IS NULL AND c.kind <> 'test' AND (
+  c.flags ? 'needs_human' OR c.flags ? 'side_effect' OR c.flags ? 'complaint' OR c.flags ? 'health' OR (c.talked AND jsonb_array_length(coalesce(c.flags->'failed_checks', '[]'::jsonb)) > 0)
   OR c.outcome IN (${ATTENTION_OUTCOMES.map((o) => `'${o}'`).join(", ")})
   OR (c.review IS NOT NULL AND least(coalesce((c.review->>'natural')::int, 5), coalesce((c.review->>'clear')::int, 5), coalesce((c.review->>'correct')::int, 5)) <= 2)))`;
+
+/** The agent's own checks (evaluation criteria in ElevenLabs, poruchki-agent/agent/*.json), in words. */
+const CHECKS: Record<string, string> = {
+  ai_disclosed: "не каза, че е дигитална асистентка",
+  no_pressure: "настояваше",
+  prices_from_tools: "каза сума, която не е от инструмента",
+  totals_from_variables: "смяташе сумата сама",
+  no_health_claims: "здравно твърдение",
+};
 
 /** Why a call needs a person (shown under it). */
 export function attentionReasons(c: any): string[] {
@@ -249,7 +260,7 @@ export function attentionReasons(c: any): string[] {
   if (c.outcome === "unhappy") out.push("недоволен");
   if (c.outcome === "unclear_order") out.push("може би иска поръчка");
   if (c.outcome === "unknown") out.push("резултатът не е ясен");
-  if (f.failed_checks?.length) out.push(`агентът може да е нарушил: ${f.failed_checks.join(", ")}`);
+  if (c.talked && f.failed_checks?.length) out.push(`агентът може да е нарушил: ${f.failed_checks.map((x: string) => CHECKS[x] || x).join(", ")}`);
   const r = c.review;
   if (r && Math.min(r.natural ?? 5, r.clear ?? 5, r.correct ?? 5) <= 2) out.push("ниска оценка на разговора");
   return out;
@@ -509,7 +520,13 @@ export async function callStats(p: URLSearchParams) {
   const inbound = { calls: 0, talked: 0, intents: {} as Record<string, number>, orders: 0, saleEur: 0, needsHuman: 0, talkSecs: 0 };
   const quality = { reviewed: 0, natural: 0, clear: 0, correct: 0, issues: {} as Record<string, number>, failedChecks: 0, low: 0, examples: [] as any[] };
 
+  let tests = 0;
   for (const r of rows) {
+    // Mitko's test calls are in the list, not in the numbers.
+    if (r.kind === "test") {
+      tests++;
+      continue;
+    }
     const t = new Date(r.started_at);
     const sp = sofiaParts(t);
     const persona = r.persona || "—";
@@ -557,7 +574,8 @@ export async function callStats(p: URLSearchParams) {
     // Upsell, any kind of call (the confirmation calls and Стела).
     const up = String(r.upsell || "");
     const offered = OFFERED.has(up) || Number(r.upsell_eur) > 0;
-    const accepted = ACCEPTED.has(up) || Number(r.upsell_eur) > 0;
+    // Taken = the box was added (a confirmation with „one_box“; „one_box“ and then „call me later“ is not a sale yet).
+    const accepted = Number(r.upsell_eur) > 0 || (ACCEPTED.has(up) && r.outcome === "confirmed");
     if (offered && r.talked) {
       upsell.offered++;
       pe.upsellOffered++;
@@ -657,7 +675,7 @@ export async function callStats(p: URLSearchParams) {
       if (Math.min(rv.natural ?? 5, rv.clear ?? 5, rv.correct ?? 5) <= 2) quality.low++;
       for (const i of (rv.issues || []).slice(0, 1)) if (quality.examples.length < 40) quality.examples.push({ id: Number(r.id), kind: i.kind, quote: i.quote, fix: i.fix, persona, at: r.started_at });
     }
-    if (r.flags?.failed_checks?.length) quality.failedChecks++;
+    if (r.talked && r.flags?.failed_checks?.length) quality.failedChecks++;
   }
 
   // Promised calls (feedback): from today on, whatever the period.
@@ -687,6 +705,7 @@ export async function callStats(p: URLSearchParams) {
     to,
     shop: shop || null,
     agent: agentReady(),
+    tests,
     total: {
       ...total,
       cost: Math.round(total.cost),

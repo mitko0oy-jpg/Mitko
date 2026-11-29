@@ -141,7 +141,8 @@ async function loadAll() {
   $("view").classList.add("loading");
   try {
     stats = await api(`/api/calls/stats?${params()}`);
-    $("nCalls").textContent = stats.total.calls ? num(stats.total.calls) : "";
+    const listed = stats.total.calls + (stats.tests || 0);
+    $("nCalls").textContent = listed ? num(listed) : "";
     // Calls that need a person (last 30 days, whatever the period): the same number as the bell.
     await refreshAttention();
     $("history").hidden = !(user.role === "admin" && stats.agent);
@@ -168,7 +169,7 @@ async function renderOverview() {
   const s = stats;
   const t = s.total;
   if (!t.calls) {
-    $("view").innerHTML = `<section class="card kc-empty"><b>Няма обаждания за ${esc(rangeLabel(st.from, st.to))}</b>
+    $("view").innerHTML = `<section class="card kc-empty"><b>Няма обаждания за ${esc(rangeLabel(st.from, st.to))}</b>${s.tests ? `<span>(само ${num(s.tests)} тестови – в „Обаждания“)</span><br>` : ""}
       ${s.agent ? `Всеки разговор на Елена, Александра, Николай и Стела идва тук сам, щом приключи.${user.role === "admin" ? `<br><br><button class="btn primary" id="history2">Изтегли историята от ElevenLabs (60 дни)</button>` : ""}` : "Агентът за обаждания не е свързан с тази фирма."}</section>
       ${await smsMini()}`;
     $("history2")?.addEventListener("click", pullHistory);
@@ -272,6 +273,7 @@ function kindsTable(s) {
       .join(" ");
   const extra = [];
   if (s.inbound.calls) extra.push(`Входящи (Стела): ${num(s.inbound.calls)} обаждания, поръчали ${num(s.inbound.orders)}${s.inbound.saleEur ? ` за ${eur(s.inbound.saleEur)}` : ""}${s.inbound.needsHuman ? `, ${num(s.inbound.needsHuman)} искат човек` : ""}.`);
+  if (s.tests) extra.push(`Тестови обаждания: ${num(s.tests)} – виждат се в „Обаждания“, но не влизат в числата.`);
   if (s.pickup.calls) extra.push(`Невзети пратки: ${num(s.pickup.calls)} обаждания, обещаха да вземат ${num(s.pickup.promised)} – взети ${num(s.pickup.promisedTaken)}, върнати ${num(s.pickup.promisedReturned)}${s.pickup.keptRate != null ? ` (${pctTxt(s.pickup.keptRate)} удържаха)` : ""}.`);
   return `<div class="scroll"><table class="tbl"><thead><tr><th>Вид</th><th class="r">Обаждания</th><th class="r">Разговори</th><th class="r">Средно</th><th>Най-чести резултати</th></tr></thead><tbody>
     ${rows.map(([k, v]) => `<tr class="click" data-kind="${esc(k)}"><td><b>${esc(KIND[k] || k)}</b></td><td class="r">${num(v.n)}</td><td class="r">${num(v.talked)}</td><td class="r">${v.talked ? secs(v.talkSecs / v.talked) : "–"}</td><td>${best(v.outcomes) || "–"}</td></tr>`).join("")}

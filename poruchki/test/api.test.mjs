@@ -2551,15 +2551,22 @@ test("Кол център: the agent's calls come in (many at once, again = upda
   // The coach's review a few minutes later.
   const rv = await agent("calls/review", { ext_id: "conv_t1", review: { natural: 4, clear: 2, correct: 5, issues: [{ kind: "too_long", quote: "И още нещо…", fix: "По-кратко." }], good: ["Учтиво начало"] } });
   assert.equal(rv.data.ok, true);
+  // A test call and a call that never started (ElevenLabs fails „ai_disclosed“ on it): listed, but not in the numbers or „Нужна намеса“.
+  await agent("calls", {
+    calls: [
+      { ext_id: "conv_test1", kind: "test", persona: "elena", phone: "0888100060", started_at: at(1), duration_secs: 50, outcome: "confirmed", upsell: "one_box", flags: { needs_human: true } },
+      { ext_id: "conv_short", kind: "confirm", persona: "elena", phone: "0888100077", started_at: at(1), duration_secs: 3, talked: false, outcome: "no_conversation", flags: { failed_checks: ["ai_disclosed"] } },
+    ],
+  });
 
   const list = (await api("/api/calls")).data;
-  assert.equal(list.total, 4);
+  assert.equal(list.total, 6);
   const t1 = list.calls.find((c) => c.ext_id === "conv_t1");
   assert.equal(t1.upsell_eur, 4.9);
   assert.equal(t1.order_stage, o.stage);
   assert.ok(t1.attention && t1.reasons.includes("ниска оценка на разговора"));
   assert.equal(list.calls.find((c) => c.ext_id.startsWith("na:")).talked, false);
-  assert.equal((await api("/api/calls?res=noanswer")).data.total, 1);
+  assert.equal((await api("/api/calls?res=noanswer")).data.total, 2);
   assert.equal((await api("/api/calls?res=upsell")).data.total, 1);
   assert.equal((await api("/api/calls?kind=feedback")).data.total, 2);
   assert.equal((await api("/api/calls?q=0888100099")).data.total, 1);
@@ -2571,7 +2578,8 @@ test("Кол център: the agent's calls come in (many at once, again = upda
 
   const st = (await api("/api/calls/stats")).data;
   assert.equal(st.agent, true);
-  assert.equal(st.total.calls, 4);
+  assert.equal(st.total.calls, 5);
+  assert.equal(st.tests, 1);
   assert.equal(st.total.talked, 3);
   assert.equal(st.confirm.orders, 1);
   assert.equal(st.confirm.confirmed, 1);
@@ -2587,7 +2595,8 @@ test("Кол център: the agent's calls come in (many at once, again = upda
   assert.equal(st.personas.elena.confirmRate, 100, "of the confirmation calls in which the customer spoke");
   assert.equal(st.quality.reviewed, 1);
   assert.equal(st.quality.issues[0][0], "too_long");
-  assert.equal(st.days.reduce((a, d) => a + d.out, 0), 4);
+  assert.equal(st.days.reduce((a, d) => a + d.out, 0), 5);
+  assert.equal(st.quality.failedChecks, 1, "only the call in which someone talked");
 
   // The call: transcript with times, the review, the customer's other calls and SMS in one timeline.
   const d = (await api(`/api/calls/${t1.id}`)).data;
