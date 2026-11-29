@@ -1642,3 +1642,5 @@ dialog.modal.kc-modal { width: min(1080px, calc(100vw - 24px)); }
 .am-modes button { white-space: nowrap; flex: none; }
 .head-tools:has(#acc) { flex-wrap: wrap; }
 #syncBtn { white-space: nowrap; }
+#bellMenu .bellhead { padding: 6px 10px 2px; text-transform: uppercase; letter-spacing: 0.04em; font-size: 11px; }
+#bellMenu a.old { opacity: 0.75; }

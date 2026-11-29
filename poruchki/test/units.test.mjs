@@ -27,6 +27,7 @@ test("delivery from the shipping method name when there is no office", () => {
   assert.deepEqual(parseDelivery({ shippingName: "До адрес speedy - Безплатна доставка", shippingAddress: { address: "ул. Шипка 5" } }), { type: "address", courier: "speedy" });
   assert.deepEqual(parseDelivery({ shippingName: "Офис на Еконт", shippingAddress: {} }), { type: "office", courier: "econt" });
   assert.equal(courierOf("To office gls-new"), "gls");
+  assert.equal(courierOf("dpd-courier"), "speedy", "EduBel writes Speedy as dpd-courier");
 });
 
 test("normalize a ConvertBuilder order", () => {

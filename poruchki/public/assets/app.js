@@ -534,21 +534,25 @@ async function bell(top) {
   } catch {
     return;
   }
+  // The bell counts only what came today (Sofia) – it starts from zero every day. What waits from earlier days is
+  // still in the list, as „+N от предишни дни“, but not in the number.
+  const d = a.day || {};
   const lines = [
-    [a.ai, "AI агентът иска човек", "/poruchki/?tab=active&confirmed=no"],
-    [a.unconfirmed, "непотвърдени нови поръчки", "/poruchki/?tab=active&stage=new&confirmed=no"],
-    [a.toShip, "потвърдени без товарителница", "/poruchki/?tab=active&stage=new&nowaybill=1"],
-    [a.duplicates, "дублирани поръчки чакат преглед", "/poruchki/?tab=&stage=duplicate"],
-    [a.chats, "разговора в чата чакат човек", "/chat/"],
-    [a.calls, "обаждания искат внимание", "/kol-centar/#namesa"],
-    [a.soon, "пратки чакат в офиса 5+ дни – скоро се връщат", "/poruchki/?tab=&soon=1"],
-    [a.toPrint, "етикета чакат печат", "/pechat/"],
-    [a.leads, "незавършени поръчки", "/nezavarsheni/"],
+    ["ai", "AI агентът иска човек", "/poruchki/?tab=active&confirmed=no"],
+    ["unconfirmed", "непотвърдени нови поръчки", "/poruchki/?tab=active&stage=new&confirmed=no"],
+    ["toShip", "потвърдени без товарителница", "/poruchki/?tab=active&stage=new&nowaybill=1"],
+    ["duplicates", "дублирани поръчки чакат преглед", "/poruchki/?tab=&stage=duplicate"],
+    ["chats", "разговора в чата чакат човек", "/chat/"],
+    ["calls", "обаждания искат внимание", "/kol-centar/#namesa"],
+    ["soon", "пратки стигнаха 5-и ден в офиса – скоро се връщат", "/poruchki/?tab=&soon=1"],
+    ["toPrint", "етикета чакат печат", "/pechat/"],
+    ["leads", "незавършени поръчки", "/nezavarsheni/"],
   ];
-  const n = (a.ai || 0) + (a.unconfirmed || 0) + (a.toPrint || 0) + (a.leads || 0) + (a.soon || 0) + (a.duplicates || 0) + (a.chats || 0) + (a.calls || 0);
+  const n = ["ai", "unconfirmed", "toPrint", "leads", "soon", "duplicates", "chats", "calls"].reduce((s, k) => s + (d[k] || 0), 0);
   const dot = top.querySelector("#bellN");
   dot.hidden = !n;
   dot.textContent = n > 99 ? "99+" : String(n);
+  dot.title = `${n} днес`;
   // The same numbers in the menu (group, its line) and on the phone's bottom bar: [data-count="<what>"].
   // „Поръчки“ (the group, „Всички поръчки“ and the phone tab) shows today's orders – not something waiting, so it is blue.
   const counts = { orders: a.today || 0, leads: a.leads || 0, toPrint: a.toPrint || 0, chats: a.chats || 0, calls: a.calls || 0, clients: (a.chats || 0) + (a.calls || 0) };
@@ -561,8 +565,15 @@ async function bell(top) {
       d.title = `${v} поръчки днес`;
     }
   });
+  const todayRows = lines.filter(([k]) => d[k]);
+  const olderRows = lines.filter(([k]) => (a[k] || 0) > (d[k] || 0));
   top.querySelector("#bellMenu").innerHTML =
-    lines.filter(([k]) => k).map(([k, t, h]) => `<a href="${h}"><b>${num(k)}</b> ${t}</a>`).join("") || `<div class="muted small">Няма нищо, което да чака.</div>`;
+    `<div class="muted small bellhead">Днес</div>` +
+    (todayRows.map(([k, t, h]) => `<a href="${h}"><b>${num(d[k])}</b> ${t}</a>`).join("") || `<div class="muted small">Днес още няма нищо ново.</div>`) +
+    (olderRows.length
+      ? `<div class="muted small bellhead">Чакат от предишни дни</div>` +
+        olderRows.map(([k, t, h]) => `<a href="${h}" class="old"><b>${num(a[k] - (d[k] || 0))}</b> ${t}</a>`).join("")
+      : "");
 }
 
 export const qs = () => new URLSearchParams(location.search);

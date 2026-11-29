@@ -792,8 +792,11 @@ export async function callStats(p: URLSearchParams) {
 }
 
 /** For the bell and the tab „Нужна намеса“: calls of the last 30 days that still need a person. */
-export async function attentionCount() {
-  const r = await one<any>(`SELECT count(*)::int AS n FROM calls c WHERE c.company_id = $1 AND c.started_at >= ((now() AT TIME ZONE 'Europe/Sofia')::date - 29)::timestamp AT TIME ZONE 'Europe/Sofia' AND ${ATTENTION_SQL}`, [companyId()]);
+export async function attentionCount(todayOnly = false) {
+  const r = await one<any>(
+    `SELECT count(*)::int AS n FROM calls c WHERE c.company_id = $1 AND c.started_at >= ((now() AT TIME ZONE 'Europe/Sofia')::date - ${todayOnly ? 0 : 29})::timestamp AT TIME ZONE 'Europe/Sofia' AND ${ATTENTION_SQL}`,
+    [companyId()],
+  );
   return r?.n || 0;
 }
 

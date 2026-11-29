@@ -175,8 +175,11 @@ export async function summary(region?: string) {
 
 /** The bell in the top bar: orders and leads waiting for someone, and labels waiting for the printer.
  *  `today` (the number next to „Поръчки“ in the menu) is not something waiting: it is today's orders, counted as on the dashboard. */
+// The start of today in Sofia (the bell counts what came today; it starts from zero every day).
+const DAY_START = `((now() AT TIME ZONE 'Europe/Sofia')::date::timestamp AT TIME ZONE 'Europe/Sofia')`;
+
 export async function alerts() {
-  const [o, leads, print, soon, dup, chats, calls, today] = await Promise.all([
+  const [o, leads, print, soon, dup, chats, calls, today, day, leadsDay, callsDay] = await Promise.all([
     one<any>(
       `SELECT count(*) FILTER (WHERE o.confirmed_at IS NULL AND coalesce(o.call->>'state', '') NOT IN ('requested', 'calling'))::int AS unconfirmed,
               count(*) FILTER (WHERE o.confirmed_at IS NULL AND o.call->>'state' IN ('needs_human', 'change_requested', 'callback_later', 'wrong_person', 'wrong_number', 'canceled', 'gave_up'))::int AS ai,
@@ -204,6 +207,52 @@ export async function alerts() {
         WHERE s.active AND s.company_id = ${companyId()} AND o.stage NOT IN ('abandoned', 'duplicate') AND o.day = $1`,
       [sofiaDay(new Date())],
     ),
+    // The same things, only those that came today – the bell's number (it starts from zero every day).
+    one<any>(
+      `SELECT count(*) FILTER (WHERE o.stage = 'new' AND o.confirmed_at IS NULL AND coalesce(o.call->>'state', '') NOT IN ('requested', 'calling'))::int AS unconfirmed,
+              count(*) FILTER (WHERE o.stage = 'new' AND o.confirmed_at IS NULL AND o.call->>'state' IN ('needs_human', 'change_requested', 'callback_later', 'wrong_person', 'wrong_number', 'canceled', 'gave_up'))::int AS ai,
+              count(*) FILTER (WHERE o.stage = 'new' AND o.confirmed_at IS NOT NULL AND o.tracking_no IS NULL AND s.region = 'bg')::int AS to_ship,
+              count(*) FILTER (WHERE o.stage = 'duplicate')::int AS duplicates
+         FROM orders o JOIN shops s ON s.id = o.shop
+        WHERE s.active AND s.company_id = ${companyId()} AND o.archived_at IS NULL AND o.ordered_at >= ${DAY_START}`,
+    ),
+    countOpenLeads("", true).catch(() => 0),
+    attentionCount(true).catch(() => 0),
   ]);
-  return { unconfirmed: o?.unconfirmed || 0, ai: o?.ai || 0, toShip: o?.to_ship || 0, leads, toPrint: print, soon: soon?.n || 0, duplicates: dup?.n || 0, chats: chats?.n || 0, calls, today: today?.n || 0 };
+  const todayIs = sofiaDay(new Date());
+  const [chatsDay, soonDay, printDay] = await Promise.all([
+    one<any>(`SELECT count(*)::int AS n FROM chats c JOIN shops s ON s.id = c.shop WHERE s.company_id = ${companyId()} AND c.status = 'human' AND coalesce(c.human_at, c.last_at) >= ${DAY_START}`).catch(() => null),
+    // Reached the 5th day at the office today.
+    one<any>(
+      `SELECT count(*)::int AS n FROM orders o JOIN shops s ON s.id = o.shop
+        WHERE s.active AND s.company_id = ${companyId()} AND o.archived_at IS NULL AND o.parcel_status = 'at_office' AND o.office_since IS NOT NULL
+          AND (o.office_since AT TIME ZONE 'Europe/Sofia')::date = (now() AT TIME ZONE 'Europe/Sofia')::date - 4`,
+    ),
+    printQueue()
+      .then((r) => r.filter((x: any) => x.at && sofiaDay(new Date(x.at)) === todayIs).length)
+      .catch(() => 0),
+  ]);
+  return {
+    unconfirmed: o?.unconfirmed || 0,
+    ai: o?.ai || 0,
+    toShip: o?.to_ship || 0,
+    leads,
+    toPrint: print,
+    soon: soon?.n || 0,
+    duplicates: dup?.n || 0,
+    chats: chats?.n || 0,
+    calls,
+    today: today?.n || 0,
+    day: {
+      unconfirmed: day?.unconfirmed || 0,
+      ai: day?.ai || 0,
+      toShip: day?.to_ship || 0,
+      leads: leadsDay,
+      toPrint: printDay,
+      soon: soonDay?.n || 0,
+      duplicates: day?.duplicates || 0,
+      chats: chatsDay?.n || 0,
+      calls: callsDay,
+    },
+  };
 }

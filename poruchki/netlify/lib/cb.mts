@@ -115,7 +115,8 @@ export type Delivery = { type: "office" | "automat" | "address" | "unknown"; cou
 /** "speedy", "econt", "boxnow", "gls" or "" – from any free text the shop or Middleware wrote. */
 export function courierOf(text: unknown): string {
   const t = String(text || "").toLowerCase();
-  if (/спиди|speedy/.test(t)) return "speedy";
+  // DPD in Bulgaria is Speedy (EduBel writes "dpd-courier", Middleware "dpd").
+  if (/спиди|speedy|\bdpd\b|^dpd/.test(t)) return "speedy";
   if (/еконт|econt/.test(t)) return "econt";
   if (/box ?now|бокс ?нау/.test(t)) return "boxnow";
   if (/\bgls\b/.test(t)) return "gls";

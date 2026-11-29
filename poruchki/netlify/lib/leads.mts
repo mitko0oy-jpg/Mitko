@@ -148,10 +148,11 @@ export async function setLead(id: number, action: string, orderId?: number) {
 }
 
 /** Unfinished orders not ordered yet (for the count in the orders filters). */
-export async function countOpenLeads(shop = "") {
+export async function countOpenLeads(shop = "", todayOnly = false) {
   const r = await one<{ n: number }>(
     `SELECT count(*)::int AS n FROM leads l ${MATCH}
-      WHERE ${TABS.open} AND ${inCompany("l.shop")} AND l.last_at > now() - interval '30 days'${shop ? " AND l.shop = $1" : ""}`,
+      WHERE ${TABS.open} AND ${inCompany("l.shop")} AND l.last_at > now() - interval '30 days'${shop ? " AND l.shop = $1" : ""}
+        ${todayOnly ? "AND l.first_at >= (now() AT TIME ZONE 'Europe/Sofia')::date::timestamp AT TIME ZONE 'Europe/Sofia'" : ""}`,
     shop ? [shop] : [],
   );
   return r?.n || 0;
