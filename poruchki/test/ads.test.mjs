@@ -37,6 +37,7 @@ const ads = {
 // spend per day (today and yesterday), Meta purchases per day
 const SPEND = { 3001: [10, 4], 3002: [12, 0], 3003: [1.5, 0], 3004: [15, 1], 3005: [20, 8] };
 const writes = [];
+const insightCalls = [];
 const notes = [];
 const claude = [];
 const meta = createServer(async (req, res) => {
@@ -79,6 +80,8 @@ const meta = createServer(async (req, res) => {
     if (p === "act_111/campaigns") return out({ data: [objs.c1, objs.c2] });
     if (p === "act_111/adsets") return out({ data: [objs.s1, objs.s2, objs.s3] });
     if (p === "act_111/ads") {
+      // A big page is "too much data" for Meta: the platform asks again with fewer rows.
+      if (Number(u.searchParams.get("limit")) > 50) return out({ error: { message: "Please reduce the amount of data you're asking for, then retry your request", code: 1, error_subcode: 99 } }, 500);
       // Two pages, to check the paging.
       if (u.searchParams.get("after") === "p2") return out({ data: [ads.a4, ads.a5, ...Object.values(ads).filter((a) => a.id.startsWith("39"))] });
       return out({ data: [ads.a1, ads.a2, ads.a3], paging: { next: `http://127.0.0.1:${FAKE_PORT}/v24.0/act_111/ads?after=p2&access_token=${TOKEN}` } });
@@ -86,9 +89,11 @@ const meta = createServer(async (req, res) => {
     if (p === "act_111/insights") {
       if (params.date_preset === "last_7d") return out({ data: Object.keys(SPEND).map((id) => ({ ad_id: id, frequency: id === "3001" ? "1.4" : "2.1", inline_link_click_ctr: "1.2" })) });
       const rows = [];
+      const range = JSON.parse(params.time_range);
+      insightCalls.push(range);
       for (const [id, [sp, pu]] of Object.entries(SPEND)) {
         const ad = Object.values(ads).find((a) => a.id === id);
-        for (const day of [YDAY, TODAY])
+        for (const day of [YDAY, TODAY].filter((d) => d >= range.since && d <= range.until))
           rows.push({ ad_id: id, adset_id: ad.adset_id, campaign_id: ad.campaign_id, date_start: day, spend: String(sp), impressions: "2000", reach: "1500", inline_link_clicks: "30",
             actions: pu ? [{ action_type: "purchase", value: String(pu / 2) }, { action_type: "offsite_conversion.fb_pixel_purchase", value: String(pu / 2) }] : [], action_values: pu ? [{ action_type: "purchase", value: String(pu * 15) }] : [] });
       }
@@ -261,7 +266,10 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   assert.equal(sy.status, 200, JSON.stringify(sy.data));
   assert.equal(sy.data.act_111.ads, 5);
   assert.equal(sy.data.act_111.stats, 10);
-  assert.equal(sy.data.act_111.full, true);
+  assert.equal(sy.data.act_111.full, false, "a button press reads 3 days; the 35 come with the background sync");
+  assert.equal(sy.data.act_111.never, true);
+  assert.equal(insightCalls.length, 1);
+  assert.ok(insightCalls[0].until > insightCalls[0].since);
 
   let rep = (await api("/api/ads/report?account=act_111&days=3")).data;
   assert.equal(rep.totalBudget, 35, "10 + 5 (ad sets) + 20 (CBO campaign)");
@@ -420,4 +428,20 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
 test("not logged in: nothing", async () => {
   const r = await fetch(`${B}/api/ads`);
   assert.equal(r.status, 401);
+});
+
+test("the 35 days come a week at a time; a page that is too big is asked again smaller", async () => {
+  const out = path.join(root, "tmp/meta-lib.mjs");
+  await build({ entryPoints: [path.join(root, "netlify/lib/meta.mts")], bundle: true, platform: "node", format: "esm", packages: "external", outfile: out, logLevel: "warning" });
+  process.env.META_API_URL = `http://127.0.0.1:${FAKE_PORT}`;
+  const M = await import(pathToFileURL(out).href + `?t=${Date.now()}`);
+  insightCalls.length = 0;
+  const since = sofia(new Date(Date.now() - 34 * 86400e3));
+  const rows = await M.adInsights(TOKEN, "act_111", since, TODAY);
+  assert.equal(insightCalls.length, 5, JSON.stringify(insightCalls));
+  assert.equal(insightCalls[0].until, TODAY, "the newest week first");
+  assert.equal(insightCalls.at(-1).since, since);
+  assert.equal(rows.length, 10, "every day once");
+  const list = await M.listAds(TOKEN, "act_111");
+  assert.ok(list.length >= 5);
 });

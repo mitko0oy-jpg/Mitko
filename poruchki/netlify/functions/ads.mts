@@ -112,13 +112,20 @@ export default handle(async (req, ctx) => {
     case "disconnect":
       await forgetToken();
       return json({ ok: true });
-    case "settings":
-      await saveAdsSettings(b);
+    case "settings": {
+      const before = await adsSettings();
+      const s = await saveAdsSettings(b);
+      // Newly managed profiles: their numbers come with the background sync, started now.
+      if (Object.entries(s.accounts).some(([id, a]) => a.managed && !before.accounts[id]?.managed)) startJob("sync", ctx?.site?.url).catch(() => false);
       return json(await overview());
+    }
     case "sync": {
       if (!(await metaToken())) throw bad("not_connected", "Първо свържи OrderDesk с Meta.");
       const only = b.account ? account(b.account) : "*";
-      return json(await syncMeta(Date.now() + 18000, only));
+      const r = await syncMeta(Date.now() + 18000, only, true);
+      // A profile that has never had its 35 days: they come with the background sync, started now.
+      if (Object.values(r).some((x: any) => x && x.never)) startJob("sync", ctx?.site?.url).catch(() => false);
+      return json(r);
     }
     case "do": {
       const kind = str(b.kind, 20);

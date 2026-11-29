@@ -148,7 +148,7 @@ export async function syncAccounts(token: string) {
     await q(
       `INSERT INTO meta_accounts (company_id, id, name, currency, timezone, status) VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (company_id, id) DO UPDATE SET name = excluded.name, currency = excluded.currency, timezone = excluded.timezone, status = excluded.status`,
-      [companyId(), String(a.id), String(a.name || a.id).slice(0, 200), String(a.currency || "EUR"), String(a.timezone_name || ""), Number(a.account_status) || null],
+      [companyId(), String(a.id), String(a.name || a.id).trim().slice(0, 200), String(a.currency || "EUR"), String(a.timezone_name || ""), Number(a.account_status) || null],
     );
   }
   return list.length;
@@ -179,7 +179,7 @@ async function upsertObjects(rows: any[][]) {
 }
 
 /** One account: structure every time, the numbers of the last 3 days (35 once a day). */
-export async function syncAccount(token: string, acc: { id: string; currency: string; full_at: string | null }, deadline: number) {
+export async function syncAccount(token: string, acc: { id: string; currency: string; full_at: string | null }, deadline: number, quick = false) {
   const co = companyId();
   const cur = acc.currency || "EUR";
   const [camps, sets, ads] = await Promise.all([listCampaigns(token, acc.id), listAdsets(token, acc.id), listAds(token, acc.id)]);
@@ -200,12 +200,21 @@ export async function syncAccount(token: string, acc: { id: string; currency: st
 
   // Numbers by day.
   const today = sofiaDay();
-  const full = !acc.full_at || Date.now() - Date.parse(acc.full_at) > 20 * 3600e3;
+  // The 35 days are read in the background (the sync); a button press reads the last 3 days.
+  const full = !quick && (!acc.full_at || Date.now() - Date.parse(acc.full_at) > 20 * 3600e3);
   const since = addDay(today, full ? -34 : -2);
   let stats = 0;
   if (Date.now() < deadline) {
-    const ins = await adInsights(token, acc.id, since, today);
-    const vals: any[][] = ins.map((r) => {
+    const ins = await adInsights(token, acc.id, since, today, deadline);
+    // One row per ad and day (the weeks may overlap at the edges).
+    const seen = new Set<string>();
+    const rowsIn = ins.filter((r) => {
+      const k = `${r.ad_id}|${r.date_start}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    const vals: any[][] = rowsIn.map((r) => {
       const ev = metaEvents(r);
       return [co, String(r.ad_id), r.date_start, acc.id, String(r.adset_id || ""), String(r.campaign_id || ""), Number(r.spend) || 0, Number(r.impressions) || 0, Number(r.reach) || 0,
         Number(r.inline_link_clicks) || 0, ev.purchases, ev.purchase_value, ev.lpv, ev.atc, ev.checkouts];
@@ -244,11 +253,11 @@ export async function syncAccount(token: string, acc: { id: string; currency: st
     }
   }
   await q(`UPDATE meta_accounts SET synced_at = now(), last_error = NULL${full ? ", full_at = now()" : ""} WHERE company_id = $1 AND id = $2`, [co, acc.id]);
-  return { campaigns: camps.length, adsets: sets.length, ads: ads.length, stats, full };
+  return { campaigns: camps.length, adsets: sets.length, ads: ads.length, stats, full, never: !full && !acc.full_at };
 }
 
 /** The managed accounts (or one). Token problems are kept on the connection, the rest on the account. */
-export async function syncMeta(deadline: number, only = "") {
+export async function syncMeta(deadline: number, only = "", quick = false) {
   const token = await metaToken();
   if (!token) return { skipped: "not connected" };
   const s = await adsSettings();
@@ -273,7 +282,7 @@ export async function syncMeta(deadline: number, only = "") {
     if (!only && !s.accounts[a.id]?.managed) continue;
     if (Date.now() > deadline) break;
     try {
-      out[a.id] = await syncAccount(token, a, deadline);
+      out[a.id] = await syncAccount(token, a, deadline, quick);
     } catch (e: any) {
       out[a.id] = { error: e.message };
       await q("UPDATE meta_accounts SET last_error = $3 WHERE company_id = $1 AND id = $2", [companyId(), a.id, String(e.message).slice(0, 300)]);

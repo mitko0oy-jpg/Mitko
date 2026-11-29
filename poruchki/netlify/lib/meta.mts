@@ -100,15 +100,33 @@ export async function graph<T = any>(token: string, method: "GET" | "POST" | "DE
   return data as T;
 }
 
-/** All pages of a list (Meta's paging.next), up to `max` rows. */
-export async function graphAll<T = any>(token: string, path: string, params: Params, max = 5000, deadline = Date.now() + 60_000): Promise<T[]> {
+// Meta's answer when one page would be too big (many ads with their creatives, or many days × ads).
+export const tooMuch = (e: unknown) => e instanceof MetaError && (/reduce the amount of data|too much data|request size/i.test(e.message) || (e.code === 1 && e.sub === 99));
+
+/** All pages of a list (Meta's paging.next), up to `max` rows. When Meta says a page is too big, the page size is
+ * halved and the same page asked again (down to 5 rows). */
+export async function graphAll<T = any>(token: string, path: string, params: Params, max = 5000, deadline = Date.now() + 90_000, timeoutMs = 30_000): Promise<T[]> {
   const out: T[] = [];
-  let page: any = await graph(token, "GET", path, params);
+  let limit = Number(params.limit) || 100;
+  const get = async (url: string | null) => {
+    for (;;) {
+      try {
+        if (!url) return await graph(token, "GET", path, { ...params, limit }, timeoutMs);
+        const u = new URL(url);
+        u.searchParams.set("limit", String(limit));
+        return await graph(token, "GET", u.toString(), {}, timeoutMs);
+      } catch (e) {
+        if (!tooMuch(e) || limit <= 5) throw e;
+        limit = Math.max(5, Math.floor(limit / 2));
+      }
+    }
+  };
+  let page: any = await get(null);
   for (;;) {
     out.push(...(page?.data || []));
     const next = page?.paging?.next;
     if (!next || out.length >= max || Date.now() > deadline) break;
-    page = await graph(token, "GET", next, {});
+    page = await get(next);
   }
   return out;
 }
@@ -148,29 +166,42 @@ export async function listAds(token: string, account: string) {
       "id,name,adset_id,campaign_id,status,effective_status,created_time," +
       "creative{id,name,title,body,thumbnail_url,image_url,object_story_spec,effective_object_story_id,asset_feed_spec,call_to_action_type,link_url,url_tags}",
     filtering: NOT_GONE,
-    limit: 200,
+    limit: 100,
   });
 }
 
-/** Per ad and day: spend, impressions, link clicks and the pixel's events. */
-export async function adInsights(token: string, account: string, since: string, until: string) {
-  return graphAll<any>(
-    token,
-    `${account}/insights`,
-    {
-      level: "ad",
-      time_increment: 1,
-      time_range: { since, until },
-      fields: "ad_id,adset_id,campaign_id,spend,impressions,reach,inline_link_clicks,actions,action_values",
-      limit: 500,
-    },
-    20_000,
-  );
+/** Per ad and day: spend, impressions, link clicks and the pixel's events. Asked a week at a time (a long history of
+ * many ads in one answer is too much for Meta); a week that is still too big is asked day by day. */
+export async function adInsights(token: string, account: string, since: string, until: string, deadline = Date.now() + 120_000) {
+  const fields = "ad_id,adset_id,campaign_id,spend,impressions,reach,inline_link_clicks,actions,action_values,date_start";
+  const ask = (from: string, to: string) =>
+    graphAll<any>(token, `${account}/insights`, { level: "ad", time_increment: 1, time_range: { since: from, until: to }, fields, limit: 200 }, 50_000, deadline, 45_000);
+  const day = (d: string, n: number) => {
+    const x = new Date(d + "T12:00:00Z");
+    x.setUTCDate(x.getUTCDate() + n);
+    return x.toISOString().slice(0, 10);
+  };
+  const out: any[] = [];
+  // Newest week first, so the days that matter most are in even if time runs out.
+  for (let to = until; to >= since; to = day(to, -7)) {
+    if (Date.now() > deadline) break;
+    const from = day(to, -6) < since ? since : day(to, -6);
+    try {
+      out.push(...(await ask(from, to)));
+    } catch (e) {
+      if (!tooMuch(e) && !(e instanceof MetaError && /изтече времето/.test(e.message))) throw e;
+      for (let d = to; d >= from; d = day(d, -1)) {
+        if (Date.now() > deadline) break;
+        out.push(...(await ask(d, d)));
+      }
+    }
+  }
+  return out;
 }
 
 /** The last 7 days together per ad: frequency and CTR need the whole period, not a sum of days. */
 export async function adWeek(token: string, account: string) {
-  return graphAll<any>(token, `${account}/insights`, { level: "ad", date_preset: "last_7d", fields: "ad_id,frequency,reach,impressions,inline_link_click_ctr", limit: 500 }, 5000);
+  return graphAll<any>(token, `${account}/insights`, { level: "ad", date_preset: "last_7d", fields: "ad_id,frequency,reach,impressions,inline_link_click_ctr", limit: 200 }, 5000, Date.now() + 60_000, 45_000);
 }
 
 // The pixel's purchase can come under several names; the first one present is taken (they overlap).
