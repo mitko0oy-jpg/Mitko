@@ -55,6 +55,8 @@ const FIELD = {
   feedback: "Какво каза", usage: "Как го ползва", reorder_pack: "Пакет", extras: "Добавки", decline_reason: "Защо не", side_effect: "Нежелана реакция", do_not_call: "Без обаждания",
   when: "Кога", new_place: "Ново място", reason: "Причина", outcome: "Резултат",
 };
+// Voice directions in the agent's lines („[warmly]“) are not said aloud – not shown either.
+const spoken = (t) => String(t || "").replace(/\[[a-z][a-z ,'-]{0,30}\]\s*/gi, "").trim();
 const fieldName = (k) => FIELD[k.replace(/^(fb|pk)_/, "")] || k.replace(/^(fb|pk)_/, "").replace(/_/g, " ");
 const ICON = {
   out: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg>`,
@@ -478,7 +480,7 @@ async function openCall(id) {
         ${c.audio ? `<audio controls preload="none" id="cAudio" src="/api/calls/${c.id}/audio"></audio>` : c.talked ? `<div class="muted small">${c.has_audio ? "Записът се пуска през агента – той не е свързан." : "Няма запис на този разговор."}</div>` : ""}
         ${c.summary ? `<div><div class="kc-sub">Резюме</div><div>${esc(c.summary)}</div></div>` : ""}
         <div><div class="kc-sub">Разговорът${tr.length ? ` <span class="muted">(${num(tr.length)} реплики${c.audio ? " · клик върху реплика пуска записа оттам" : ""})</span>` : ""}</div>
-          ${tr.length ? `<div class="kc-tr" id="cTr">${tr.map((m, i) => `<div class="kc-msg ${m.r === "c" ? "c" : "a"}${c.audio && m.s != null ? " seek" : ""}" data-i="${i}" data-s="${m.s ?? ""}"><div class="w">${m.r === "c" ? "Клиент" : esc(personaName(c.persona))}${m.s != null ? ` · ${secs(m.s)}` : ""}</div><div class="t">${esc(m.t)}</div></div>`).join("")}</div>` : `<div class="muted small">${c.talked ? "Стенограмата не е запазена (пазят се 90 дни)." : "Клиентът не вдигна – няма разговор."}</div>`}
+          ${tr.length ? `<div class="kc-tr" id="cTr">${tr.map((m, i) => `<div class="kc-msg ${m.r === "c" ? "c" : "a"}${c.audio && m.s != null ? " seek" : ""}" data-i="${i}" data-s="${m.s ?? ""}"><div class="w">${m.r === "c" ? "Клиент" : esc(personaName(c.persona))}${m.s != null ? ` · ${secs(m.s)}` : ""}</div><div class="t">${esc(spoken(m.t))}</div></div>`).join("")}</div>` : `<div class="muted small">${c.talked ? "Стенограмата не е запазена (пазят се 90 дни)." : "Клиентът не вдигна – няма разговор."}</div>`}
         </div>
       </div>
       <div class="col">
