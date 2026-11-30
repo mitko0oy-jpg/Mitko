@@ -276,7 +276,7 @@ export async function importMwPage(opts: { page: number; per?: number; tenant: s
   return out;
 }
 
-export type UpdateResult = { page: number; lastPage: number; total: number; seen: number; first: string | null; last: string | null; updated: number; changes: Record<string, number>; skipped: Record<string, number>; sample: string[] };
+export type UpdateResult = { page: number; lastPage: number; total: number; seen: number; first: string | null; last: string | null; updated: number; changes: Record<string, number>; skipped: Record<string, number>; sample: string[]; otherStores: Record<string, string> };
 
 /**
  * The orders that are already here but still look open (new / prepared / shipped without a courier status):
@@ -306,6 +306,8 @@ export async function updateMwPage(opts: { page: number; per?: number; tenant: s
     changes: {},
     skipped: {},
     sample: [],
+    // The Middleware stores not in `stores` – their ids and names, to make the map.
+    otherStores: {},
   };
   const skip = (why: string) => (out.skipped[why] = (out.skipped[why] || 0) + 1);
   const change = (what: string) => (out.changes[what] = (out.changes[what] || 0) + 1);
@@ -315,6 +317,8 @@ export async function updateMwPage(opts: { page: number; per?: number; tenant: s
     const shop = opts.stores[String(o?.store_id || "")];
     if (!shop) {
       skip("друг магазин");
+      const id = String(o?.store_id || "");
+      if (id && !(id in out.otherStores)) out.otherStores[id] = str([o?.store?.name, o?.store?.url || o?.store?.domain || o?.store?.website].filter(Boolean).join(" · "), 120);
       continue;
     }
     const r = fromMw(o, shop, now);
