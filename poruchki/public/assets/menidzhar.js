@@ -1,5 +1,5 @@
-// Рекламен мениджър: Meta рекламите в OrderDesk – табло с решенията, цели и правила, нови реклами, дневник,
-// AI анализ и връзката с Meta. Данните: /api/ads/* (functions/ads.mts).
+// Рекламен мениджър: Meta рекламите в OrderDesk – табло с решенията, реклами (банерите като галерия),
+// цели и правила, нови реклами, дневник, AI анализ и връзката с Meta. Данните: /api/ads/* (functions/ads.mts).
 import { api, esc, eur, num, shell, when, ago, qs, setQs } from "./app.js";
 
 const $ = (id) => document.getElementById(id);
@@ -8,6 +8,7 @@ const admin = me.role === "admin";
 
 const TABS = [
   ["tablo", "Табло"],
+  ["reklami", "Реклами"],
   ["nova", "Нова реклама"],
   ["celi", "Цели и правила"],
   ["dnevnik", "Дневник"],
@@ -26,7 +27,9 @@ const MODE = {
   semi: { t: "Полуавтоматичен", d: "Подготвя действията на всеки няколко часа – ти ги одобряваш с един клик. Известие в Telegram." },
   auto: { t: "Автоматичен", d: "Сам спира, пуска и сменя бюджетите няколко пъти на ден, за да стигне целите – в границите, които си задал. Всичко е в Дневника и може да се върне." },
 };
-const KIND = { pause: "Спри", activate: "Пусни", budget: "Бюджет", launch_draft: "Нова реклама", need_creatives: "Нужни криейтиви", copy: "Копие" };
+const KIND = { pause: "Спри", activate: "Пусни", budget: "Бюджет", launch_draft: "Нова реклама", need_creatives: "Нужни криейтиви", copy: "Копие", rename: "Ново име", replace: "Нов банер" };
+// Tabs that show the numbers of the report (the period buttons are shown for them).
+const WITH_REPORT = ["tablo", "reklami"];
 const CTA = [
   ["ORDER_NOW", "Поръчай сега"],
   ["SHOP_NOW", "Пазарувай"],
@@ -103,7 +106,13 @@ function dialog(html) {
 // ---------- head ----------
 
 function renderTabs() {
-  $("tabs").innerHTML = TABS.map(([k, t]) => `<button type="button" role="tab" data-t="${k}" class="${st.tab === k ? "on" : ""}" aria-selected="${st.tab === k}">${t}${k === "tablo" && st.rep?.proposals?.length ? ` <span class="n">${st.rep.proposals.length}</span>` : ""}</button>`).join("");
+  const n = (k) =>
+    k === "tablo" && st.rep?.proposals?.length
+      ? ` <span class="n">${st.rep.proposals.length}</span>`
+      : k === "reklami" && st.rep?.account?.id === st.acc
+        ? ` <span class="n" title="работещи реклами">${num(allAds().filter((x) => x.a.on).length)}</span>`
+        : "";
+  $("tabs").innerHTML = TABS.map(([k, t]) => `<button type="button" role="tab" data-t="${k}" class="${st.tab === k ? "on" : ""}" aria-selected="${st.tab === k}">${t}${n(k)}</button>`).join("");
 }
 $("tabs").onclick = (e) => {
   const b = e.target.closest("button[data-t]");
@@ -130,7 +139,7 @@ function renderHead() {
   $("acc").innerHTML = accs
     .map((a) => `<option value="${esc(a.id)}"${a.id === st.acc ? " selected" : ""}>${esc(a.name)}${a.managed ? "" : " (не се управлява)"}</option>`)
     .join("");
-  $("period").hidden = !accs.length || st.tab !== "tablo";
+  $("period").hidden = !accs.length || !WITH_REPORT.includes(st.tab);
   $("period").innerHTML = PERIODS.map(([d, t]) => `<button type="button" data-d="${d}" class="${st.days === d ? "on" : ""}">${t}</button>`).join("");
   $("syncBtn").hidden = !accs.length || !admin;
   const acc = accs.find((a) => a.id === st.acc);
@@ -172,9 +181,11 @@ async function loadOverview() {
   st.ov = await api("/api/ads");
   renderHead();
 }
-async function loadReport() {
-  if (!st.acc || st.tab !== "tablo") return render();
-  $("view").innerHTML = `<div class="loading muted">Зареждам…</div>`;
+/** The numbers of the account. `quiet`: the page stays as it is while they come (after a switch or a copy – the
+ * place on the page is kept). */
+async function loadReport(quiet = false) {
+  if (!st.acc || !WITH_REPORT.includes(st.tab)) return render();
+  if (!quiet) $("view").innerHTML = `<div class="loading muted">Зареждам…</div>`;
   try {
     st.rep = await api(`/api/ads/report?account=${encodeURIComponent(st.acc)}&days=${st.days}`);
   } catch (e) {
@@ -200,7 +211,7 @@ function render() {
     $("view").innerHTML = `<section class="card">Токенът не вижда нито един рекламен профил. Провери в Business Manager → System users → Assign assets.</section>`;
     return;
   }
-  ({ tablo: viewTablo, nova: viewNova, celi: viewCeli, dnevnik: viewLog, analiz: viewAi, vruzka: viewConnect })[st.tab]();
+  ({ tablo: viewTablo, reklami: viewReklami, nova: viewNova, celi: viewCeli, dnevnik: viewLog, analiz: viewAi, vruzka: viewConnect })[st.tab]();
 }
 
 // ---------- Табло ----------
@@ -348,13 +359,36 @@ function actRow(a, buttons) {
   return `<div class="am-act ${a.kind}"><div class="am-actmain"><div>${what} · ${esc(a.name || "")}</div><div class="muted small">${esc(a.reason || "")}</div></div><div class="row">${buttons}</div></div>`;
 }
 
+/** The on/off switch of a campaign, ad set or ad (Meta's own status; „работи“ also needs the parents on). */
+const swHtml = (o) =>
+  `<label class="am-sw" title="${o.status === "ACTIVE" ? "Пусната – натисни, за да спре" : "Спряна – натисни, за да тръгне"}"><input type="checkbox" data-sw="${esc(o.id)}" data-level="${o.level}" aria-label="${o.status === "ACTIVE" ? "Спри" : "Пусни"} ${esc(o.name)}"${o.status === "ACTIVE" ? " checked" : ""}${admin ? "" : " disabled"}><span></span></label>`;
+
+function bindSwitches(root, after) {
+  root.querySelectorAll("[data-sw]").forEach(
+    (i) =>
+      (i.onchange = async () => {
+        const on = i.checked;
+        i.disabled = true;
+        try {
+          await api("/api/ads/do", { method: "POST", body: { account: st.acc, kind: on ? "activate" : "pause", level: i.dataset.level, id: i.dataset.sw } });
+          toast(on ? "Пусната." : "Спряна.");
+          i.disabled = false;
+          await (after ? after(on) : loadReport(true));
+        } catch (e) {
+          i.checked = !on;
+          i.disabled = false;
+          toast(e.message, true);
+        }
+      }),
+  );
+}
+
 function renderTree() {
   const r = st.rep;
   const g = r.goals;
   const onlyOn = st.onlyOn;
   const cpaCls = (x) => (x.cpa == null ? "" : x.cpa <= g.targetCpa ? "ok" : x.cpa > g.maxCpa ? "err" : "");
-  const sw = (o) =>
-    `<label class="am-sw" title="${o.on ? "Работи – натисни, за да спре" : "Спряна – натисни, за да тръгне"}"><input type="checkbox" data-sw="${esc(o.id)}" data-level="${o.level}"${o.status === "ACTIVE" ? " checked" : ""}${admin ? "" : " disabled"}><span></span></label>`;
+  const sw = swHtml;
   const eff = (o) => (o.status === "ACTIVE" && !o.on ? `<span class="pill" title="${esc(o.effective)}">${esc(EFF[o.effective] || o.effective || "")}</span>` : "");
   const budget = (o) =>
     o.budget != null
@@ -389,7 +423,7 @@ function renderTree() {
           ${ad.verdict && ad.verdict.v !== "off" ? `<div><span class="am-v ${ad.verdict.v}">${esc(ad.verdict.label)}</span> <span class="muted small">${esc(ad.verdict.why)}</span></div>` : ""}</div></div></td>
           <td></td>${cells(ad)}<td class="r">${ad.freq != null ? f2(ad.freq) : "–"}</td>
           <td class="r small">${lp ? `<span title="${esc(lp.path)} · хора от Meta: ${num(lp.people)}">${lp.conv != null ? pctTxt(lp.conv) : `${num(lp.people)} души`}</span>${lp.scroll != null ? `<div class="muted">скрол ${pctTxt(lp.scroll)}</div>` : ""}${ad.landingWeak ? `<div class="err">слаб лендинг</div>` : ""}` : "–"}</td>
-          <td></td><td class="r">${ad.body || ad.thumb ? `<button class="iconbtn" data-view="${esc(ad.id)}" type="button" aria-label="Виж рекламата">👁</button>` : ""}</td></tr>`);
+          <td class="r">${menu(ad)}</td><td class="r"><button class="iconbtn" data-view="${esc(ad.id)}" type="button" aria-label="Виж рекламата">👁</button></td></tr>`);
       }
     }
   }
@@ -408,22 +442,7 @@ function renderTree() {
         renderTree();
       }),
   );
-  tree.querySelectorAll("[data-sw]").forEach(
-    (i) =>
-      (i.onchange = async () => {
-        const on = i.checked;
-        i.disabled = true;
-        try {
-          await api("/api/ads/do", { method: "POST", body: { account: st.acc, kind: on ? "activate" : "pause", level: i.dataset.level, id: i.dataset.sw } });
-          toast(on ? "Пусната." : "Спряна.");
-          await loadReport();
-        } catch (e) {
-          i.checked = !on;
-          i.disabled = false;
-          toast(e.message, true);
-        }
-      }),
-  );
+  bindSwitches(tree);
   tree.querySelectorAll("[data-budget]").forEach((b) => (b.onclick = () => budgetDialog(b.dataset.budget, b.dataset.level, Number(b.dataset.cur))));
   tree.querySelectorAll("[data-menu]").forEach((b) => (b.onclick = () => objMenu(b, b.dataset.menu, b.dataset.level)));
   tree.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => viewAd(b.dataset.view)));
@@ -439,6 +458,58 @@ function findObj(id) {
     }
   }
   return null;
+}
+
+/** Every ad of the account with its ad set and campaign. */
+function allAds() {
+  const out = [];
+  for (const c of st.rep?.tree || []) for (const s of c.adsets) for (const a of s.ads) out.push({ a, s, c });
+  return out;
+}
+const parentsOf = (id) => allAds().find((x) => x.a.id === id) || { s: null, c: null };
+/** Where the daily budget of an ad is: its ad set (ABO) or its campaign (CBO). */
+const budgetOwner = (id) => {
+  const { s, c } = parentsOf(id);
+  return s?.budget != null ? s : c?.budget != null ? c : null;
+};
+const adsManagerUrl = (id) => `https://adsmanager.facebook.com/adsmanager/manage/ads?act=${encodeURIComponent(st.acc.replace(/^act_/, ""))}&selected_ad_ids=${encodeURIComponent(id)}`;
+
+function renameDialog(id) {
+  const o = findObj(id);
+  if (!o) return;
+  const what = o.level === "ad" ? "рекламата" : o.level === "adset" ? "ад сета" : "кампанията";
+  const d = dialog(`<form method="dialog" class="mh"><h2>Ново име на ${what}</h2><button class="iconbtn" value="close" aria-label="Затвори">✕</button></form>
+    <div class="mb"><label>Име<input type="text" id="rnName" maxlength="400" value="${esc(o.name)}"></label>
+      ${o.level === "ad" ? `<p class="muted small" style="margin:0">Името влиза в utm_content – новите поръчки ще идват с новото име (старите остават вързани по номера на рекламата).</p>` : ""}</div>
+    <div class="mf"><button class="btn" type="button" id="rnNo">Откажи</button><button class="btn primary" type="button" id="rnYes">Запази в Meta</button></div>`);
+  const inp = d.querySelector("#rnName");
+  inp.select();
+  d.querySelector("#rnNo").onclick = () => d.close();
+  const save = (e) =>
+    busy(e.currentTarget || d.querySelector("#rnYes"), async () => {
+      const name = inp.value.trim();
+      if (!name || name === o.name) return d.close();
+      await api("/api/ads/do", { method: "POST", body: { account: st.acc, kind: "rename", level: o.level, id, name } });
+      d.close();
+      toast("Името е сменено.");
+      await loadReport(true);
+    });
+  d.querySelector("#rnYes").onclick = save;
+  inp.onkeydown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      save({ currentTarget: d.querySelector("#rnYes") });
+    }
+  };
+}
+
+async function copyAd(id, btn) {
+  await busy(btn, async () => {
+    const x = await api("/api/ads/do", { method: "POST", body: { account: st.acc, kind: "copy", level: "ad", id } });
+    toast(`Копието е готово и е на пауза в същия ад сет${x?.after?.id ? "" : " (ще се появи след „Обнови от Meta“)"} – смени му банера или текста в Ads Manager или го пусни оттук.`);
+    if (st.rk && st.rk.show === "on") st.rk.show = "all";
+    await loadReport(true);
+  });
 }
 
 function budgetDialog(id, level, cur) {
@@ -457,7 +528,7 @@ function budgetDialog(id, level, cur) {
       await api("/api/ads/do", { method: "POST", body: { account: st.acc, kind: "budget", level, id, to: Number(d.querySelector("#bNew").value) } });
       d.close();
       toast("Бюджетът е сменен.");
-      await loadReport();
+      await loadReport(true);
     });
 }
 
@@ -467,13 +538,25 @@ function objMenu(btn, id, level) {
   const pop = document.createElement("div");
   pop.className = "pop am-pop";
   const items = [];
+  if (level === "ad") {
+    items.push(["view", "👁 Преглед и текстове"]);
+    if (o?.image || o?.thumb) items.push(["full", "⤢ Банерът в цял размер"]);
+    items.push(["swap", "🖼 Подмени банера"]);
+    items.push(["copy", "⧉ Копие на рекламата (на пауза)"]);
+    const b = budgetOwner(id);
+    if (b) items.push(["budget", `€ Бюджет на ${b.level === "adset" ? "ад сета" : "кампанията"} (${money(b.budget)}/ден)`]);
+    items.push(["new", "＋ Нова реклама в този ад сет"]);
+  }
   if (level === "adset") items.push(["new", "＋ Нова реклама тук"]);
   if (level === "adset" || level === "campaign") items.push(["copy", level === "adset" ? "Копие на ад сета (на пауза)" : "Копие на кампанията (на пауза)"]);
+  items.push(["rename", "✎ Преименувай"]);
   items.push([o?.status === "ACTIVE" ? "pause" : "activate", o?.status === "ACTIVE" ? "⏸ Спри" : "▶ Пусни"]);
-  pop.innerHTML = items.map(([k, t]) => `<button type="button" data-k="${k}">${t}</button>`).join("");
+  if (level === "ad") items.push(["am", "↗ Отвори в Ads Manager"]);
+  pop.innerHTML = items.map(([k, t]) => `<button type="button" data-k="${k}">${esc(t)}</button>`).join("");
   document.body.append(pop);
   const r = btn.getBoundingClientRect();
-  pop.style.cssText = `position:fixed;top:${r.bottom + 4}px;left:${Math.max(8, r.right - 240)}px;width:240px;z-index:50;display:grid`;
+  const top = Math.min(r.bottom + 4, window.innerHeight - items.length * 38 - 20);
+  pop.style.cssText = `position:fixed;top:${Math.max(8, top)}px;left:${Math.max(8, r.right - 260)}px;width:260px;z-index:50;display:grid`;
   const close = (e) => {
     if (!pop.contains(e.target)) {
       pop.remove();
@@ -485,30 +568,425 @@ function objMenu(btn, id, level) {
     const k = e.target.closest("button")?.dataset.k;
     if (!k) return;
     pop.remove();
+    document.removeEventListener("pointerdown", close, true);
     if (k === "new") {
-      st.newAdset = id;
+      st.newAdset = level === "ad" ? parentsOf(id).s?.id || "" : id;
       location.hash = "nova";
       return;
     }
+    if (k === "view") return viewAd(id);
+    if (k === "full") return fullBanner(id);
+    if (k === "swap") return swapDialog(id);
+    if (k === "rename") return renameDialog(id);
+    if (k === "am") return window.open(adsManagerUrl(id), "_blank", "noopener");
+    if (k === "budget") {
+      const b = budgetOwner(id);
+      return b && budgetDialog(b.id, b.level, b.budget);
+    }
+    if (k === "copy" && level === "ad") return copyAd(id, null);
     busy(null, async () => {
       await api("/api/ads/do", { method: "POST", body: { account: st.acc, kind: k, level, id } });
       toast(k === "copy" ? "Копието е направено и е на пауза – смени името и бюджета му и го пусни." : "Направено.");
-      await loadReport();
+      await loadReport(true);
     });
   };
 }
 
+const PREVIEWS = [
+  ["", "Банер"],
+  ["MOBILE_FEED_STANDARD", "Facebook"],
+  ["INSTAGRAM_STANDARD", "Instagram"],
+  ["INSTAGRAM_STORY", "Stories"],
+];
+const CTA_TXT = Object.fromEntries([...CTA, ["SIGN_UP", "Регистрирай се"], ["CONTACT_US", "Свържи се"], ["SEE_MORE", "Виж още"], ["NO_BUTTON", "без бутон"]]);
+
+/** One ad: the banner big (or how Facebook / Instagram show it), its texts, its numbers and what can be done with it. */
 function viewAd(id) {
   const a = findObj(id);
   if (!a) return;
-  const d = dialog(`<form method="dialog" class="mh"><h2>${esc(a.name)}</h2><button class="iconbtn" value="close" aria-label="Затвори">✕</button></form>
-    <div class="mb">${a.thumb ? `<img src="${esc(a.thumb)}" alt="" style="max-width:100%;border-radius:10px" referrerpolicy="no-referrer">` : ""}
-      ${a.title ? `<b>${esc(a.title)}</b>` : ""}<div style="white-space:pre-wrap">${esc(a.body || "")}</div>
-      ${a.link ? `<div class="small"><a href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.link)}</a></div>` : ""}
-      <div class="kv small"><dt>Разход</dt><dd>${money(a.spend)}</dd><dt>Поръчки</dt><dd>${f2(a.conv)} (${num(a.orders)} реални, Meta ${f2(a.purchases)})</dd>
-      <dt>Взети / върнати</dt><dd>${num(a.delivered)} / ${num(a.returned)} · ${money(a.taken)}</dd><dt>CTR · CPC</dt><dd>${pctTxt(a.ctr)} · ${money(a.cpc)}</dd>
-      <dt>Честота (7 дни)</dt><dd>${a.freq != null ? f2(a.freq) : "–"}</dd><dt>Възраст</dt><dd>${Math.round(a.ageH / 24)} дни</dd></div></div>`);
-  void d;
+  const { s, c } = parentsOf(id);
+  const img = a.image || a.thumb;
+  const g = st.rep.goals;
+  const cpaCls = a.cpa == null ? "" : a.cpa <= g.targetCpa ? "ok" : a.cpa > g.maxCpa ? "err" : "";
+  const b = budgetOwner(id);
+  const state = (x) => (x.on ? `<span class="ok">Работи</span>` : x.status !== "ACTIVE" ? "Спряна" : esc(EFF[x.effective] || x.effective || "не работи"));
+  const d = dialog(`<form method="dialog" class="mh"><div style="min-width:0"><h2 style="margin:0;overflow-wrap:anywhere">${esc(a.name)}</h2>
+      <div class="muted small">${esc(c?.name || "")} › ${esc(s?.name || "")}</div></div><button class="iconbtn" value="close" aria-label="Затвори">✕</button></form>
+    <div class="mb am-adv">
+      <div class="am-advl">
+        <div class="seg" id="pvSeg">${PREVIEWS.map(([f, t], i) => `<button type="button" data-f="${f}" class="${i ? "" : "on"}">${t}</button>`).join("")}</div>
+        <div class="am-pv" id="pvBox">${img ? `<img src="${esc(img)}" alt="Банерът на рекламата" referrerpolicy="no-referrer">` : `<div class="am-noimg">Няма снимка – виж я като Facebook или Instagram</div>`}</div>
+        ${img ? `<button class="btn sm" type="button" id="avFull">⤢ Банерът в цял размер</button>` : ""}
+        ${a.video ? `<div class="muted small">Видео реклама – отгоре е корицата; пусни я в „Facebook“.</div>` : a.cards > 1 ? `<div class="muted small">Карусел с ${num(a.cards)} карти – отгоре е първата.</div>` : a.variants > 1 ? `<div class="muted small">${num(a.variants)} банера (Meta ги редува) – отгоре е първият.</div>` : ""}
+      </div>
+      <div class="am-advr">
+        <div class="row" style="gap:10px">${swHtml(a)}<b id="adState">${state(a)}</b>${a.verdict && a.verdict.v !== "off" ? `<span class="am-v ${a.verdict.v}" title="${esc(a.verdict.why || "")}">${esc(a.verdict.label)}</span>` : ""}</div>
+        ${a.verdict?.why && a.verdict.v !== "off" ? `<div class="muted small">${esc(a.verdict.why)}</div>` : ""}
+        <dl class="am-cnum am-cnum-big">
+          <div><dt>Разход</dt><dd>${money(a.spend)}</dd></div>
+          <div><dt>Поръчки</dt><dd>${a.estimated ? "≈" : ""}${f2(a.conv)}</dd></div>
+          <div><dt>€/поръчка</dt><dd class="${cpaCls}">${money(a.cpa)}</dd></div>
+          <div><dt>CTR</dt><dd>${pctTxt(a.ctr)}</dd></div>
+          <div><dt>CPC</dt><dd>${money(a.cpc)}</dd></div>
+          <div><dt>Честота 7 д.</dt><dd>${a.freq != null ? f2(a.freq) : "–"}</dd></div>
+        </dl>
+        <div class="kv small"><dt>Поръчки</dt><dd>${num(a.orders)} реални · Meta ${f2(a.purchases)}</dd>
+          <dt>Взети / върнати</dt><dd>${num(a.delivered)} / ${num(a.returned)} · ${money(a.taken)}</dd>
+          <dt>Показвания · CPM</dt><dd>${num(a.impressions)} · ${money(a.cpm)}</dd>
+          <dt>Възраст</dt><dd>${a.ageH < 48 ? `${Math.round(a.ageH)} ч` : `${Math.round(a.ageH / 24)} дни`}</dd>
+          ${b ? `<dt>Бюджет</dt><dd>${money(b.budget)}/ден на ${b.level === "adset" ? "ад сета" : "кампанията"}</dd>` : ""}</div>
+        <div class="am-texts">
+          ${a.title ? `<div><div class="muted small">Заглавие</div><b>${esc(a.title)}</b></div>` : ""}
+          ${a.body ? `<div><div class="muted small">Основен текст</div><div class="am-pre small">${esc(a.body)}</div></div>` : ""}
+          ${a.link ? `<div><div class="muted small">Линк${a.cta ? ` · бутон „${esc(CTA_TXT[a.cta] || a.cta)}“` : ""}</div><a class="small" href="${esc(a.link)}" target="_blank" rel="noopener" style="overflow-wrap:anywhere">${esc(a.link)}</a></div>` : ""}
+        </div>
+      </div>
+    </div>
+    <div class="mf">${admin ? `<button class="btn primary" type="button" id="avSwap">🖼 Подмени банера</button><button class="btn" type="button" id="avCopy">⧉ Копие</button><button class="btn" type="button" id="avName">✎ Име</button>${b ? `<button class="btn" type="button" id="avBudget">€ Бюджет</button>` : ""}` : ""}
+      <a class="btn" href="${esc(adsManagerUrl(id))}" target="_blank" rel="noopener">↗ Ads Manager</a></div>`);
+  d.classList.add("am-wide");
+  bindSwitches(d, async (on) => {
+    a.status = on ? "ACTIVE" : "PAUSED";
+    d.querySelector("#adState").innerHTML = on ? "Пусната" : "Спряна";
+    await loadReport(true);
+  });
+  const box = d.querySelector("#pvBox");
+  const cache = new Map();
+  d.querySelector("#pvSeg").onclick = async (e) => {
+    const btn = e.target.closest("button[data-f]");
+    if (!btn) return;
+    d.querySelectorAll("#pvSeg button").forEach((x) => x.classList.toggle("on", x === btn));
+    const f = btn.dataset.f;
+    if (!f) {
+      box.innerHTML = img ? `<img src="${esc(img)}" alt="Банерът на рекламата" referrerpolicy="no-referrer">` : `<div class="am-noimg">Няма снимка</div>`;
+      return;
+    }
+    box.innerHTML = `<div class="muted small">Питам Meta…</div>`;
+    try {
+      if (!cache.has(f)) cache.set(f, await api(`/api/ads/preview?account=${encodeURIComponent(st.acc)}&id=${encodeURIComponent(id)}&format=${f}`));
+      const p = cache.get(f);
+      if (!btn.classList.contains("on")) return;
+      box.innerHTML = p.src
+        ? `<iframe src="${esc(p.src)}" width="${p.width || 320}" height="${Math.min(p.height || 560, 760)}" title="Как изглежда в ${esc(btn.textContent)}" loading="lazy"></iframe>`
+        : `<div class="muted small">Meta не даде преглед за това място.</div>`;
+    } catch (err) {
+      box.innerHTML = `<div class="err small">${esc(err.message)}</div>`;
+    }
+  };
+  if (d.querySelector("#avFull")) d.querySelector("#avFull").onclick = () => fullBanner(id);
+  box.addEventListener("click", (e) => {
+    if (e.target instanceof HTMLImageElement) fullBanner(id);
+  });
+  if (d.querySelector("#avSwap"))
+    d.querySelector("#avSwap").onclick = () => {
+      d.close();
+      swapDialog(id);
+    };
+  if (d.querySelector("#avCopy")) d.querySelector("#avCopy").onclick = (e) => copyAd(id, e.currentTarget).then(() => d.close());
+  if (d.querySelector("#avName"))
+    d.querySelector("#avName").onclick = () => {
+      d.close();
+      renameDialog(id);
+    };
+  if (d.querySelector("#avBudget"))
+    d.querySelector("#avBudget").onclick = () => {
+      d.close();
+      budgetDialog(b.id, b.level, b.budget);
+    };
+}
+
+/** The banner on the whole screen; a click on it shows it in its real size (pixel for pixel). */
+function fullBanner(id) {
+  const a = findObj(id);
+  const url = a?.image || a?.thumb;
+  if (!url) return;
+  const d = document.createElement("dialog");
+  d.className = "am-light";
+  d.innerHTML = `<div class="am-lbar"><b>${esc(a.name)}</b><span class="muted small" id="lbSize"></span><span style="flex:1"></span>
+      <a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Отвори в нов таб ↗</a><button class="btn sm" type="button" id="lbX">✕ Затвори</button></div>
+    <div class="am-lbox" id="lbBox"><img src="${esc(url)}" alt="Банерът на ${esc(a.name)}" referrerpolicy="no-referrer" title="Натисни за реален размер"></div>`;
+  document.body.append(d);
+  d.addEventListener("close", () => d.remove());
+  d.showModal();
+  const im = d.querySelector("img");
+  im.onload = () => {
+    d.querySelector("#lbSize").textContent = `${im.naturalWidth} × ${im.naturalHeight} px${im.naturalWidth < 400 ? " – Meta дава само малка снимка на тази реклама" : ""}`;
+  };
+  im.onclick = (e) => {
+    e.stopPropagation();
+    d.querySelector("#lbBox").classList.toggle("real");
+    im.title = d.querySelector("#lbBox").classList.contains("real") ? "Натисни, за да се събере на екрана" : "Натисни за реален размер";
+  };
+  d.querySelector("#lbX").onclick = () => d.close();
+  d.querySelector("#lbBox").onclick = (e) => {
+    if (e.target === e.currentTarget) d.close();
+  };
+}
+
+/** A new banner for an ad: the texts, the link and the button stay; a new ad with it (the old one stops) or the same ad. */
+function swapDialog(id) {
+  const a = findObj(id);
+  if (!a) return;
+  const old = a.image || a.thumb;
+  const cant = a.video ? "Това е видео реклама – тук се подменя само банер." : a.cards > 1 ? "Това е карусел – картите му се сменят в Ads Manager." : a.variants > 1 ? "Това е гъвкава реклама с няколко банера – подмени ги в Ads Manager." : "";
+  const d = dialog(`<form method="dialog" class="mh"><div style="min-width:0"><h2 style="margin:0">Подмени банера</h2><div class="muted small" style="overflow-wrap:anywhere">${esc(a.name)}</div></div><button class="iconbtn" value="close" aria-label="Затвори">✕</button></form>
+    <div class="mb">${
+      cant
+        ? `<div class="note">${esc(cant)}</div>`
+        : `<div class="am-swap">
+          <figure>${old ? `<img src="${esc(old)}" alt="Сегашният банер" referrerpolicy="no-referrer">` : `<span class="am-noimg">няма снимка</span>`}<figcaption>Сега</figcaption></figure>
+          <span class="am-swaparr" aria-hidden="true">→</span>
+          <figure><label class="am-swapbox" id="swBox"><input type="file" id="swFile" accept="image/jpeg,image/png,image/webp" hidden><span>＋ Избери нов банер</span></label><figcaption id="swCap">Нов</figcaption></figure>
+        </div>
+        <p class="muted small" style="margin:0">Квадрат 1080×1080 или 4:5 (1080×1350). Основният текст, заглавието, линкът, бутонът и utm параметрите остават същите.</p>
+        <div class="am-swmode">
+          <label class="chk"><input type="radio" name="swMode" value="new" checked><span><b>Нова реклама с новия банер, старата спира</b> (препоръчително)<br><span class="muted small">Числата на стария и новия банер не се смесват. Старата остава на пауза – може да я пуснеш пак.</span></span></label>
+          <label class="chk"><input type="radio" name="swMode" value="same"><span><b>В същата реклама</b><br><span class="muted small">Запазва името и историята, но Meta я преглежда пак и ученето почва отначало.</span></span></label>
+        </div>`
+    }</div>
+    <div class="mf"><button class="btn" type="button" id="swNo">Откажи</button>${cant ? `<a class="btn" href="${esc(adsManagerUrl(id))}" target="_blank" rel="noopener">↗ Ads Manager</a>` : `<button class="btn primary" type="button" id="swGo" disabled>Подмени</button>`}</div>`);
+  d.querySelector("#swNo").onclick = () => d.close();
+  if (cant) return;
+  let up = null;
+  const file = d.querySelector("#swFile");
+  file.onchange = async () => {
+    const f = file.files[0];
+    file.value = "";
+    if (!f) return;
+    up = null;
+    d.querySelector("#swGo").disabled = true;
+    const box = d.querySelector("#swBox");
+    try {
+      const data = await shrink(f);
+      box.innerHTML = `<img src="${data}" alt="Новият банер">`;
+      box.append(file);
+      d.querySelector("#swCap").textContent = "Качвам в Meta…";
+      const r = await api("/api/ads/upload", { method: "POST", body: { account: st.acc, name: f.name.replace(/\.[^.]+$/, "") + ".jpg", data } });
+      up = r;
+      d.querySelector("#swCap").textContent = "Нов – натисни, за да избереш друг";
+      d.querySelector("#swGo").disabled = false;
+    } catch (e) {
+      d.querySelector("#swCap").textContent = "Нов";
+      toast(`${f.name}: ${e.message}`, true);
+    }
+  };
+  d.querySelector("#swGo").onclick = (e) =>
+    busy(e.currentTarget, async () => {
+      if (!up) return toast("Избери новия банер.", true);
+      const mode = d.querySelector('input[name="swMode"]:checked').value;
+      await api("/api/ads/do", { method: "POST", body: { account: st.acc, kind: "replace", level: "ad", id, hash: up.hash, image_url: up.url, mode } });
+      d.close();
+      toast(mode === "new" ? "Новата реклама с новия банер е пусната, старата е спряна. Meta я преглежда преди да тръгне." : "Банерът е подменен. Meta преглежда рекламата пак преди да тръгне.");
+      await loadReport(true);
+    });
+}
+
+// ---------- Реклами: банерите като галерия ----------
+
+const RK_SHOW = [
+  ["on", "Работещи"],
+  ["off", "Не работят"],
+  ["all", "Всички"],
+];
+const RK_SORT = [
+  ["spend", "Най-голям разход"],
+  ["conv", "Най-много поръчки"],
+  ["cpa", "Най-ниска цена на поръчка"],
+  ["ctr", "Най-висок CTR"],
+  ["new", "Най-новите"],
+  ["name", "По име"],
+];
+st.rk = { show: localStorage.getItem("am-rk-show") || "on", sort: localStorage.getItem("am-rk-sort") || "spend", camp: "", q: "", sel: new Set() };
+
+function viewReklami() {
+  const r = st.rep;
+  if (!r || r.account.id !== st.acc) return loadReport();
+  const rk = st.rk;
+  const list = allAds();
+  if (rk.camp && !r.tree.some((c) => c.id === rk.camp)) rk.camp = "";
+  const cnt = { on: list.filter((x) => x.a.on).length, off: list.filter((x) => !x.a.on).length, all: list.length };
+  const camps = r.tree.filter((c) => c.adsets.some((s) => s.ads.length));
+  const v = $("view");
+  v.innerHTML = `
+    ${r.account.last_error ? `<div class="note err">Meta: ${esc(r.account.last_error)}</div>` : ""}
+    <section class="card am-rkbar">
+      <div class="seg" id="rkShow" role="radiogroup" aria-label="Кои реклами">${RK_SHOW.map(([k, t]) => `<button type="button" role="radio" aria-checked="${rk.show === k}" data-k="${k}" class="${rk.show === k ? "on" : ""}">${t} <span class="muted">${num(cnt[k])}</span></button>`).join("")}</div>
+      <select id="rkCamp" aria-label="Кампания"><option value="">Всички кампании</option>${camps.map((c) => `<option value="${esc(c.id)}"${rk.camp === c.id ? " selected" : ""}>${c.on ? "● " : "○ "}${esc(c.name)}</option>`).join("")}</select>
+      <input type="search" id="rkQ" placeholder="Търси по име или текст…" aria-label="Търси реклама" value="${esc(rk.q)}">
+      <select id="rkSort" aria-label="Подреди">${RK_SORT.map(([k, t]) => `<option value="${k}"${rk.sort === k ? " selected" : ""}>${t}</option>`).join("")}</select>
+      ${admin ? `<a class="btn sm primary" href="#nova">＋ Нова реклама</a>` : ""}
+    </section>
+    <div class="am-bulk" id="rkBulk" hidden></div>
+    <div class="am-gal" id="rkGal"></div>
+    <p class="muted small" style="margin:0">Числата са за ${r.days === 1 ? "днес" : `последните ${r.days} дни`} (смени ги горе вдясно). Ключето спира или пуска рекламата в Meta; всяка промяна е в „Дневник“ и може да се върне. Натисни банера за преглед как изглежда във Facebook и Instagram.</p>`;
+  $("rkShow").onclick = (e) => {
+    const b = e.target.closest("button[data-k]");
+    if (!b) return;
+    rk.show = b.dataset.k;
+    localStorage.setItem("am-rk-show", rk.show);
+    v.querySelectorAll("#rkShow button").forEach((x) => {
+      x.classList.toggle("on", x === b);
+      x.setAttribute("aria-checked", String(x === b));
+    });
+    renderGal();
+  };
+  $("rkCamp").onchange = () => {
+    rk.camp = $("rkCamp").value;
+    renderGal();
+  };
+  $("rkQ").oninput = () => {
+    rk.q = $("rkQ").value;
+    renderGal();
+  };
+  $("rkSort").onchange = () => {
+    rk.sort = $("rkSort").value;
+    localStorage.setItem("am-rk-sort", rk.sort);
+    renderGal();
+  };
+  // A banner that does not load (Meta's addresses expire after some days): the small picture, then nothing.
+  $("rkGal").addEventListener(
+    "error",
+    (e) => {
+      const im = e.target;
+      if (!(im instanceof HTMLImageElement)) return;
+      if (im.dataset.small && im.src !== im.dataset.small) im.src = im.dataset.small;
+      else im.replaceWith(Object.assign(document.createElement("span"), { className: "am-noimg", textContent: "няма банер" }));
+    },
+    true,
+  );
+  renderGal();
+}
+
+function shownAds() {
+  const rk = st.rk;
+  const q = rk.q.trim().toLowerCase();
+  const nul = (x, big) => (x == null ? big : x);
+  const by = {
+    spend: (x, y) => y.a.spend - x.a.spend,
+    conv: (x, y) => y.a.conv - x.a.conv || y.a.spend - x.a.spend,
+    cpa: (x, y) => nul(x.a.cpa, 1e9) - nul(y.a.cpa, 1e9) || y.a.spend - x.a.spend,
+    ctr: (x, y) => nul(y.a.ctr, -1) - nul(x.a.ctr, -1),
+    new: (x, y) => x.a.ageH - y.a.ageH,
+    name: (x, y) => x.a.name.localeCompare(y.a.name, "bg", { numeric: true }),
+  }[rk.sort];
+  return allAds()
+    .filter((x) => (rk.show === "on" ? x.a.on : rk.show === "off" ? !x.a.on : true))
+    .filter((x) => !rk.camp || x.c.id === rk.camp)
+    .filter((x) => !q || `${x.a.name} ${x.s.name} ${x.c.name} ${x.a.title} ${x.a.body}`.toLowerCase().includes(q))
+    .sort(by);
+}
+
+function adCard({ a, s, c }) {
+  const g = st.rep.goals;
+  const img = a.image || a.thumb;
+  const cpaCls = a.cpa == null ? "" : a.cpa <= g.targetCpa ? "ok" : a.cpa > g.maxCpa ? "err" : "";
+  const kind = a.video ? "▶ видео" : a.cards > 1 ? `карусел · ${num(a.cards)}` : a.variants > 1 ? `${num(a.variants)} банера` : "";
+  const why = a.on ? "" : a.status !== "ACTIVE" ? "спряна" : EFF[a.effective] || (s.on ? "" : "ад сетът е спрян") || a.effective || "";
+  const sel = st.rk.sel.has(a.id);
+  return `<article class="am-card${a.on ? "" : " off"}${sel ? " sel" : ""}" data-id="${esc(a.id)}">
+    <div class="am-cimg">
+      <button class="am-cimgbtn" type="button" data-open="${esc(a.id)}" aria-label="Преглед на ${esc(a.name)}">
+        ${img ? `<img src="${esc(img)}" data-small="${esc(a.thumb || "")}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="am-noimg">няма банер</span>`}</button>
+      ${kind ? `<span class="am-ckind">${kind}</span>` : ""}
+      ${a.verdict && a.verdict.v !== "off" ? `<span class="am-cvw"><span class="am-v ${a.verdict.v}">${esc(a.verdict.label)}</span></span>` : ""}
+      ${img ? `<button class="am-cfull" type="button" data-full="${esc(a.id)}" title="Банерът в цял размер" aria-label="Банерът в цял размер">⤢</button>` : ""}
+    </div>
+    ${admin ? `<label class="am-csel" title="Избери за масово спиране или пускане"><input type="checkbox" data-sel="${esc(a.id)}" aria-label="Избери ${esc(a.name)}"${sel ? " checked" : ""}></label>` : ""}
+    <div class="am-cbody">
+      <div class="am-ctop"><b class="am-cname" title="${esc(a.name)}">${esc(a.name)}</b>${swHtml(a)}</div>
+      <div class="muted small am-cpath" title="${esc(c.name)} › ${esc(s.name)}">${esc(s.name)}</div>
+      ${why ? `<div><span class="pill">${esc(why)}</span></div>` : ""}
+      <dl class="am-cnum">
+        <div><dt>Разход</dt><dd>${money(a.spend)}</dd></div>
+        <div><dt>Поръчки</dt><dd>${a.estimated ? `<span title="оценка по покупките в Meta">≈</span>` : ""}${f2(a.conv)}</dd></div>
+        <div><dt>€/поръчка</dt><dd class="${cpaCls}">${money(a.cpa)}</dd></div>
+        <div><dt>CTR</dt><dd>${pctTxt(a.ctr)}</dd></div>
+        <div><dt>CPM</dt><dd>${money(a.cpm)}</dd></div>
+        <div><dt>Честота</dt><dd>${a.freq != null ? f2(a.freq) : "–"}</dd></div>
+      </dl>
+      ${a.verdict?.why && a.verdict.v !== "off" ? `<div class="muted small am-cwhy">${esc(a.verdict.why)}</div>` : ""}
+      <div class="am-cact"><button class="btn sm" data-open="${esc(a.id)}" type="button">👁 Преглед</button>${
+        admin ? `<button class="btn sm" data-copy="${esc(a.id)}" type="button" title="Копие на рекламата в същия ад сет, на пауза">⧉ Копие</button><button class="iconbtn" data-menu="${esc(a.id)}" data-level="ad" type="button" aria-label="Още за ${esc(a.name)}">⋮</button>` : ""
+      }</div>
+    </div>
+  </article>`;
+}
+
+function renderGal() {
+  const rk = st.rk;
+  const gal = $("rkGal");
+  if (!gal) return;
+  const list = shownAds();
+  gal.innerHTML = list.length
+    ? list.map(adCard).join("")
+    : `<div class="card empty" style="grid-column:1/-1">${rk.q || rk.camp ? "Няма реклами по това търсене." : rk.show === "on" ? "Няма работещи реклами в този профил." : "Няма реклами тук."}${st.rep.account.synced_at ? "" : " Натисни „Обнови от Meta“."}</div>`;
+  bindSwitches(gal);
+  gal.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => viewAd(b.dataset.open)));
+  gal.querySelectorAll("[data-full]").forEach((b) => (b.onclick = () => fullBanner(b.dataset.full)));
+  gal.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => copyAd(b.dataset.copy, b)));
+  gal.querySelectorAll("[data-menu]").forEach((b) => (b.onclick = () => objMenu(b, b.dataset.menu, "ad")));
+  gal.querySelectorAll("[data-sel]").forEach(
+    (i) =>
+      (i.onchange = () => {
+        if (i.checked) rk.sel.add(i.dataset.sel);
+        else rk.sel.delete(i.dataset.sel);
+        i.closest(".am-card").classList.toggle("sel", i.checked);
+        renderBulk();
+      }),
+  );
+  renderBulk();
+}
+
+function renderBulk() {
+  const rk = st.rk;
+  const bar = $("rkBulk");
+  if (!bar) return;
+  // Only what still exists in the account counts.
+  for (const id of rk.sel) if (!findObj(id)) rk.sel.delete(id);
+  bar.hidden = !rk.sel.size;
+  if (!rk.sel.size) return (bar.innerHTML = "");
+  const shown = shownAds();
+  const sel = [...rk.sel].map(findObj);
+  const on = sel.filter((o) => o.status === "ACTIVE").length;
+  bar.innerHTML = `<b>Избрани: ${num(rk.sel.size)}</b>
+    <button class="btn sm" type="button" id="bkPause"${on ? "" : " disabled"}>⏸ Спри (${num(on)})</button>
+    <button class="btn sm" type="button" id="bkGo"${sel.length - on ? "" : " disabled"}>▶ Пусни (${num(sel.length - on)})</button>
+    <span class="am-bulksp"></span>
+    ${shown.some((x) => !rk.sel.has(x.a.id)) ? `<button class="btn sm link" type="button" id="bkAll">Избери всички показани (${num(shown.length)})</button>` : ""}
+    <button class="btn sm link" type="button" id="bkNone">Откажи избора</button>`;
+  $("bkPause").onclick = (e) => bulk("pause", e.currentTarget);
+  $("bkGo").onclick = (e) => bulk("activate", e.currentTarget);
+  if ($("bkAll"))
+    $("bkAll").onclick = () => {
+      for (const x of shown) rk.sel.add(x.a.id);
+      renderGal();
+    };
+  $("bkNone").onclick = () => {
+    rk.sel.clear();
+    renderGal();
+  };
+}
+
+async function bulk(kind, btn) {
+  const rk = st.rk;
+  const todo = [...rk.sel].map(findObj).filter((o) => o && (kind === "pause" ? o.status === "ACTIVE" : o.status !== "ACTIVE"));
+  if (!todo.length) return;
+  const bar = $("rkBulk");
+  bar.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  let ok = 0;
+  const bad = [];
+  for (const [i, o] of todo.entries()) {
+    btn.textContent = `${kind === "pause" ? "Спирам" : "Пускам"} ${i + 1} от ${todo.length}…`;
+    try {
+      await api("/api/ads/do", { method: "POST", body: { account: st.acc, kind, level: "ad", id: o.id, reason: "ръчно, няколко наведнъж" } });
+      ok++;
+    } catch (e) {
+      bad.push(`${o.name}: ${e.message}`);
+    }
+  }
+  toast(`${kind === "pause" ? "Спрени" : "Пуснати"}: ${num(ok)}${bad.length ? `. Неуспешни ${bad.length} – ${bad[0]}` : "."}`, !!bad.length);
+  rk.sel.clear();
+  await loadReport(true);
 }
 
 async function setMode(mode) {
@@ -870,14 +1348,14 @@ async function viewLog() {
   const BY = (b) => (b === "auto" ? "🤖 Автоматичен" : b.startsWith("user:") ? "Ръчно" : "Одобрено");
   const ST = { done: ["направено", "delivered"], failed: ["неуспешно", "returned"], rejected: ["отказано", "canceled"], expired: ["остаряло", "canceled"], undone: ["върнато", "at_office"], noted: ["бележка", ""] };
   const ch = (x) =>
-    x.kind === "budget" ? `${money(x.before?.eur)} → <b>${money(x.after?.eur)}</b>` : x.kind === "pause" ? "⏸ спряна" : x.kind === "activate" ? "▶ пусната" : x.kind === "launch_draft" ? "▶ нова реклама" : x.kind === "copy" ? "копие" : esc(KIND[x.kind] || x.kind);
+    x.kind === "budget" ? `${money(x.before?.eur)} → <b>${money(x.after?.eur)}</b>` : x.kind === "pause" ? "⏸ спряна" : x.kind === "activate" ? "▶ пусната" : x.kind === "launch_draft" ? "▶ нова реклама" : x.kind === "copy" ? "копие" : x.kind === "rename" ? `✎ ново име: <b>${esc(x.after?.name || "")}</b>` : x.kind === "replace" ? `🖼 нов банер${x.after?.mode === "same" ? "" : " (нова реклама, старата спряна)"}` : esc(KIND[x.kind] || x.kind);
   v.innerHTML = `<section class="card stack"><h2>Дневник</h2>${
     log.length
       ? `<div class="scroll"><table class="tbl"><thead><tr><th>Кога</th><th>Кой</th><th>Какво</th><th>Обект</th><th>Причина</th><th>Статус</th><th></th></tr></thead><tbody>${log
           .map(
             (x) => `<tr><td class="small" title="${esc(when(x.created_at))}">${esc(ago(x.created_at))}</td><td class="small">${BY(x.by)}</td><td>${ch(x)}</td><td class="small">${esc(x.object_name)}</td>
             <td class="small">${esc(x.reason)}${x.error ? `<div class="err">${esc(x.error)}</div>` : ""}</td><td><span class="pill ${ST[x.status]?.[1] || ""}">${ST[x.status]?.[0] || x.status}</span></td>
-            <td class="r">${admin && x.status === "done" && ["pause", "activate", "budget", "launch_draft"].includes(x.kind) ? `<button class="btn sm" data-undo="${x.id}" type="button">Върни</button>` : ""}</td></tr>`,
+            <td class="r">${admin && x.status === "done" && ["pause", "activate", "budget", "launch_draft", "rename"].includes(x.kind) ? `<button class="btn sm" data-undo="${x.id}" type="button">Върни</button>` : ""}</td></tr>`,
           )
           .join("")}</tbody></table></div>`
       : `<div class="muted">Още няма действия.</div>`
@@ -976,5 +1454,5 @@ function viewConnect() {
 }
 
 await loadOverview();
-if (st.tab === "tablo") loadReport();
+if (WITH_REPORT.includes(st.tab)) loadReport();
 else render();

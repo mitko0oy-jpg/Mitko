@@ -28,11 +28,13 @@ import {
 import {
   MetaError,
   adInsights,
+  adPreview,
   adWeek,
   copyObject,
   createAd,
   creativeInfo,
   fromMinor,
+  getAd,
   isTokenError,
   listAdAccounts,
   listAds,
@@ -41,8 +43,10 @@ import {
   metaEvents,
   metaToken,
   noteTokenState,
+  rename,
   setDailyBudget,
   setStatus,
+  swapBanner,
   toMinor,
 } from "./meta.mts";
 
@@ -599,9 +603,15 @@ export async function accountReport(account: string, days: number, now = new Dat
       ageH: Math.max(0, (now.getTime() - created) / 3600e3),
       freq: a.info?.freq7 != null ? Number(a.info.freq7) : null,
       thumb: a.info?.thumb || "",
+      image: a.info?.image || "",
+      video: !!a.info?.video,
+      cards: Number(a.info?.cards) || 0,
+      variants: Number(a.info?.variants) || 0,
+      cta: a.info?.cta || "",
       link: a.info?.link || "",
       title: a.info?.title || "",
       body: a.info?.body || "",
+      created: a.created_time || a.info?.created || null,
       landing: lp,
       landingWeak,
       m,
@@ -722,7 +732,7 @@ export async function accountReport(account: string, days: number, now = new Dat
 
 // ---------- doing things ----------
 
-export type DoIn = { account: string; kind: string; level: string; id: string; to?: number; name?: string; draftId?: number; reason?: string; verdict?: string; key?: string };
+export type DoIn = { account: string; kind: string; level: string; id: string; to?: number; name?: string; newName?: string; hash?: string; imageUrl?: string; mode?: string; draftId?: number; reason?: string; verdict?: string; key?: string };
 
 async function accountOf(account: string) {
   const acc = await one<any>("SELECT * FROM meta_accounts WHERE company_id = $1 AND id = $2", [companyId(), account]);
@@ -734,6 +744,29 @@ async function objectOf(account: string, id: string) {
   const o = await one<any>("SELECT * FROM meta_objects WHERE company_id = $1 AND account_id = $2 AND id = $3", [companyId(), account, id]);
   if (!o) throw new HttpError(404, "not_found", "Няма такава кампания, ад сет или реклама в този профил.");
   return o;
+}
+
+/** One ad read from Meta into meta_objects (e.g. a copy just made). */
+async function saveAd(token: string, account: string, id: string) {
+  const a = await getAd(token, id);
+  if (!a?.id) return;
+  await upsertObjects([[companyId(), String(a.id), "ad", account, String(a.campaign_id), String(a.adset_id), String(a.name || "").slice(0, 400), a.status, a.effective_status, null, null,
+    JSON.stringify({ ...creativeInfo(a.creative), created: a.created_time || null })]]);
+  await q(`UPDATE meta_objects SET created_time = (info->>'created')::timestamptz WHERE company_id = $1 AND id = $2 AND created_time IS NULL AND info->>'created' IS NOT NULL`, [companyId(), String(a.id)]);
+}
+
+/** How an ad looks in Facebook / Instagram (Meta's own preview). */
+export async function previewAd(account: string, id: string, format: string) {
+  const token = await metaToken();
+  if (!token) throw new HttpError(400, "not_connected", "Първо свържи OrderDesk с Meta.");
+  const o = await objectOf(account, id);
+  if (o.level !== "ad") throw new HttpError(400, "level", "Преглед има само за реклама.");
+  try {
+    return await adPreview(token, id, format);
+  } catch (e: any) {
+    if (isTokenError(e)) await noteTokenState(e.message);
+    throw new HttpError(502, "meta", e instanceof MetaError ? e.message : e?.message || String(e));
+  }
 }
 
 async function logAction(a: DoIn & { before?: unknown; after?: unknown; status: string; by: string; error?: string; undoOf?: number; level: string; name: string }) {
@@ -807,16 +840,41 @@ export async function doAction(a: DoIn, by: string, opts: { auto?: boolean; prop
       after = { ad_id: r.adId, draft: Number(a.draftId) };
     } else if (a.kind === "copy") {
       const o = await objectOf(a.account, a.id);
-      if (o.level !== "adset" && o.level !== "campaign") throw new HttpError(400, "copy", "Копие се прави на ад сет или кампания.");
+      if (!["ad", "adset", "campaign"].includes(o.level)) throw new HttpError(400, "copy", "Копие се прави на реклама, ад сет или кампания.");
       name = o.name;
       level = o.level;
       const newId = await copyObject(token, o.level, a.id, " – копие");
       before = { from: a.id };
       after = { id: newId, status: "PAUSED" };
       if (newId && Number(a.to) >= 1 && o.daily_budget != null) await setDailyBudget(token, newId, toMinor(Number(a.to) * rate, acc.currency)).catch(() => {});
+      // The copy of an ad is shown on the page at once (the sync would bring it only on its next round).
+      if (newId && o.level === "ad") await saveAd(token, a.account, newId).catch(() => {});
+    } else if (a.kind === "replace") {
+      const o = await objectOf(a.account, a.id);
+      if (o.level !== "ad") throw new HttpError(400, "level", "Банер се подменя само на реклама.");
+      if (!a.hash) throw new HttpError(400, "image", "Качи новия банер.");
+      name = o.name;
+      level = "ad";
+      const mode = a.mode === "same" ? "same" : "new";
+      before = { creative_id: o.info?.creative_id || "", image: o.info?.image || o.info?.thumb || "" };
+      const r = await swapBanner(token, { account: a.account, adId: a.id, adsetId: o.adset_id, name: o.name, creativeId: o.info?.creative_id || "", hash: a.hash, mode, urlTags: UTM_TAGS });
+      after = { mode, creative_id: r.creativeId, ad_id: r.adId, image: a.imageUrl || "" };
+      if (mode === "new") await q(`UPDATE meta_objects SET status = 'PAUSED', effective_status = 'PAUSED' WHERE company_id = $1 AND id = $2`, [companyId(), a.id]);
+      // The new picture is on the page at once.
+      await saveAd(token, a.account, r.adId).catch(() => {});
+    } else if (a.kind === "rename") {
+      const o = await objectOf(a.account, a.id);
+      const to = String(a.newName || "").replace(/\s+/g, " ").trim().slice(0, 400);
+      if (!to) throw new HttpError(400, "name", "Напиши новото име.");
+      name = o.name;
+      level = o.level;
+      before = { name: o.name };
+      await rename(token, a.id, to);
+      after = { name: to };
+      await q("UPDATE meta_objects SET name = $3 WHERE company_id = $1 AND id = $2", [companyId(), a.id, to]);
     } else throw new HttpError(400, "kind", "Непознато действие.");
   } catch (e: any) {
-    if (e instanceof HttpError && ["limit", "cap", "budget", "kind", "copy", "no_budget", "not_found"].includes(e.code)) throw e;
+    if (e instanceof HttpError && ["limit", "cap", "budget", "kind", "copy", "name", "level", "image", "no_budget", "not_found"].includes(e.code)) throw e;
     if (isTokenError(e)) await noteTokenState(e.message);
     const msg = e instanceof MetaError ? e.message : e?.message || String(e);
     const logId = await logAction({ ...a, id, level, name, before, after, status: "failed", by, error: msg });
@@ -841,6 +899,7 @@ export async function undo(actionId: number, by: string) {
   else if (a.kind === "activate") r = await doAction({ account: a.account_id, kind: "pause", level: a.level, id: a.object_id, reason: "връщане" }, by);
   else if (a.kind === "budget") r = await doAction({ account: a.account_id, kind: "budget", level: a.level, id: a.object_id, to: Number(a.before?.eur), reason: "връщане" }, by);
   else if (a.kind === "launch_draft") r = await doAction({ account: a.account_id, kind: "pause", level: "ad", id: String(a.after?.ad_id || a.object_id), reason: "връщане" }, by);
+  else if (a.kind === "rename" && a.before?.name) r = await doAction({ account: a.account_id, kind: "rename", level: a.level, id: a.object_id, newName: String(a.before.name), reason: "връщане" }, by);
   else throw new HttpError(400, "state", "Това действие не се връща оттук.");
   await q("UPDATE ads_actions SET status = 'undone' WHERE id = $1", [actionId]);
   await q("UPDATE ads_actions SET undo_of = $2 WHERE id = $1", [r.id, actionId]);

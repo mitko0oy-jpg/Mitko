@@ -26,7 +26,7 @@ const objs = {
   s2: { id: "2002", name: "Рамо", campaign_id: "1001", status: "ACTIVE", effective_status: "ACTIVE", daily_budget: "500", created_time: OLD },
   s3: { id: "2003", name: "Всички", campaign_id: "1002", status: "ACTIVE", effective_status: "ACTIVE", created_time: OLD },
 };
-const creative = (n) => ({ id: "cr" + n, title: "Гел с пчелна отрова", body: `Текст ${n}`, thumbnail_url: `https://img.test/${n}.jpg`, object_story_spec: { page_id: "555", link_data: { link: "https://shop.test/gel?x=1", message: `Текст ${n}` } },
+const creative = (n) => ({ id: "cr" + n, title: "Гел с пчелна отрова", body: `Текст ${n}`, thumbnail_url: `https://img.test/${n}.jpg`, image_url: `https://img.test/big-${n}.jpg`, object_story_spec: { page_id: "555", link_data: { link: "https://shop.test/gel?x=1", message: `Текст ${n}` } },
   // Ads 1–4 carry the utm parameters; ad 5 does not (its orders are not known to OrderDesk).
   ...(n === 3 ? { url_tags: "utm_source=facebook&utm_campaign=gel_bf&utm_term={{adset.id}}&utm_content=mlady" } : n < 5 ? { url_tags: "utm_source=facebook&utm_id={{ad.id}}" } : {}) });
 const ads = {
@@ -102,6 +102,13 @@ const meta = createServer(async (req, res) => {
       return out({ data: rows });
     }
     if (/^act_222\//.test(p)) return out({ data: [] });
+    // One ad (a copy just made) and Meta's preview of an ad.
+    const one = Object.values(ads).find((a) => a.id === p);
+    if (one) return out(one);
+    const cr = Object.values(ads).find((a) => a.creative?.id === p);
+    if (cr) return out(cr.creative);
+    if (/^\d+\/previews$/.test(p))
+      return out({ data: [{ body: `<iframe src="https://www.facebook.com/ads/api/preview_iframe.php?d=AQ&amp;t=AQ&amp;f=${params.ad_format}" width="320" height="690" scrolling="yes" style="border: none;"></iframe>` }] });
     return out({ error: { message: "Unknown path " + p, code: 100 } }, 400);
   }
   // Writes.
@@ -114,12 +121,19 @@ const meta = createServer(async (req, res) => {
     return out({ id });
   }
   const copy = /^(\d+)\/copies$/.exec(p);
-  if (copy) return out({ copied_adset_id: "2999" });
+  if (copy) {
+    const src = Object.values(ads).find((a) => a.id === copy[1]);
+    if (!src) return out({ copied_adset_id: "2999" });
+    ads.c3999 = { ...src, id: "3999", name: `${src.name}${JSON.parse(params.rename_options || "{}").rename_suffix || ""}`, status: "PAUSED", effective_status: "PAUSED", created_time: new Date().toISOString() };
+    return out({ copied_ad_id: "3999" });
+  }
   const all = [...Object.values(objs), ...Object.values(ads)];
   const o = all.find((x) => x.id === p);
   if (!o) return out({ error: { message: "Unsupported post request.", code: 100 } }, 400);
   if (params.status) o.status = o.effective_status = params.status;
   if (params.daily_budget) o.daily_budget = params.daily_budget;
+  if (params.name) o.name = params.name;
+  if (params.creative) o.creative = { ...o.creative, id: JSON.parse(params.creative).creative_id, image_url: "https://img.test/new.jpg" };
   return out({ success: true });
 });
 
@@ -290,6 +304,7 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   assert.equal(w.verdict.v, "win");
   assert.equal(w.freq, 1.4);
   assert.equal(w.thumb, "https://img.test/1.jpg");
+  assert.equal(w.image, "https://img.test/big-1.jpg", "the banner in full size for the Реклами tab");
   assert.equal(w.landing.path, "/gel");
   const loser = s1.ads.find((a) => a.name === "Loser");
   assert.equal(loser.orders, 0, "a cancelled order is not an order");
@@ -377,6 +392,33 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   assert.equal(writes.at(-1).params.deep_copy, "true");
   assert.equal((await api("/api/ads/do", { account: "act_999", kind: "pause", level: "ad", id: "3001" })).status, 404);
 
+  // One ad: a copy (paused, in the same ad set) is on the page at once; a new name and back; Meta's preview.
+  const ca = await api("/api/ads/do", { account: "act_111", kind: "copy", level: "ad", id: "3001" });
+  assert.equal(ca.status, 200, JSON.stringify(ca.data));
+  assert.equal(ca.data.after.id, "3999");
+  assert.equal(writes.at(-1).path, "3001/copies");
+  assert.equal(writes.at(-1).params.status_option, "PAUSED");
+  assert.equal(writes.at(-1).params.deep_copy, undefined, "an ad is copied as it is");
+  const allAds = (r) => r.tree.flatMap((c) => c.adsets).flatMap((x) => x.ads);
+  const copied = allAds((await api("/api/ads/report?account=act_111&days=3")).data).find((a) => a.id === "3999");
+  assert.ok(copied, "the copy is shown without waiting for the sync");
+  assert.equal(copied.status, "PAUSED");
+  assert.equal(copied.name, "Winner – копие");
+  assert.equal(copied.image, "https://img.test/big-1.jpg");
+  const rn = await api("/api/ads/do", { account: "act_111", kind: "rename", level: "ad", id: "3999", name: "  Winner   v2 " });
+  assert.equal(rn.status, 200, JSON.stringify(rn.data));
+  assert.equal(writes.at(-1).params.name, "Winner v2");
+  assert.equal(allAds((await api("/api/ads/report?account=act_111&days=3")).data).find((a) => a.id === "3999").name, "Winner v2");
+  assert.equal((await api("/api/ads/do", { account: "act_111", kind: "rename", level: "ad", id: "3999", name: "  " })).status, 400);
+  assert.equal((await api(`/api/ads/undo/${rn.data.id}`, {})).status, 200);
+  assert.equal(writes.at(-1).params.name, "Winner – копие");
+  const pv = await api("/api/ads/preview?account=act_111&id=3001&format=INSTAGRAM_STORY");
+  assert.equal(pv.status, 200, JSON.stringify(pv.data));
+  assert.equal(pv.data.src, "https://www.facebook.com/ads/api/preview_iframe.php?d=AQ&t=AQ&f=INSTAGRAM_STORY");
+  assert.equal(pv.data.height, 690);
+  assert.match((await api("/api/ads/preview?account=act_111&id=3001&format=nonsense")).data.src, /f=MOBILE_FEED_STANDARD$/);
+  assert.equal((await api("/api/ads/preview?account=act_111&id=2001")).status, 400, "a preview is only for an ad");
+
   // New ad: picture, AI texts, into the queue, launched by the automatic mode when the ad set needs it.
   const def = (await api("/api/ads/adset?account=act_111&id=2001")).data;
   assert.equal(def.link, "https://shop.test/gel");
@@ -418,6 +460,39 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   assert.equal(l2.status, 200, JSON.stringify(l2.data));
   assert.equal(writes.at(-1).params.status, "PAUSED");
   assert.equal((await api(`/api/ads/drafts/${dr2.data.id}/launch`, {})).status, 400, "not twice");
+
+  // A new banner in place of the old one: a new ad with the same texts in the same ad set, the old one stops…
+  const rp = await api("/api/ads/do", { account: "act_111", kind: "replace", level: "ad", id: "3002", hash: "hash777", image_url: "https://img.test/new.jpg" });
+  assert.equal(rp.status, 200, JSON.stringify(rp.data));
+  assert.equal(rp.data.after.mode, "new");
+  const crW = writes.filter((x) => x.path === "act_111/adcreatives").at(-1);
+  const sp2 = JSON.parse(crW.params.object_story_spec);
+  assert.equal(sp2.link_data.image_hash, "hash777");
+  assert.equal(sp2.link_data.message, "Текст 2", "the old text stays");
+  assert.equal(sp2.link_data.link, "https://shop.test/gel?x=1");
+  assert.equal(sp2.page_id, "555");
+  assert.equal(crW.params.url_tags, "utm_source=facebook&utm_id={{ad.id}}", "the ad's own URL parameters stay");
+  const adW = writes.filter((x) => x.path === "act_111/ads").at(-1);
+  assert.equal(adW.params.adset_id, "2001");
+  assert.equal(adW.params.name, "Loser | нов банер");
+  assert.equal(adW.params.status, "ACTIVE");
+  assert.equal(JSON.parse(adW.params.creative).creative_id, "4001");
+  assert.deepEqual([writes.at(-1).path, writes.at(-1).params.status], ["3002", "PAUSED"], "the old ad stops");
+  const after = allAds((await api("/api/ads/report?account=act_111&days=3")).data);
+  assert.equal(after.find((a) => a.id === "3002").status, "PAUSED");
+  assert.ok(after.some((a) => a.id === rp.data.after.ad_id && a.name === "Loser | нов банер"), "the new ad is on the page at once");
+  // … or the same ad gets it.
+  const rs = await api("/api/ads/do", { account: "act_111", kind: "replace", level: "ad", id: "3004", hash: "hash778", mode: "same" });
+  assert.equal(rs.status, 200, JSON.stringify(rs.data));
+  assert.equal(writes.at(-1).path, "3004");
+  assert.equal(JSON.parse(writes.at(-1).params.creative).creative_id, "4001");
+  assert.equal(allAds((await api("/api/ads/report?account=act_111&days=3")).data).find((a) => a.id === "3004").image, "https://img.test/new.jpg");
+  // A video has no banner to replace; without a picture nothing happens.
+  ads.a5.creative = { ...creative(5), object_story_spec: { page_id: "555", video_data: { video_id: "v1", image_url: "https://img.test/cover.jpg", message: "Видео" } } };
+  const rv = await api("/api/ads/do", { account: "act_111", kind: "replace", level: "ad", id: "3005", hash: "hash779" });
+  assert.equal(rv.status, 502);
+  assert.match(JSON.stringify(rv.data), /видео/);
+  assert.equal((await api("/api/ads/do", { account: "act_111", kind: "replace", level: "ad", id: "3001" })).status, 400);
 
   // AI analysis.
   const an = await api("/api/ads/analyze", { account: "act_111" });

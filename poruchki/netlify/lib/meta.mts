@@ -160,14 +160,29 @@ export async function listAdsets(token: string, account: string) {
   }
 }
 
+const AD_FIELDS =
+  "id,name,adset_id,campaign_id,status,effective_status,created_time," +
+  "creative{id,name,title,body,thumbnail_url,image_url,object_story_spec,effective_object_story_id,asset_feed_spec,call_to_action_type,link_url,url_tags}";
+
 export async function listAds(token: string, account: string) {
-  return graphAll<any>(token, `${account}/ads`, {
-    fields:
-      "id,name,adset_id,campaign_id,status,effective_status,created_time," +
-      "creative{id,name,title,body,thumbnail_url,image_url,object_story_spec,effective_object_story_id,asset_feed_spec,call_to_action_type,link_url,url_tags}",
-    filtering: NOT_GONE,
-    limit: 100,
-  });
+  return graphAll<any>(token, `${account}/ads`, { fields: AD_FIELDS, filtering: NOT_GONE, limit: 100 });
+}
+
+/** One ad with its creative (the same fields as the list) – e.g. a copy just made. */
+export const getAd = (token: string, id: string) => graph<any>(token, "GET", id, { fields: AD_FIELDS });
+
+// The places Meta can draw an ad preview for (GET /{ad}/previews).
+export const PREVIEW_FORMATS = ["MOBILE_FEED_STANDARD", "INSTAGRAM_STANDARD", "INSTAGRAM_STORY", "INSTAGRAM_REELS", "FACEBOOK_STORY_MOBILE", "DESKTOP_FEED_STANDARD"];
+
+/** The ad as Facebook / Instagram shows it: the address of Meta's preview frame (it is valid for about a day). */
+export async function adPreview(token: string, id: string, format: string) {
+  const r: any = await graph(token, "GET", `${id}/previews`, { ad_format: PREVIEW_FORMATS.includes(format) ? format : PREVIEW_FORMATS[0] });
+  const body = String(r?.data?.[0]?.body || "");
+  const m = /src=["']([^"']+)["']/i.exec(body);
+  const src = m ? m[1].replace(/&amp;/g, "&") : "";
+  if (!/^https:\/\/(www\.)?facebook\.com\//i.test(src)) return { src: "", width: 0, height: 0 };
+  const num = (k: string) => Number(new RegExp(`${k}=["']?(\\d+)`, "i").exec(body)?.[1]) || 0;
+  return { src, width: num("width"), height: num("height") };
 }
 
 /** Per ad and day: spend, impressions, link clicks and the pixel's events. Asked a week at a time (a long history of
@@ -238,6 +253,12 @@ export function creativeInfo(c: any) {
     creative_id: c.id || "",
     link: String(link || "").slice(0, 500),
     thumb: String(c.thumbnail_url || c.image_url || ld.picture || vd.image_url || "").slice(0, 1000),
+    // The banner itself, in full size (the thumbnail is 64 px): the picture, the first card of a carousel,
+    // the cover of a video, the first picture of a flexible ad.
+    image: String(c.image_url || ld.picture || ld.child_attachments?.[0]?.picture || vd.image_url || feed.images?.[0]?.url || "").slice(0, 1000),
+    video: !!(vd.video_id || feed.videos?.length),
+    cards: Array.isArray(ld.child_attachments) ? ld.child_attachments.length : 0,
+    variants: Array.isArray(feed.images) ? feed.images.length : 0,
     title: String(c.title || ld.name || feed.titles?.[0]?.text || "").slice(0, 300),
     body: String(c.body || ld.message || vd.message || feed.bodies?.[0]?.text || "").slice(0, 2000),
     page_id: String(pageId || ""),
@@ -253,14 +274,18 @@ export const setStatus = (token: string, id: string, status: "ACTIVE" | "PAUSED"
 export const setDailyBudget = (token: string, id: string, minor: string) => graph(token, "POST", id, { daily_budget: minor });
 export const rename = (token: string, id: string, name: string) => graph(token, "POST", id, { name });
 
-/** A copy of an ad set (with its ads) or a campaign (with its ad sets and ads), paused. */
-export async function copyObject(token: string, level: "adset" | "campaign", id: string, suffix: string) {
-  const r: any = await graph(token, "POST", `${id}/copies`, {
-    deep_copy: true,
-    status_option: "PAUSED",
-    rename_options: { rename_suffix: suffix, rename_strategy: "ONLY_TOP_LEVEL_RENAME" },
-  });
-  return String(level === "adset" ? r.copied_adset_id || r.ad_object_ids?.[0]?.copied_id || "" : r.copied_campaign_id || r.ad_object_ids?.[0]?.copied_id || "");
+/** A copy of an ad (in the same ad set), an ad set (with its ads) or a campaign (with its ad sets and ads), paused. */
+export async function copyObject(token: string, level: "ad" | "adset" | "campaign", id: string, suffix: string) {
+  const r: any = await graph(
+    token,
+    "POST",
+    `${id}/copies`,
+    level === "ad"
+      ? { status_option: "PAUSED", rename_options: { rename_suffix: suffix } }
+      : { deep_copy: true, status_option: "PAUSED", rename_options: { rename_suffix: suffix, rename_strategy: "ONLY_TOP_LEVEL_RENAME" } },
+  );
+  const first = r.ad_object_ids?.[0]?.copied_id || "";
+  return String((level === "ad" ? r.copied_ad_id : level === "adset" ? r.copied_adset_id : r.copied_campaign_id) || first);
 }
 
 /** A picture into the ad account's library → its hash (used by the creative) and address. */
@@ -302,6 +327,43 @@ export async function createAd(token: string, a: NewAd) {
   const creative: any = await graph(token, "POST", `${a.account}/adcreatives`, { name: a.name.slice(0, 100), object_story_spec: spec, url_tags: a.urlTags });
   const ad: any = await graph(token, "POST", `${a.account}/ads`, { name: a.name.slice(0, 400), adset_id: a.adsetId, creative: { creative_id: creative.id }, status: a.status });
   return { creativeId: String(creative.id), adId: String(ad.id) };
+}
+
+/** A new banner in place of the old one: a new creative with the old one's texts, link, button, page and URL
+ * parameters and the new picture; then either the same ad gets it (`same` – Meta reviews it again and the learning
+ * starts over) or a new ad in the same ad set gets it and the old one stops (`new` – the numbers stay apart).
+ * Only for an ad with one picture (not a video, a carousel, a flexible ad or a boosted post). */
+export async function swapBanner(
+  token: string,
+  a: { account: string; adId: string; adsetId: string; name: string; creativeId: string; hash: string; mode: "same" | "new"; urlTags: string },
+) {
+  if (!a.creativeId) throw new MetaError("Не знам криейтива на тази реклама – натисни „Обнови от Meta“ и опитай пак.");
+  const cr: any = await graph(token, "GET", a.creativeId, { fields: "id,name,object_story_spec,asset_feed_spec,url_tags" });
+  if (cr.asset_feed_spec) throw new MetaError("Това е гъвкава реклама с няколко банера (Meta ги редува) – подмени ги в Ads Manager.");
+  const spec = JSON.parse(JSON.stringify(cr.object_story_spec || {}));
+  const ld = spec.link_data;
+  if (!ld) throw new MetaError(spec.video_data ? "Това е видео реклама – тук се подменя само банер." : "Рекламата е от публикация и няма свой банер – подмени я в Ads Manager.");
+  if (Array.isArray(ld.child_attachments) && ld.child_attachments.length) throw new MetaError("Това е карусел – картите му се сменят в Ads Manager.");
+  delete ld.picture;
+  delete ld.image_crops;
+  ld.image_hash = a.hash;
+  // Meta's old name for the Instagram profile is not accepted in new creatives.
+  if (spec.instagram_actor_id && !spec.instagram_user_id) spec.instagram_user_id = spec.instagram_actor_id;
+  delete spec.instagram_actor_id;
+  const tags = /utm_/i.test(cr.url_tags || "") ? cr.url_tags : a.urlTags;
+  const created: any = await graph(token, "POST", `${a.account}/adcreatives`, {
+    name: `${String(cr.name || a.name).slice(0, 80)} | нов банер`,
+    object_story_spec: spec,
+    ...(tags ? { url_tags: tags } : {}),
+  });
+  const creativeId = String(created.id);
+  if (a.mode === "same") {
+    await graph(token, "POST", a.adId, { creative: { creative_id: creativeId } });
+    return { creativeId, adId: a.adId };
+  }
+  const ad: any = await graph(token, "POST", `${a.account}/ads`, { name: `${a.name.replace(/ \| нов банер( \d+)?$/, "")} | нов банер`.slice(0, 400), adset_id: a.adsetId, creative: { creative_id: creativeId }, status: "ACTIVE" });
+  await graph(token, "POST", a.adId, { status: "PAUSED" });
+  return { creativeId, adId: String(ad.id) };
 }
 
 /** Pages the token may advertise with (for new ads when the ad set has none to copy). */

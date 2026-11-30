@@ -17,6 +17,7 @@ import {
   evaluateAccount,
   launchDraft,
   listDrafts,
+  previewAd,
   saveAdsSettings,
   saveDraft,
   syncAccounts,
@@ -79,6 +80,11 @@ export default handle(async (req, ctx) => {
     if (what === "log") return json({ log: await actionLog(account(sp.get("account"))) });
     if (what === "drafts") return json({ drafts: await listDrafts(account(sp.get("account"))) });
     if (what === "notes") return json({ notes: await notes(account(sp.get("account"))) });
+    if (what === "preview") {
+      const id = str(sp.get("id"), 30);
+      if (!ID.test(id)) throw bad("id", "Невалидна реклама.");
+      return json(await previewAd(account(sp.get("account")), id, str(sp.get("format"), 40)));
+    }
     if (what === "adset") {
       const id = str(sp.get("id"), 30);
       if (!ID.test(id)) throw bad("adset", "Избери ад сет.");
@@ -129,10 +135,15 @@ export default handle(async (req, ctx) => {
     }
     case "do": {
       const kind = str(b.kind, 20);
-      if (!["pause", "activate", "budget", "copy"].includes(kind)) throw bad("kind", "Непознато действие.");
+      if (!["pause", "activate", "budget", "copy", "rename", "replace"].includes(kind)) throw bad("kind", "Непознато действие.");
       const id = str(b.id, 30);
       if (!ID.test(id)) throw bad("id", "Невалиден обект.");
-      return json(await doAction({ account: account(b.account), kind, level: str(b.level, 10), id, to: b.to != null ? Number(b.to) : undefined, reason: str(b.reason, 300) || "ръчно" }, by));
+      return json(
+        await doAction(
+          { account: account(b.account), kind, level: str(b.level, 10), id, to: b.to != null ? Number(b.to) : undefined, newName: str(b.name, 400), hash: str(b.hash, 100), imageUrl: str(b.image_url, 1000), mode: str(b.mode, 10), reason: str(b.reason, 300) || "ръчно" },
+          by,
+        ),
+      );
     }
     case "run":
       return json(await evaluateAccount(account(b.account), { force: true, by }));
