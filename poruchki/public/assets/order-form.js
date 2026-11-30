@@ -1,6 +1,6 @@
 // New order by hand, and changing the customer's name, phone and delivery of an existing order.
 // A new order looks the customer up by phone (or name): someone who ordered before gets their data filled in.
-import { api, esc, eur, money, ONE, when } from "./app.js";
+import { api, beforeField, esc, eur, money, ONE, when } from "./app.js";
 
 const TYPE = { office: "До офис", automat: "До автомат", address: "До адрес" };
 const COURIER = { speedy: "Спиди", econt: "Еконт" };
@@ -37,6 +37,7 @@ export function openOrderForm({ mode, order, shops = [], productsLink = false })
     type: ["office", "automat", "address"].includes(del.type) ? del.type : "office",
     officeId: del.officeId || "",
     officeName: del.officeName || "",
+    before: del.type === "address" ? del.before || "" : "",
     officeHint: "",
     email: order?.email || "",
     // The customer found by phone (earlier orders), and whether the delivery was chosen by hand.
@@ -53,7 +54,7 @@ export function openOrderForm({ mode, order, shops = [], productsLink = false })
     d.onclose = () => resolve(result);
     const read = () => {
       const f = d.querySelector("form");
-      for (const k of ["name", "phone", "city", "zip", "address", "note"]) if (f[k]) st[k] = f[k].value.trim();
+      for (const k of ["name", "phone", "city", "zip", "address", "note", "before"]) if (f[k]) st[k] = f[k].value.trim();
       if (f.shop) st.shop = f.shop.value;
       if (f.shipping) st.shipping = Number(f.shipping.value) || 0;
       if (f.confirmed) st.confirmed = f.confirmed.checked;
@@ -88,7 +89,8 @@ export function openOrderForm({ mode, order, shops = [], productsLink = false })
               ? `<div class="office"><div>${st.officeId ? `<b>№ ${esc(st.officeId)}</b> ${esc(st.officeName)}` : `<span class="err">Избери ${st.type === "automat" ? "автомат" : "офис"}</span>${st.officeHint ? ` <span class="muted small">(миналия път: ${esc(st.officeHint)})</span>` : ""}`}</div><button type="button" class="btn sm" data-find>Избери</button></div>
                  <div id="ofFinder" hidden><input type="search" id="ofQ" placeholder="Град или име на офиса"><div class="results" id="ofList"></div></div>`
               : `<div class="grid2"><label>Град<input type="text" name="city" value="${esc(st.city)}"></label><label>Пощенски код<input type="text" name="zip" value="${esc(st.zip)}"></label></div>
-                 <label>Адрес<input type="text" name="address" value="${esc(st.address)}"></label>`
+                 <label>Адрес<input type="text" name="address" value="${esc(st.address)}"></label>
+                 ${beforeField(st.before, st.courier)}`
           }
           ${
             mode === "new"
@@ -214,6 +216,8 @@ export function openOrderForm({ mode, order, shops = [], productsLink = false })
       d.querySelectorAll("[data-close]").forEach((b) => (b.onclick = () => d.close()));
       d.querySelectorAll("[data-courier]").forEach((b) => (b.onclick = () => (read(), (st.deliveryTouched = true), st.courier !== b.dataset.courier && Object.assign(st, { courier: b.dataset.courier, officeId: "", officeName: "", officeHint: "" }), render())));
       d.querySelectorAll("[data-type]").forEach((b) => (b.onclick = () => (read(), (st.deliveryTouched = true), (st.type = b.dataset.type), render())));
+      const bf = d.querySelector("form [name=before]");
+      if (bf) bf.onchange = () => (read(), render());
       if (mode === "new") {
         const f = d.querySelector("form");
         f.phone.addEventListener("input", () => {
@@ -375,7 +379,7 @@ export function openOrderForm({ mode, order, shops = [], productsLink = false })
       read();
       const btn = d.querySelector("#ofSave");
       btn.disabled = true;
-      const delivery = { courier: st.courier, type: st.type, ...(st.type !== "address" ? { officeId: st.officeId, officeName: st.officeName } : {}) };
+      const delivery = { courier: st.courier, type: st.type, ...(st.type !== "address" ? { officeId: st.officeId, officeName: st.officeName } : { before: st.before || "" }) };
       const contact = { name: st.name, phone: st.phone, city: st.city, zip: st.zip, address: st.address, delivery };
       try {
         if (mode === "new") {

@@ -98,6 +98,7 @@ export function panelHtml(o) {
     ${row("Град", esc(o.city))}
     ${row("Пощенски код", esc(o.zip))}
     ${d.type === "address" ? row("Адрес", esc(address)) : row(d.type === "automat" ? "Автомат" : "Офис", office)}
+    ${d.type === "address" && d.before ? row("Час на доставка", `<b>до ${esc(d.before)}</b> в работен ден`) : ""}
     <div class="psum">
       ${row("Продукти", money(o.sub_total, cur))}
       ${o.discount ? row("Отстъпка", `−${money(o.discount, cur)}`) : ""}

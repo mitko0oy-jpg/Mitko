@@ -72,6 +72,29 @@ test("draft checks", () => {
   assert.equal(cleanDraft({ weight: 999 }, base).weight, 50);
 });
 
+test("delivery before a time (Econt „Приоритетен час“): from the order to the label, never with Speedy or an office", async () => {
+  const { cleanContact } = await import("../netlify/lib/manage.mts");
+  const toAddress = { name: "Ваня Тест", phone: "0888123456", city: "Пловдив", address: "бул. Васил Априлов 15", delivery: { type: "address", courier: "econt", before: "12:00" } };
+  assert.equal(cleanContact(toAddress).delivery.before, "12:00");
+  assert.equal(cleanContact({ ...toAddress, delivery: { ...toAddress.delivery, before: "16:30" } }).delivery.before, undefined, "only the offered times");
+  assert.equal(cleanContact({ ...toAddress, delivery: { type: "office", courier: "econt", officeId: "8501", before: "12:00" } }).delivery.before, undefined, "an office keeps its own hours");
+  // Kept when the form does not send it, dropped when it sends „без значение“.
+  const cur = cleanContact(toAddress);
+  assert.equal(cleanContact({ name: "Ваня Тест", phone: "0888123456", delivery: { type: "address", courier: "econt" } }, cur).delivery.before, "12:00");
+  assert.equal(cleanContact({ ...toAddress, delivery: { type: "address", courier: "econt", before: "" } }, cur).delivery.before, undefined);
+
+  const o = order({ delivery: { type: "address", courier: "econt", before: "12:00" }, address: "бул. Васил Априлов 15", shipping_name: "До адрес" });
+  const d = draftFor(o, DEF);
+  assert.equal(d.before, "12:00");
+  const l = econtLabel(cleanDraft({}, d), o, DEF.econt, { client: { name: "Фирма" }, agreement: "CD1" });
+  assert.equal(l.services.priorityTimeTo, "12:00");
+  assert.equal(l.services.priorityTimeFrom, undefined, "only „before“, as BEFORE 12:00 in Econt's XML");
+  assert.equal(econtLabel(cleanDraft({ before: "" }, d), o, DEF.econt, { client: { name: "Фирма" }, agreement: "CD1" }).services.priorityTimeTo, undefined);
+  assert.throws(() => cleanDraft({ courier: "speedy" }, d), /само с Еконт/);
+  assert.equal(cleanDraft({ type: "office", officeId: "8501" }, d).before, "", "to an office the time is dropped");
+  assert.equal(draftFor(order(), DEF).before, "", "orders without it stay as they were");
+});
+
 test("fiscal receipt lines add up to the COD amount", () => {
   assert.deepEqual(fiscalItems(order(), 44.9, "А"), [{ description: "Български език и Литература", vatGroup: "А", amount: 44.9, amountWithVat: 44.9 }]);
   const withShipping = fiscalItems(order({ shipping: 4.5, total: 49.4 }), 49.4, "А");

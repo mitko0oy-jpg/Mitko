@@ -582,3 +582,16 @@ export function setQs(params) {
   for (const [k, v] of Object.entries(params)) v === "" || v == null ? u.searchParams.delete(k) : u.searchParams.set(k, v);
   history.replaceState(null, "", u);
 }
+
+/**
+ * „Час на доставка“ for an address: before 10, 11 or 12 o'clock on a working day – Econt's „Приоритетен час“
+ * (~3,94 €; without it Econt brings the parcel by 13:00). Speedy has only a fixed hour (~13,51 €), so not here.
+ * Used in „Клиент и доставка“ (order-form.js) and in the waybill window (waybill.js).
+ */
+export function beforeField(value, courier) {
+  return `<label>Час на доставка<select name="before">
+      ${[["", "Без значение (Еконт носи до 13:00)"], ["10:00", "До 10:00 в работен ден"], ["11:00", "До 11:00 в работен ден"], ["12:00", "До 12:00 в работен ден"]]
+        .map(([v, t]) => `<option value="${v}" ${v === (value || "") ? "selected" : ""}>${t}</option>`)
+        .join("")}</select></label>
+    ${value ? `<div class="small ${courier === "econt" ? "muted" : "warn"}">${courier === "econt" ? "Еконт – приоритетен час, около 3,94 € към цената на пратката." : "Доставка до час правим само с Еконт – избери Еконт."}</div>` : ""}`;
+}

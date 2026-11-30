@@ -3,7 +3,7 @@
 //          fiscal receipt lines, "test before paying", the sender pays the courier, ref1 = order number.
 // Econt  – sender's profile, sender's office, cash on delivery under the COD agreement, SMS to the receiver,
 //          the sender pays.
-import { courierOf } from "./cb.mts";
+import { cleanBefore, courierOf } from "./cb.mts";
 import type { Creds } from "./couriers.mts";
 import { getSetting, one, q, setSetting } from "./db.mts";
 import { cKey, companyId, ENV_COMPANY, inCompany } from "./tenant.mts";
@@ -100,6 +100,7 @@ export type Draft = {
   weight: number;
   contents: string;
   obpd: "TEST" | "OPEN" | ""; // Speedy: open / test before paying
+  before: string; // to an address before this time on a working day („12:00“), Econt only; "" = any time
 };
 
 export type OrderRow = Record<string, any>;
@@ -125,6 +126,7 @@ export function draftFor(o: OrderRow, def: Defaults): Draft {
     weight: def[courier].weight,
     contents: parcelContents(o.items || [], contentsMax(courier)) || `Поръчка ${o.order_no}`,
     obpd: def.speedy.obpd,
+    before: type === "address" ? cleanBefore(d.before) : "",
   };
 }
 
@@ -194,8 +196,11 @@ export function cleanDraft(input: any, fallback: Draft): Draft {
     weight: Math.min(50, Math.max(0.05, round2(Number(d.weight) || fallback.weight))),
     contents: s(d.contents, contentsMax(d.courier === "econt" ? "econt" : "speedy")) || fallback.contents,
     obpd: d.obpd === "OPEN" || d.obpd === "TEST" ? d.obpd : "",
+    before: d.type === "address" ? cleanBefore(d.before) : "",
   };
   if (!out.name) throw fail("Липсва името на получателя.");
+  // Econt delivers to an address by 13:00 anyway and takes ~3,94 € for „Приоритетен час“; Speedy has only a fixed hour, for ~13,51 €.
+  if (out.before && out.courier !== "econt") throw fail(`Доставка до ${out.before} ч. правим само с Еконт (приоритетен час). Избери Еконт или махни часа.`);
   if (out.phone.replace(/\D/g, "").length < 9) throw fail("Провери телефона на получателя.");
   if (out.type !== "address" && !/^\d{1,8}$/.test(out.officeId)) throw fail("Избери офис или автомат.");
   if (out.type === "address" && (!out.city || out.address.length < 3)) throw fail("За доставка до адрес попълни град и адрес.");
@@ -408,6 +413,8 @@ export function econtLabel(d: Draft, o: OrderRow, def: Defaults["econt"], profil
     services: {
       ...(d.cod > 0 ? { cdAmount: d.cod, cdType: "get", cdCurrency: "EUR", ...econtPayout(def, profile) } : {}),
       smsNotification: def.sms,
+      // „Приоритетен час“ – before this time (as „BEFORE 12:00“ in Econt's XML): only the latest time is given.
+      ...(d.before && d.type === "address" ? { priorityTimeTo: d.before } : {}),
     },
     ...(def.payAfterTest ? { payAfterTest: true } : {}),
     ...(def.payAfterAccept ? { payAfterAccept: true } : {}),
@@ -667,7 +674,7 @@ export async function createFor(id: number, input: any, userId: number | null) {
     await log(id, d.courier, "create", false, null, { error: e.message, draft: { ...d, name: undefined, phone: undefined } }, userId);
     throw e;
   }
-  const waybill = { courier: d.courier, number: made.number, shipmentId: made.shipmentId, price: made.price, currency: made.currency, cod: d.cod, pdf: made.pdf, type: d.type, officeId: d.officeId || null, at: new Date().toISOString(), by: userId };
+  const waybill = { courier: d.courier, number: made.number, shipmentId: made.shipmentId, price: made.price, currency: made.currency, cod: d.cod, pdf: made.pdf, type: d.type, officeId: d.officeId || null, ...(d.before ? { before: d.before } : {}), at: new Date().toISOString(), by: userId };
   await q(
     `UPDATE orders SET tracking_no = $2, courier = $3, tracking_source = 'own', tracking_url = NULL, waybill = $4,
             parcel_status = 'prepared', parcel_text = 'Товарителницата е създадена', parcel_at = now(), parcel_final = false,
@@ -676,8 +683,8 @@ export async function createFor(id: number, input: any, userId: number | null) {
       WHERE id = $1`,
     [id, made.number, d.courier, JSON.stringify(waybill), JSON.stringify([{ at: waybill.at, text: "Товарителницата е създадена" }]), Number.isFinite(made.price) ? made.price : null],
   );
-  await log(id, d.courier, "create", true, made.number, { price: made.price, cod: d.cod, type: d.type, officeId: d.officeId }, userId);
-  const where = d.type === "address" ? `до адрес ${d.city}` : `до ${d.type === "automat" ? "автомат" : "офис"} № ${d.officeId}${d.officeName ? ` ${d.officeName}` : ""}`;
+  await log(id, d.courier, "create", true, made.number, { price: made.price, cod: d.cod, type: d.type, officeId: d.officeId, ...(d.before ? { before: d.before } : {}) }, userId);
+  const where = d.type === "address" ? `до адрес ${d.city}${d.before ? ` (до ${d.before} ч. в работен ден)` : ""}` : `до ${d.type === "automat" ? "автомат" : "офис"} № ${d.officeId}${d.officeName ? ` ${d.officeName}` : ""}`;
   await addEvent(id, "waybill", `Създадена товарителница ${d.courier === "speedy" ? "Спиди" : "Еконт"} № ${made.number} ${where}, наложен платеж ${d.cod.toFixed(2).replace(".", ",")} €`, {}, userId);
   return { number: made.number, courier: d.courier, price: made.price, currency: made.currency };
 }

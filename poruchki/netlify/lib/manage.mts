@@ -1,7 +1,7 @@
 // Everyday order handling: confirm, comment, correct the customer's details, make an order by hand
 // (or from a phone call), duplicate, archive.
 import { releaseDuplicate } from "./duplicates.mts";
-import { normalize } from "./cb.mts";
+import { cleanBefore, normalize } from "./cb.mts";
 import { sofiaDay } from "./dates.mts";
 import { one, q } from "./db.mts";
 import { companyId } from "./tenant.mts";
@@ -111,7 +111,7 @@ export async function archiveOrder(id: number, archived: boolean, userId: number
   await addEvent(id, "archive", archived ? "Поръчката е архивирана" : "Поръчката е върната от архива", {}, userId);
 }
 
-export type Contact = { name: string; phone: string; email: string; city: string; zip: string; address: string; delivery: { type: string; courier: string; officeId?: string; officeName?: string } };
+export type Contact = { name: string; phone: string; email: string; city: string; zip: string; address: string; delivery: { type: string; courier: string; officeId?: string; officeName?: string; before?: string } };
 
 /** loose: an order taken by phone may name the office only in words – it is kept, and the waybill waits for the office. */
 export function cleanContact(input: any, current?: Partial<Contact>, loose = false): Contact {
@@ -127,6 +127,9 @@ export function cleanContact(input: any, current?: Partial<Contact>, loose = fal
     address: s(input?.address ?? current?.address, 400),
     delivery: { type, courier, ...(type !== "address" ? { officeId: s(d.officeId ?? current?.delivery?.officeId, 12), officeName: s(d.officeName ?? current?.delivery?.officeName, 120) } : {}) },
   };
+  // „до 12:00“ only goes with an address (an office keeps its own hours).
+  const before = type === "address" ? cleanBefore(d.before ?? current?.delivery?.before) : "";
+  if (before) out.delivery.before = before;
   if (!out.name) throw fail("Липсва името на клиента.");
   if (out.phone.replace(/\D/g, "").length < 9) throw fail("Провери телефона.");
   if (!loose && type !== "address" && !/^\d{1,8}$/.test(out.delivery.officeId || "")) throw fail("Избери офис или автомат.");
@@ -148,6 +151,7 @@ export async function editContact(id: number, input: any, userId: number | null,
   if (c.delivery.courier !== before.courier || c.delivery.type !== before.type || (c.delivery.officeId || "") !== (before.officeId || "")) {
     changes.push(`доставка: ${shippingName(c)}${c.delivery.officeId ? ` № ${c.delivery.officeId}${c.delivery.officeName ? ` ${c.delivery.officeName}` : ""}` : ""}`);
   }
+  if ((c.delivery.before || "") !== (before.before || "")) changes.push(c.delivery.before ? `час на доставка: до ${c.delivery.before} в работен ден` : "час на доставка: без значение");
   if (c.city !== o.city || c.address !== o.address || c.zip !== o.zip) changes.push(`адрес: ${[c.zip, c.city, c.address].filter(Boolean).join(", ")}`);
   if (!changes.length) return { changed: false };
   await q(

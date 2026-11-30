@@ -17,6 +17,8 @@ const LIST = [
   { id: "gls", name: "GLS", ready: false },
   { id: "evropat", name: "Европът", ready: false },
 ];
+// Fulfillment companies (their own card under the table, as in Middleware's „Фулфилмънти“).
+const FULFILL = [{ id: "bigarena", name: "BigArena", ready: true }];
 const nameOf = (id) => LIST.find((c) => c.id === id)?.name || id;
 const mark = (id) => CMARK[id] || `<span class="cmark big" aria-hidden="true">${esc(nameOf(id).slice(0, 1))}</span>`;
 const ICON = {
@@ -103,13 +105,26 @@ async function load() {
 function choose() {
   const d = $("dlg");
   d.innerHTML = `<form method="dialog" class="mh"><h2>Избери куриер</h2><button class="iconbtn" value="close" aria-label="Затвори">✕</button></form>
-    <div class="mb"><div class="ctiles">${LIST.map(
+    <div class="mb"><h3 class="small muted">Куриери</h3><div class="ctiles">${LIST.map(
       (c) => `<button type="button" class="ctile" data-pick="${c.id}" ${c.ready ? "" : "disabled"}>
         <span class="courierlogo big">${mark(c.id)}</span><b>${esc(c.name)}</b>
         <span class="sub">${!c.ready ? "скоро" : info[c.id]?.configured ? "свързан – настройки" : "свържи"}</span></button>`,
+    ).join("")}</div>
+    <h3 class="small muted">Фулфилмънти</h3><div class="ctiles">${FULFILL.map(
+      (c) => `<button type="button" class="ctile" data-fulfill="${c.id}">
+        <span class="courierlogo big"><span class="cmark big" aria-hidden="true">B</span></span><b>${esc(c.name)}</b>
+        <span class="sub">${ba.configured ? "свързан – токени" : "токен за всеки магазин"}</span></button>`,
     ).join("")}</div></div>`;
   d.showModal();
   d.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => setup(b.dataset.pick)));
+  d.querySelectorAll("[data-fulfill]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        d.close();
+        $("baCard").scrollIntoView({ behavior: "smooth", block: "start" });
+        $("baBody").querySelector("input[name=token]")?.focus({ preventScroll: true });
+      }),
+  );
 }
 
 /** Office search with a dropdown of the courier's offices. */
@@ -275,6 +290,93 @@ $("autoWaybill").onchange = async (e) => {
     say(err.message, false);
   }
 };
+// ---- BigArena (fulfillment abroad): one token per shop ----
+let ba = { configured: false, shops: [] };
+function baRender(note = "") {
+  $("baState").innerHTML = ba.configured
+    ? ba.ok === false
+      ? `<span class="statepill bad">Грешка</span>`
+      : `<span class="statepill ok">Свързан</span>`
+    : `<span class="statepill off">Не е свързан</span>`;
+  const l = ba.last;
+  const last = l
+    ? `Последна проверка ${esc(when(l.at))}: ${num(l.orders || 0)} поръчки в BigArena, ${num(l.matched || 0)} вързани${l.numbered ? `, ${num(l.numbered)} получиха товарителница` : ""}${l.changed ? `, ${num(l.changed)} с нов статус` : ""}${l.waiting ? ` · ${num(l.waiting)} още без товарителница` : ""}${l.canceled ? ` · ${num(l.canceled)} отказани там` : ""}${l.unmatched ? ` · ${num(l.unmatched)} без поръчка в OrderDesk` : ""}.${l.unknown?.length ? ` Непознати статуси: ${esc(l.unknown.join(", "))}.` : ""}`
+    : "";
+  const rows = ba.shops
+    .map(
+      (s) => `<tr>
+        <td><b>${esc(s.label)}</b><div class="sub">${esc(s.domain)}${s.abroad ? " · чужбина" : ""}</div></td>
+        <td>${s.token ? `<span class="statepill ok">Токен ••••${esc(s.token.last4)}</span><div class="sub">${esc(when(s.token.at))}</div>` : `<span class="sub">няма токен</span>`}</td>
+        <td>${
+          isAdmin
+            ? `<div class="row" style="gap:6px;flex-wrap:nowrap"><input type="password" name="token" data-shop="${esc(s.shop)}" autocomplete="new-password" placeholder="${s.token ? "нов токен – само ако го сменяш" : "постави токена от BigArena"}" style="min-width:220px">
+               <button class="btn sm primary" data-ba-save="${esc(s.shop)}">Запази</button>
+               ${s.token ? `<button class="btn sm" data-ba-del="${esc(s.shop)}">Махни</button>` : ""}</div>`
+            : ""
+        }</td></tr>`,
+    )
+    .join("");
+  $("baBody").innerHTML = `
+    ${isAdmin ? `<p class="muted small">BigArena дава по един токен за магазин (в панела на BigArena: „Generate API token“). Постави го тук сам срещу магазина му. Пази се криптиран и не излиза обратно в браузъра.</p>` : ""}
+    ${ba.error ? `<p class="err small">${esc(ba.error)}</p>` : ""}
+    ${last ? `<p class="small">${last}</p>` : ""}
+    ${note ? `<div class="note">${esc(note)}</div>` : ""}
+    <div class="scroll"><table class="otbl shopsTbl"><thead><tr><th>Магазин</th><th>Токен</th><th></th></tr></thead><tbody>${rows || `<tr><td class="empty">Няма магазини.</td></tr>`}</tbody></table></div>
+    ${ba.configured ? `<div class="row" style="gap:8px"><button class="btn" id="baRun">Обнови сега</button><span class="small muted">Иначе – сама на всеки час.</span></div>` : ""}
+    <p class="err small" id="baErr"></p>`;
+  const run = $("baRun");
+  if (run) run.onclick = () => baRun();
+  $("baBody").querySelectorAll("[data-ba-save]").forEach(
+    (b) =>
+      (b.onclick = async () => {
+        const shop = b.dataset.baSave;
+        const input = $("baBody").querySelector(`input[data-shop="${CSS.escape(shop)}"]`);
+        const token = input.value.trim();
+        $("baErr").textContent = "";
+        if (!token) return ($("baErr").textContent = "Постави токена от BigArena.");
+        b.disabled = true;
+        try {
+          b.textContent = "Проверявам при BigArena…";
+          ba = await api("/api/bigarena/token", { method: "POST", body: { shop, token } });
+          baRender(`BigArena прие токена за ${ba.shops.find((x) => x.shop === shop)?.label || shop}. Тегля поръчките…`);
+          await baRun();
+        } catch (e) {
+          $("baErr").textContent = e.message;
+          b.disabled = false;
+          b.textContent = "Запази";
+        }
+      }),
+  );
+  $("baBody").querySelectorAll("[data-ba-del]").forEach(
+    (b) =>
+      (b.onclick = async () => {
+        const shop = b.dataset.baDel;
+        if (!confirm("Да махна ли токена на BigArena за този магазин?")) return;
+        try {
+          ba = await api("/api/bigarena/remove", { method: "POST", body: { shop } });
+          baRender("Токенът е махнат.");
+        } catch (e) {
+          $("baErr").textContent = e.message;
+        }
+      }),
+  );
+}
+async function baRun() {
+  const b = $("baRun");
+  if (b) (b.disabled = true), (b.textContent = "Обновявам…");
+  try {
+    const { result, ...rest } = await api("/api/bigarena/run", { method: "POST" });
+    ba = rest;
+    baRender(result?.skipped ? "" : `Готово: ${num(result.matched || 0)} поръчки са вързани, ${num(result.numbered || 0)} получиха товарителница, ${num(result.changed || 0)} с нов статус.`);
+  } catch (e) {
+    baRender();
+    $("baErr").textContent = e.message;
+  }
+}
+api("/api/bigarena")
+  .then((r) => ((ba = r), baRender()))
+  .catch((e) => ($("baBody").innerHTML = `<p class="err small">${esc(e.message)}</p>`));
+
 // ---- Next Level (abroad) ----
 let nl = {};
 function nlRender(note = "") {

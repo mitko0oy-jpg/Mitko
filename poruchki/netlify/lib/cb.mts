@@ -110,7 +110,11 @@ const n = (v: unknown) => {
   return Number.isFinite(x) ? Math.round(x * 100) / 100 : 0;
 };
 
-export type Delivery = { type: "office" | "automat" | "address" | "unknown"; courier: string; officeId?: string; officeName?: string };
+export type Delivery = { type: "office" | "automat" | "address" | "unknown"; courier: string; officeId?: string; officeName?: string; before?: string };
+
+/** Delivery to an address before a time on a working day (Econt „Приоритетен час“): one of these, or none. */
+export const BEFORE_TIMES = ["10:00", "11:00", "12:00"];
+export const cleanBefore = (v: unknown) => (typeof v === "string" && BEFORE_TIMES.includes(v.trim()) ? v.trim() : "");
 
 /** "speedy", "econt", "boxnow", "gls" or "" – from any free text the shop or Middleware wrote. */
 export function courierOf(text: unknown): string {

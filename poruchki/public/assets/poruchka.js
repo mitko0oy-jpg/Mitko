@@ -122,6 +122,7 @@ function render(o) {
               ? `<dt>${d.type === "automat" ? "Автомат" : "Офис"}</dt><dd>${officeHtml(o)}</dd>`
               : `<dt>Адрес</dt><dd>${esc([o.city, o.address, o.address2].filter((x) => x && !/^\s*До офис/i.test(x)).join(", ") || "–")}</dd>`
           }
+          ${d.type === "address" && d.before ? `<dt>Час на доставка</dt><dd><b>до ${esc(d.before)}</b> в работен ден</dd>` : ""}
           ${o.extra_fields.map((f) => `<dt>${esc(f.field)}</dt><dd>${esc(f.value)}</dd>`).join("")}
         </dl>
       </section>

@@ -1,5 +1,5 @@
 // The waybill window: filled in from the order, the price is checked first, then one click creates it.
-import { api, esc, eur, officeBadge } from "./app.js";
+import { api, beforeField, esc, eur, officeBadge } from "./app.js";
 
 const COURIER_NAME = { speedy: "Спиди", econt: "Еконт" };
 const TYPE_NAME = { office: "До офис", automat: "До автомат", address: "До адрес" };
@@ -153,7 +153,8 @@ export async function openWaybill(orderId, note = "") {
                  <div id="finder" hidden><input type="search" id="officeQ" placeholder="Град или име на офиса"><div class="results" id="officeList"></div></div>`
               : `<div class="grid2"><label>Град<input type="text" name="city" value="${esc(draft.city)}" required></label>
                    <label>Пощенски код<input type="text" name="zip" value="${esc(draft.zip)}" inputmode="numeric"></label></div>
-                 <label>Адрес (улица, номер, блок, вход, етаж, апартамент)<input type="text" name="address" value="${esc(draft.address)}" required></label>`
+                 <label>Адрес (улица, номер, блок, вход, етаж, апартамент)<input type="text" name="address" value="${esc(draft.address)}" required></label>
+                 ${beforeField(draft.before, draft.courier)}`
           }
           <div class="grid2">
             <label>Получател<input type="text" name="name" value="${esc(draft.name)}" required></label>
@@ -185,7 +186,7 @@ export async function openWaybill(orderId, note = "") {
 
     function readForm() {
       const f = d.querySelector("#wbForm");
-      for (const k of ["city", "zip", "address", "name", "phone", "contents"]) if (f[k]) draft[k] = f[k].value.trim();
+      for (const k of ["city", "zip", "address", "name", "phone", "contents", "before"]) if (f[k]) draft[k] = f[k].value.trim();
       for (const k of ["cod", "weight"]) if (f[k]) draft[k] = Number(f[k].value) || 0;
     }
 
@@ -240,6 +241,8 @@ export async function openWaybill(orderId, note = "") {
       );
       d.querySelectorAll("[data-obpd]").forEach((b) => (b.onclick = () => (readForm(), (draft.obpd = b.dataset.obpd), render())));
       d.querySelectorAll("#wbForm input").forEach((i) => i.addEventListener("input", later));
+      const bf = d.querySelector("#wbForm [name=before]");
+      if (bf) bf.onchange = () => (readForm(), render());
       const find = d.querySelector("[data-find]");
       if (find) {
         find.onclick = () => {

@@ -30,6 +30,11 @@
 - Цял телефон на стар клиент → попълват се празните полета и доставката (ако не е избрана на ръка) и излиза зелено каре „Стар клиент – N поръчки“ с последните поръчки. Част от име или номер → списък; клик попълва всичко. Отворена от Незавършени с телефон – търси веднага. Офис без номер от старата поръчка се показва като „(миналия път: …)“.
 - Вижда само поръчките в OrderDesk; правените направо в Middleware са внесени на 27.11.2026 като `MW<номер>` (виж „Внос от Middleware“).
 
+## Час на доставка до адрес (Еконт „Приоритетен час“, от 30.11.2026)
+
+- `orders.delivery.before` = „10:00“ / „11:00“ / „12:00“ (`BEFORE_TIMES`, `cleanBefore` в `cb.mts`) – само за „До адрес“; избира се в „Клиент и доставка → Редактирай“ и в прозореца за товарителница (`beforeField()` в `app.js`); показва се в поръчката и в панела като „Час на доставка: до 12:00 в работен ден“; синхронизацията с магазина не го губи (`contact_edit`).
+- Товарителница: Еконт → `services.priorityTimeTo` (само горната граница = BEFORE в XML-а им; ~3,94 € по тарифата, без него Еконт носи до 13:00). Спиди има само фиксиран час (`fixedTimeDelivery`, 13,51 €) – затова `cleanDraft` отказва час със Спиди и прозорецът го казва; товарителница с един клик се отваря в прозореца. В хронологията: „до адрес Пловдив (до 12:00 ч. в работен ден)“.
+
 ## Пратки в офиса: „Връщат се скоро“ и пренасочване
 
 - `orders.office_since` – кога пратката е стигнала офиса/автомата, където чака (миграция `20261122020000_office_since`). Пише се в `track.mts` `apply()` при преминаване в `at_office` (`ParcelState.officeAt`: Спиди – първата от последните операции 134/1134, Еконт – последното събитие), пази се докато чака, нулира се при излизане, нова товарителница или анулиране.
@@ -108,6 +113,13 @@
 - API `https://api.nextlevel.delivery/v1` (документация nextlevel-delivery.readme.io), хедъри `app-id` и `app-secret`; `NEXTLEVEL_API_URL` – за тестовете. Достъпът: Куриери → карта „Чужбина – Next Level“ (собственикът поставя App ID и App Secret от портала → Applications; проверяват се с `GET /shipments/` и се пазят криптирани в `settings` `nextlevel@<фирма>`) или `NEXTLEVEL_APP_ID`/`NEXTLEVEL_APP_SECRET` за фирма 1. `GET /api/nextlevel`, `POST /api/nextlevel/connect|disconnect` (собственикът), `POST /api/nextlevel/run` („Обнови сега“).
 - `runNextLevel` (в `runTracking`, всеки час, преди куриерите): пратките за последните 60 дни (`GET /shipments/?from&to&page&per_page=100`) → поръчката в чужбина (магазин с `region = 'abroad'`, 75 дни назад): по номер (`courier_awb`/`awb` = `tracking_no`), иначе по последните 9 цифри на телефона + наложения платеж (`total` или `total_eur`; ако сумата е друга – само ако е единствената поръчка) от 20 дни преди до ден след пратката, най-близката първа. Поръчка без номер получава `tracking_no` (номерът на GLS/PostaSi), `courier` = подизпълнителят с малки букви, `tracking_source = 'nextlevel'` и `sent_at` = кога куриерът я е взел (тригерът пише „сега“, затова се поправя отделно). Статусът минава през `apply()` от `track.mts` (`stateOf`: 11/38 взета, 6/21/31 в офис/автомат/ParcelShop, 30 отказана, 10/13/14/16/17/19/26 върната, 1/22 подготвена, останалите – на път; 12 анулирана = не е пратка). Датите на Next Level са по софийско време (`sofiaIso`).
 - Последната проверка се пази в настройката (`last`: пратки, вързани, получили номер, нов статус, без поръчка).
+
+## Чужбина: BigArena (`lib/bigarena.mts`, `functions/bigarena.mts`, от 30.11.2026)
+
+- Поръчките за SK (vcelijed.eu), SI и HU влизат в BigArena (склад BGWH01, панел my.bigarena.net) направо от ConvertBuilder – тяхна връзка. OrderDesk **не** ги праща (иначе стават двойни); чете от BigArena товарителница, куриер и статус.
+- API: `https://my.bigarena.net/api/v1` (документация my.bigarena.net/docs, OpenAPI `/docs.openapi`, Scribe), `Authorization: Bearer <токен>`; токенът е по магазин („3264|…“, в панела „Generate API token“). `BIGARENA_API_URL` – за тестовете. `GET /orders?filters[date_from]&filters[date_to]&show_fulfillment=1&per_page=300&page` → `data[]`: `id`, `client_order_id`/`api_order_id` (= „Ref“ = номерът в ConvertBuilder), `customer_telephone`, `status` (думи: pending, processing, fulfillment_validation, sent, delivered, collected, failed_delivery…), `shipping_details` {loadings[], courier_service, tracking_url}, `fulfillment` [{loading_num, shipment_status}], `meta.last_page`. Има и `POST /orders/status {orders:[id]}`, `GET /orders/{id}/track`, `/inventory/stock` – още не ги ползваме.
+- Куриери → „+“ → „Фулфилмънти: BigArena“ води до картата „Фулфилмънт – BigArena“: по един токен за всеки магазин; `POST /api/bigarena/token {shop, token}` (проверява се с `GET /orders?per_page=1`, грешен → 400 и не се пази) / `remove {shop}` – само собственикът; `POST /api/bigarena/run` – „Обнови сега“; `GET /api/bigarena` връща магазините, `token: {last4, at}` (самият токен – никога), `ok`, `error`, `last`. Криптиран в `settings` `bigarena@<фирма>`.
+- `runBigArena` (в `runTracking`, всеки час, след Next Level): за всеки магазин с токен – поръчките от последните 60 дни → поръчката в OrderDesk в същия магазин по номер (цифрите на `client_order_id`/`api_order_id` = `order_no`), иначе по телефон + сума, само ако е една. Без товарителница → `tracking_no` = loading_num / loadings[0], `courier` = `courier_service` (само букви и цифри), `tracking_source = 'bigarena'`, `tracking_url`. Статусът (`baState`/`statusOf`): първо `shipment_status` на пратката, после `status` на поръчката – delivered/collected → взета, failed_delivery → на път, return → върната, refus/reject → отказана, office/locker/parcelshop → в офис, sent/transit/handed → на път; pending/process/validation/packed… → нищо (или „подготвена“, ако вече има номер); cancel → не е пратка (брои се `canceled`). Непознатите думи се пазят в `last.unknown` и излизат на картата – тогава се добавят в `statusOf`. Чужда товарителница (не `bigarena`) не се пипа.
 
 ## „Без движение“ (от 30.11.2026)
 
@@ -290,7 +302,7 @@
 
 ```
 cd poruchki && npm install
-npm test                                  # 94 теста (c.js се пробва отделно в браузър с Playwright), сами пускат локален сървър с фалшив магазин, куриери и SMSAPI
+npm test                                  # 97 теста (c.js се пробва отделно в браузър с Playwright), сами пускат локален сървър с фалшив магазин, куриери и SMSAPI
 DEMO=1 node scripts/dev-server.mjs 8898   # измислени данни, вход demo@local / demo-demo-demo
 ```
 
