@@ -23,6 +23,12 @@ export async function addNote(id: number, text: string, userId: number | null, w
   await addEvent(id, "note", t, {}, userId, who);
 }
 
+/** The note box emptied and saved: the order has no note any more. */
+export async function clearNote(id: number, userId: number | null) {
+  const r = await q("UPDATE orders SET note = NULL WHERE id = $1 AND note IS NOT NULL RETURNING id", [id]);
+  if (r.length) await addEvent(id, "note", "Бележката е изтрита", {}, userId);
+}
+
 export async function confirmOrder(id: number, by: string, userId: number | null, who: string | null = null) {
   // An abandoned cart confirmed by phone becomes a real order.
   if (await reviveAbandoned(id)) await addEvent(id, "create", "Изоставената количка стана поръчка", {}, userId, who);

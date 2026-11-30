@@ -59,8 +59,56 @@ export function openLabelsFor(list) {
   for (const o of list.filter((x) => x.courier === "econt")) openLabels([o.id]);
 }
 
-/** Opens the window for one order. Resolves to the created waybill, or null when closed. */
-export async function openWaybill(orderId) {
+/**
+ * „Създай товарителница“ with one click (like Middleware): made straight away with the order's data – courier,
+ * office or address, cash on delivery = the order's sum – and the note in the corner with „Печат“.
+ * The window opens only when something must be chosen or checked first (no office, an office guessed from its name,
+ * the courier not connected) or the courier refuses; it then says why. Resolves to the result, or null.
+ */
+export async function quickWaybill(orderId, btn) {
+  if (btn?.classList.contains("busy")) return null;
+  btn?.classList.add("busy");
+  btn?.setAttribute("aria-busy", "true");
+  try {
+    let data;
+    try {
+      data = await api(`/api/waybills/draft?order=${orderId}`);
+    } catch {
+      return await openWaybill(orderId); // shows the error
+    }
+    const { order: o, draft } = data;
+    const why = o.tracking_no
+      ? ""
+      : !data.couriers?.[draft.courier]?.configured
+        ? `${COURIER_NAME[draft.courier] || draft.courier} не е свързан – избери друг куриер или го свържи в Куриери.`
+        : draft.type !== "address" && !draft.officeId
+          ? `В поръчката няма номер на ${draft.type === "automat" ? "автомата" : "офиса"} – избери го.`
+          : draft.guessed
+            ? "Офисът е намерен по името от поръчката – провери дали е верният и натисни „Създай“."
+            : draft.type === "address" && (!draft.city || (draft.address || "").length < 3)
+              ? "Адресът в поръчката не е пълен – допиши го."
+              : null;
+    if (why !== null) return await openWaybill(orderId, why);
+    const { guessed, ...body } = draft;
+    let r;
+    try {
+      r = await api("/api/waybills/create", { method: "POST", body: { orderId, draft: body } });
+    } catch (e) {
+      return await openWaybill(orderId, `Не стана с един клик: ${e.message}`);
+    }
+    toast(
+      `<span class="ok">✓</span> Товарителница <b>№ ${esc(r.number)}</b> (${COURIER_NAME[r.courier] || esc(r.courier)}) за № ${esc(o.order_no)}${r.price ? ` · ${eur(r.price, true)}` : ""}`,
+      [{ label: "Печат", primary: true, onclick: () => openLabels([orderId]) }],
+    );
+    return r;
+  } finally {
+    btn?.classList.remove("busy");
+    btn?.removeAttribute("aria-busy");
+  }
+}
+
+/** Opens the window for one order (`note` – why it opened). Resolves to the created waybill, or null when closed. */
+export async function openWaybill(orderId, note = "") {
   const d = dialog();
   d.innerHTML = `<div class="mb"><div class="empty">Зареждам…</div></div>`;
   d.showModal();
@@ -89,7 +137,7 @@ export async function openWaybill(orderId) {
           <button class="iconbtn" data-close aria-label="Затвори">✕</button>
         </div>
         <form class="mb" id="wbForm" autocomplete="off">
-          ${o.tracking_no ? `<div class="note err">Поръчката вече има товарителница № ${esc(o.tracking_no)}.</div>` : ""}
+          ${o.tracking_no ? `<div class="note err">Поръчката вече има товарителница № ${esc(o.tracking_no)}.</div>` : note ? `<div class="note warnnote">${esc(note)}</div>` : ""}
           <div class="row">
             <div class="seg" role="group" aria-label="Куриер">${["speedy", "econt"]
               .map((c) => `<button type="button" data-courier="${c}" class="${draft.courier === c ? "on" : ""}" ${ready[c] ? "" : "disabled title='Не е свързан'"}>${COURIER_NAME[c]}</button>`)

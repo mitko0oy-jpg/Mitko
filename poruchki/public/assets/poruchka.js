@@ -1,5 +1,6 @@
 import { api, COURIER, esc, eur, money, officeBadge, ONE, qs, shell, when } from "./app.js";
-import { cancelWaybill, openLabels, openRedirect, openWaybill } from "./waybill.js";
+import { cancelWaybill, openLabels, openRedirect, openWaybill, quickWaybill } from "./waybill.js";
+import { openNotePop } from "./note-pop.js";
 import { mountProducts, renderHistory } from "./order-edit.js";
 import { openSms } from "./sms.js";
 import { openOrderForm } from "./order-form.js";
@@ -228,10 +229,7 @@ function render(o) {
       } catch {}
     }, 15000);
   } else if (!CALL_WAIT[o.call?.state]) callMsg = "";
-  $("noteBtn").onclick = () => {
-    const text = prompt("Бележка към поръчката:", o.note || "");
-    if (text && text.trim()) post("note", { text });
-  };
+  $("noteBtn").onclick = () => openNotePop(o, $("noteBtn"), render);
   $("archBtn").onclick = () => post(o.archived_at ? "unarchive" : "archive");
   $("stageBtn").onclick = () => openStageMenu(o, $("stageBtn"), render);
   if ($("cancelOrderBtn"))
@@ -258,13 +256,14 @@ function render(o) {
   const courier = o.courier || o.delivery?.courier;
   const canShip = o.stage !== "duplicate" && !o.tracking_no && o.region === "bg" && (o.currency || "EUR") === "EUR" && !["canceled", "delivered", "returned"].includes(o.stage);
   $("wbActs").innerHTML = [
-    canShip ? `<button class="btn primary sm" id="wbNew">Създай товарителница</button>` : "",
+    canShip ? `<button class="btn primary sm" id="wbNew">Създай товарителница</button><button class="btn sm" id="wbEdit" title="Отвори прозореца – друг куриер, офис, сума или тегло">С промени…</button>` : "",
     o.tracking_no && (courier === "speedy" || courier === "econt") ? `<button class="btn sm" id="wbPrint">Етикет</button>` : "",
     o.tracking_source === "own" && ["prepared", "shipped", "new"].includes(o.stage) ? `<button class="btn sm danger" id="wbCancel">Анулирай</button>` : "",
     o.tracking_no && ["shipped", "at_office"].includes(o.stage) && o.courier === "econt" ? `<button class="btn sm" id="wbRedirect">Пренасочи</button>` : "",
   ].join("");
   const reload = async () => render(await api(`/api/orders/${id}`));
-  if ($("wbNew")) $("wbNew").onclick = async () => (await openWaybill(id)) && reload();
+  if ($("wbNew")) $("wbNew").onclick = async () => (await quickWaybill(id, $("wbNew"))) && reload();
+  if ($("wbEdit")) $("wbEdit").onclick = async () => (await openWaybill(id)) && reload();
   if ($("wbPrint")) $("wbPrint").onclick = () => openLabels([id]);
   if ($("notDupBtn"))
     $("notDupBtn").onclick = async () => {

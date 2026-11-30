@@ -1,5 +1,6 @@
 import { api, CMARK, COURIER, esc, eur, money, num, officeBadge, officeDay, ONE, qs, setQs, shell, STAGE_ORDER, STAGES } from "./app.js";
-import { bulkCreate, cancelWaybill, openLabels, openLabelsFor, openRedirect, openWaybill } from "./waybill.js";
+import { bulkCreate, cancelWaybill, openLabels, openLabelsFor, openRedirect, openWaybill, quickWaybill } from "./waybill.js";
+import { openNotePop } from "./note-pop.js";
 import { openSms } from "./sms.js";
 import { openOrderForm } from "./order-form.js";
 import { panelHtml } from "./order-panel.js";
@@ -23,7 +24,6 @@ await shell("poruchki");
 try {
   const s = await api("/api/settings");
   shopList = s.shops.filter((x) => x.active);
-  $("shop").innerHTML += s.shops.filter((x) => x.active).map((x) => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join("");
 } catch {
   /* optional */
 }
@@ -223,7 +223,7 @@ function moreMenu(o) {
   items.push(["edit", "Редактирай"]);
   items.push(["note", "Бележка"]);
   if (!["abandoned", "duplicate"].includes(o.stage)) items.push(["invoice", "🧾 Фактура"], ["proforma", "Проформа (плащане по банка)"]);
-  if (canShip(o)) items.push(["ship", "Създай товарителница"]);
+  if (canShip(o)) items.push(["ship", "Създай товарителница"], ["ship-edit", "Товарителница с промени…"]);
   if (o.tracking_no && (c === "speedy" || c === "econt")) items.push(["print", "Печат на етикета"]);
   if (canCancel(o)) items.push(["cancel", "Анулирай товарителницата"]);
   if (canRedirect(o)) items.push(["redirect", officeDay(o) >= 5 ? "↪ Пренасочи (скоро се връща)" : "↪ Пренасочи пратката"]);
@@ -531,6 +531,10 @@ async function act(what, id, btn) {
       return;
     }
     if (what === "ship") {
+      // One click makes it with the order's data (like Middleware); the window opens only if something is missing.
+      const b = btn || $("table").querySelector(`[data-act="ship"][data-id="${id}"]`);
+      if (await quickWaybill(id, b)) load(true);
+    } else if (what === "ship-edit") {
       if (await openWaybill(id)) load(true);
     } else if (what === "print") openLabels([id]);
     else if (what === "sms") await openSms(id);
@@ -551,11 +555,10 @@ async function act(what, id, btn) {
       await api(`/api/orders/${id}/uncancel-order`, { method: "POST", body: {} });
       load(true);
     } else if (what === "note") {
-      const text = prompt("Бележка към поръчката:", o?.note || "");
-      if (text && text.trim()) {
-        await api(`/api/orders/${id}/note`, { method: "POST", body: { text } });
-        load(true);
-      }
+      // The note card under ✎ (like Middleware). From ⋮ it opens at the row's ✎ (or at ⋮, if the column is hidden).
+      const cell = $("table").querySelector(`.notebtn[data-id="${id}"]`);
+      const at = btn?.classList.contains("notebtn") ? btn : cell?.offsetParent ? cell : $("table").querySelector(`[data-act="more"][data-id="${id}"]`);
+      openNotePop(o, at, () => load(true));
     }
     else if (what === "invoice") await openInvoice(id);
     else if (what === "proforma") await openInvoice(id, { kind: "proforma" });
@@ -567,6 +570,7 @@ async function act(what, id, btn) {
 }
 
 async function load(keepScroll = false) {
+  shopText();
   const p = params();
   setQs(p);
   $("app").classList.add("loading");
@@ -619,7 +623,7 @@ if (qs().get("nova") === "1") {
   setQs({ nova: "" });
   $("newOrder").click();
 }
-for (const f of ["shop", "region", "courier", "from", "to", "nowaybill", "nek", "confirmed", "sort", "product"]) $(f).onchange = () => ((state.page = 1), load());
+for (const f of ["region", "courier", "from", "to", "nowaybill", "nek", "confirmed", "sort", "product"]) $(f).onchange = () => ((state.page = 1), load());
 $("sentToday").onchange = () => {
   // Sent today can be on its way or already at the office: look in every tab.
   if ($("sentToday").checked) state.tab = "";
@@ -637,6 +641,75 @@ $("stale").onchange = () => {
   state.page = 1;
   load();
 };
+// Магазин: one or more shops (ticks in a list, like Middleware); the list asks for ?shop=bg,edubel.
+const shopPop = document.createElement("div");
+shopPop.className = "mselpop";
+shopPop.setAttribute("role", "listbox");
+shopPop.setAttribute("aria-multiselectable", "true");
+shopPop.setAttribute("aria-label", "Магазини");
+shopPop.hidden = true;
+document.body.append(shopPop);
+function chosenShops() {
+  return $("shop").value.split(",").filter(Boolean);
+}
+function shopText() {
+  const ids = chosenShops();
+  const names = ids.map((id) => shopList.find((x) => x.id === id)?.label || id);
+  $("shopTxt").textContent = !ids.length ? "Всички магазини" : ids.length <= 2 ? names.join(", ") : `${names[0]} +${ids.length - 1}`;
+  $("shopBtn").title = names.length ? names.join(", ") : "Всички магазини";
+  $("shopBox").classList.toggle("on", ids.length > 0);
+}
+function placeShopPop() {
+  const r = $("shopBtn").getBoundingClientRect();
+  const h = shopPop.offsetHeight;
+  shopPop.style.left = `${Math.max(8, Math.min(innerWidth - shopPop.offsetWidth - 8, r.left))}px`;
+  shopPop.style.minWidth = `${r.width}px`;
+  shopPop.style.top = `${r.bottom + 6 + h > innerHeight && r.top - h - 6 > 8 ? r.top - h - 6 : r.bottom + 6}px`;
+}
+function closeShopPop() {
+  if (shopPop.hidden) return;
+  shopPop.hidden = true;
+  $("shopBtn").setAttribute("aria-expanded", "false");
+}
+let shopTimer;
+function openShopPop() {
+  const on = new Set(chosenShops());
+  shopPop.innerHTML =
+    `<button type="button" class="all${on.size ? "" : " on"}" data-all>Всички магазини</button>` +
+    shopList.map((x) => `<label class="opt"><input type="checkbox" value="${esc(x.id)}" ${on.has(x.id) ? "checked" : ""}><span>${esc(x.label)}</span></label>`).join("") +
+    `<div class="mselfoot"><button type="button" class="btn sm primary" data-done>Готово</button></div>`;
+  shopPop.hidden = false;
+  $("shopBtn").setAttribute("aria-expanded", "true");
+  placeShopPop();
+  const apply = () => {
+    const ids = [...shopPop.querySelectorAll("input:checked")].map((c) => c.value);
+    $("shop").value = ids.join(",");
+    shopPop.querySelector("[data-all]").classList.toggle("on", !ids.length);
+    shopText();
+    // A few ticks in a row make one request.
+    clearTimeout(shopTimer);
+    shopTimer = setTimeout(() => ((state.page = 1), load()), 450);
+  };
+  shopPop.querySelectorAll("input").forEach((c) => (c.onchange = apply));
+  shopPop.querySelector("[data-all]").onclick = () => {
+    shopPop.querySelectorAll("input").forEach((c) => (c.checked = false));
+    apply();
+    closeShopPop();
+  };
+  shopPop.querySelector("[data-done]").onclick = () => (closeShopPop(), $("shopBtn").focus());
+  (shopPop.querySelector("input:checked") || shopPop.querySelector("input"))?.focus();
+}
+$("shopBtn").onclick = () => (shopPop.hidden ? openShopPop() : closeShopPop());
+document.addEventListener("mousedown", (e) => !shopPop.hidden && !shopPop.contains(e.target) && !$("shopBtn").contains(e.target) && closeShopPop());
+document.addEventListener("keydown", (e) => {
+  if (shopPop.hidden || e.key !== "Escape") return;
+  closeShopPop();
+  $("shopBtn").focus();
+});
+addEventListener("scroll", () => !shopPop.hidden && placeShopPop(), { passive: true, capture: true });
+addEventListener("resize", closeShopPop);
+shopText();
+
 /** Clears the filters; keepSearch leaves the search box as it is. */
 function clearFilters(keepSearch = false) {
   for (const f of FIELDS) if (!(keepSearch && f === "q")) $(f).value = "";

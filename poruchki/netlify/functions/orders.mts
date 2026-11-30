@@ -17,7 +17,7 @@ import { releaseDuplicate } from "../lib/duplicates.mts";
 import { askAgentToCall } from "../lib/agent.mts";
 import { importMwPage, updateMwPage } from "../lib/mw-import.mts";
 import { STALE_SQL } from "../lib/stats.mts";
-import { addNote, archiveOrder, cancelOrder, confirmOrder, createOrder, duplicateOrder, editContact, setStage, uncancelOrder, unconfirmOrder } from "../lib/manage.mts";
+import { addNote, archiveOrder, clearNote, cancelOrder, confirmOrder, createOrder, duplicateOrder, editContact, setStage, uncancelOrder, unconfirmOrder } from "../lib/manage.mts";
 
 const ACTIVE = "o.stage IN ('abandoned', 'new', 'duplicate', 'prepared', 'shipped', 'at_office')";
 const DONE = "o.stage IN ('delivered', 'returned', 'canceled', 'archived')";
@@ -54,6 +54,9 @@ const SORTS: Record<string, string> = {
  * WHERE for the list. The stage/tab part is left out for the counts next to each status,
  * the product for the product list, and "sent today" for its own count.
  */
+/** The shop filter: one id or several, comma-separated. */
+const shopsOf = (u: URLSearchParams) => [...new Set(str(u.get("shop"), 400).split(",").map((x) => x.trim().slice(0, 20)).filter(Boolean))].slice(0, 30);
+
 function filters(u: URLSearchParams, withStage: boolean, skip: { product?: boolean; sent?: boolean; soon?: boolean; stale?: boolean } = {}) {
   const params: unknown[] = [];
   // Only this company's shops – the first thing in every list, count and export.
@@ -80,8 +83,10 @@ function filters(u: URLSearchParams, withStage: boolean, skip: { product?: boole
   }
   const region = u.get("region");
   if (region === "bg" || region === "abroad") add("s.region = ?", region);
-  const shop = str(u.get("shop"), 20);
-  if (shop) add("o.shop = ?", shop);
+  // One shop, or several chosen together („bg,edubel“).
+  const shops = shopsOf(u);
+  if (shops.length === 1) add("o.shop = ?", shops[0]);
+  if (shops.length > 1) add("o.shop = ANY(?)", shops);
   const courier = u.get("courier");
   if (courier === "speedy" || courier === "econt") add("coalesce(o.courier, o.delivery->>'courier') = ?", courier);
   if (courier === "other") parts.push("coalesce(o.courier, o.delivery->>'courier', '') NOT IN ('speedy', 'econt')");
@@ -166,7 +171,7 @@ async function list(u: URLSearchParams) {
       noProduct.params,
     ),
     one<any>(`SELECT count(*)::int AS n FROM orders o JOIN shops s ON s.id = o.shop WHERE ${noSent.sql} AND ${SENT_TODAY}`, noSent.params),
-    countOpenLeads(str(u.get("shop"), 20)).catch(() => 0),
+    countOpenLeads(shopsOf(u)).catch(() => 0),
     one<any>(`SELECT count(*)::int AS n FROM orders o JOIN shops s ON s.id = o.shop WHERE ${noSoon.sql} AND ${RETURNING_SOON}`, noSoon.params),
     one<any>(`SELECT count(*)::int AS n FROM orders o JOIN shops s ON s.id = o.shop WHERE ${noStale.sql} AND ${STALE_SQL}`, noStale.params),
   ]);
@@ -521,7 +526,12 @@ export default handle(async (req) => {
     const by = user.name || user.email;
     if (action === "confirm") await confirmOrder(id, by, user.id);
     if (action === "unconfirm") await unconfirmOrder(id, user.id);
-    if (action === "note") await addNote(id, str(b.text, 1000), user.id);
+    // The note box (✎): text saves the note, an emptied box removes it.
+    if (action === "note") {
+      const text = str(b.text, 1000);
+      if (text) await addNote(id, text, user.id);
+      else await clearNote(id, user.id);
+    }
     if (action === "contact") await editContact(id, b, user.id);
     if (action === "archive" || action === "unarchive") await archiveOrder(id, action === "archive", user.id);
     // „✕ Откажи“ / „Върни“ (like Middleware's status „Отказана“).

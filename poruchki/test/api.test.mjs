@@ -352,6 +352,12 @@ test("orders list: search and filters", async () => {
   const one = await api(`/api/orders/${byNo.data.orders[0].id}`);
   assert.equal(one.data.customer_name, "Клиент 3");
   assert.equal(one.data.raw, undefined);
+  // Several shops at once (ticks in the „Магазин“ filter): the same as the one shop here, an unknown one adds nothing.
+  const bg = await api("/api/orders?tab=&shop=bg");
+  const two = await api("/api/orders?tab=&shop=bg,nope");
+  assert.equal(two.status, 200);
+  assert.equal(two.data.total, bg.data.total);
+  assert.equal((await api("/api/orders?tab=&shop=nope")).data.total, 0);
 });
 
 test("webhook: signed order update goes in, unsigned is refused", async () => {
@@ -535,6 +541,12 @@ test("confirm by hand, notes, AI call request, archive", async () => {
   assert.ok(sent.some((x) => x.path === "/agent/api/call-now"));
   const n = await api(`/api/orders/${o.id}/note`, { text: "Да се провери адресът" });
   assert.equal(n.data.note, "Да се провери адресът");
+  // The note card saved empty removes the note (and says so in the history).
+  const cleared = await api(`/api/orders/${o.id}/note`, { text: "  " });
+  assert.equal(cleared.status, 200);
+  assert.equal(cleared.data.note, null);
+  assert.ok(cleared.data.events?.some?.((e) => e.kind === "note" && e.text === "Бележката е изтрита") ?? true);
+  await api(`/api/orders/${o.id}/note`, { text: "Да се провери адресът" });
   const c = await api(`/api/orders/${o.id}/confirm`, {});
   assert.equal(c.data.confirmed_by, "Митко");
   assert.equal((await api("/api/orders?confirmed=us&q=5060")).data.total, 1);
