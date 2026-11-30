@@ -5,17 +5,18 @@ import { getOrder, siteFor } from "../lib/cb.mts";
 import { trackingUrl } from "../lib/couriers.mts";
 import { isDay } from "../lib/dates.mts";
 import { getSetting, one, q, setSetting } from "../lib/db.mts";
-import { companyId, ownOrder } from "../lib/tenant.mts";
+import { companyId, inCompany, ownOrder } from "../lib/tenant.mts";
 import { countOpenLeads } from "../lib/leads.mts";
 import { getRates } from "../lib/fx.mts";
-import { bad, handle, json, notFound, str, sub } from "../lib/http.mts";
+import { bad, env, handle, json, notFound, str, sub } from "../lib/http.mts";
 import { STAGES, upsertOrders } from "../lib/orders.mts";
 import { runTracking } from "../lib/track.mts";
 import { officeDetails } from "../lib/waybills.mts";
 import { addEvent, editOrder, resetOrder } from "../lib/edit.mts";
 import { releaseDuplicate } from "../lib/duplicates.mts";
 import { askAgentToCall } from "../lib/agent.mts";
-import { importMwPage } from "../lib/mw-import.mts";
+import { importMwPage, updateMwPage } from "../lib/mw-import.mts";
+import { STALE_SQL } from "../lib/stats.mts";
 import { addNote, archiveOrder, cancelOrder, confirmOrder, createOrder, duplicateOrder, editContact, setStage, uncancelOrder, unconfirmOrder } from "../lib/manage.mts";
 
 const ACTIVE = "o.stage IN ('abandoned', 'new', 'duplicate', 'prepared', 'shipped', 'at_office')";
@@ -53,7 +54,7 @@ const SORTS: Record<string, string> = {
  * WHERE for the list. The stage/tab part is left out for the counts next to each status,
  * the product for the product list, and "sent today" for its own count.
  */
-function filters(u: URLSearchParams, withStage: boolean, skip: { product?: boolean; sent?: boolean; soon?: boolean } = {}) {
+function filters(u: URLSearchParams, withStage: boolean, skip: { product?: boolean; sent?: boolean; soon?: boolean; stale?: boolean } = {}) {
   const params: unknown[] = [];
   // Only this company's shops – the first thing in every list, count and export.
   const parts = ["s.active", `s.company_id = ${companyId()}`];
@@ -88,6 +89,7 @@ function filters(u: URLSearchParams, withStage: boolean, skip: { product?: boole
   if (u.get("nek") === "1") parts.push("EXISTS (SELECT 1 FROM phone_checks pc2 WHERE pc2.company_id = s.company_id AND pc2.phone_key = right(regexp_replace(o.phone, '\\D', '', 'g'), 9) AND pc2.count > 0)");
   if (u.get("sent") === "today" && !skip.sent) parts.push(SENT_TODAY);
   if (u.get("soon") === "1" && !skip.soon) parts.push(RETURNING_SOON);
+  if (u.get("stale") === "1" && !skip.stale) parts.push(STALE_SQL);
   const product = str(u.get("product"), 200);
   if (product && !skip.product) add("EXISTS (SELECT 1 FROM jsonb_array_elements(o.items) i WHERE i->>'name' = ?)", product);
   const conf = u.get("confirmed");
@@ -120,9 +122,10 @@ async function list(u: URLSearchParams) {
   const noProduct = filters(u, false, { product: true });
   const noSent = filters(u, false, { sent: true });
   const noSoon = filters(u, false, { soon: true });
+  const noStale = filters(u, false, { stale: true });
   // The ones going back soon: the longest waiting first, unless another order was chosen.
   const order = SORTS[String(u.get("sort"))] || (u.get("soon") === "1" ? SORTS.office : SORTS.new);
-  const [rows, count, facets, products, sent, abandoned, soon] = await Promise.all([
+  const [rows, count, facets, products, sent, abandoned, soon, stale] = await Promise.all([
     q<any>(
       `SELECT o.id, o.shop, s.label AS shop_label, s.region, o.order_no, o.ordered_at, o.customer_name, o.phone, o.city,
               o.total, o.sub_total, o.shipping, o.discount, o.raw->>'discountCode' AS discount_code, o.currency, o.total_eur::float AS total_eur, o.paid,
@@ -165,6 +168,7 @@ async function list(u: URLSearchParams) {
     one<any>(`SELECT count(*)::int AS n FROM orders o JOIN shops s ON s.id = o.shop WHERE ${noSent.sql} AND ${SENT_TODAY}`, noSent.params),
     countOpenLeads(str(u.get("shop"), 20)).catch(() => 0),
     one<any>(`SELECT count(*)::int AS n FROM orders o JOIN shops s ON s.id = o.shop WHERE ${noSoon.sql} AND ${RETURNING_SOON}`, noSoon.params),
+    one<any>(`SELECT count(*)::int AS n FROM orders o JOIN shops s ON s.id = o.shop WHERE ${noStale.sql} AND ${STALE_SQL}`, noStale.params),
   ]);
   const stages: Record<string, number> = {};
   let refused = 0;
@@ -177,7 +181,7 @@ async function list(u: URLSearchParams) {
     perPage,
     total: count?.n || 0,
     sum: Math.round((count?.sum || 0) * 100) / 100,
-    facets: { stages, refused, products, sentToday: sent?.n || 0, abandoned, soon: soon?.n || 0, soonDay: SOON_DAY },
+    facets: { stages, refused, products, sentToday: sent?.n || 0, abandoned, soon: soon?.n || 0, soonDay: SOON_DAY, stale: stale?.n || 0 },
     orders: rows.map((r) => ({
       ...r,
       id: Number(r.id),
@@ -451,6 +455,40 @@ export default handle(async (req) => {
       return json(await importMwPage({ page, per: Number(b?.per) || 100, tenant: str(b?.tenant, 60), stores, dry: b?.dry !== false, by: user.name || user.email, userId: user.id }));
     } catch (e: any) {
       throw bad("import", e.message);
+    }
+  }
+  // „Архивирай“ for the selected orders (e.g. the ones „Без движение“); only the company's own, up to 500.
+  if (req.method === "POST" && idStr === "archive-many") {
+    const user = await requireUser(req);
+    const b = await body(req);
+    const ids = [...new Set((Array.isArray(b?.ids) ? b.ids : []).map(Number).filter((n: number) => Number.isSafeInteger(n) && n > 0))].slice(0, 500);
+    const archived = b?.archived !== false;
+    const own = await q<any>(`SELECT o.id FROM orders o WHERE o.id = ANY($1) AND ${inCompany("o.shop")} AND (o.archived_at IS NULL) = $2`, [ids, archived]);
+    for (const o of own) await archiveOrder(Number(o.id), archived, user.id);
+    return json({ changed: own.length });
+  }
+  // The orders that are here but still look open: their status, waybill and archive from Middleware now
+  // (owner only; one page per call; dry by default). Tenant and stores from the request or MW_TENANT / MW_STORES.
+  if (req.method === "POST" && idStr === "update-mw") {
+    const user = await requireUser(req, ["admin"]);
+    const b = await body(req);
+    const stores: Record<string, string> = {};
+    for (const [k, v] of Object.entries(b?.stores && typeof b.stores === "object" ? b.stores : {})) stores[str(k, 60)] = str(v, 20);
+    if (!Object.keys(stores).length) {
+      // MW_STORES is { "<our shop>": "<Middleware store id>" }.
+      let envStores: Record<string, unknown> = {};
+      try {
+        envStores = JSON.parse(env("MW_STORES") || "{}");
+      } catch {}
+      for (const [shop, mw] of Object.entries(envStores || {})) stores[str(String(mw), 60)] = str(shop, 20);
+    }
+    const page = Math.max(1, Math.min(1000, Number(b?.page) || 1));
+    try {
+      return json(
+        await updateMwPage({ page, per: Number(b?.per) || 100, tenant: str(b?.tenant, 60) || env("MW_TENANT") || "", stores, dry: b?.dry !== false, newest: b?.newest !== false, by: user.name || user.email, userId: user.id }),
+      );
+    } catch (e: any) {
+      throw bad("update", e.message);
     }
   }
   // A new order made by hand.

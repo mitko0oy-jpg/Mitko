@@ -275,4 +275,88 @@ $("autoWaybill").onchange = async (e) => {
     say(err.message, false);
   }
 };
+// ---- Next Level (abroad) ----
+let nl = {};
+function nlRender(note = "") {
+  $("nlState").innerHTML = nl.configured
+    ? nl.ok === false
+      ? `<span class="statepill bad">Грешка</span>`
+      : `<span class="statepill ok">Свързан</span>`
+    : `<span class="statepill off">Не е свързан</span>`;
+  const l = nl.last;
+  const last = l
+    ? `Последна проверка ${esc(when(l.at))}: ${num(l.shipments || 0)} пратки, ${num(l.matched || 0)} вързани с поръчка${l.numbered ? `, ${num(l.numbered)} получиха номер` : ""}${l.changed ? `, ${num(l.changed)} с нов статус` : ""}${l.unmatched ? ` · ${num(l.unmatched)} без поръчка в OrderDesk` : ""}.`
+    : "";
+  const form = isAdmin
+    ? `<form id="nlForm" class="form" autocomplete="off">
+        <p class="muted small">В портала на Next Level → <b>Applications</b> → копирай <b>App ID</b> и <b>App Secret</b> и ги постави тук сам (не ги пращай в чата). Пазят се криптирани.</p>
+        <div class="grid2">
+          <label>App ID<input type="text" name="appId" autocomplete="off" value="${esc(nl.source === "app" ? nl.appId || "" : "")}" ${nl.configured ? "" : "required"}></label>
+          <label>App Secret<input type="password" name="secret" autocomplete="new-password" ${nl.configured ? `placeholder="само ако го сменяш"` : "required"}></label>
+        </div>
+      </form>`
+    : "";
+  $("nlBody").innerHTML = `${nl.source === "env" ? `<p class="muted small">Връзката е от настройките на Netlify.</p>` : ""}
+    ${nl.error ? `<p class="err small">${esc(nl.error)}</p>` : ""}
+    ${last ? `<p class="small">${last}</p>` : ""}
+    ${nl.configured && nl.waiting ? `<p class="small muted">${num(nl.waiting)} поръчки в чужбина на повече от 3 дни още нямат пратка в Next Level.</p>` : ""}
+    ${note ? `<div class="note">${esc(note)}</div>` : ""}
+    ${nl.source === "env" ? "" : form}
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      ${isAdmin && nl.source !== "env" ? `<button class="btn primary" id="nlSave">${nl.configured ? "Запази" : "Свържи"}</button>` : ""}
+      ${nl.configured ? `<button class="btn" id="nlRun">Обнови сега</button>` : ""}
+      ${isAdmin && nl.source === "app" ? `<button class="btn" id="nlOff">Изключи</button>` : ""}
+    </div>
+    <p class="err small" id="nlErr"></p>`;
+  const save = $("nlSave");
+  if (save)
+    save.onclick = async () => {
+      const f = $("nlForm");
+      $("nlErr").textContent = "";
+      const appId = f.appId.value.trim();
+      const secret = f.secret.value.trim();
+      if (!appId || !secret) return ($("nlErr").textContent = "Попълни App ID и App Secret.");
+      save.disabled = true;
+      save.textContent = "Проверявам при Next Level…";
+      try {
+        nl = await api("/api/nextlevel/connect", { method: "POST", body: { appId, secret } });
+        nlRender("Next Level е свързан. Пратките се теглят сега…");
+        await nlRun();
+      } catch (e) {
+        $("nlErr").textContent = e.message;
+        save.disabled = false;
+        save.textContent = nl.configured ? "Запази" : "Свържи";
+      }
+    };
+  const run = $("nlRun");
+  if (run) run.onclick = () => nlRun();
+  const off = $("nlOff");
+  if (off)
+    off.onclick = async () => {
+      if (!confirm("Да изключа ли Next Level? Статусите на пратките в чужбина спират да се обновяват.")) return;
+      try {
+        nl = await api("/api/nextlevel/disconnect", { method: "POST" });
+        nlRender("Next Level е изключен.");
+      } catch (e) {
+        $("nlErr").textContent = e.message;
+      }
+    };
+}
+async function nlRun() {
+  const b = $("nlRun");
+  if (b) (b.disabled = true), (b.textContent = "Обновявам…");
+  try {
+    const r = await api("/api/nextlevel/run", { method: "POST" });
+    const { result, ...rest } = r;
+    nl = rest;
+    nlRender(result?.skipped ? "" : `Готово: ${num(result.matched || 0)} пратки са вързани с поръчки, ${num(result.changed || 0)} с нов статус.`);
+  } catch (e) {
+    nlRender();
+    $("nlErr").textContent = e.message;
+  }
+}
+api("/api/nextlevel")
+  .then((r) => ((nl = r), nlRender()))
+  .catch((e) => ($("nlBody").innerHTML = `<p class="err small">${esc(e.message)}</p>`));
+
 load().catch((e) => say(e.message, false));

@@ -148,6 +148,8 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 .head .lbl { color: var(--text-2); font-size: 13px; }
 .head .big { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .head .sub { color: var(--muted); font-size: 13px; }
+.head a.stalelink { display: block; margin-top: 4px; color: #b8860b; text-decoration: none; }
+.head a.stalelink:hover { text-decoration: underline; }
 @media (max-width: 720px) { .heads { grid-template-columns: repeat(2, minmax(0, 1fr)); } .head .big { font-size: 22px; } }
 
 /* stage list with bars */

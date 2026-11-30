@@ -171,8 +171,8 @@ export function fromMw(o: any, shop: string, now = Date.now()) {
   };
 }
 
-async function readPage(token: string, tenant: string, page: number, per: number) {
-  const qs = new URLSearchParams({ include: INCLUDE, sort: "ordered_at", per_page: String(per), page: String(page) });
+async function readPage(token: string, tenant: string, page: number, per: number, sort = "ordered_at") {
+  const qs = new URLSearchParams({ include: INCLUDE, sort, per_page: String(per), page: String(page) });
   const res = await fetchImpl(`${env("MW_API_URL") || BASE}/orders?${qs}`, {
     headers: { Authorization: `Bearer ${token}`, "X-Tenant-Id": tenant, Accept: "application/json" },
     signal: AbortSignal.timeout(20000),
@@ -272,6 +272,94 @@ export async function importMwPage(opts: { page: number; per?: number; tenant: s
     out.addedByStatus[r.status_bg] = (out.addedByStatus[r.status_bg] || 0) + 1;
     if (out.sample.length < 5) out.sample.push(`${r.order_no} ${r.customer_name} ${r.total} ${r.currency} ${r.status_bg}`);
     await addEvent(Number(ins.id), "create", `Внесена от Middleware (№ ${r.mw_sn}, статус „${r.status_bg}“) – ${opts.by}`, { middleware: r.raw.middleware }, opts.userId);
+  }
+  return out;
+}
+
+export type UpdateResult = { page: number; lastPage: number; total: number; seen: number; first: string | null; last: string | null; updated: number; changes: Record<string, number>; skipped: Record<string, number>; sample: string[] };
+
+/**
+ * The orders that are already here but still look open (new / prepared / shipped without a courier status):
+ * what Middleware knows about them now – its status, its waybill, and whether it has put them away.
+ * `newest` reads the newest orders first. dry = only count.
+ */
+export async function updateMwPage(opts: { page: number; per?: number; tenant: string; stores: Record<string, string>; dry: boolean; by: string; userId: number; newest?: boolean }): Promise<UpdateResult> {
+  const token = env("MW_TOKEN") || "";
+  if (!token) throw new Error("Липсва MW_TOKEN в настройките на Netlify.");
+  if (!opts.tenant) throw new Error("Липсва X-Tenant-Id на Middleware.");
+  const shops = await q<any>("SELECT id FROM shops WHERE company_id = $1", [companyId()]);
+  const own = new Set(shops.map((s) => String(s.id)));
+  for (const shop of Object.values(opts.stores)) if (!own.has(shop)) throw new Error(`Няма магазин „${shop}“ в тази фирма.`);
+
+  const per = Math.max(10, Math.min(MW_PER_PAGE, Number(opts.per) || MW_PER_PAGE));
+  const d = await readPage(token, opts.tenant, opts.page, per, opts.newest ? "-ordered_at" : "ordered_at");
+  const rows: any[] = Array.isArray(d?.data) ? d.data : [];
+  const dates = rows.map((o) => String(o?.ordered_at || o?.created_at || "")).filter(Boolean).sort();
+  const out: UpdateResult = {
+    page: opts.page,
+    lastPage: Number(d?.meta?.last_page) || opts.page,
+    total: Number(d?.meta?.total) || 0,
+    seen: rows.length,
+    first: dates[0] || null,
+    last: dates[dates.length - 1] || null,
+    updated: 0,
+    changes: {},
+    skipped: {},
+    sample: [],
+  };
+  const skip = (why: string) => (out.skipped[why] = (out.skipped[why] || 0) + 1);
+  const change = (what: string) => (out.changes[what] = (out.changes[what] || 0) + 1);
+  const now = Date.now();
+
+  for (const o of rows) {
+    const shop = opts.stores[String(o?.store_id || "")];
+    if (!shop) {
+      skip("друг магазин");
+      continue;
+    }
+    const r = fromMw(o, shop, now);
+    const cur = await one<any>(
+      `SELECT id, order_no, stage, mw_status, tracking_no, tracking_source, parcel_status, parcel_final, archived_at, manual_stage, canceled_at, cb_status
+         FROM orders WHERE shop = $1 AND ${r.from_shop ? "(cb_id = $2 OR order_no = $3)" : "cb_id = $2"} ORDER BY (cb_id = $2) DESC LIMIT 1`,
+      r.from_shop ? [shop, r.cb_id, r.order_no] : [shop, r.cb_id],
+    );
+    if (!cur) {
+      skip("няма я в OrderDesk");
+      continue;
+    }
+    if (!["new", "prepared", "shipped"].includes(cur.stage) || cur.parcel_status || cur.parcel_final || cur.manual_stage || cur.canceled_at || cur.cb_status === "abandoned") {
+      skip("вече има статус");
+      continue;
+    }
+    const mw = r.mw_status;
+    const setStatus = Boolean(mw && mw !== cur.mw_status && mw !== "pending");
+    const setNo = Boolean(r.tracking_no && !cur.tracking_no);
+    const setArchive = Boolean(r.archive && !cur.archived_at && !cur.tracking_no && !r.tracking_no);
+    if (!setStatus && !setNo && !setArchive) {
+      skip(mw === "pending" || !mw ? "чака и в Middleware" : "без промяна");
+      continue;
+    }
+    const what = [setStatus ? `статус „${r.status_bg}“` : "", setNo ? `товарителница ${r.tracking_no}` : "", setArchive ? "архивирана в Middleware" : ""].filter(Boolean).join(", ");
+    if (setStatus) change(r.status_bg);
+    if (setNo) change("товарителница");
+    if (setArchive) change("архивирана");
+    out.updated++;
+    if (out.sample.length < 8) out.sample.push(`${cur.order_no}: ${what}`);
+    if (opts.dry) continue;
+
+    if (setStatus) await q("UPDATE orders SET mw_status = $2 WHERE id = $1", [cur.id, mw]);
+    if (setNo) {
+      const done = await one<any>(
+        `UPDATE orders SET tracking_no = $2, courier = coalesce($3, courier), tracking_url = coalesce($4, tracking_url), tracking_source = 'middleware',
+                parcel_status = $5, parcel_text = $6, parcel_at = $7, parcel_final = $8, delivered_at = coalesce($9, delivered_at)
+          WHERE id = $1 AND tracking_no IS NULL RETURNING id`,
+        [cur.id, r.tracking_no, r.courier, r.tracking_url, r.parcel_status, r.parcel_text, r.parcel_at, r.parcel_final, r.delivered_at],
+      );
+      // The trigger writes "now"; Middleware knows when it was really sent.
+      if (done && r.sent_at) await q("UPDATE orders SET sent_at = $2 WHERE id = $1", [cur.id, r.sent_at]);
+    }
+    if (setArchive) await q("UPDATE orders SET archived_at = now() WHERE id = $1 AND archived_at IS NULL", [cur.id]);
+    await addEvent(Number(cur.id), "middleware", `От Middleware: ${what} – ${opts.by}`, { middleware: r.raw.middleware }, opts.userId);
   }
   return out;
 }

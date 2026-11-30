@@ -5,6 +5,7 @@ import { cKey, companyId, ENV_COMPANY, inCompany, companiesWithShops, withCompan
 import { env } from "./http.mts";
 import { lookupSpeedy } from "./lookup.mts";
 import { matchEcont } from "./match.mts";
+import { runNextLevel } from "./nextlevel.mts";
 import { seal, unseal } from "./secret.mts";
 
 type Stored = { sealed: string; user: string; at: string; ok?: boolean; error?: string | null };
@@ -58,7 +59,7 @@ async function markCreds(id: CourierId, ok: boolean, error: string | null) {
   else await setSetting(cKey(`courier_state:${id}`), { ok, error, at: new Date().toISOString() });
 }
 
-async function apply(id: number, trackingNo: string, st: ParcelState | { error: string }, orderedAt: string) {
+export async function apply(id: number, trackingNo: string, st: ParcelState | { error: string }, orderedAt: string) {
   if ("error" in st) {
     // Unknown numbers stop being asked about after 30 days.
     const old = Date.now() - Date.parse(orderedAt) > 30 * 86400000;
@@ -90,8 +91,20 @@ const BATCH: Record<CourierId, number> = { speedy: 20, econt: 40 };
 export async function runTracking(opts: { deadline: number; limit?: number; orderIds?: number[]; job?: string }) {
   const creds = await loadCreds();
   const couriers = (Object.keys(creds) as CourierId[]).filter((c) => creds[c]);
-  const result = { checked: 0, changed: 0, matched: 0, found: 0, costs: 0, couriers, errors: {} as Record<string, string> };
-  if (!couriers.length) return result;
+  const result = { checked: 0, changed: 0, matched: 0, found: 0, costs: 0, couriers, nextlevel: null as any, errors: {} as Record<string, string> };
+  // Abroad: Next Level (GLS, PostaSi, …) gives the waybill and the status of every shipment; first, with a part of the time.
+  if (!opts.orderIds?.length && opts.deadline - Date.now() > 6000) {
+    try {
+      const nl = await runNextLevel(Date.now() + Math.min(90_000, (opts.deadline - Date.now()) / 3), apply);
+      if (!("skipped" in nl)) result.nextlevel = nl;
+    } catch (e: any) {
+      result.errors.nextlevel = e.message;
+    }
+  }
+  if (!couriers.length) {
+    if (result.nextlevel || result.errors.nextlevel) await logJob(opts.job || "track", !result.errors.nextlevel, result);
+    return result;
+  }
   // Waybills Middleware made for Speedy orders: found by the order number.
   if (!opts.orderIds?.length && creds.speedy && opts.deadline - Date.now() > 6000) {
     try {

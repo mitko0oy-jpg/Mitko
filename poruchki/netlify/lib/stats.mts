@@ -12,6 +12,17 @@ import { DELIVERED_AT } from "./sales.mts";
 export type Filter = { from: string; to: string; region?: "bg" | "abroad" | ""; shop?: string };
 type Cell = { n: number; sum: number };
 
+/**
+ * „Без движение“: an order that still looks open but nothing has happened to it for weeks – new without a waybill
+ * for 14+ days, or on the way with no news from the courier for 21+ days. Usually it was handled somewhere else
+ * (Middleware, by phone, abroad) and never closed here. Not in „Още не са приключили“; filter `stale=1` in Поръчки.
+ */
+export const STALE_DAYS = { new: 14, shipped: 21 };
+export const STALE_SQL = `(o.archived_at IS NULL AND (
+    (o.stage = 'new' AND o.tracking_no IS NULL AND o.ordered_at < now() - interval '${STALE_DAYS.new} days')
+    OR (o.stage IN ('prepared', 'shipped') AND coalesce(o.parcel_at, o.sent_at, o.ordered_at) < now() - interval '${STALE_DAYS.shipped} days')))`;
+const OPEN_SQL = "o.stage IN ('new', 'prepared', 'shipped', 'at_office')";
+
 function where(f: Filter, firstParam = 1) {
   const params: unknown[] = [f.from, f.to];
   // Abandoned carts are not orders: never in the numbers.
@@ -78,7 +89,7 @@ async function happened(from: string, to: string, extra: { region?: string; shop
 export async function dashboard(f: Filter) {
   const w = where(f);
   const base = `FROM orders o JOIN shops s ON s.id = o.shop WHERE ${w.sql}`;
-  const [byStage, byShop, byDay, products, refused] = await Promise.all([
+  const [byStage, byShop, byDay, products, refused, open] = await Promise.all([
     q<any>(`SELECT o.stage, count(*)::int AS n, coalesce(sum(o.total_eur), 0)::float AS sum ${base} GROUP BY o.stage`, w.params),
     q<any>(`SELECT o.shop, o.stage, count(*)::int AS n, coalesce(sum(o.total_eur), 0)::float AS sum ${base} GROUP BY o.shop, o.stage`, w.params),
     q<any>(`SELECT o.day::text AS day, o.stage, count(*)::int AS n, coalesce(sum(o.total_eur), 0)::float AS sum ${base} GROUP BY o.day, o.stage ORDER BY o.day`, w.params),
@@ -91,6 +102,13 @@ export async function dashboard(f: Filter) {
       w.params,
     ),
     one<any>(`SELECT count(*)::int AS n ${base} AND o.parcel_status = 'refused'`, w.params),
+    // Still open: really waiting, without movement for weeks, or put away in the archive.
+    one<any>(
+      `SELECT count(*) FILTER (WHERE ${STALE_SQL})::int AS stale_n, coalesce(sum(o.total_eur) FILTER (WHERE ${STALE_SQL}), 0)::float AS stale_sum,
+              count(*) FILTER (WHERE o.archived_at IS NOT NULL)::int AS arch_n, coalesce(sum(o.total_eur) FILTER (WHERE o.archived_at IS NOT NULL), 0)::float AS arch_sum
+         ${base} AND ${OPEN_SQL}`,
+      w.params,
+    ),
   ]);
 
   const stages = emptyStages();
@@ -122,6 +140,11 @@ export async function dashboard(f: Filter) {
     happened: period,
     stages,
     refused: refused?.n || 0,
+    open: {
+      stale: { n: open?.stale_n || 0, sum: round(open?.stale_sum || 0) },
+      archived: { n: open?.arch_n || 0, sum: round(open?.arch_sum || 0) },
+      staleDays: STALE_DAYS,
+    },
     ...totalsOf(stages),
     shops,
     days,

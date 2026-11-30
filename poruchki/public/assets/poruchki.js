@@ -33,6 +33,7 @@ for (const f of FIELDS) $(f).value = qs().get(f) || "";
 $("nowaybill").checked = qs().get("nowaybill") === "1";
 $("sentToday").checked = qs().get("sent") === "today";
 $("soon").checked = qs().get("soon") === "1";
+$("stale").checked = qs().get("stale") === "1";
 $("nek").checked = qs().get("nek") === "1";
 
 const ICON = {
@@ -66,6 +67,7 @@ function params() {
   p.nowaybill = $("nowaybill").checked ? "1" : "";
   p.sent = $("sentToday").checked ? "today" : "";
   p.soon = $("soon").checked ? "1" : "";
+  p.stale = $("stale").checked ? "1" : "";
   p.nek = $("nek").checked ? "1" : "";
   p.page = state.page > 1 ? String(state.page) : "";
   p.per = state.per === 100 ? "100" : "";
@@ -261,6 +263,7 @@ function renderSide(f) {
   );
   $("nSent").textContent = num(f.sentToday || 0);
   $("nSoon").textContent = num(f.soon || 0);
+  $("nStale").textContent = num(f.stale || 0);
   const chosen = $("product").value;
   const names = (f.products || []).map((p) => p.name);
   $("product").innerHTML =
@@ -357,7 +360,7 @@ function renderTable(d) {
   if (!rows.length) {
     // Searching, but a filter (shop, dates, status…) may hide the order: one click searches without them.
     const p = params();
-    const narrowed = p.q && (FIELDS.some((f) => f !== "q" && f !== "sort" && p[f]) || p.stage || p.nowaybill || p.sent || p.soon || p.nek);
+    const narrowed = p.q && (FIELDS.some((f) => f !== "q" && f !== "sort" && p[f]) || p.stage || p.nowaybill || p.sent || p.soon || p.stale || p.nek);
     $("table").innerHTML = `<tbody><tr><td class="empty">Няма поръчки по тези условия.${
       narrowed ? `<div class="emptyhelp">Има включени филтри. <button class="btn sm" id="searchBare">Търси „${esc(p.q)}“ без филтрите</button></div>` : ""
     }</td></tr></tbody>`;
@@ -428,10 +431,27 @@ function renderBulk() {
   if (!selected.size) return;
   const shippable = list.filter(canShip);
   const printable = list.filter((o) => o.tracking_no && ["speedy", "econt"].includes(courierOf(o)));
+  const archivable = list.filter((o) => !o.archived_at);
   bar.innerHTML = `<b>Избрани: ${selected.size}</b>
     <button class="btn sm" id="bShip" ${shippable.length ? "" : "disabled"}>Създай товарителници (${shippable.length})</button>
     <button class="btn sm" id="bPrint" ${printable.length ? "" : "disabled"}>Печат на етикети (${printable.length})</button>
+    <button class="btn sm" id="bArchive" ${archivable.length ? "" : "disabled"} title="Махни ги от активните (напр. приключени другаде). Връщат се от таб „Архив“.">Архивирай (${archivable.length})</button>
     <button class="btn link sm" id="bClear">Изчисти</button>`;
+  $("bArchive").onclick = async () => {
+    const b = $("bArchive");
+    b.disabled = true;
+    b.textContent = "Архивирам…";
+    try {
+      const r = await api("/api/orders/archive-many", { method: "POST", body: { ids: archivable.map((o) => o.id) } });
+      selected.clear();
+      if (!r.changed) alert("Нищо не е архивирано.");
+      await load(true);
+    } catch (e) {
+      alert(e.message);
+      b.disabled = false;
+      b.textContent = `Архивирай (${archivable.length})`;
+    }
+  };
   $("bShip").onclick = () => bulkCreate(shippable.map((o) => ({ ...o, courier: courierOf(o) })), () => load(true));
   $("bPrint").onclick = () => openLabelsFor(printable.map((o) => ({ id: o.id, courier: courierOf(o) })));
   $("bClear").onclick = () => {
@@ -612,12 +632,18 @@ $("soon").onchange = () => {
   state.page = 1;
   load();
 };
+$("stale").onchange = () => {
+  if ($("stale").checked) state.tab = "";
+  state.page = 1;
+  load();
+};
 /** Clears the filters; keepSearch leaves the search box as it is. */
 function clearFilters(keepSearch = false) {
   for (const f of FIELDS) if (!(keepSearch && f === "q")) $(f).value = "";
   $("nowaybill").checked = false;
   $("sentToday").checked = false;
   $("soon").checked = false;
+  $("stale").checked = false;
   $("nek").checked = false;
   state.stages.clear();
   state.tab = "active";

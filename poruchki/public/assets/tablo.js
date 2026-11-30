@@ -111,11 +111,19 @@ async function loadPeriod() {
 
 function renderHeads(d) {
   const st = d.stages;
-  const open = st.new.n + st.prepared.n + st.shipped.n + st.at_office.n;
+  // Without the ones nothing has happened to for weeks („Без движение“) and the archived ones.
+  const idle = d.open || { stale: { n: 0, sum: 0 }, archived: { n: 0, sum: 0 } };
+  const open = st.new.n + st.prepared.n + st.shipped.n + st.at_office.n - idle.stale.n - idle.archived.n;
+  const openSum = st.new.sum + st.prepared.sum + st.shipped.sum + st.at_office.sum - idle.stale.sum - idle.archived.sum;
+  const staleLink = `/poruchki/?stale=1${state.region ? `&region=${state.region}` : ""}${state.shop ? `&shop=${encodeURIComponent(state.shop)}` : ""}`;
   $("heads").innerHTML = `
     <div class="head"><div class="lbl">Поръчки</div><div class="big">${num(d.orders)}</div><div class="sub">за ${eur(d.sum)}</div></div>
     <div class="head"><div class="lbl">Взети (оборот)</div><div class="big">${eur(st.delivered.sum)}</div><div class="sub">${num(st.delivered.n)} поръчки</div></div>
-    <div class="head"><div class="lbl">Още не са приключили</div><div class="big">${eur(st.new.sum + st.prepared.sum + st.shipped.sum + st.at_office.sum)}</div><div class="sub">${num(open)} поръчки</div></div>
+    <div class="head"><div class="lbl">Още не са приключили</div><div class="big">${eur(openSum)}</div><div class="sub">${num(open)} поръчки</div>${
+      idle.stale.n
+        ? `<a class="sub stalelink" href="${staleLink}" title="Нови без товарителница от ${idle.staleDays?.new || 14}+ дни или на път без новини ${idle.staleDays?.shipped || 21}+ дни. Не са в сумата горе. Отвори ги и ги архивирай, ако са приключени.">без движение: ${num(idle.stale.n)} за ${eur(idle.stale.sum)} ›</a>`
+        : ""
+    }</div>
     <div class="head"><div class="lbl">Взети от приключилите</div><div class="big">${pct(d.takenRate)}</div><div class="sub">върнати ${num(st.returned.n)}${d.refused ? `, от тях отказани на място ${num(d.refused)}` : ""}</div></div>
     ${d.happened ? `<div class="happened" title="Горе са поръчките, направени в периода. Тук е какво се случи в самия период, без значение кога е поръчано.">
       <span><b>В периода:</b></span>
