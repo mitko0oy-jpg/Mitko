@@ -592,8 +592,8 @@ function objMenu(btn, id, level) {
   };
 }
 
+// Meta's preview opens only as its own page (Facebook does not let it sit in a frame on another site).
 const PREVIEWS = [
-  ["", "Банер"],
   ["MOBILE_FEED_STANDARD", "Facebook"],
   ["INSTAGRAM_STANDARD", "Instagram"],
   ["INSTAGRAM_STORY", "Stories"],
@@ -614,9 +614,9 @@ function viewAd(id) {
       <div class="muted small">${esc(c?.name || "")} › ${esc(s?.name || "")}</div></div><button class="iconbtn" value="close" aria-label="Затвори">✕</button></form>
     <div class="mb am-adv">
       <div class="am-advl">
-        <div class="seg" id="pvSeg">${PREVIEWS.map(([f, t], i) => `<button type="button" data-f="${f}" class="${i ? "" : "on"}">${t}</button>`).join("")}</div>
-        <div class="am-pv" id="pvBox">${img ? `<img src="${esc(img)}" alt="Банерът на рекламата" referrerpolicy="no-referrer">` : `<div class="am-noimg">Няма снимка – виж я като Facebook или Instagram</div>`}</div>
-        ${img ? `<button class="btn sm" type="button" id="avFull">⤢ Банерът в цял размер</button>` : ""}
+        <div class="am-pv" id="pvBox">${img ? `<img src="${esc(img)}" alt="Банерът на рекламата" referrerpolicy="no-referrer" title="Натисни за цял размер">` : `<div class="am-noimg">Няма снимка – виж я като Facebook или Instagram</div>`}</div>
+        <div class="row am-pvbtns">${img ? `<button class="btn sm" type="button" id="avFull">⤢ Цял размер</button>` : ""}
+          <span class="muted small">Как изглежда в:</span>${PREVIEWS.map(([f, t]) => `<button class="btn sm" type="button" data-pv="${f}" title="Отваря прегледа на Meta в нов таб">${t} ↗</button>`).join("")}</div>
         ${a.video ? `<div class="muted small">Видео реклама – отгоре е корицата; пусни я в „Facebook“.</div>` : a.cards > 1 ? `<div class="muted small">Карусел с ${num(a.cards)} карти – отгоре е първата.</div>` : a.variants > 1 ? `<div class="muted small">${num(a.variants)} банера (Meta ги редува) – отгоре е първият.</div>` : ""}
       </div>
       <div class="am-advr">
@@ -651,28 +651,25 @@ function viewAd(id) {
     await loadReport(true);
   });
   const box = d.querySelector("#pvBox");
-  const cache = new Map();
-  d.querySelector("#pvSeg").onclick = async (e) => {
-    const btn = e.target.closest("button[data-f]");
-    if (!btn) return;
-    d.querySelectorAll("#pvSeg button").forEach((x) => x.classList.toggle("on", x === btn));
-    const f = btn.dataset.f;
-    if (!f) {
-      box.innerHTML = img ? `<img src="${esc(img)}" alt="Банерът на рекламата" referrerpolicy="no-referrer">` : `<div class="am-noimg">Няма снимка</div>`;
-      return;
-    }
-    box.innerHTML = `<div class="muted small">Питам Meta…</div>`;
-    try {
-      if (!cache.has(f)) cache.set(f, await api(`/api/ads/preview?account=${encodeURIComponent(st.acc)}&id=${encodeURIComponent(id)}&format=${f}`));
-      const p = cache.get(f);
-      if (!btn.classList.contains("on")) return;
-      box.innerHTML = p.src
-        ? `<iframe src="${esc(p.src)}" width="${p.width || 320}" height="${Math.min(p.height || 560, 760)}" title="Как изглежда в ${esc(btn.textContent)}" loading="lazy"></iframe>`
-        : `<div class="muted small">Meta не даде преглед за това място.</div>`;
-    } catch (err) {
-      box.innerHTML = `<div class="err small">${esc(err.message)}</div>`;
-    }
-  };
+  d.querySelectorAll("[data-pv]").forEach(
+    (btn) =>
+      (btn.onclick = async () => {
+        // The tab is opened on the click itself (a tab opened after waiting for Meta would be stopped by the browser).
+        const w = window.open("about:blank", "_blank");
+        if (w) w.opener = null;
+        await busy(btn, async () => {
+          try {
+            const p = await api(`/api/ads/preview?account=${encodeURIComponent(st.acc)}&id=${encodeURIComponent(id)}&format=${btn.dataset.pv}`);
+            if (!p.src) throw new Error("Meta не даде преглед за това място.");
+            if (w) w.location.href = p.src;
+            else window.open(p.src, "_blank", "noopener");
+          } catch (e) {
+            w?.close();
+            throw e;
+          }
+        });
+      }),
+  );
   if (d.querySelector("#avFull")) d.querySelector("#avFull").onclick = () => fullBanner(id);
   box.addEventListener("click", (e) => {
     if (e.target instanceof HTMLImageElement) fullBanner(id);
