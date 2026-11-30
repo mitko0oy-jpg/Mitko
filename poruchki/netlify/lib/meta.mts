@@ -180,7 +180,8 @@ export async function adPreview(token: string, id: string, format: string) {
   const body = String(r?.data?.[0]?.body || "");
   const m = /src=["']([^"']+)["']/i.exec(body);
   const src = m ? m[1].replace(/&amp;/g, "&") : "";
-  if (!/^https:\/\/(www\.)?facebook\.com\//i.test(src)) return { src: "", width: 0, height: 0 };
+  // Meta answers with www.facebook.com or business.facebook.com.
+  if (!/^https:\/\/(www\.|business\.)?facebook\.com\//i.test(src)) return { src: "", width: 0, height: 0 };
   const num = (k: string) => Number(new RegExp(`${k}=["']?(\\d+)`, "i").exec(body)?.[1]) || 0;
   return { src, width: num("width"), height: num("height") };
 }

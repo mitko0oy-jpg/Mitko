@@ -108,7 +108,7 @@ const meta = createServer(async (req, res) => {
     const cr = Object.values(ads).find((a) => a.creative?.id === p);
     if (cr) return out(cr.creative);
     if (/^\d+\/previews$/.test(p))
-      return out({ data: [{ body: `<iframe src="https://www.facebook.com/ads/api/preview_iframe.php?d=AQ&amp;t=AQ&amp;f=${params.ad_format}" width="320" height="690" scrolling="yes" style="border: none;"></iframe>` }] });
+      return out({ data: [{ body: `<iframe src="https://business.facebook.com/ads/api/preview_iframe.php?d=AQ&amp;t=AQ&amp;f=${params.ad_format}" width="320" height="690" scrolling="yes" style="border: none;"></iframe>` }] });
     return out({ error: { message: "Unknown path " + p, code: 100 } }, 400);
   }
   // Writes.
@@ -414,7 +414,7 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   assert.equal(writes.at(-1).params.name, "Winner – копие");
   const pv = await api("/api/ads/preview?account=act_111&id=3001&format=INSTAGRAM_STORY");
   assert.equal(pv.status, 200, JSON.stringify(pv.data));
-  assert.equal(pv.data.src, "https://www.facebook.com/ads/api/preview_iframe.php?d=AQ&t=AQ&f=INSTAGRAM_STORY");
+  assert.equal(pv.data.src, "https://business.facebook.com/ads/api/preview_iframe.php?d=AQ&t=AQ&f=INSTAGRAM_STORY");
   assert.equal(pv.data.height, 690);
   assert.match((await api("/api/ads/preview?account=act_111&id=3001&format=nonsense")).data.src, /f=MOBILE_FEED_STANDARD$/);
   assert.equal((await api("/api/ads/preview?account=act_111&id=2001")).status, 400, "a preview is only for an ad");
