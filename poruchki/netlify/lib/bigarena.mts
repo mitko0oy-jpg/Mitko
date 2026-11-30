@@ -107,18 +107,22 @@ export async function listBaOrders(token: string, from: string, to: string, dead
 // ---------- statuses ----------
 
 // BigArena gives words, not codes (seen in their docs: pending, processing, process, processed, fulfillment_validation,
-// sent, delivered, collected, failed_delivery). Unknown words are kept in `last.unknown`, to be added here.
+// sent, delivered, collected, failed_delivery; live on 30.11.2026: not-sent = label made, still in the warehouse;
+// requires_correction = waits for the merchant). Unknown words are kept in `last.unknown`, to be added here.
 const has = (s: string, ...w: string[]) => w.some((x) => s.includes(x));
 export function statusOf(word: unknown): ParcelStatus | "canceled" | "before" | null {
   const s = String(word || "").toLowerCase().replace(/[\s-]+/g, "_");
   if (!s) return null;
+  // Negations first: BigArena writes „not-sent“ for a parcel with a label that is still in the warehouse.
+  if (/(^|_)(not_?|un)(sent|shipped|handed|dispatched)/.test(s)) return "before";
+  if (/(^|_)(not_?|un)deliver/.test(s)) return "in_transit";
   if (has(s, "cancel")) return "canceled";
   if (has(s, "refus", "reject")) return "refused";
   if (has(s, "return")) return "returned";
   if (has(s, "deliver", "collected", "received_by_customer")) return s.includes("failed") ? "in_transit" : "delivered";
   if (has(s, "office", "locker", "parcelshop", "parcel_shop", "pickup_point", "awaiting_pickup", "ready_for_pickup")) return "at_office";
   if (has(s, "sent", "shipped", "transit", "handed", "courier", "on_the_way", "out_for")) return "in_transit";
-  if (has(s, "pending", "process", "validation", "new", "packed", "packing", "ready", "picking", "waiting", "hold", "stock")) return "before";
+  if (has(s, "pending", "process", "validation", "correction", "new", "packed", "packing", "ready", "picking", "waiting", "hold", "stock")) return "before";
   return null;
 }
 
@@ -243,6 +247,12 @@ export async function runBigArena(deadline: number, apply: (id: number, tracking
       }
       if (o.parcel_final || !state) continue;
       if (await apply(Number(o.id), no, state, o.ordered_at)) out.changed++;
+      // „Изпратена“ only when the courier has it: a label still in the warehouse has no sent date (the trigger writes „now“).
+      await q(
+        `UPDATE orders SET sent_at = CASE WHEN $2 THEN coalesce(sent_at, $3::timestamptz, now()) ELSE NULL END
+          WHERE id = $1 AND tracking_source = 'bigarena' AND sent_at IS DISTINCT FROM CASE WHEN $2 THEN coalesce(sent_at, $3::timestamptz, now()) ELSE NULL END`,
+        [o.id, state.status !== "prepared", state.at],
+      );
     }
   }
   const ok = out.errors.length === 0;

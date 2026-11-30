@@ -27,6 +27,9 @@ const baOrders = [
   { id: 7601055, client_order_id: "98863", status: "canceled", customer_telephone: "+421918889912", shipping_details: { loadings: [] }, fulfillment: [] },
   // Not in OrderDesk.
   { id: 7000001, client_order_id: "11111", status: "sent", customer_telephone: "+421900000000", shipping_details: { loadings: ["Z999"] }, fulfillment: [] },
+  // Ref 98861: label made, parcel still in the warehouse („not-sent“, as BigArena writes it).
+  { id: 7591111, client_order_id: "98861", status: "processing", customer_telephone: "+421900000002", shipping_details: { loadings: ["2156615860"], courier_service: "packeta_si_post_hd" },
+    fulfillment: [{ loading_num: "2156615860", shipment_status: "not-sent" }], updated_at: "2026-11-30T14:00:00.000000Z" },
   // Ref 98860: a status word we do not know yet.
   { id: 7590000, client_order_id: "98860", status: "teleported", customer_telephone: "+421900000001", shipping_details: { loadings: ["Z555"] }, fulfillment: [] },
 ];
@@ -95,6 +98,14 @@ test("BigArena statuses", () => {
   assert.equal(statusOf("canceled"), "canceled");
   assert.equal(statusOf("returned_to_sender"), "returned");
   assert.equal(statusOf("teleported"), null);
+  // Live on 30.11.2026: a label is made but the parcel is still in the warehouse.
+  assert.equal(statusOf("not-sent"), "before", "„not-sent“ is not sent");
+  assert.equal(statusOf("not_delivered"), "in_transit");
+  assert.equal(statusOf("undelivered"), "in_transit");
+  assert.equal(statusOf("requires_correction"), "before");
+  const label = baState({ status: "processing", shipping_details: { loadings: ["2156615860"] }, fulfillment: [{ loading_num: "2156615860", shipment_status: "not-sent" }] });
+  assert.equal(label.number, "2156615860");
+  assert.equal(label.state.status, "prepared", "a label in the warehouse = prepared, not shipped");
   const d = baState(baOrders[0]);
   assert.equal(d.number, "Z123456789");
   assert.equal(d.state.status, "delivered", "the parcel's status wins over the order's „sent“");
@@ -119,6 +130,7 @@ test("BigArena: a token per shop, checked, kept secret; orders get waybill and s
   const waiting = (await ins("98868", "0915472590", 25.9)).rows[0].id;
   await ins("98863", "0918889912", 29.9);
   await ins("98860", "0900000001", 19.9);
+  const label = (await ins("98861", "0900000002", 25.9)).rows[0].id;
 
   const start = await api("/api/bigarena");
   assert.equal(start.data.configured, false);
@@ -141,7 +153,7 @@ test("BigArena: a token per shop, checked, kept secret; orders get waybill and s
   const run = await api("/api/bigarena/run", {});
   assert.equal(run.status, 200, JSON.stringify(run.data));
   const r = run.data.result;
-  assert.deepEqual({ orders: r.orders, matched: r.matched, numbered: r.numbered, changed: r.changed, unmatched: r.unmatched, canceled: r.canceled, waiting: r.waiting }, { orders: 5, matched: 4, numbered: 2, changed: 1, unmatched: 1, canceled: 1, waiting: 1 });
+  assert.deepEqual({ orders: r.orders, matched: r.matched, numbered: r.numbered, changed: r.changed, unmatched: r.unmatched, canceled: r.canceled, waiting: r.waiting }, { orders: 6, matched: 5, numbered: 3, changed: 2, unmatched: 1, canceled: 1, waiting: 1 });
   assert.deepEqual(r.unknown, ["teleported"], "unknown words are shown, to be mapped later");
   const last = calls.at(-1);
   assert.equal(last.show_fulfillment, "1");
@@ -149,6 +161,9 @@ test("BigArena: a token per shop, checked, kept secret; orders get waybill and s
 
   const o = (await db.query("SELECT tracking_no, courier, tracking_source, stage, parcel_status FROM orders WHERE id = $1", [delivered])).rows[0];
   assert.deepEqual(o, { tracking_no: "Z123456789", courier: "packetadoor", tracking_source: "bigarena", stage: "delivered", parcel_status: "delivered" });
+  const lb = (await db.query("SELECT tracking_no, parcel_status, sent_at FROM orders WHERE id = $1", [label])).rows[0];
+  assert.deepEqual(lb, { tracking_no: "2156615860", parcel_status: "prepared", sent_at: null }, "a label in the warehouse is not „sent“");
+  assert.ok((await db.query("SELECT sent_at FROM orders WHERE id = $1", [delivered])).rows[0].sent_at, "a delivered one has its sent date");
   const w = (await db.query("SELECT tracking_no, stage FROM orders WHERE id = $1", [waiting])).rows[0];
   assert.deepEqual(w, { tracking_no: null, stage: "new" });
   assert.ok((await api("/api/bigarena")).data.last.at);
