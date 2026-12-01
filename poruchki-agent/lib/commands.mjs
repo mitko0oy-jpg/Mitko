@@ -1,4 +1,5 @@
 // Telegram commands from Mitko: стоп / пусни / статус / тест.
+import { spokenVariables } from "./speech.mjs";
 import { getSettings, saveSettings } from "./store.mjs";
 import { labelFor } from "./policy.mjs";
 import { personaFromText, voiceFromText, PERSONAS, ALEKSANDRA_VOICES } from "./persona.mjs";
@@ -41,6 +42,7 @@ const HELP = [
   "/mahni_1… – махни научен урок",
   "/pregled – прегледай днешните разговори сега",
   "/ab – Елена срещу Александра",
+  "/proba – пробен разговор с Елена през микрофона на компютъра",
 ].join("\n");
 
 const SAMPLE = {
@@ -56,6 +58,12 @@ const SAMPLE = {
   total_with_one_box: "32 евро и 30 цента",
   total_with_two_boxes: "32 евро и 70 цента",
   delivery_fee: "4 евро и 50 цента",
+  // The ready-made sentences, as for a real order (lib/speech.mjs).
+  ...spokenVariables({
+    itemsText: "BeeVenom Care Gel 2 плюс 1 броя",
+    deliveryText: "до офис на Еконт „Пловдив – Тракия“",
+    upsell: { kind: "two_boxes_free", box: 4.9, totalBase: 27.4, totalOne: 32.3, totalTwo: 32.7, shipping: 4.5 },
+  }),
 };
 
 /**
@@ -122,6 +130,14 @@ export async function handleTelegram(deps, update, opts = {}) {
       ...recent.slice(0, 8).map((r) => `#${esc(r.orderNo)} ${esc(r.firstName)} – ${labelFor(r.state === "gave_up" ? "gave_up" : r.lastOutcome || r.state)}`),
     ];
     return { chatId, reply: lines.join("\n") };
+  }
+  if (["/proba", "проба"].includes(cmd)) {
+    const link = opts.probaLink ? opts.probaLink() : "";
+    if (!link) return { chatId, reply: "Тестовата страница не е налична тук." };
+    return {
+      chatId,
+      reply: `🎙 <b>Пробен разговор с Елена през микрофона</b> – никой не получава обаждане, Zadarma не се ползва.\nТи си клиентът: избираш поръчка, виждаш какво ще каже, говориш с нея и после виждаш резултата.\n\n${esc(link)}\n\nЛинкът важи 7 дни. До 40 разговора на ден, от 8 до 22 ч.`,
+    };
   }
   if (cmd === "/callback_setup") {
     if (!opts.setupCallback) return { chatId, reply: "Настройката не е налична тук." };

@@ -345,3 +345,27 @@ test("orderCallInProgress: a ringing or talking order call keeps the line busy",
   assert.equal(await orderCallInProgress(store, min(2)), true);
   assert.equal(await orderCallInProgress(store, min(8)), false, "a Zadarma callback nobody answered is over");
 });
+
+test("the call gets the ready-made sentences; a browser test (/proba/) sends no Telegram message", async () => {
+  const { deps, store, orders, calls, messages, order } = setup();
+  await syncOrders(deps, T0);
+  orders.push(order(501));
+  await syncOrders(deps, min(5));
+  await runDueCalls(deps, min(6));
+  const v = calls[0].variables;
+  assert.match(v.order_line, /общо двадесет и четири евро и четиридесет цента, плащате при получаване\. Пращаме я до офис на Еконт в Пловдив – така ли е\?$/);
+  assert.equal(v.total_words, "двадесет и четири евро и четиридесет цента");
+  assert.match(v.upsell_line, /^Към гела много хора взимат и кутия билкови лепенки/, "no delivery price: one box, not the free-delivery offer");
+
+  const proba = postCall("conv_proba", "test", "confirmed");
+  proba.data.conversation_initiation_client_data.dynamic_variables = { order_key: "test", test: "yes", proba: "yes" };
+  const before = messages.length;
+  const r = await handleWebhook(deps, proba, min(8));
+  assert.equal(messages.length, before);
+  assert.ok(r);
+  const tg = postCall("conv_tg", "test", "confirmed");
+  tg.data.conversation_initiation_client_data.dynamic_variables = { order_key: "test", test: "yes" };
+  await handleWebhook(deps, tg, min(9));
+  assert.equal(messages.length, before + 1, "/test from Telegram still reports");
+  void store;
+});

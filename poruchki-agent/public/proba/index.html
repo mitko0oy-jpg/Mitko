@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Елена · пробен разговор</title>
+<style>
+  :root { --bg:#f7f3ea; --card:#fffdf8; --ink:#1f1d1a; --muted:#6f6a60; --line:#e6dfd0; --accent:#1f1d1a; --soft:#efe7d6; --ok:#2f6b3a; --bad:#a23b2a; }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif }
+  main { max-width:1120px; margin:0 auto; padding:28px 18px 60px }
+  h1 { font-size:26px; margin:0 } h2 { font-size:18px; margin:0 0 14px }
+  .tag { display:inline-block; font-size:12px; letter-spacing:.08em; color:var(--muted); margin-top:4px }
+  .intro { color:var(--muted); max-width:760px; margin:10px 0 22px }
+  .grid { display:grid; grid-template-columns: 1fr 1.15fr; gap:18px } @media (max-width:860px){ .grid{ grid-template-columns:1fr } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px }
+  label { display:block; font-size:13px; color:var(--muted); margin:12px 0 4px }
+  input[type=text], select { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:#fff; font:inherit; color:inherit }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+  .check { display:flex; gap:8px; align-items:center; margin-top:14px; color:var(--ink); font-size:14px }
+  .say dt { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:14px }
+  .say dd { margin:4px 0 0; background:var(--soft); border-radius:10px; padding:10px 12px }
+  .say dd.none { background:none; padding:0; color:var(--muted) }
+  .totals { display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin-top:6px; font-size:15px } .totals span:nth-child(odd){ color:var(--muted) }
+  button { font:inherit; cursor:pointer; border:0; border-radius:999px; padding:13px 22px; background:var(--accent); color:#fff; width:100%; margin-top:18px; font-weight:600 }
+  button.ghost { background:none; color:var(--ink); border:1px solid var(--line); width:auto; padding:6px 14px; margin:0; font-weight:500; font-size:14px }
+  button:disabled { opacity:.5; cursor:default }
+  .status { margin-top:12px; font-weight:600 } .err { color:var(--bad); margin-top:10px; white-space:pre-wrap }
+  .chat { margin-top:12px; max-height:360px; overflow:auto; display:flex; flex-direction:column; gap:8px }
+  .msg { padding:9px 12px; border-radius:12px; max-width:88%; font-size:15px }
+  .msg.agent { background:var(--soft); align-self:flex-start } .msg.user { background:var(--ink); color:#fff; align-self:flex-end }
+  .calls { margin-top:18px } .call { border-top:1px solid var(--line); padding:14px 0 }
+  .meta { font-size:13px; color:var(--muted) } .pill { display:inline-block; font-size:12px; padding:2px 10px; border-radius:999px; background:var(--soft); margin-right:8px; color:var(--ink) }
+  .pill.ok { background:#dfeedd; color:var(--ok) } .pill.bad { background:#f5dfd9; color:var(--bad) }
+  .fields { display:grid; grid-template-columns:auto 1fr; gap:2px 14px; margin-top:8px; font-size:14px } .fields span:nth-child(odd){ color:var(--muted) }
+  details { margin-top:8px } summary { cursor:pointer; color:var(--muted); font-size:14px }
+  .tline { font-size:14px; margin:4px 0 } .tline b { font-weight:600 }
+  .foot { color:var(--muted); font-size:13px; margin-top:22px }
+  .locked { max-width:560px }
+</style>
+</head>
+<body>
+<main>
+  <h1>Елена · пробен разговор</h1>
+  <div class="tag">ПОТВЪРЖДЕНИЕ НА ПОРЪЧКА · ТЕСТ</div>
+  <p class="intro">Разговорът върви през микрофона на този компютър – никой не получава обаждане и Zadarma не се ползва. Вие сте клиентът. Елена получава точно това, което получава при истинско обаждане: сценария, трудните ситуации, одобрените правила и готовите изречения за поръчката.</p>
+
+  <div id="locked" class="card locked" hidden>
+    <h2>Нужен е линк от Telegram</h2>
+    <p>Напиши <b>/proba</b> на бота и отвори линка, който ти изпрати. Той важи 7 дни.</p>
+  </div>
+
+  <div id="app" hidden>
+    <div class="grid">
+      <section class="card">
+        <h2>Поръчка</h2>
+        <label for="name">Име в поръчката</label>
+        <input id="name" type="text" autocomplete="off">
+        <label for="pack">Продукт</label>
+        <select id="pack"></select>
+        <label for="delivery">Доставка</label>
+        <select id="delivery"></select>
+        <div class="row">
+          <div><label for="city">Град</label><input id="city" type="text" autocomplete="off"></div>
+          <div><label for="place" id="placeLabel">Офис</label><input id="place" type="text" autocomplete="off"></div>
+        </div>
+        <label for="persona">Кой звъни</label>
+        <select id="persona"></select>
+        <label class="check"><input id="hasPatches" type="checkbox"> В поръчката вече има кутия лепенки (тогава не предлага нищо)</label>
+      </section>
+
+      <section class="card">
+        <h2>Какво ще каже</h2>
+        <dl class="say" id="say"></dl>
+        <button id="start">Започни разговора</button>
+        <div class="status" id="status"></div>
+        <div class="err" id="err"></div>
+        <div class="chat" id="chat"></div>
+      </section>
+    </div>
+
+    <section class="card calls">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <h2 style="margin:0">Последни пробни разговори</h2>
+        <button class="ghost" id="reload">Обнови</button>
+      </div>
+      <div id="calls"></div>
+    </section>
+    <p class="foot">До 40 пробни разговора на ден, от 8 до 22 ч. Резултатът излиза тук около минута след края на разговора. Пробните разговори влизат в Кол центъра на OrderDesk като „Тест“ и не се броят в числата.</p>
+  </div>
+</main>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+// The key comes after „#“ in the Telegram link; keep it in this browser and clean the address.
+const KEY = (() => {
+  const m = /[#&]k=([\w.-]+)/.exec(location.hash);
+  if (m) {
+    try { localStorage.setItem("proba_k", m[1]); } catch {}
+    history.replaceState(null, "", location.pathname);
+    return m[1];
+  }
+  try { return localStorage.getItem("proba_k") || ""; } catch { return ""; }
+})();
+
+async function api(path, body) {
+  const res = await fetch(`/api/proba/${path}`, {
+    method: body ? "POST" : "GET",
+    headers: { authorization: `Bearer ${KEY}`, ...(body ? { "content-type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (res.status === 404 && !path.startsWith("audio")) { lock(); throw new Error("Линкът е изтекъл – напиши /proba в Telegram."); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Грешка ${res.status}`);
+  return data;
+}
+
+function lock() { $("app").hidden = true; $("locked").hidden = false; }
+
+const order = () => ({
+  name: $("name").value, pack: $("pack").value, delivery: $("delivery").value,
+  city: $("city").value, place: $("place").value, persona: $("persona").value, hasPatches: $("hasPatches").checked,
+});
+
+function renderSay(p) {
+  const item = (t, v) => `<dt>${t}</dt>` + (v ? `<dd>${esc(v)}</dd>` : `<dd class="none">—</dd>`);
+  $("say").innerHTML =
+    item("Първото изречение", p.first) +
+    item("Какво е поръчано", p.order) +
+    item("Предложение след потвърждението", p.offer || "Няма – в поръчката вече има лепенки.") +
+    `<dt>Крайна сума</dt><dd class="none"><div class="totals">${p.totals.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join("")}</div></dd>`;
+}
+
+let timer = null;
+function preview() {
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    try { renderSay(await api("preview", { order: order() })); $("err").textContent = ""; }
+    catch (e) { $("err").textContent = e.message; }
+  }, 250);
+}
+
+function placeLabel() {
+  $("placeLabel").textContent = /address/.test($("delivery").value) ? "Адрес" : "Офис";
+}
+
+// ---- the conversation ----
+let conv = null;
+const clean = (t) => String(t || "").replace(/\[[a-z ]+\]\s*/gi, "");
+function addLine(source, message) {
+  const d = document.createElement("div");
+  d.className = `msg ${source === "ai" ? "agent" : "user"}`;
+  d.textContent = clean(message) || "…";
+  $("chat").append(d);
+  $("chat").scrollTop = $("chat").scrollHeight;
+}
+
+async function start() {
+  if (conv) { await conv.endSession(); return; }
+  $("err").textContent = ""; $("chat").innerHTML = "";
+  $("start").disabled = true; $("status").textContent = "Свързване…";
+  try {
+    const o = order();
+    const s = await api("start", { order: o });
+    const { Conversation } = await import("https://cdn.jsdelivr.net/npm/@elevenlabs/client@0.6.1/+esm");
+    const label = `${$("pack").selectedOptions[0]?.textContent || ""} · ${$("delivery").selectedOptions[0]?.textContent || ""}`;
+    conv = await Conversation.startSession({
+      conversationToken: s.token,
+      connectionType: "webrtc",
+      overrides: s.overrides,
+      dynamicVariables: s.dynamicVariables,
+      onMessage: ({ source, message }) => addLine(source, message),
+      onModeChange: ({ mode }) => { if (conv) $("status").textContent = mode === "speaking" ? "Говори…" : "Слуша – говорете."; },
+      onDisconnect: () => {
+        conv = null;
+        $("start").textContent = "Започни разговора"; $("start").disabled = false;
+        $("status").textContent = "Разговорът приключи. Резултатът идва след малко.";
+        setTimeout(loadCalls, 5000); setTimeout(loadCalls, 20000); setTimeout(loadCalls, 60000);
+      },
+      onError: (m) => { $("err").textContent = String(m?.message || m); },
+    });
+    const id = conv.getId();
+    api("started", { conversationId: id, persona: s.persona, label }).then(loadCalls).catch(() => {});
+    $("start").textContent = "Затвори"; $("start").disabled = false;
+    $("status").textContent = "Разговорът тече – говорете.";
+  } catch (e) {
+    conv = null;
+    $("start").disabled = false; $("start").textContent = "Започни разговора"; $("status").textContent = "";
+    $("err").textContent = /Permission|NotAllowed/i.test(String(e?.name || e?.message)) ? "Браузърът не даде микрофона – разреши го от иконката до адреса." : e.message || String(e);
+  }
+}
+
+// ---- the last test conversations ----
+async function play(btn, id) {
+  btn.disabled = true; btn.textContent = "Зареждане…";
+  try {
+    const res = await fetch(`/api/proba/audio/${encodeURIComponent(id)}`, { headers: { authorization: `Bearer ${KEY}` } });
+    if (!res.ok) throw new Error();
+    const a = document.createElement("audio");
+    a.controls = true; a.src = URL.createObjectURL(await res.blob()); a.style.width = "100%";
+    btn.replaceWith(a); a.play().catch(() => {});
+  } catch { btn.textContent = "Няма запис"; }
+}
+
+async function loadCalls() {
+  try {
+    const { calls } = await api("calls");
+    if (!calls.length) { $("calls").innerHTML = `<p class="meta" style="margin-top:12px">Още няма пробни разговори.</p>`; return; }
+    $("calls").innerHTML = calls.map((c) => {
+      const when = new Date(c.at).toLocaleString("bg-BG", { timeZone: "Europe/Sofia", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+      const cls = c.outcome === "потвърди" ? "ok" : /отказа|грешен|иска човек/.test(c.outcome) ? "bad" : "";
+      const fields = c.fields.length ? `<div class="fields">${c.fields.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join("")}</div>` : "";
+      const checks = c.checks.length ? `<div class="err" style="margin-top:6px">Нарушено: ${c.checks.map(esc).join("; ")}</div>` : "";
+      const tr = c.transcript.length ? `<details><summary>Разговорът</summary>${c.transcript.map((t) => `<p class="tline"><b>${t.who === "agent" ? esc(c.persona) : "Клиент"}:</b> ${esc(t.text)}</p>`).join("")}</details>` : "";
+      const audio = c.status === "готов" ? `<div style="margin-top:8px"><button class="ghost" data-audio="${esc(c.id)}">▶ Чуй записа</button></div>` : "";
+      return `<div class="call">
+        <div><span class="pill ${cls}">${esc(c.outcome || c.status)}</span><span class="meta">${esc(c.persona)} · ${esc(when)}${c.sec != null ? ` · ${c.sec} с` : ""}${c.label ? ` · ${esc(c.label)}` : ""}</span></div>
+        ${c.summary ? `<p style="margin:8px 0 0">${esc(c.summary)}</p>` : ""}${fields}${checks}${tr}${audio}
+      </div>`;
+    }).join("");
+    $("calls").querySelectorAll("[data-audio]").forEach((b) => b.addEventListener("click", () => play(b, b.dataset.audio)));
+  } catch (e) { $("calls").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+
+async function init() {
+  if (!KEY) return lock();
+  try {
+    const o = await api("options");
+    const fill = (sel, list) => { $(sel).innerHTML = list.map((x) => `<option value="${esc(x.k)}">${esc(x.label)}</option>`).join(""); };
+    fill("pack", o.packs); fill("delivery", o.deliveries); fill("persona", o.personas);
+    const s = o.sample;
+    $("name").value = s.name; $("pack").value = s.pack; $("delivery").value = s.delivery;
+    $("city").value = s.city; $("place").value = s.place; $("persona").value = s.persona; $("hasPatches").checked = s.hasPatches;
+    $("app").hidden = false; placeLabel();
+    ["name", "pack", "delivery", "city", "place", "persona", "hasPatches"].forEach((id) => $(id).addEventListener("input", () => { placeLabel(); preview(); }));
+    $("start").addEventListener("click", start);
+    $("reload").addEventListener("click", loadCalls);
+    preview(); loadCalls();
+  } catch (e) { if (!$("locked").hidden) return; $("app").hidden = false; $("err").textContent = e.message; }
+}
+init();
+</script>
+</body>
+</html>

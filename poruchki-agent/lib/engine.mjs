@@ -6,6 +6,7 @@ import { normalizePhoneBG, moneyBG, itemsTextBG, inCallingHours, sofiaNow, forma
 import { applyOutcome, buildMessage, labelFor, STALE_CALL_MIN, MAX_LINE_FAULTS, LINE_FAULT_RETRY_MIN } from "./policy.mjs";
 import { readPostCall } from "./elevenlabs.mjs";
 import { upsellFor } from "./upsell.mjs";
+import { spokenVariables } from "./speech.mjs";
 import { orderKey, getSettings } from "./store.mjs";
 import { reportBody } from "./platform.mjs";
 import { handleFeedbackCall } from "./feedback.mjs";
@@ -245,6 +246,8 @@ export async function runDueCalls(/** @type {Deps} */ deps, now = new Date()) {
           delivery_days: config.deliveryDays,
           shop_site: shopSite(rec),
           ...upsellVariables(rec.upsell),
+          // The exact sentences and the totals in words (lib/speech.mjs): the agent reads them as written.
+          ...spokenVariables(rec),
           // „📞 Обади се“ is Александра's call (zdravets.eu tells customers she will call); the A/B split is for the rest.
           ...(rec.manual ? { persona: "aleksandra" } : {}),
         },
@@ -341,6 +344,8 @@ async function routeWebhook(deps, payload, now, ctx) {
   const testMode = call?.variables?.test === "yes";
 
   if (key === "test") {
+    // A test from the browser page (/proba/): the result shows there, no Telegram message.
+    if (call?.variables?.proba === "yes") return { test: true, proba: true };
     // Manual test call (/test in Telegram): just report it.
     const label = outcome ? labelFor(outcome) : "Тестов разговор";
     await notify(buildMessage({ orderNo: "ТЕСТ", site: "тест", name: "тестов клиент" }, label, call, { testMode: true }));

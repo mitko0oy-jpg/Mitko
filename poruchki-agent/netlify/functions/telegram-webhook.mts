@@ -4,6 +4,7 @@ import { realDeps, env } from "../../lib/config.mjs";
 import { handleTelegram } from "../../lib/commands.mjs";
 import { sendTelegram } from "../../lib/telegram.mjs";
 import { setupCallback } from "../../lib/setup-callback.mjs";
+import { probaKey } from "../../lib/proba.mjs";
 
 export default async (req: Request) => {
   const secret = env("TELEGRAM_WEBHOOK_SECRET");
@@ -18,6 +19,8 @@ export default async (req: Request) => {
     fixedChatId: env("TELEGRAM_CHAT_ID"),
     // /pregled: review today's calls now (Claude through the Netlify AI Gateway).
     ai: { store: deps.store, env },
+    // /proba: the link to the browser test page; the key is after „#“, so it never reaches a server log.
+    probaLink: () => (site && (env("TOOLS_SECRET") || "").length >= 16 ? `${site}/proba/#k=${probaKey(env("TOOLS_SECRET"))}` : ""),
     // /callback_setup: point ElevenLabs at our initiation webhook (calls through Zadarma).
     setupCallback: () =>
       setupCallback({

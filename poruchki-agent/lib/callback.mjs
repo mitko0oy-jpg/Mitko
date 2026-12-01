@@ -15,6 +15,7 @@ import { lessonsSection } from "./coach.mjs";
 import { FEEDBACK_SCRIPT, INBOUND_SCRIPT, PICKUP_SCRIPT, ORDER_SITUATIONS } from "./scripts.generated.mjs";
 import { fbRulesSection } from "./sales-coach.mjs";
 import { renderPriceList } from "./inbound.mjs";
+import { orderLinesSection } from "./speech.mjs";
 import inboundPriceList from "../agent/pricelist-zdravets.json" with { type: "json" };
 
 // Scripts that live in git (scripts/build-scripts.mjs) instead of an ElevenLabs agent.
@@ -116,6 +117,42 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
   // One callback = one conversation: a second call from the same number is a real incoming call.
   await store.delete(key);
   const orderKey = pending.variables?.order_key || null;
+  const response = await startData({ pending, pickKey: orderKey || key, outboundScript, lessons, feedbackRules, aleksandraVoiceId });
+  // Remember the conversation and that the customer answered.
+  if (orderKey && orderKey !== "test") {
+    const conversationId = body?.conversation_id || null;
+    if (conversationId) await store.setJSON(`conv/${conversationId}`, { key: orderKey });
+    // The call loop may write the same record a moment earlier: retry on a lost race.
+    for (let i = 0; i < 3; i++) {
+      const entry = await store.getWithMetadata(orderKey, { type: "json" });
+      if (!entry?.data) break;
+      const rec = entry.data;
+      const { modified } = await store.setJSON(
+        orderKey,
+        {
+          ...rec,
+          answeredAt: now.toISOString(),
+          conversationIds: conversationId ? [...(rec.conversationIds || []).filter((c) => c !== conversationId), conversationId] : rec.conversationIds,
+          history: [...(rec.history || []), { at: now.toISOString(), event: "answered", conversationId }],
+        },
+        { onlyIfMatch: entry.etag },
+      );
+      if (modified) break;
+    }
+  }
+  return { response, orderKey };
+}
+
+/**
+ * What the agent gets at the start of a call we placed: the call's variables, its script (with the
+ * hard situations, this order's ready-made sentences and the approved rules), first sentence,
+ * language and voice. Used by the initiation webhook and by the browser test page (/proba/).
+ * @param {object} args
+ * @param {{variables?: object, agentId?: string, script?: string}} args.pending what was saved when the call was placed
+ * @param {string} args.pickKey  the key that decides Елена or Александра (an order keeps its voice)
+ * @returns {Promise<{type: string, dynamic_variables: object, conversation_config_override?: object}>}
+ */
+export async function startData({ pending, pickKey, outboundScript, lessons = [], feedbackRules = [], aleksandraVoiceId = "" }) {
   const bundled = BUNDLED[pending.script] || null;
   let script = bundled
     ? { prompt: bundled.prompt, firstMessage: bundled.firstMessage, language: bundled.language }
@@ -124,7 +161,11 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
         return null;
       });
   // An order-confirmation call (the ElevenLabs order agent): its script plus the hard situations from git.
-  if (!bundled && !pending.agentId && script?.prompt) script = { ...script, prompt: `${script.prompt}\n\n${ORDER_SITUATIONS}` };
+  // Plus this order's ready-made sentences, amounts in words (lib/speech.mjs), when the call has them.
+  if (!bundled && !pending.agentId && script?.prompt) {
+    const lines = orderLinesSection(pending.variables || {});
+    script = { ...script, prompt: `${script.prompt}\n\n${ORDER_SITUATIONS}${lines ? `\n\n${lines}` : ""}` };
+  }
   // ElevenLabs refuses to start if a {{variable}} in the script has no value.
   const variables = { ...(pending.variables || {}) };
   // Which voice makes this call (an order keeps its voice on retries); it comes back with the result.
@@ -137,7 +178,7 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
         ? "aleksandra"
         : variables.persona === "elena"
           ? "elena"
-          : pickPersona(orderKey || key, { aleksandraVoiceId });
+          : pickPersona(pickKey, { aleksandraVoiceId });
   variables.persona = persona;
   if (persona === "aleksandra") variables.voice_id = voiceId;
   // A feedback call queued before the first sentence became a variable: the usual opening.
@@ -163,29 +204,7 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
   if (persona !== "elena" && variables.voice_id) {
     response.conversation_config_override = { ...(response.conversation_config_override || {}), tts: { voice_id: variables.voice_id } };
   }
-  // Remember the conversation and that the customer answered.
-  if (orderKey && orderKey !== "test") {
-    const conversationId = body?.conversation_id || null;
-    if (conversationId) await store.setJSON(`conv/${conversationId}`, { key: orderKey });
-    // The call loop may write the same record a moment earlier: retry on a lost race.
-    for (let i = 0; i < 3; i++) {
-      const entry = await store.getWithMetadata(orderKey, { type: "json" });
-      if (!entry?.data) break;
-      const rec = entry.data;
-      const { modified } = await store.setJSON(
-        orderKey,
-        {
-          ...rec,
-          answeredAt: now.toISOString(),
-          conversationIds: conversationId ? [...(rec.conversationIds || []).filter((c) => c !== conversationId), conversationId] : rec.conversationIds,
-          history: [...(rec.history || []), { at: now.toISOString(), event: "answered", conversationId }],
-        },
-        { onlyIfMatch: entry.etag },
-      );
-      if (modified) break;
-    }
-  }
-  return { response, orderKey };
+  return response;
 }
 
 /**
