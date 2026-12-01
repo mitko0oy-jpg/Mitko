@@ -1140,3 +1140,10 @@
   .bvp .bv-bento--n3 .bv-bento__tiles,.bvp .bv-bento--n2 .bv-bento__tiles{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){.bvp .bv-bento__hero img,.bvp .bv-tile{transition:none}}
+
+/* седмичната оферта на гела: 5 пакета – 3 горе и 2 долу, центрирани */
+@media (min-width:1100px){
+  .bvp .bv-packs--n5{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .bvp .bv-packs--n5>.bv-pack{grid-column:span 2}
+  .bvp .bv-packs--n5>.bv-pack:nth-child(4){grid-column:2 / span 2}
+}

@@ -37,8 +37,8 @@ const fromPrice = p => (p.packs ? Math.min(...PACKS[p.packs].map(k => k.price)) 
 const comboReady = () => PATCH_COMBOS.some(c => c.store) && PRODUCTS.filter(p => p.wellness).every(p => PATCH_IN_COMBO[p.id]);
 const comboOf = store => PATCH_COMBOS.find(c => c.store && c.store === store);
 const inComboOf = store => Object.keys(PATCH_IN_COMBO).find(id => PATCH_IN_COMBO[id] && PATCH_IN_COMBO[id] === store);
-// кутиите подарък към комплекта (само по време на Черния петък) и всички кутии в него
-const comboGift = c => (c && c.gift && bfOn() ? c.gift : 0);
+// кутиите подарък към комплекта (седмичната оферта: 3 + 1) и всички кутии в него
+const comboGift = c => (c && c.gift && giftOn() ? c.gift : 0);
 const comboBoxes = c => c.n + comboGift(c);
 // ids: видовете на всички кутии (може да се повтарят), заедно с подаръка
 async function addCombo(n, ids, { go = false, btn = null, extra = [] } = {}) {
@@ -84,6 +84,7 @@ function storeInfo(id) {
 /* ---------- лентата със съобщения ---------- */
 function announceHtml() {
   const msgs = [];
+  if (!bfOn() && giftOn()) msgs.push(`🎄 <b>${esc(PROMO.toUpperCase())}:</b> 7 гела + ${12 * giftPacks(B('bf7'))} пластира подарък за ${fmt(B('bf7').price)} + безплатна доставка до офис · само ${fmt(B('bf7').price / 7)} за гел · <a href="${productUrl('gel')}">Виж офертата →</a>`);
   if (bfOn()) msgs.push(`⚫ <b>ЧЕРЕН ПЕТЪК:</b> 5 гела + ${12 * giftPacks(B('bf5'))} пластира за ${fmt(B('bf5').price)} + безплатна доставка до офис · остават <span class="cd-mini" data-cd-mini></span> · <a href="${L.bf}">Виж офертите →</a>`);
   if (halfOn() && FREE_FROM && Math.abs(FREE_FROM - HALF_FROM) < 0.01) msgs.push(`🛒 От ${fmt(HALF_FROM)}: <b>безплатна доставка до офис</b> и <b>всеки следващ продукт с</b> <b class="zn-50">−50%</b>`);
   else {
@@ -253,7 +254,7 @@ function drawCart(o) {
     ${dm ? `<div class="sp-ship${dm.done ? ' is-done' : ''}"><p>${dm.done ? '<span class="sp-ship__ok" aria-hidden="true">🎉</span>' : ICON.truck}<span>${dm.text}</span></p><div class="sp-ship__bar"><i style="width:${dm.pct}%"></i></div></div>` : ''}
     ${halfNote ? `<p class="sp-half-note">${esc(halfNote)}</p>` : ''}
     <div class="sp-lines">${main.map(line).join('')}
-      ${gift ? `<div class="sp-line sp-line--gift"><span class="sp-line__img"><img src="${storeInfo(CONFIG.giftStoreId).img}" alt="" width="84" height="84"></span><div class="sp-line__txt"><b>🎁 Подарък: ${giftLabel(gift.quantity || 1)}</b><small>${items.some(i => GIFT_BUNDLE_STORES.includes(i.productId)) ? 'за Черния петък – към комплекта' : `за Черния петък – към поръчка от ${GIFT_FROM} и повече броя`}</small><div class="sp-line__row"><span></span><span class="sp-line__price sp-free">${giftWas(gift.quantity || 1)} 0,00 €</span></div></div></div>` : ''}
+      ${gift ? `<div class="sp-line sp-line--gift"><span class="sp-line__img"><img src="${storeInfo(CONFIG.giftStoreId).img}" alt="" width="84" height="84"></span><div class="sp-line__txt"><b>🎁 Подарък: ${giftLabel(gift.quantity || 1)}</b><small>${items.some(i => GIFT_BUNDLE_STORES.includes(i.productId)) ? 'към комплекта' : `към поръчка от ${GIFT_FROM} и повече броя`}</small><div class="sp-line__row"><span></span><span class="sp-line__price sp-free">${giftWas(gift.quantity || 1)} 0,00 €</span></div></div></div>` : ''}
     </div>
     ${offers.length
       ? `<div class="sp-recs sp-recs--half"><p class="sp-recs__lbl">Добави с <b class="zn-50">−50%</b></p>${offers.map(halfRow).join('')}</div>`
@@ -302,7 +303,7 @@ function recs(items) {
   // първи са тези, с които поръчката стига безплатната доставка
   const sub = items.filter(i => !isGift(i)).reduce((t, i) => t + (+i.price || 0), 0);
   const left = FREE_FROM && sub > 0 ? FREE_FROM - sub : 0;
-  const list = pool.map(P).filter(p => p && !has(p) && !inCart.includes(p) && !(bfOn() && items.some(isGift) && p.id === 'plastiri'));
+  const list = pool.map(P).filter(p => p && !has(p) && !inCart.includes(p) && !(giftOn() && items.some(isGift) && p.id === 'plastiri'));
   return left > 0 ? list.slice().sort((x, y) => (y.price >= left) - (x.price >= left)) : list;
 }
 // под прага: 1 бр. по редовна цена (бутонът добавя направо, без да води към страницата)
@@ -345,7 +346,7 @@ function patchCompareHtml(here) {
 /* ---------- картата на продукта (магазин, начало, търсене) ---------- */
 function shopCard(p) {
   const lk = productLook(p), cat = catOf(p);
-  const tag = p.id === 'gel' && bfOn() ? '<span class="sp-badge sp-badge--bf">Черен петък</span>' : p.bestseller ? '<span class="sp-badge">Най-поръчван</span>' : p.wellness && comboReady() ? '<span class="sp-badge sp-badge--combo">2 за 22,90 €</span>' : '';
+  const tag = p.id === 'gel' && giftOn() ? `<span class="sp-badge sp-badge--bf">${esc(PROMO)}</span>` : p.bestseller ? '<span class="sp-badge">Най-поръчван</span>' : p.wellness && comboReady() ? '<span class="sp-badge sp-badge--combo">2 за 22,90 €</span>' : '';
   return `<article class="sp-card" style="--pc:${lk.a};--pcd:${lk.d}">
     <a class="sp-card__media${lk.scene ? ' is-scene' : ''}${lk.gel ? ' is-gel' : ''}" href="${productUrl(p.id)}" aria-label="${esc(p.name)}">
       <img class="sp-card__img" src="${lk.img}" alt="${esc(p.name)}" loading="lazy" width="600" height="600">

@@ -32,6 +32,9 @@ const local = {
 const page = ROOT.dataset.page || '';
 const BF_END = new Date(CONFIG.bf.end).getTime();
 const bfOn = () => CONFIG.bf.active && Date.now() < BF_END;
+// подаръците (пластирите към гела, 4-тата кутия лепенки) – седмичната оферта; надписът по сайта е CONFIG.promo.label
+const giftOn = () => bfOn() || !!(CONFIG.promo && CONFIG.promo.active);
+const PROMO = (CONFIG.promo && CONFIG.promo.label) || 'Специална оферта';
 const FREE_FROM = CONFIG.freeOfficeShippingFrom || 0;
 const freeShipFor = price => FREE_FROM > 0 && price >= FREE_FROM;
 const SHIP_FROM = Math.min(...CONFIG.shipping.filter(m => m.office).map(m => m.price));
@@ -39,7 +42,7 @@ const GIFT_TEXT = '12 пластира подарък';
 // подаръкът (тъмните пластири за стави) се продава и отделно – стойността му се показва задраскана до подаръка
 const GIFT_VALUE = (PRODUCTS.find(x => x.id === 'plastiri') || {}).price || 0;
 const giftWas = (n = 1) => GIFT_VALUE ? ` <s class="gift-was">${fmt(GIFT_VALUE * n)}</s>` : '';
-// колко пакета пластири са подаръкът: обикновено 1, а към 5-те гела – 3 пакета (36 пластира) – `gift` в BUNDLES
+// колко пакета пластири са подаръкът: обикновено 1, а към 5 и 7 гела – 2 пакета (24 пластира) – `gift` в BUNDLES
 const giftPacks = b => ((b && b.gift) || []).reduce((s, [, n]) => s + n, 0);
 const GIFT_PACKS = {};
 BUNDLES.forEach(b => { if (giftPacks(b) > 1) GIFT_PACKS[b.store] = giftPacks(b); });
@@ -155,9 +158,13 @@ const WELL_STORES = PRODUCTS.filter(p => p.wellness).map(p => p.store).concat(PA
 Object.keys(typeof GIFT_HALF === 'object' ? GIFT_HALF : {}).forEach(id => { const q = P(id); if (!q) return; WELL_STORES.push(q.store); if (HALF[id]) WELL_STORES.push(HALF[id]); (q.packs && PACKS[q.packs] || []).forEach(k => WELL_STORES.push(k.store)); });
 // комплектите с подарък в BUNDLES (напр. „Спрей + гел“ – 2 продукта) носят подаръка и под 3 броя
 const GIFT_BUNDLE_STORES = BUNDLES.filter(b => b.bf !== false && b.gift && b.gift.length).map(b => b.store);
+// носи ли този продукт от магазина подаръка (пластирите за стави)
+const hasGift = store => giftOn() && (GIFT_BUNDLE_STORES.includes(store) || (bfOn() && unitsOf(store) >= GIFT_FROM));
 function giftEarned(items) {
   const real = (items || []).filter(i => !isGift(i) && !WELL_STORES.includes(i.productId));
   if (real.some(i => GIFT_BUNDLE_STORES.includes(i.productId))) return true;
+  // извън Черния петък подаръкът идва само с пакетите, които го имат (3, 4, 5 и 7 гела, „Грижа за тялото“)
+  if (!bfOn()) return false;
   return real.reduce((n, i) => n + unitsOf(i.productId) * (i.quantity || 1), 0) >= GIFT_FROM;
 }
 // колко пакета подарък да има в количката: най-големият подарък сред комплектите в нея (5 гела → 3 пакета)
@@ -292,7 +299,7 @@ function halfOffers(items) {
   if (!halfPlan(items).unlocked) return [];
   const first = (typeof recs === 'function' ? recs(items) : []).filter(p => HALF[p.id]);
   const inCart = (items || []).map(i => i.productId);
-  const giftIn = bfOn() && (items || []).some(isGift);
+  const giftIn = giftOn() && (items || []).some(isGift);
   const rest = PRODUCTS.filter(p => HALF[p.id] && !first.includes(p) && !inCart.includes(p.store) && !inCart.includes(HALF[p.id]) && !BUMPS.some(b => b.id === p.id && inCart.includes(b.store)));
   const addonIn = p => addonOn(p.id) && ADDON[p.id].stores.some(st => st && inCart.includes(st));
   return first.concat(rest).filter(p => !(giftIn && p.id === 'plastiri') && !addonIn(p));
@@ -309,8 +316,8 @@ async function syncGiftNow() {
   const o = await Cart.get();
   const items = o.items || [];
   const gift = items.find(isGift), others = giftEarned(items), need = giftQty(items);
-  if (bfOn() && others && !gift) await Cart.add(CONFIG.giftStoreId, need);
-  else if (gift && (!others || !bfOn())) await Cart.remove(CONFIG.giftStoreId);
+  if (giftOn() && others && !gift) await Cart.add(CONFIG.giftStoreId, need);
+  else if (gift && (!others || !giftOn())) await Cart.remove(CONFIG.giftStoreId);
   else if (gift && (gift.quantity || 1) !== need) { await Cart.remove(CONFIG.giftStoreId); await Cart.add(CONFIG.giftStoreId, need); }
 }
 
@@ -371,7 +378,7 @@ async function addFlow({ store, qty = 1, go = false, btn = null, value = 0, cont
 // „Поотделно“: продуктите по редовна цена + подаръкът (пластирите се продават отделно) + доставката, ако е безплатна
 function separateParts(b) {
   const items = b.items.reduce((s, [id, q]) => s + P(id).price * q, 0);
-  const gift = bfOn() && b.gift && b.gift.length ? GIFT_VALUE * giftPacks(b) : 0;
+  const gift = giftOn() && b.gift && b.gift.length ? GIFT_VALUE * giftPacks(b) : 0;
   const ship = b.freeShip && freeShipFor(b.price) ? SHIP_FROM : 0;
   return { items, gift, ship, total: items + gift + ship };
 }
@@ -462,7 +469,7 @@ function bundleCard(b) {
     <h3>${esc(b.title)}</h3>
     <div class="oimg">${pct ? `<div class="off-badge" aria-label="Намаление ${pct}% спрямо поотделно">−${pct}%</div>` : ''}${img}</div>
     <div class="contents">${esc(b.line)}</div>
-    ${bfOn() && b.gift && b.gift.length ? `<div class="gift">🎁 Подарък: ${giftLabel(giftPacks(b))}${giftWas(giftPacks(b))}</div>` : ''}
+    ${giftOn() && b.gift && b.gift.length ? `<div class="gift">🎁 Подарък: ${giftLabel(giftPacks(b))}${giftWas(giftPacks(b))}</div>` : ''}
     <div class="pricebox">${b.prev && bfOn() ? `<span class="bf-blink">Черен петък</span> <span class="xprice">${fmt(b.prev)}</span> ` : ''}<span class="now">${fmt(b.price)}</span><span class="per">${esc(b.perUnit)}</span></div>
     <div class="ship ${free ? 'free' : ''}">${free ? `🚚 ${shipHint()}` : `+ доставка от ${fmt(SHIP_FROM)} до офис`}</div>
     <div class="compare">Поотделно: ${(sp => [`продуктите ${fmt(sp.items)}`, sp.gift ? `пластирите ${fmt(sp.gift)}` : '', sp.ship ? `доставка ${fmt(sp.ship)}` : ''].filter(Boolean).join(' + ') + (sp.gift || sp.ship ? ` = ${fmt(sp.total)}` : ''))(separateParts(b))} · <b>спестяваш ${fmt(save)}</b></div>
@@ -505,7 +512,8 @@ function renderHome() {
 }
 
 function renderBF() {
-  if (!bfOn()) { const o = $('#bf-ended'); if (o) o.hidden = false; }
+  // Черният петък приключи: страницата води към гела със седмичната оферта
+  if (!bfOn()) { location.replace(productUrl('gel')); return; }
   const o = $('#offers'); if (o) o.innerHTML = BUNDLES.filter(b => b.bf !== false).map(bundleCard).join('');
   const rv = $('#reviews'); if (rv) rv.innerHTML = REVIEWS.map(reviewCard).join('');
   track('ViewContent', { content_ids: ['bf5'], content_type: 'product', value: B('bf5').price, currency: 'EUR' });
@@ -656,7 +664,7 @@ function renderProduct() {
   const cat = CATEGORIES.find(c => c.id === p.cat);
   const imgs = [p.img].concat(p.gallery || []);
   const packs = p.packs ? PACKS[p.packs] : null;
-  const gift = bfOn() && p.packs === 'gel';
+  const gift = giftOn() && p.packs === 'gel';
   let sel = packs ? (packs.find(x => x.featured) || packs[0]).key : null;
   const root = $('#product');
   root.innerHTML = `
@@ -667,7 +675,7 @@ function renderProduct() {
         ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((s, i) => `<button type="button" class="${i ? '' : 'on'}" data-img="${s}" aria-label="Снимка ${i + 1}"><img src="${s}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
       </div>
       <div class="pinfo">
-        ${p.id === 'gel' && bfOn() ? '<span class="tag dark static">★ Черен петък до 30 ноември</span>' : ''}
+        ${p.id === 'gel' && giftOn() ? `<span class="tag dark static">★ ${esc(PROMO)}</span>` : ''}
         <h1>${esc(p.name)}</h1>
         <div class="size">${esc(p.size)}</div>
         <p class="lead">${esc(p.short)}</p>
@@ -758,7 +766,7 @@ function renderCheckoutHelper() {
       ${dm ? `<div class="ship-progress${dm.done ? ' is-done' : ''}">${dm.done ? '🎉 ' : '🚚 '}${dm.text}${dm.done ? '' : `<div class="bar"><i style="width:${dm.pct}%"></i></div>`}</div>` : ''}
       ${halfNote ? `<p class="halfnote">${esc(halfNote)}</p>` : ''}
       ${up}
-      ${bfOn() && items.some(isGift) ? `<p class="giftnote">🎁 Подаръкът за Черния петък (${giftLabel(items.find(isGift).quantity || 1)}) е в поръчката ти.</p>` : ''}`;
+      ${giftOn() && items.some(isGift) ? `<p class="giftnote">🎁 Подаръкът (${giftLabel(items.find(isGift).quantity || 1)}) е в поръчката ти.</p>` : ''}`;
     $$('[data-swap]', box).forEach(b => b.addEventListener('click', () => run(b, async () => { await Cart.remove(+b.dataset.swap); await Cart.add(b3.store, 1); })));
   }
   async function run(btn, fn) {
