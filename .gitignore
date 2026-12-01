@@ -9,3 +9,4 @@ private/
 content/
 *.pdf
 *.docx
+__pycache__/
