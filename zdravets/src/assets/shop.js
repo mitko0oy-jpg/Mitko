@@ -309,7 +309,9 @@ function recs(items) {
 // под прага: 1 бр. по редовна цена (бутонът добавя направо, без да води към страницата)
 function recRow(p) {
   const lk = productLook(p);
-  const one = p.wellness && comboReady() ? null : p.price;
+  // без бутон за 1 бр., ако продуктът вече не се продава по 1 (напр. гела в седмичната оферта – само 1+1 и нагоре)
+  const noSingle = p.packs && PACKS[p.packs] && !PACKS[p.packs].some(k => k.price === p.price);
+  const one = (p.wellness && comboReady()) || noSingle ? null : p.price;
   return `<div class="sp-rec"><a href="${productUrl(p.id)}"><img src="${lk.img}" alt="" width="60" height="60" loading="lazy"></a><div><a href="${productUrl(p.id)}"><b>${esc(p.shortName)}</b></a><small>${one ? fmt(one) : `от ${fmt(fromPrice(p))}`}</small></div>
     ${one ? `<button class="sp-rec__add" type="button" data-add="${p.id}">+ Добави</button>` : `<a class="sp-rec__add" href="${productUrl(p.id)}">Виж</a>`}</div>`;
 }

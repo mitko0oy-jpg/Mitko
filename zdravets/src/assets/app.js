@@ -528,6 +528,8 @@ function renderBundlePage() {
   if (!root) return;
   const b = bundleFromPath() || BUNDLES.find(x => x.lp);
   const lp = b.lp, on = bfOn();
+  // след Черния петък тези страници не показват старата оферта – водят към гела със седмичната оферта
+  if (!on) { location.replace(productUrl('gel')); return; }
   const parts = b.items.map(([id, n]) => ({ p: P(id), n }));
   const gp = giftPacks(b), giftN = 12 * gp;
   const sp = separateParts(b), save = sp.total - b.price;
