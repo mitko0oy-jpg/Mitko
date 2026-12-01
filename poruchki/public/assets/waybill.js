@@ -186,8 +186,9 @@ export async function openWaybill(orderId, note = "") {
 
     function readForm() {
       const f = d.querySelector("#wbForm");
-      for (const k of ["city", "zip", "address", "name", "phone", "contents", "before"]) if (f[k]) draft[k] = f[k].value.trim();
-      for (const k of ["cod", "weight"]) if (f[k]) draft[k] = Number(f[k].value) || 0;
+      // f.elements, not f[k]: without a "before" field, f.before is the browser's Element.before() and .value.trim() threw.
+      for (const k of ["city", "zip", "address", "name", "phone", "contents", "before"]) if (f.elements[k]) draft[k] = f.elements[k].value.trim();
+      for (const k of ["cod", "weight"]) if (f.elements[k]) draft[k] = Number(f.elements[k].value) || 0;
     }
 
     let priceTimer;

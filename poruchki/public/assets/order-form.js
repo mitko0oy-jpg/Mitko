@@ -54,7 +54,8 @@ export function openOrderForm({ mode, order, shops = [], productsLink = false })
     d.onclose = () => resolve(result);
     const read = () => {
       const f = d.querySelector("form");
-      for (const k of ["name", "phone", "city", "zip", "address", "note", "before"]) if (f[k]) st[k] = f[k].value.trim();
+      // f.elements, not f[k]: without a "before" field (office/automat), f.before is the browser's Element.before() and .value.trim() threw.
+      for (const k of ["name", "phone", "city", "zip", "address", "note", "before"]) if (f.elements[k]) st[k] = f.elements[k].value.trim();
       if (f.shop) st.shop = f.shop.value;
       if (f.shipping) st.shipping = Number(f.shipping.value) || 0;
       if (f.confirmed) st.confirmed = f.confirmed.checked;
