@@ -417,22 +417,38 @@ export async function translateChat(id: number, lang: Lang, msgs: Msg[]): Promis
   return copy;
 }
 
+/** Резюмето на случая трябва да е на български, но асистентът понякога го пише на езика на магазина. */
+const notBulgarian = (s: string) => {
+  const t = s.replace(/\(поръчка [^)]*\)\s*$/, ""); // добавката с номера е наша, на български
+  return (t.match(/[a-zà-ž]/gi) || []).length > (t.match(/[а-яё]/gi) || []).length;
+};
+
+/** Превежда резюмето на случая на български, ако не е; записва го само ако междувременно не е сменено. */
+async function summaryToBg(id: number, summary: string, lang: Lang): Promise<string> {
+  if (!summary || !notBulgarian(summary)) return summary;
+  const [bg] = await toBulgarian([summary], lang);
+  await q("UPDATE chats SET case_summary = $2 WHERE id = $1 AND case_summary = $3", [id, bg, summary]);
+  return bg;
+}
+
 /**
  * Разговорът мина към човек: превежда го на български (за да е готов, когато Митко го отвори)
- * и праща известието в Telegram – с превода на последното съобщение, ако асистентът не е дал резюме.
+ * и праща известието в Telegram – с резюмето на български или превода на последното съобщение.
  */
 async function handOverNotice(shop: Shop, chatId: number, notice: Parameters<typeof caseText>[2], last: string) {
   let lastBg = last;
+  const n = { ...notice };
   try {
-    const row = await one<any>("SELECT messages FROM chats WHERE id = $1", [chatId]);
+    const row = await one<any>("SELECT messages, case_summary FROM chats WHERE id = $1", [chatId]);
     const lang = (await chatSettings(shop.id)).lang;
+    if (n.summary && row?.case_summary) n.summary = await summaryToBg(chatId, row.case_summary, lang);
     const msgs = await translateChat(chatId, lang, row?.messages || []);
     const mine = [...msgs].reverse().find((m) => m.r === "u" && m.t === last);
     if (mine?.bg) lastBg = mine.bg;
   } catch (e: any) {
     console.error("chat translate (hand over) failed", e?.message || e);
   }
-  await notifyTeam(shop.company_id, caseText(shop.label, chatId, notice, lastBg));
+  await notifyTeam(shop.company_id, caseText(shop.label, chatId, n, lastBg));
 }
 
 /** Работа след отговора на клиента (Netlify `context.waitUntil`); без него – веднага. */
@@ -636,14 +652,19 @@ export async function getChat(company: number, id: number) {
   await q("UPDATE chats SET seen_at = now() WHERE id = $1", [id]);
   const { lang } = await chatSettings(c.shop);
   // needs_tr – има съобщения без превод на български; страницата ги иска с POST …/translate (за да не чака при отваряне).
-  return { ...c, kind_bg: KIND_BG[c.case_kind] || "", lang, needs_tr: untranslated(c.messages || [], lang).length > 0 };
+  const needs = untranslated(c.messages || [], lang).length > 0 || (lang !== "bg" && !!c.case_summary && notBulgarian(c.case_summary));
+  return { ...c, kind_bg: KIND_BG[c.case_kind] || "", lang, needs_tr: needs };
 }
 
-/** Превежда разговора на български за екипа (бутонът/страницата в OrderDesk). */
+/** Превежда разговора (и резюмето на случая) на български за екипа (страницата в OrderDesk). */
 export async function translateForTeam(company: number, id: number) {
-  const c = await one<any>("SELECT c.id, c.shop, c.messages FROM chats c JOIN shops s ON s.id = c.shop WHERE c.id = $1 AND s.company_id = $2", [id, company]);
+  const c = await one<any>("SELECT c.id, c.shop, c.messages, c.case_summary FROM chats c JOIN shops s ON s.id = c.shop WHERE c.id = $1 AND s.company_id = $2", [
+    id,
+    company,
+  ]);
   if (!c) return false;
   const { lang } = await chatSettings(c.shop);
+  if (lang !== "bg" && c.case_summary) await summaryToBg(c.id, c.case_summary, lang);
   await translateChat(c.id, lang, c.messages || []);
   return true;
 }

@@ -72,7 +72,9 @@ async function translateThread(c) {
       const atEnd = t.scrollHeight - t.scrollTop - t.clientHeight < 40;
       t.innerHTML = (chat.messages || []).map(bubble).join("");
       if (atEnd) t.scrollTop = t.scrollHeight;
+      if ($("caseSum") && chat.case_summary) $("caseSum").innerHTML = `<b>${esc(chat.kind_bg || "Случай")}:</b> ${esc(chat.case_summary)}`;
       note.textContent = "";
+      load().catch(() => null);
     }
   } catch (e) {
     note.innerHTML = `${esc(e.message || "Преводът не стана.")} <button class="btn sm" type="button" id="trAgain">Опитай пак</button>`;
@@ -88,7 +90,7 @@ async function openChat(id) {
       <div class="muted small">${esc(c.shop_label)} · <span class="badge ${cls}">${st}</span> · започнат ${when(c.first_at)}${c.page ? ` · страница ${esc(c.page)}` : ""}${c.country ? ` · ${esc(c.country)}` : ""}</div></div>
       <button class="iconbtn" data-x aria-label="Затвори">✕</button></div>
     <div class="mb">
-      ${c.case_summary ? `<div class="note"><b>${esc(c.kind_bg || "Случай")}:</b> ${esc(c.case_summary)}</div>` : ""}
+      ${c.case_summary ? `<div class="note" id="caseSum"><b>${esc(c.kind_bg || "Случай")}:</b> ${esc(c.case_summary)}</div>` : ""}
       ${c.phone || c.email ? `<div>${c.phone ? `📞 <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : ""}${c.email ? ` ✉ <a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ""}</div>` : ""}
       <div class="muted small" id="trNote" aria-live="polite"></div>
       <div class="cthread" id="thread" data-id="${c.id}">${(c.messages || []).map(bubble).join("")}</div>

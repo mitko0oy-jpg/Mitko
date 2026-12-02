@@ -30,7 +30,7 @@ const ai = createServer(async (req, res) => {
   // Превод на български за екипа: инструментът bg_translations, по един превод за всяко <m>.
   if (body.tools?.[0]?.name === "bg_translations") {
     const texts = [...String(body.messages[0].content).matchAll(/<m n="\d+">([\s\S]*?)<\/m>/g)].map((x) => x[1]);
-    const items = texts.map((t) => `[BG] ${t}`);
+    const items = texts.map((t) => (t.startsWith("Zákazníčka chce vedieť") ? "Клиентката иска да знае кога ще пристигне пратката. (поръчка 98850)" : `[BG] ${t}`));
     if (texts.some((t) => t.includes("ПОКВАРИ-БГ"))) items.pop();
     res.writeHead(200, { "content-type": "application/json" });
     return res.end(JSON.stringify(msg([{ type: "tool_use", id: "tr1", name: "bg_translations", input: { items } }], "tool_use")));
@@ -56,6 +56,9 @@ const ai = createServer(async (req, res) => {
     if (/objednávk/i.test(text)) {
       const name = /meno (\S+)/.exec(text)?.[1] || "";
       out = msg([{ type: "tool_use", id: "tu1", name: "find_order", input: { phone: "0908 111 222", name } }], "tool_use");
+    } else if (text.includes("SK-SUMMARY")) {
+      // Асистентът е написал резюмето на словашки вместо на български.
+      out = msg([{ type: "tool_use", id: "tu3", name: "hand_over", input: { kind: "question", summary: "Zákazníčka chce vedieť, kedy príde balík.", order_no: "98850" } }], "tool_use");
     } else if (/reklam/i.test(text)) {
       out = msg([{ type: "text", text: "Mrzí ma to." }, { type: "tool_use", id: "tu2", name: "hand_over", input: { kind: "complaint", summary: "Тубата е пристигнала счупена, иска нова.", phone: "0908111222", name: "Mária" } }], "tool_use");
     } else out = msg([{ type: "text", text: "Dobrý deň! **Gél** nie je mastný." }]);
@@ -273,13 +276,23 @@ test("site chat: off by default, only from the shop's domain, the assistant answ
   assert.equal(badBg.status, 400);
   assert.match(badBg.data.message, /Преводът на български не стана/);
 
+  // Резюме на случая на словашки – превежда се на български (в известието и в разговора).
+  r = await site("/api/chat/s/vcelijed", { sid: "chatsid0005", text: "Kedy príde balík? SK-SUMMARY" });
+  assert.equal(r.data.status, "human");
+  assert.equal(notes.length, 4);
+  assert.match(notes[3].text, /Клиентката иска да знае кога ще пристигне пратката\. \(поръчка 98850\)/);
+  assert.equal(/Zákazníčka/.test(notes[3].text), false, "the Telegram notice has no Slovak summary");
+  const skCase = (await api("/api/chat/list?tab=human")).data.chats[0];
+  assert.equal(skCase.case_summary, "Клиентката иска да знае кога ще пристигне пратката. (поръчка 98850)");
+  assert.equal((await api(`/api/chat/c/${skCase.id}`)).data.chat.needs_tr, false, "a Bulgarian summary is not translated again");
+
   // Проба от OrderDesk (влязъл човек, без Origin) – работи и при изключен чат; без вход – не.
   await api("/api/chat/settings/vcelijed", { ...st.data.settings, enabled: false });
   const pv = await fetch(`${B}/api/chat/s/vcelijed`, { headers: { cookie } }).then((x) => x.json());
   assert.equal(pv.enabled, true);
   const pvPost = await fetch(`${B}/api/chat/s/vcelijed`, { method: "POST", headers: { cookie, "content-type": "text/plain" }, body: JSON.stringify({ sid: "preview0001", text: "Test" }) });
   assert.equal(pvPost.status, 200);
-  assert.equal(notes.length, 3, "a try from OrderDesk does not notify");
+  assert.equal(notes.length, 4, "a try from OrderDesk does not notify");
   assert.equal((await fetch(`${B}/api/chat/s/vcelijed`)).status, 403);
   assert.equal((await site("/api/chat/s/vcelijed")).data.enabled, false, "the site still sees it off");
 
