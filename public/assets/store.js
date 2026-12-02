@@ -49,7 +49,7 @@ const syncCombos = () => {
   for (const k of Object.keys(CFG.COMBOS)) PACKAGES[k].price = ladder(PACKAGES[k].boxes.length);
 };
 syncCombos();
-setRegular(REGULAR);
+setRegular(CFG.REGULAR ?? REGULAR);
 const KASA = SET.kasa || CFG.KASA;
 
 const host = ROOT || document.body;

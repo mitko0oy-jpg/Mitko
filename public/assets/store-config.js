@@ -42,7 +42,7 @@ export const DIGITAL = {
   // the same mock exam printed and sent by courier (paid on delivery or by card)
   probnaPrint: { title: "Пробна матура НВО – книжна", price: 1490, checkout: "/digitalni/poruchka-probna-matura-knizhna" },
   karti90: { title: "90 интерактивни карти по литература", price: 790, checkout: "/digitalni/poruchka-90-karti" },
-  v200: { title: "200 въпроса по БЕЛ – интерактивно приложение", price: 990, checkout: "/digitalni/poruchka-200-vaprosa" },
+  v200: { title: "200 въпроса по БЕЛ – интерактивно приложение", price: 790, checkout: "/digitalni/poruchka-200-vaprosa" },
   ...Object.fromEntries(Object.entries(TRN.plans).map(([k, p]) => [`trn-${k}`, { title: `НВО тренажор – ${p.title}`, price: p.price, checkout: TRN.checkout[k] }])),
 };
 
@@ -50,9 +50,9 @@ export const DIGITAL = {
 export const DECK_KEYS = ["lit", "ezik", "mat"];
 
 // The cart holds up to three decks in any mix. The price goes by the number of decks (euro cents):
-// 27,90 € for the first, +16,90 € for the second, +14,90 € for the third; two or three ship free.
+// 24,90 € for one, 39,90 € for two, 49,90 € for three (from 3.12.2026); two or three ship free.
 // The first and second step follow the "lit-1" and "duo" prices; LADDER[3] is the price of three.
-export const LADDER = [0, 2790, 4480, 5970];
+export const LADDER = [0, 2490, 3990, 4990];
 
 // The package of a cart ({lit, ezik, mat} counts): one key per mix, the first five as before.
 // One kind: "lit-1", "mat-2", "ezik-3"; two kinds of one each: "duo" (lit + ezik), "lit-mat", "ezik-mat";
@@ -107,10 +107,10 @@ export const STORE_ID = { "lit-1": 3, "lit-2": 4, "ezik-1": 5, "ezik-2": 6, duo:
 // Extras that go with the decks (not decks: no price step, no free delivery of their own).
 // A product page offers one as a tick under the sets; with it the order goes to the cart checkout
 // (KASA?p=<package>&x=<extra>), which adds the extra's product (store) after the package.
-// "was" is the price printed on the cover. The same product is the order bump in the checkouts
-// of the literature cards in ConvertBuilder.
+// "was" is the price of the book on its own (14,90 €). The same product (9,90 €) is the order bump
+// in the card checkouts in ConvertBuilder.
 export const EXTRAS = {
-  dos: { title: "Книгата-игра „Литературни досиета“", sub: "68 стр. · цветна корица, черно-бели страници · спирала", price: 1690, was: 1990, img: "dosieta/knizhka-korica.webp", store: 60, with: "lit" },
+  dos: { title: "Книгата-игра „Литературни досиета“", sub: "68 стр. · цветна корица, черно-бели страници · спирала", price: 990, was: 1490, img: "dosieta/knizhka-korica.webp", store: 60, with: "lit" },
 };
 export const KASA_STORE = {
   "lit-mat": 48, "ezik-mat": 49, "mat-2": 54,
@@ -122,8 +122,12 @@ export const KASA_KEY = 25;
 export const KASA_MATH_KEY = 65;
 
 // The package prices on edubel.bg that differ from shop-catalog.js (euro cents); edubel.site keeps its own.
-// Two decks: 27,90 € for the first and 16,90 € for the second. Must match the products in ConvertBuilder.
-export const PRICES = { "lit-2": 4480, "ezik-2": 4480, duo: 4480 };
+// From 3.12.2026: one deck 24,90 €, two decks 39,90 €. Must match the products in ConvertBuilder.
+export const PRICES = { "lit-1": 2490, "ezik-1": 2490, "lit-2": 3990, "ezik-2": 3990, duo: 3990 };
+// The regular price of one deck, struck through next to the prices (REGULAR of shop-catalog.js on
+// edubel.site). 0 = none: edubel.bg shows no struck-through regular price, as its ConvertBuilder
+// checkout. A package of several decks is still compared with buying them one by one (2 × 24,90 €).
+export const REGULAR = 0;
 
 // Delivery with one deck (euro cents), as in the ConvertBuilder checkout: from this price to an office.
 export const DELIVERY_FROM = 490;
