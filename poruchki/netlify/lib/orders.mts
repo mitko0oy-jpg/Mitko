@@ -19,8 +19,10 @@ const CONTACT = "orders.contact_edit IS NOT NULL";
 // The shop's own amounts and products always go to cb_*; the shown ones follow the shop only while
 // the order has no correction of ours (orders.edit).
 // The courier's data for a parcel – forgotten when the shop starts showing a different waybill.
-const KEEP_OWN = "orders.tracking_source = 'own' OR EXCLUDED.tracking_no IS NULL";
-const NEW_WAYBILL = "(orders.tracking_source IS DISTINCT FROM 'own' AND EXCLUDED.tracking_no IS NOT NULL AND EXCLUDED.tracking_no IS DISTINCT FROM orders.tracking_no)";
+// A waybill we cancelled may still be in the shop (its API may not let us empty it): it never comes back from there.
+const CANCELED_HERE = "(EXCLUDED.tracking_no IS NOT NULL AND EXCLUDED.tracking_no = orders.waybill->>'canceledNumber')";
+const KEEP_OWN = `orders.tracking_source = 'own' OR EXCLUDED.tracking_no IS NULL OR ${CANCELED_HERE}`;
+const NEW_WAYBILL = `(orders.tracking_source IS DISTINCT FROM 'own' AND EXCLUDED.tracking_no IS NOT NULL AND EXCLUDED.tracking_no IS DISTINCT FROM orders.tracking_no AND NOT ${CANCELED_HERE})`;
 const SAME_CURRENCY = "orders.currency = EXCLUDED.currency";
 
 const UPSERT_TAIL = `
@@ -45,7 +47,8 @@ ON CONFLICT (shop, cb_id) DO UPDATE SET
   total = CASE WHEN ${OURS} THEN orders.total ELSE EXCLUDED.total END,
   fx = CASE WHEN ${SAME_CURRENCY} THEN orders.fx ELSE EXCLUDED.fx END,
   total_eur = round(CASE WHEN ${OURS} THEN orders.total ELSE EXCLUDED.total END / CASE WHEN ${SAME_CURRENCY} THEN orders.fx ELSE EXCLUDED.fx END, 2),
-  paid = EXCLUDED.paid, payment_method = EXCLUDED.payment_method, cb_shipped = EXCLUDED.cb_shipped, raw = EXCLUDED.raw,
+  paid = EXCLUDED.paid, payment_method = EXCLUDED.payment_method, raw = EXCLUDED.raw,
+  cb_shipped = CASE WHEN ${CANCELED_HERE} THEN false ELSE EXCLUDED.cb_shipped END,
   synced_at = now(),
   courier = CASE WHEN ${KEEP_OWN} THEN orders.courier ELSE EXCLUDED.courier END,
   tracking_url = CASE WHEN ${KEEP_OWN} THEN orders.tracking_url ELSE EXCLUDED.tracking_url END,

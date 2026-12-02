@@ -3,6 +3,7 @@
 //          fiscal receipt lines, "test before paying", the sender pays the courier, ref1 = order number.
 // Econt  – sender's profile, sender's office, cash on delivery under the COD agreement, SMS to the receiver,
 //          the sender pays.
+import { syncShopNow } from "./shop-push.mts";
 import { cleanBefore, courierOf } from "./cb.mts";
 import type { Creds } from "./couriers.mts";
 import { getSetting, one, q, setSetting } from "./db.mts";
@@ -686,6 +687,8 @@ export async function createFor(id: number, input: any, userId: number | null) {
   await log(id, d.courier, "create", true, made.number, { price: made.price, cod: d.cod, type: d.type, officeId: d.officeId, ...(d.before ? { before: d.before } : {}) }, userId);
   const where = d.type === "address" ? `до адрес ${d.city}${d.before ? ` (до ${d.before} ч. в работен ден)` : ""}` : `до ${d.type === "automat" ? "автомат" : "офис"} № ${d.officeId}${d.officeName ? ` ${d.officeName}` : ""}`;
   await addEvent(id, "waybill", `Създадена товарителница ${d.courier === "speedy" ? "Спиди" : "Еконт"} № ${made.number} ${where}, наложен платеж ${d.cod.toFixed(2).replace(".", ",")} €`, {}, userId);
+  // The shop's order shows it too: „изпратена“ with the courier and the number.
+  await syncShopNow(id);
   return { number: made.number, courier: d.courier, price: made.price, currency: made.currency };
 }
 
@@ -711,6 +714,8 @@ export async function cancelFor(id: number, userId: number | null) {
   );
   await log(id, w.courier, "cancel", true, w.number, {}, userId);
   await addEvent(id, "waybill_cancel", `Анулирана товарителница № ${w.number}`, {}, userId);
+  // Back to „чакаща“ in the shop, without the number.
+  await syncShopNow(id);
   return { canceled: w.number };
 }
 

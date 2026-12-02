@@ -36,6 +36,7 @@ const mwOrders = [
 // ---- fake shop ----
 const orders = [];
 const hooks = [];
+const shopPuts = []; // what OrderDesk wrote to the shop's orders (PUT /orders/{id})
 function order(id, daysAgo, status, extra = {}) {
   return {
     id,
@@ -86,6 +87,19 @@ const shop = createServer((req, res) => {
     return res.end(JSON.stringify({ totalCount: items.length, limit: 50, skip: 0, items }));
   }
   const m = /^\/api\/site\/orders\/(\d+)$/.exec(u.pathname);
+  // OrderDesk writes back (status, waybill, paid): kept in shopPuts; order 172 is refused. The shop's list is not changed.
+  if (m && req.method === "PUT") {
+    let b = "";
+    req.on("data", (c) => (b += c)).on("end", () => {
+      const body = JSON.parse(b || "{}");
+      shopPuts.push({ id: Number(m[1]), body });
+      if (Number(m[1]) === 172) return res.writeHead(500).end('{"success":false,"message":"server error"}');
+      const o = orders.find((x) => x.id === Number(m[1]));
+      if (!o) return res.writeHead(404).end('{"success":false,"message":"not found"}');
+      res.end(JSON.stringify({ ...o, status: String(body.status || o.status).toLowerCase(), ...(body.paid !== undefined ? { paid: body.paid } : {}), ...(body.fulfillment ? { fulfillment: body.fulfillment } : {}) }));
+    });
+    return;
+  }
   if (m) return res.end(JSON.stringify(orders.find((o) => o.id === Number(m[1]))));
   if (u.pathname === "/api/site/webhooks" && req.method === "POST") {
     let b = "";
@@ -2691,3 +2705,80 @@ test("Кол център: the agent's calls come in (many at once, again = upda
   assert.equal(stela.talked, true, "talked: not a no-talk outcome and it lasted");
   assert.equal((await api(`/api/calls/${t1.id}`)).data.call.review.clear, 2, "the history does not wipe the review");
 });
+
+test("OrderDesk → shop: waybill, cancel, status by hand, „✕ Откажи“ and the courier's news are written to the shop's order", async () => {
+  const speedyOffice = { shippingAddress: { name: "", phone: "0888100170", city: "Пловдив", address: "До офис speedy[414]: ПЛОВДИВ - ВЕЛЕШКИ ул. Авксентий Велешки 31" }, shippingName: "Доставка до офис на Спиди" };
+  orders.push(order(170, 0, "pending", speedyOffice), order(171, 0, "pending"), order(172, 0, "pending"));
+  assert.equal((await api("/api/settings/sync", {})).status, 200);
+  const find = async (no) => (await api(`/api/orders?q=${no}&shop=bg`)).data.orders.find((x) => x.order_no === String(no));
+  const putsFor = (id) => shopPuts.filter((x) => x.id === id).map((x) => x.body);
+  const o170 = await find(5170);
+  assert.equal(o170.stage, "new", JSON.stringify(o170));
+
+  // A waybill: the shop's order becomes „shipped“ with the courier, the number and the tracking link – without telling the customer.
+  const d = (await api(`/api/waybills/draft?order=${o170.id}`)).data.draft;
+  assert.equal((await api("/api/waybills/create", { orderId: o170.id, draft: d })).status, 200);
+  let p = putsFor(170).pop();
+  assert.equal(p.status, "SHIPPED");
+  assert.equal(p.notifyCustomer, false);
+  assert.deepEqual([p.fulfillment.courier, p.fulfillment.trackingNo], ["Speedy", "62000000099"]);
+  assert.match(p.fulfillment.trackingUrl, /speedy\.bg\/bg\/track-shipment\?shipmentNumber=62000000099/);
+  let one = (await api(`/api/orders/${o170.id}`)).data;
+  assert.equal(one.cb_status, "shipped", "the shop's answer is kept at once");
+  assert.equal(one.cb_push.ok, true);
+  assert.equal(one.cb_push_due, null);
+
+  // Cancelled: back to „pending“ in the shop, the number emptied.
+  assert.equal((await api("/api/waybills/cancel", { orderId: o170.id })).status, 200);
+  p = putsFor(170).pop();
+  assert.deepEqual(p, { status: "PENDING", notifyCustomer: false, fulfillment: { courier: "", trackingNo: "", trackingUrl: "" } });
+  // A shop that keeps the old number anyway: the cancelled waybill does not come back from it.
+  const hook = hooks.find((h) => h.target.endsWith("/api/hooks/cb/bg"));
+  const stale = JSON.stringify({ ...orders.find((x) => x.id === 170), status: "pending", fulfillment: { courier: "Speedy", trackingNo: "62000000099" } });
+  const sig = createHmac("sha512", hook.secret).update(stale).digest("hex");
+  const hk = await fetch(`${B}/api/hooks/cb/bg`, { method: "POST", headers: { "content-type": "application/json", "x-webhook-topic": "order_updated", "x-webhook-signature": sig }, body: stale });
+  assert.equal(hk.status, 200);
+  one = (await api(`/api/orders/${o170.id}`)).data;
+  assert.equal(one.tracking_no, null);
+  assert.equal(one.cb_shipped, false);
+  assert.equal(one.stage, "new");
+
+  // Status by hand: Взета → „completed“ and paid; Отказана (not sent) → „canceled“; the cancel taken back → „pending“.
+  const o171 = await find(5171);
+  const n171 = putsFor(171).length;
+  assert.equal((await api(`/api/orders/${o171.id}/stage`, { stage: "delivered" })).status, 200);
+  assert.deepEqual(putsFor(171).pop(), { status: "COMPLETED", notifyCustomer: false, paid: true });
+  assert.equal((await api(`/api/orders/${o171.id}/stage`, { stage: "canceled" })).status, 200);
+  assert.deepEqual(putsFor(171).pop(), { status: "CANCELED", notifyCustomer: false });
+  assert.equal((await api(`/api/orders/${o171.id}/uncancel-order`, {})).status, 200);
+  assert.deepEqual(putsFor(171).pop(), { status: "PENDING", notifyCustomer: false });
+  assert.equal(putsFor(171).length - n171, 3, "one call per change");
+  assert.equal((await api(`/api/orders/${o171.id}/cancel-order`, { reason: "Не иска" })).status, 200);
+  assert.deepEqual(putsFor(171).pop(), { status: "CANCELED", notifyCustomer: false });
+
+  // A shop that refuses: the action itself works, the order's history says it, and it is tried again later (not at once).
+  const o172 = await find(5172);
+  const r172 = await api(`/api/orders/${o172.id}/cancel-order`, { reason: "" });
+  assert.equal(r172.status, 200);
+  one = (await api(`/api/orders/${o172.id}`)).data;
+  assert.equal(one.stage, "canceled");
+  assert.equal(one.cb_push.ok, false);
+  assert.equal(one.cb_push.tries, 1);
+  assert.ok(one.cb_push_due && Date.parse(one.cb_push_due) > Date.now() + 10 * 60000, "the next try waits");
+  assert.ok(one.events.some((e) => e.kind === "shop" && /Магазинът \(ConvertBuilder\) не прие промяната – ще опитаме пак/.test(e.text)), JSON.stringify(one.events));
+
+  // The courier's news goes with the tracking job: delivered → „completed“, paid, with the waybill; once.
+  assert.equal((await api("/api/waybills/create", { orderId: o170.id, draft: { ...d, courier: "econt", officeId: "8501", officeName: "Айтос" } })).status, 200);
+  assert.equal(putsFor(170).pop().status, "SHIPPED");
+  const tr = await api("/api/settings/track", {});
+  assert.equal(tr.status, 200, JSON.stringify(tr.data));
+  one = (await api(`/api/orders/${o170.id}`)).data;
+  assert.equal(one.stage, "delivered");
+  p = putsFor(170).pop();
+  assert.deepEqual([p.status, p.paid, p.fulfillment.courier, p.fulfillment.trackingNo], ["COMPLETED", true, "Econt", "1051600009999"]);
+  assert.match(p.fulfillment.trackingUrl, /econt\.com\/services\/track-shipment\/1051600009999/);
+  const before = putsFor(170).length;
+  await api("/api/settings/track", {});
+  assert.equal(putsFor(170).length, before, "the same thing is not sent twice");
+});
+

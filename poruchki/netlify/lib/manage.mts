@@ -9,6 +9,7 @@ import { addEvent, cleanItems } from "./edit.mts";
 import { reviveAbandoned } from "./abandoned.mts";
 import { getRates, rateFor } from "./fx.mts";
 import { HttpError } from "./http.mts";
+import { syncShopNow } from "./shop-push.mts";
 
 const fail = (m: string) => new HttpError(400, "order", m);
 const round2 = (x: number) => Math.round((Number(x) || 0) * 100) / 100;
@@ -48,7 +49,7 @@ export async function unconfirmOrder(id: number, userId: number | null) {
  * „✕ Откажи“: the customer does not want the order (stage „canceled“, kept here – the shop sync does not undo it).
  * Only before it is sent: a waybill is cancelled first. An abandoned cart leaves „Незавършени“ too.
  */
-export async function cancelOrder(id: number, reason: string, userId: number | null) {
+export async function cancelOrder(id: number, reason: string, userId: number | null, opts: { push?: boolean } = {}) {
   const why = s(reason, 300);
   const r = await one<any>(
     "UPDATE orders SET canceled_at = now(), cancel_reason = $2 WHERE id = $1 AND tracking_no IS NULL AND NOT cb_shipped AND parcel_status IS NULL RETURNING lead_id, cb_status",
@@ -57,13 +58,16 @@ export async function cancelOrder(id: number, reason: string, userId: number | n
   if (!r) throw fail("Поръчката вече е изпратена или има товарителница – първо анулирай товарителницата.");
   if (r.lead_id && r.cb_status === "abandoned") await q("UPDATE leads SET status = 'dismissed' WHERE id = $1", [r.lead_id]);
   await addEvent(id, "status", `Отказана${why ? ` – ${why}` : ""}`, {}, userId);
+  // „Отказана“ in the shop too.
+  if (opts.push !== false) await syncShopNow(id);
 }
 
-export async function uncancelOrder(id: number, userId: number | null) {
+export async function uncancelOrder(id: number, userId: number | null, opts: { push?: boolean } = {}) {
   const r = await one<any>("UPDATE orders SET canceled_at = NULL, cancel_reason = NULL WHERE id = $1 AND canceled_at IS NOT NULL RETURNING lead_id, cb_status", [id]);
   if (!r) return;
   if (r.lead_id && r.cb_status === "abandoned") await q("UPDATE leads SET status = 'open' WHERE id = $1", [r.lead_id]);
   await addEvent(id, "status", "Отказът е махнат", {}, userId);
+  if (opts.push !== false) await syncShopNow(id);
 }
 
 /** The statuses that can be chosen by hand (a click on the status in Поръчки, like Middleware's status menu). */
@@ -84,18 +88,20 @@ export async function setStage(id: number, target: string, userId: number | null
     if (!o.manual_stage) return;
     await q("UPDATE orders SET manual_stage = NULL, manual_stage_at = NULL WHERE id = $1", [id]);
     await addEvent(id, "status", "Ръчният статус е махнат – статусът е пак от куриера / магазина", {}, userId);
+    await syncShopNow(id);
     return;
   }
   if (o.stage === target && !o.manual_stage) return;
   const unsent = !o.tracking_no && !o.cb_shipped && !o.parcel_status;
   if (target === "canceled" && unsent) {
     await q("UPDATE orders SET manual_stage = NULL, manual_stage_at = NULL WHERE id = $1", [id]);
-    if (!o.canceled_at) await cancelOrder(id, "", userId);
+    if (!o.canceled_at) await cancelOrder(id, "", userId, { push: false });
     else await addEvent(id, "status", "Статус „Отказана“ – сменен ръчно", {}, userId);
+    await syncShopNow(id);
     return;
   }
   if (target !== "canceled") {
-    if (o.canceled_at) await uncancelOrder(id, userId);
+    if (o.canceled_at) await uncancelOrder(id, userId, { push: false });
     if (o.cb_status === "abandoned" && (await reviveAbandoned(id))) await addEvent(id, "create", "Изоставената количка стана поръчка", {}, userId);
     if (o.dup_state === "held") await releaseDuplicate(id, userId, null, `Статус „${STAGE_NAME[target]}“`);
   }
@@ -104,6 +110,8 @@ export async function setStage(id: number, target: string, userId: number | null
   const now = await one<any>("SELECT stage FROM orders WHERE id = $1", [id]);
   if (now?.stage !== target) await q("UPDATE orders SET manual_stage = $2, manual_stage_at = now() WHERE id = $1", [id, target]);
   await addEvent(id, "status", `Статус „${STAGE_NAME[target]}“ – сменен ръчно`, {}, userId);
+  // The shop's order follows (Нова → чакаща, Изпратена/В офис → изпратена, Взета → завършена и платена, Върната/Отказана → отказана).
+  await syncShopNow(id);
 }
 
 export async function archiveOrder(id: number, archived: boolean, userId: number | null) {

@@ -57,6 +57,14 @@ function dupBox(o) {
   </div>`;
 }
 const CB_STATUS = { pending: "нова", shipped: "изпратена", completed: "завършена", canceled: "отказана", archived: "архивирана" };
+// What OrderDesk last sent to the shop's order (lib/shop-push.mts): sent, waiting, or refused.
+function shopPushNote(o) {
+  const p = o.cb_push;
+  if (o.cb_push_due && (!p || p.ok !== false)) return ` <span class="muted small">· изпраща се към магазина…</span>`;
+  if (!p || !p.at || p.same) return "";
+  if (p.ok) return ` <span class="muted small">· обновена от OrderDesk ${esc(when(p.at))}</span>`;
+  return ` <span class="small" style="color:var(--bad, #c0392b)" title="${esc(p.error || "")}">· магазинът не прие промяната${o.cb_push_due ? " – ще опитаме пак" : ""}</span>`;
+}
 
 await shell("poruchki");
 if (document.referrer.includes("/poruchki/")) $("back").href = document.referrer;
@@ -133,7 +141,7 @@ function render(o) {
           <dt>Товарителница</dt><dd>${o.tracking_no ? (o.tracking_link ? `<a href="${esc(o.tracking_link)}" target="_blank" rel="noopener">${esc(o.tracking_no)}</a>` : esc(o.tracking_no)) : "още няма"}
             ${o.tracking_source ? `<div class="muted small">${SOURCE[o.tracking_source] || ""}</div>` : ""}</dd>
           <dt>Статус</dt><dd>${esc(o.parcel_text || "–")}${o.parcel_at ? `<div class="muted small">${when(o.parcel_at)}</div>` : ""}${officeBadge(o)}</dd>
-          <dt>В магазина</dt><dd>${esc(CB_STATUS[o.cb_status] || o.cb_status)}${o.mw_status ? ` <span class="muted small">· Middleware: ${esc(o.mw_status)}</span>` : ""}</dd>
+          <dt>В магазина</dt><dd>${esc(CB_STATUS[o.cb_status] || o.cb_status)}${o.mw_status ? ` <span class="muted small">· Middleware: ${esc(o.mw_status)}</span>` : ""}${shopPushNote(o)}</dd>
           ${o.tracked_at ? `<dt>Проверена</dt><dd>${when(o.tracked_at)}</dd>` : ""}
           ${o.track_error ? `<dt>Проблем</dt><dd class="err">${esc(o.track_error)}</dd>` : ""}
         </dl>

@@ -2,6 +2,7 @@
 // Every run: the last 3 days of every shop. Then, with the time left, a deeper pass:
 // the daily re-read of the last 60 days (statuses change on older orders) or the history import.
 // Webhooks (order_created / order_updated) bring changes in between runs.
+import { runShopPush } from "./shop-push.mts";
 import { allSites, listOrders, PAGE, type Site } from "./cb.mts";
 import { q, logJob } from "./db.mts";
 import { companyId, withCompany, ENV_COMPANY } from "./tenant.mts";
@@ -106,6 +107,13 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
   // 2b) Duplicate orders: anything not looked at yet (the webhook and the import above already check their shop).
   const duplicates = await checkDuplicates().catch((e) => ({ error: e.message }));
 
+  // 2c) OrderDesk → the shops' orders (status, waybill, paid): what is waiting, with a slice of the time of its own.
+  const shopPush: Record<number, unknown> = {};
+  for (const company of [...new Set(shops.map((s) => Number(s.company_id)))]) {
+    if (Date.now() > deadline - 2500) break;
+    shopPush[company] = await withCompany(company, () => runShopPush(Math.min(deadline - 2000, Date.now() + 2500))).catch((e) => ({ error: e.message }));
+  }
+
   // 3) Products of the shops, once a day (to add to orders).
   let products: Record<string, unknown> = {};
   if (!opts.onlyShop && Date.now() < deadline - 5000) products = await syncAllProducts(deadline - 3000).catch((e) => ({ error: e.message }));
@@ -169,7 +177,7 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
     }));
   }
 
-  const info = { ...c, shops: shops.length, errors, duplicates, mw, products, nekorekten, abandoned, sources, reminders, office, accountant, ads };
+  const info = { ...c, shops: shops.length, errors, duplicates, mw, products, nekorekten, abandoned, sources, reminders, office, shopPush, accountant, ads };
   await logJob(opts.job || "sync", Object.keys(errors).length === 0 && !(mw as any).error, info);
   return info;
 }

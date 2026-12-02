@@ -1,4 +1,5 @@
 // Asking Speedy and Econt where each parcel is.
+import { runShopPush } from "./shop-push.mts";
 import { COURIERS, CourierError, econtCosts, isCourier, speedyCosts, type CourierId, type Creds, type ParcelState } from "./couriers.mts";
 import { getSetting, logJob, q, setSetting } from "./db.mts";
 import { cKey, companyId, ENV_COMPANY, inCompany, companiesWithShops, withCompany } from "./tenant.mts";
@@ -73,6 +74,8 @@ export async function apply(id: number, trackingNo: string, st: ParcelState | { 
             -- A status chosen by hand lasts until the courier reports a new one for the parcel.
             manual_stage = CASE WHEN parcel_status IS DISTINCT FROM $3 THEN NULL ELSE manual_stage END,
             manual_stage_at = CASE WHEN parcel_status IS DISTINCT FROM $3 THEN NULL ELSE manual_stage_at END,
+            -- The shop hears about a new status of the parcel (lib/shop-push.mts, with the sync).
+            cb_push_due = CASE WHEN parcel_status IS DISTINCT FROM $3 AND cb_id > 0 THEN now() ELSE cb_push_due END,
             -- When it reached the office: kept while it waits there, forgotten when it leaves (or is redirected).
             office_since = CASE WHEN $3 <> 'at_office' THEN NULL
                                 WHEN parcel_status = 'at_office' AND office_since IS NOT NULL THEN office_since
@@ -92,7 +95,19 @@ const BATCH: Record<CourierId, number> = { speedy: 20, econt: 40 };
 export async function runTracking(opts: { deadline: number; limit?: number; orderIds?: number[]; job?: string }) {
   const creds = await loadCreds();
   const couriers = (Object.keys(creds) as CourierId[]).filter((c) => creds[c]);
-  const result = { checked: 0, changed: 0, matched: 0, found: 0, costs: 0, couriers, nextlevel: null as any, bigarena: null as any, errors: {} as Record<string, string> };
+  const result = { checked: 0, changed: 0, matched: 0, found: 0, costs: 0, couriers, nextlevel: null as any, bigarena: null as any, shop: null as any, errors: {} as Record<string, string> };
+  // The parcels' news (and the retries) to the shops' orders – with what is left of the time.
+  const shopPush = async (until: number) => {
+    if (until - Date.now() < 500) return;
+    try {
+      const r = await runShopPush(until);
+      result.shop = result.shop ? Object.fromEntries([...new Set([...Object.keys(result.shop), ...Object.keys(r)])].map((k) => [k, (Number(result.shop[k]) || 0) + (Number((r as any)[k]) || 0)])) : r;
+    } catch (e: any) {
+      result.errors.shop = e.message;
+    }
+  };
+  // First a slice of its own (the news of the last run and the retries), then whatever time is left at the end.
+  if (!opts.orderIds?.length) await shopPush(Math.min(opts.deadline - 3000, Date.now() + 2500));
   // Abroad: Next Level (GLS, PostaSi, …) gives the waybill and the status of every shipment; first, with a part of the time.
   if (!opts.orderIds?.length && opts.deadline - Date.now() > 6000) {
     try {
@@ -112,6 +127,7 @@ export async function runTracking(opts: { deadline: number; limit?: number; orde
     }
   }
   if (!couriers.length) {
+    await shopPush(opts.deadline - 500);
     if (result.nextlevel || result.errors.nextlevel || result.bigarena || result.errors.bigarena) await logJob(opts.job || "track", !result.errors.nextlevel && !result.errors.bigarena, result);
     return result;
   }
@@ -175,6 +191,7 @@ export async function runTracking(opts: { deadline: number; limit?: number; orde
       result.errors.match = e.message;
     }
   }
+  await shopPush(opts.deadline - 500);
   await logJob(opts.job || "track", Object.keys(result.errors).length === 0, result);
   return result;
 }
