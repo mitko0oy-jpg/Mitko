@@ -17,7 +17,7 @@ const who = { u: "Клиентът", a: "Асистентът", h: "Екипът
 
 function card(c) {
   const [st, cls] = STATUS[c.status] || [c.status, "archived"];
-  const last = c.last ? `${who[c.last.r] || ""}: ${c.last.t}` : "";
+  const last = c.last ? `${who[c.last.r] || ""}: ${c.last.bg || c.last.o || c.last.t}` : "";
   return `<article class="lead chatrow" data-id="${c.id}" tabindex="0" role="button" aria-label="Отвори разговора">
     <div class="lead-main">
       <div class="row spread"><b>${esc(c.name || c.phone || c.email || "Без име")}${c.unseen ? ` <span class="pill known">ново</span>` : ""}</b><span class="badge ${cls}">${st}</span></div>
@@ -50,11 +50,35 @@ async function load() {
     .join("")}</tbody></table>`;
 }
 
+const br = (s) => esc(s).replace(/\n/g, "<br>");
+// Съобщенията на клиента и асистента – на български (превод), отдолу оригиналът; отговорът на екипа – както го е видял клиентът, отдолу какво си написал.
 const bubble = (m) => {
   const side = m.r === "u" ? "u" : m.r === "h" ? "h" : "a";
-  const orig = m.o ? `<div class="corig">Ти написа: ${esc(m.o).replace(/\n/g, "<br>")}</div>` : "";
-  return `<div class="cmsg ${side}"><div class="cwho">${who[m.r] || ""} · ${when(m.at)}</div><div class="ctext">${esc(m.t).replace(/\n/g, "<br>")}</div>${orig}</div>`;
+  const bg = m.r !== "h" && m.bg && m.bg !== m.t ? m.bg : "";
+  const main = bg || m.t;
+  const orig = m.o ? `<div class="corig">Ти написа: ${br(m.o)}</div>` : bg ? `<div class="corig">Оригинал: ${br(m.t)}</div>` : "";
+  return `<div class="cmsg ${side}"><div class="cwho">${who[m.r] || ""} · ${when(m.at)}${bg ? " · превод" : ""}</div><div class="ctext">${br(main)}</div>${orig}</div>`;
 };
+
+/** Превежда на български съобщенията без превод и обновява само разговора (написаният отговор остава). */
+async function translateThread(c) {
+  const note = $("trNote");
+  if (!note) return;
+  note.textContent = "Превеждам на български…";
+  try {
+    const { chat } = await api(`/api/chat/c/${c.id}/translate`, { method: "POST", body: {} });
+    if ($("dlg").open && $("thread")?.dataset.id === String(c.id)) {
+      const t = $("thread");
+      const atEnd = t.scrollHeight - t.scrollTop - t.clientHeight < 40;
+      t.innerHTML = (chat.messages || []).map(bubble).join("");
+      if (atEnd) t.scrollTop = t.scrollHeight;
+      note.textContent = "";
+    }
+  } catch (e) {
+    note.innerHTML = `${esc(e.message || "Преводът не стана.")} <button class="btn sm" type="button" id="trAgain">Опитай пак</button>`;
+    $("trAgain").onclick = () => translateThread(c);
+  }
+}
 
 async function openChat(id) {
   const { chat: c } = await api(`/api/chat/c/${id}`);
@@ -66,7 +90,8 @@ async function openChat(id) {
     <div class="mb">
       ${c.case_summary ? `<div class="note"><b>${esc(c.kind_bg || "Случай")}:</b> ${esc(c.case_summary)}</div>` : ""}
       ${c.phone || c.email ? `<div>${c.phone ? `📞 <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : ""}${c.email ? ` ✉ <a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ""}</div>` : ""}
-      <div class="cthread" id="thread">${(c.messages || []).map(bubble).join("")}</div>
+      <div class="muted small" id="trNote" aria-live="polite"></div>
+      <div class="cthread" id="thread" data-id="${c.id}">${(c.messages || []).map(bubble).join("")}</div>
       <label>Отговор до клиента<textarea id="ans" rows="3" maxlength="1000" style="width:100%;font:inherit;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface)" placeholder="${c.lang && c.lang !== "bg" ? "Пиши на български – ще се преведе" : "Напиши отговора…"}"></textarea></label>
       ${c.lang && c.lang !== "bg" ? `<label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--text)"><input type="checkbox" id="tr" checked> Преведи автоматично на ${LANGS[c.lang] || c.lang}</label>` : ""}
       <div class="muted small">Отговорът се появява в балончето, ако клиентът още е на страницата. Иначе му се обади или пиши на телефона/имейла по-горе.</div>
@@ -80,6 +105,7 @@ async function openChat(id) {
   if (!d.open) d.showModal();
   const t = $("thread");
   t.scrollTop = t.scrollHeight;
+  if (c.needs_tr) translateThread(c);
   d.querySelectorAll("[data-x]").forEach((b) => (b.onclick = () => d.close()));
   d.querySelectorAll("[data-st]").forEach(
     (b) =>

@@ -27,6 +27,14 @@ const ai = createServer(async (req, res) => {
   }
   const body = JSON.parse(raw || "{}");
   calls.push(body);
+  // Превод на български за екипа: инструментът bg_translations, по един превод за всяко <m>.
+  if (body.tools?.[0]?.name === "bg_translations") {
+    const texts = [...String(body.messages[0].content).matchAll(/<m n="\d+">([\s\S]*?)<\/m>/g)].map((x) => x[1]);
+    const items = texts.map((t) => `[BG] ${t}`);
+    if (texts.some((t) => t.includes("ПОКВАРИ-БГ"))) items.pop();
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(JSON.stringify(msg([{ type: "tool_use", id: "tr1", name: "bg_translations", input: { items } }], "tool_use")));
+  }
   if (typeof body.system === "string" && body.system.startsWith("Преведи")) {
     const inner = /<msg>([\s\S]*)<\/msg>/.exec(body.messages[0].content)?.[1] || "";
     res.writeHead(200, { "content-type": "application/json" });
@@ -184,9 +192,37 @@ test("site chat: off by default, only from the shop's domain, the assistant answ
   assert.equal(c.unseen, true);
   assert.match(c.case_summary, /счупена/);
 
-  // Отговор от екипа стига до балончето.
+  // Предаденият разговор вече е преведен на български (за екипа) – клиентът и асистентът.
   const one = await api(`/api/chat/c/${c.id}`);
   assert.equal(one.data.chat.messages.length, 2);
+  assert.equal(one.data.chat.messages[0].bg, "[BG] Chcem reklamáciu, tuba prišla rozbitá");
+  assert.equal(one.data.chat.messages[1].bg, "[BG] Ďakujem, odovzdal som to kolegovi, ozve sa Vám.");
+  assert.equal(one.data.chat.messages[0].t, "Chcem reklamáciu, tuba prišla rozbitá", "the original stays as it was");
+  assert.equal(one.data.chat.needs_tr, false);
+  const trCall = calls.find((x) => x.tools?.[0]?.name === "bg_translations");
+  assert.equal(trCall.tool_choice.name, "bg_translations");
+  assert.match(trCall.system, /словашки/);
+  assert.equal((await api("/api/chat/list?tab=human")).data.chats[0].last.bg, "[BG] Ďakujem, odovzdal som to kolegovi, ozve sa Vám.", "the list shows the last message in Bulgarian");
+
+  // Разговор само с асистента: при отваряне – needs_tr, после POST …/translate превежда и го пази.
+  const allList = await api("/api/chat/list?tab=all");
+  const botChat = allList.data.chats.find((x) => x.status === "bot");
+  let bc = await api(`/api/chat/c/${botChat.id}`);
+  assert.equal(bc.data.chat.needs_tr, true);
+  assert.equal(bc.data.chat.messages[0].bg, undefined);
+  const tr = await api(`/api/chat/c/${botChat.id}/translate`, {});
+  assert.equal(tr.status, 200, JSON.stringify(tr.data));
+  assert.equal(tr.data.chat.needs_tr, false);
+  assert.equal(tr.data.chat.messages.length, 6);
+  assert.equal(tr.data.chat.messages[0].bg, "[BG] Je gél mastný?");
+  assert.equal(tr.data.chat.messages[5].bg, "[BG] Objednávku som podľa týchto údajov nenašiel.");
+  const before = calls.length;
+  bc = await api(`/api/chat/c/${botChat.id}/translate`, {});
+  assert.equal(calls.length, before, "nothing left to translate – no Claude call");
+  assert.equal((await site(`/api/chat/s/vcelijed/m?sid=chatsid0001&after=0`)).data.messages[0].bg, undefined, "the customer never gets the Bulgarian translation");
+  assert.equal((await api(`/api/chat/c/999999/translate`, {})).status, 404);
+
+  // Отговор от екипа стига до балончето.
   const rep = await api(`/api/chat/c/${c.id}/reply`, { text: "Здравейте, ще Ви изпратим нова туба." });
   assert.equal(rep.status, 200, JSON.stringify(rep.data));
   assert.equal(rep.data.chat.lang, "sk");
@@ -197,6 +233,7 @@ test("site chat: off by default, only from the shop's domain, the assistant answ
   assert.equal(polled.data.messages.length, 1);
   assert.equal(polled.data.messages[0].r, "h");
   assert.equal(polled.data.messages[0].t, "[SK] Здравейте, ще Ви изпратим нова туба.");
+  assert.equal(polled.data.messages[0].o, undefined, "the team's Bulgarian original stays in OrderDesk");
   assert.equal(polled.data.total, 3);
   // Без превод (вече е на словашки) и неуспешен превод – нищо не стига до клиента.
   assert.equal((await api(`/api/chat/c/${c.id}/reply`, { text: "Dobrý deň, pošleme Vám novú tubu.", translate: false })).data.chat.messages.at(-1).t, "Dobrý deň, pošleme Vám novú tubu.");
@@ -221,7 +258,20 @@ test("site chat: off by default, only from the shop's domain, the assistant answ
   assert.match(r.data.messages[1].t, /majstervcelar@gmail\.com/);
   assert.equal(r.data.status, "human");
   assert.equal(notes.length, 2, "the failed answer also tells the team");
-  assert.match(notes[1].text, /Клиентът: „CRASH“/);
+  assert.match(notes[1].text, /Клиентът: „\[BG\] CRASH“/, "the Telegram notice has the customer's words in Bulgarian");
+
+  // Преводът на български не стана – известието е с оригинала, а страницата казва, че не е станало.
+  r = await site("/api/chat/s/vcelijed", { sid: "chatsid0004", text: "CRASH ПОКВАРИ-БГ" });
+  assert.equal(r.data.status, "human");
+  assert.equal(notes.length, 3);
+  assert.match(notes[2].text, /Клиентът: „CRASH ПОКВАРИ-БГ“/);
+  const broken = (await api("/api/chat/list?tab=human")).data.chats[0];
+  const brokenChat = (await api(`/api/chat/c/${broken.id}`)).data.chat;
+  assert.equal(brokenChat.messages[0].t, "CRASH ПОКВАРИ-БГ");
+  assert.equal(brokenChat.needs_tr, true);
+  const badBg = await api(`/api/chat/c/${broken.id}/translate`, {});
+  assert.equal(badBg.status, 400);
+  assert.match(badBg.data.message, /Преводът на български не стана/);
 
   // Проба от OrderDesk (влязъл човек, без Origin) – работи и при изключен чат; без вход – не.
   await api("/api/chat/settings/vcelijed", { ...st.data.settings, enabled: false });
@@ -229,7 +279,7 @@ test("site chat: off by default, only from the shop's domain, the assistant answ
   assert.equal(pv.enabled, true);
   const pvPost = await fetch(`${B}/api/chat/s/vcelijed`, { method: "POST", headers: { cookie, "content-type": "text/plain" }, body: JSON.stringify({ sid: "preview0001", text: "Test" }) });
   assert.equal(pvPost.status, 200);
-  assert.equal(notes.length, 2, "a try from OrderDesk does not notify");
+  assert.equal(notes.length, 3, "a try from OrderDesk does not notify");
   assert.equal((await fetch(`${B}/api/chat/s/vcelijed`)).status, 403);
   assert.equal((await site("/api/chat/s/vcelijed")).data.enabled, false, "the site still sees it off");
 

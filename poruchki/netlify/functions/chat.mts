@@ -6,6 +6,7 @@
 // За екипа (вход):
 //   GET  /api/chat/list?tab=human|all|done&shop=  – разговорите, броевете и магазините с настройките им
 //   GET  /api/chat/c/:id                    – един разговор (отбелязва се като видян)
+//   POST /api/chat/c/:id/translate          – съобщенията на клиента и асистента на български (пазят се като bg)
 //   POST /api/chat/c/:id/reply {text}       – отговор от човек
 //   POST /api/chat/c/:id/status {status}    – bot / human / done
 //   GET|POST /api/chat/settings/:shop       – настройките на магазина (запис – само собственикът на фирмата)
@@ -23,6 +24,7 @@ import {
   saveChatSettings,
   setChatStatus,
   staffReply,
+  translateForTeam,
   validSid,
   type Shop,
 } from "../lib/chat.mts";
@@ -94,7 +96,13 @@ async function publicApi(req: Request, ctx: any, parts: string[]): Promise<Respo
     }
     const text = cleanText(data?.text);
     if (!validSid(data?.sid) || !text) return reply({ error: "bad_input" }, 400, origin);
-    const out = await chatTurn(shop, data.sid, text, { page: preview ? "проба в OrderDesk" : data?.page, country: ctx?.geo?.country?.code, preview });
+    const out = await chatTurn(shop, data.sid, text, {
+      page: preview ? "проба в OrderDesk" : data?.page,
+      country: ctx?.geo?.country?.code,
+      preview,
+      // Преводът на български и известието тръгват след отговора към клиента.
+      waitUntil: typeof ctx?.waitUntil === "function" ? (p: Promise<unknown>) => ctx.waitUntil(p) : undefined,
+    });
     if ("error" in out) return reply(out, 404, origin);
     return reply(out, 200, origin);
   }
@@ -136,6 +144,18 @@ const staffApi = handle(async (req) => {
       }
       if (!ok) throw notFound("Няма такъв разговор.");
       return json({ chat: await withLang(await getChat(company, n)) });
+    }
+    if (action === "translate" && req.method === "POST") {
+      // Само за влезли; не повече от 60 превода на час на човек (страницата го пита при отваряне на разговор).
+      if (!(await hit(`chat_tr:${user.id}`, 60, 3600))) throw bad("rate_limited", "Много преводи за кратко – опитай след малко.");
+      try {
+        if (!(await translateForTeam(company, n))) throw notFound("Няма такъв разговор.");
+      } catch (e: any) {
+        if (e?.status) throw e;
+        console.error("chat translate in failed", e?.message || e);
+        throw bad("translate", "Преводът на български не стана. Опитай пак след малко.");
+      }
+      return json({ chat: await getChat(company, n) });
     }
     if (action === "status" && req.method === "POST") {
       const status = (await body(req))?.status;
