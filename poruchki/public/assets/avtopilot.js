@@ -297,10 +297,12 @@ function anglesCard() {
   const g = E.acc()?.goals || {};
   return `<section class="card stack"><h2>Ъгли – кое послание носи поръчки</h2>
     <p class="muted small" style="margin:0">Всяка реклама има ъгъл (основното послание). Новите от автопилота го носят от идеята; старите ги определя Claude при плана. Последните 14 дни.</p>
-    <div class="scroll"><table class="tbl"><thead><tr><th>Ъгъл</th><th class="r">Реклами</th><th class="r">Разход</th><th class="r">Поръчки</th><th class="r">€/поръчка</th><th class="r">CTR</th><th>Най-добра</th></tr></thead><tbody>${rows
+    <div class="scroll"><table class="tbl"><thead><tr><th>Ъгъл</th><th class="r">Реклами</th><th class="r">Разход</th><th class="r">Поръчки</th><th class="r">€/поръчка</th><th class="r" title="върнати и отказани пратки от поръчките на рекламите с този ъгъл, 30 дни">% върнати</th><th class="r" title="очакваната печалба след рекламата (таб „Печалба“)">Печалба</th><th class="r">CTR</th><th>Най-добра</th></tr></thead><tbody>${rows
       .map(
         (a) => `<tr><td><b>${a.angle ? esc(a.angle) : `<span class="muted">без ъгъл (още няма план)</span>`}</b></td><td class="r">${num(a.on)}<span class="muted">/${num(a.ads)}</span></td><td class="r">${E.money(a.spend)}</td><td class="r">${E.f2(a.conv)}</td>
-        <td class="r ${a.cpa == null ? "" : a.cpa <= g.targetCpa ? "ok" : a.cpa > g.maxCpa ? "err" : ""}">${E.money(a.cpa)}</td><td class="r">${E.pctTxt(a.ctr)}</td><td class="small">${a.best ? `${esc(a.best.name)} <span class="muted">(${E.money(a.best.cpa)})</span>` : "–"}</td></tr>`,
+        <td class="r ${a.cpa == null ? "" : a.cpa <= g.targetCpa ? "ok" : a.cpa > g.maxCpa ? "err" : ""}">${E.money(a.cpa)}</td>
+        <td class="r">${a.refusal == null ? "–" : `${E.pctTxt(a.refusal)} <span class="muted small">(${num(a.taken + a.returned)})</span>`}</td>
+        <td class="r ${a.profit == null ? "" : a.profit >= 0 ? "ok" : "err"}">${a.profit == null ? "–" : E.money(a.profit)}</td><td class="r">${E.pctTxt(a.ctr)}</td><td class="small">${a.best ? `${esc(a.best.name)} <span class="muted">(${E.money(a.best.cpa)})</span>` : "–"}</td></tr>`,
       )
       .join("")}</tbody></table></div></section>`;
 }

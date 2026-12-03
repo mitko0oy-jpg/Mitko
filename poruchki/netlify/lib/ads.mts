@@ -11,6 +11,7 @@ import { getRates, rateFor } from "./fx.mts";
 import { companyId, cKey } from "./tenant.mts";
 import { clarityPages, pathOf } from "./clarity.mts";
 import { notifyTeam } from "./chat.mts";
+import { accountEcon, breakEven, takeOf, type Econ } from "./profit.mts";
 import {
   DEFAULT_GOALS,
   MODES,
@@ -410,7 +411,8 @@ export async function accountReport(account: string, days: number, now = new Dat
   const acc = await one<any>("SELECT * FROM meta_accounts WHERE company_id = $1 AND id = $2", [co, account]);
   if (!acc) throw new HttpError(404, "not_found", "Няма такъв рекламен профил.");
   const s = await adsSettings();
-  const g = goalsOf(s, account);
+  const g0 = goalsOf(s, account);
+  let g = g0;
   const mode = modeOf(s, account);
   const rate = rateFor(acc.currency, await getRates());
   const eur = (x: unknown) => (Number(x) || 0) / rate;
@@ -471,12 +473,18 @@ export async function accountReport(account: string, days: number, now = new Dat
   const aov: number[] = [];
   let done30 = 0;
   let taken30 = 0;
+  const fate30 = new Map<string, { t: number; r: number }>(); // ad → taken / returned parcels in 30 days (for its refusals)
   for (const o of orders) {
     const m = match(o.src);
     const obj = m?.ad || m?.adset || m?.campaign;
     if (!obj || obj.account_id !== account) continue;
     shopsSeen.set(o.shop, (shopsSeen.get(o.shop) || 0) + 1);
     const real = o.stage !== "canceled";
+    if (m?.ad && (o.stage === "delivered" || o.stage === "returned")) {
+      const f = fate30.get(m.ad.id) || (fate30.set(m.ad.id, { t: 0, r: 0 }), fate30.get(m.ad.id)!);
+      if (o.stage === "delivered") f.t++;
+      else f.r++;
+    }
     // Tied to this account at all (ad, or only its ad set / campaign): it came from an ad with utm parameters.
     if (o.day >= ratioFrom && real && (!m?.ad || tracked.has(m.ad.id))) per14.orders++;
     if (real) aov.push(o.total || 0);
@@ -498,6 +506,20 @@ export async function accountReport(account: string, days: number, now = new Dat
   const ratio = purchaseRatio(per14.orders, per14.purchases);
   const collect = g.collectRate ? g.collectRate / 100 : done30 >= 10 ? taken30 / done30 : 0.85;
   const avgOrder = aov.length ? aov.reduce((a, b) => a + b, 0) / aov.length : 0;
+
+  // Profit: what an order may cost (the shops of the account – set in the goals, or where its ads' orders went).
+  const accShops = s.accounts[account]?.shop ? [s.accounts[account].shop] : [...shopsSeen.keys()];
+  const econ: Econ | null = await accountEcon(accShops, g0.profitKeep).catch(() => null);
+  const profitOn = !!(g0.profitGoals && econ && econ.be >= 0.5 && econ.orders >= 10);
+  if (profitOn) g = { ...g0, targetCpa: Math.max(0.5, econ!.target), maxCpa: Math.max(0.5, econ!.be) };
+  // One ad: its own share of taken parcels (pulled to the account's while it has few) → its break-even price.
+  const adBe = (id: string) => {
+    if (!econ) return null;
+    const f = fate30.get(id) || { t: 0, r: 0 };
+    if (f.t + f.r === 0) return { be: econ.be, take: econ.takePct, t: 0, r: 0 };
+    const take = takeOf(f.t, f.r, econ.takePct / 100);
+    return { be: r2(breakEven(take, econ.perTaken, econ.perReturned)), take: r2(take * 100), t: f.t, r: f.r };
+  };
 
   // The tree.
   const statOf = new Map(stats.map((r: any) => [r.ad_id, r]));
@@ -582,6 +604,14 @@ export async function accountReport(account: string, days: number, now = new Dat
     };
   };
 
+  // A row above the ads: the ads' own profit + the orders tied only to the ad set / campaign at the account's price.
+  const profitOf = (m: M, under: any[]) => {
+    if (!econ) return null;
+    const conv = convOf(m.orders, m.purchases, ratio);
+    const adsConv = under.reduce((a, x) => a + (x.conv || 0), 0);
+    const adsProfit = under.reduce((a, x) => a + (x.profit || 0) + x.spend, 0);
+    return r2(adsProfit + Math.max(0, conv - adsConv) * econ.be - m.spend);
+  };
   const adRows = ads.map((a) => {
     const st: any = statOf.get(a.id) || {};
     const m = add(zero(), { spend: eur(st.spend), impressions: st.impressions, clicks: st.clicks, reach: st.reach, purchases: st.purchases, value: eur(st.value), lpv: st.lpv, atc: st.atc, checkouts: st.checkouts });
@@ -591,6 +621,7 @@ export async function accountReport(account: string, days: number, now = new Dat
     const lp = a.info?.link ? landing(a.info.link) : null;
     const mt = metrics(m);
     const landingWeak = !!lp && mt.clicks >= 80 && ((lp.conv != null && medianConv != null && lp.conv / 100 < medianConv * 0.5) || (lp.scroll != null && lp.scroll < 35));
+    const pb = adBe(a.id);
     return {
       id: a.id,
       level: "ad",
@@ -616,6 +647,10 @@ export async function accountReport(account: string, days: number, now = new Dat
       landingWeak,
       m,
       ...mt,
+      // Refused / returned parcels of its orders in 30 days, and money left after the ad (expected, at its rate).
+      fate: pb ? { taken: pb.t, returned: pb.r, refusal: pb.t + pb.r ? r2((pb.r / (pb.t + pb.r)) * 100) : null, take: pb.take } : null,
+      be: pb?.be ?? null,
+      profit: pb ? r2(mt.conv * pb.be - mt.spend) : null,
     };
   });
 
@@ -641,6 +676,7 @@ export async function accountReport(account: string, days: number, now = new Dat
       activeAds: adRows.filter((a) => a.adset_id === x.id && a.on).length,
       m,
       ...metrics(m),
+      profit: profitOf(m, adRows.filter((a) => a.adset_id === x.id)),
     };
   });
   const campRows = camps.map((c) => {
@@ -659,6 +695,7 @@ export async function accountReport(account: string, days: number, now = new Dat
       objective: c.info?.objective || "",
       m,
       ...metrics(m),
+      profit: profitOf(m, adRows.filter((a) => a.campaign_id === c.id)),
     };
   });
 
@@ -675,7 +712,7 @@ export async function accountReport(account: string, days: number, now = new Dat
   const totalBudget = r2(boxes.filter((b) => b.active).reduce((a, b) => a + (b.budget || 0), 0));
   const tot = zero();
   for (const c of campRows) add(tot, c.m);
-  const totals = metrics(tot);
+  const totals = { ...metrics(tot), profit: profitOf(tot, adRows) };
 
   const result = decide({
     goals: g,
@@ -683,7 +720,16 @@ export async function accountReport(account: string, days: number, now = new Dat
     days,
     totalBudget,
     ordersPerDay: totals.conv / days,
-    ads: adRows.map((a) => ({ id: a.id, name: a.name, adsetId: a.adset_id, campaignId: a.campaign_id, active: a.on, ageH: a.ageH, spend: a.spend, impressions: a.impressions, clicks: a.clicks, freq: a.freq, conv: a.conv, cpa: a.cpa, landingWeak: a.landingWeak })),
+    ads: adRows.map((a) => {
+      // With the profit goals: an ad whose parcels come back more often may cost less per order (≥ 3 finished).
+      const own = profitOn && a.be != null && a.fate && a.fate.taken + a.fate.returned >= 3 && a.be >= 0.5;
+      const k = own ? a.be! / econ!.be : 1;
+      return {
+        id: a.id, name: a.name, adsetId: a.adset_id, campaignId: a.campaign_id, active: a.on, ageH: a.ageH, spend: a.spend, impressions: a.impressions,
+        clicks: a.clicks, freq: a.freq, conv: a.conv, cpa: a.cpa, landingWeak: a.landingWeak,
+        ...(own ? { targetCpa: r2(Math.max(0.5, g.targetCpa * k)), maxCpa: r2(Math.max(0.5, g.maxCpa * k)) } : {}),
+      };
+    }),
     boxes,
     adsets: setRows.map((x) => ({ id: x.id, name: x.name, active: x.on, activeAds: x.activeAds })),
     drafts: drafts.map((d: any) => ({ id: Number(d.id), adsetId: d.adset_id, name: d.name })),
@@ -716,6 +762,10 @@ export async function accountReport(account: string, days: number, now = new Dat
     days,
     mode,
     goals: g,
+    manualGoals: profitOn ? { targetCpa: g0.targetCpa, maxCpa: g0.maxCpa } : null,
+    profit: econ
+      ? { on: profitOn, wanted: g0.profitGoals, keep: g0.profitKeep, shops: accShops, ...econ }
+      : { on: false, wanted: g0.profitGoals, keep: g0.profitKeep, shops: accShops },
     ratio: r2(ratio),
     tracking: { ads: ads.filter((a) => tracked.has(a.id) && isOn(a)).length, of: ads.filter((a) => isOn(a)).length, since: track?.d || null },
     collect: r2(collect * 100),

@@ -236,6 +236,14 @@ test("the engine: verdicts, budgets within the cap, new creatives", async () => 
   assert.deepEqual(few.actions.map((a) => a.kind), ["launch_draft", "need_creatives"]);
   // Limits.
   assert.equal(E.cleanGoals({ targetCpa: "8,5", maxCpa: 2 }).maxCpa, 8.5, "the max is never below the target");
+  // Its own prices (from the profit: more returned parcels = less an order may cost) win over the goals.
+  const own = E.judgeAd(ad({ id: "o", name: "O", spend: 40, conv: 3, cpa: 13.33 }), g);
+  assert.equal(own.v, "watch", "13,33 € is under the account's max of 15 €");
+  const ownLow = E.judgeAd(ad({ id: "o", name: "O", spend: 40, conv: 3, cpa: 13.33, targetCpa: 8, maxCpa: 11 }), g);
+  assert.equal(ownLow.v, "kill");
+  assert.match(ownLow.why, /11,00 €/);
+  assert.equal(E.cleanGoals({}).profitGoals, false);
+  assert.equal(E.cleanGoals({ profitGoals: true, profitKeep: 95 }).profitKeep, 80);
   assert.equal(E.purchaseRatio(2, 10), 0.3);
   assert.equal(E.convOf(1, 8, 0.5), 4);
 });
@@ -516,6 +524,92 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   assert.equal((await api("/api/ads/disconnect", {})).status, 200);
   assert.equal((await api("/api/ads")).data.connected, false);
   assert.equal((await api("/api/ads/run", { account: "act_111" })).status, 200, "manual evaluation still reads the stored data");
+});
+
+test("profit: what an order may cost, by shop, offer, country and ad; the goals from it", async () => {
+  const pg = (await import("pg")).default;
+  const db = new pg.Client({ connectionString: dbUrl });
+  await db.connect();
+  const item = (await db.query("INSERT INTO stock_items (company_id, name, unit_cost) VALUES (1, 'Гел', 5) RETURNING id")).rows[0].id;
+  await db.query("INSERT INTO stock_links (item_id, product, units) VALUES ($1, 'Гел с пчелна отрова', 1), ($1, 'Пакет 3+2', 5)", [item]);
+  await db.query("INSERT INTO shops (id, label, domain, region, currency, company_id) VALUES ('sk', 'BeeVenom SK', 'shop-sk.test', 'abroad', 'EUR', 1) ON CONFLICT (id) DO NOTHING");
+  let n = 5000;
+  const order = (o) =>
+    db.query(
+      `INSERT INTO orders (shop, cb_id, order_no, ordered_at, day, cb_status, total, total_eur, items, courier_cost, tracking_no, src)
+       VALUES ($1, $2, $3, now() - ($4::int * interval '1 day'), (now() - ($4::int * interval '1 day'))::date, $5, $6, $6, $7, $8, $9, $10)`,
+      [o.shop || "bg", ++n, String(n), o.ago, o.status, o.total, JSON.stringify(o.items), o.courier ?? null, o.status === "canceled" && o.back ? `T${n}` : null, o.src ? JSON.stringify(o.src) : null],
+    );
+  const gel = [{ name: "Гел с пчелна отрова", qty: 1, total: 30 }];
+  const pack = [{ name: "Пакет 3+2", qty: 1, total: 60 }, { name: "Упътване (PDF)", qty: 1, total: 0, digital: true }];
+  // 17 taken + 3 returned of the gel, 5 + 1 of the package (weeks ago – finished), 2 cancelled before sending.
+  for (let i = 0; i < 20; i++) await order({ ago: 20 + i, status: i < 17 ? "completed" : "canceled", back: true, total: 30, items: gel, courier: 4 });
+  for (let i = 0; i < 6; i++) await order({ ago: 25 + i, status: i < 5 ? "completed" : "canceled", back: true, total: 60, items: pack, courier: 4.5 });
+  for (let i = 0; i < 2; i++) await order({ ago: 15, status: "canceled", total: 30, items: gel, courier: null });
+  // Ad 3002 brings parcels that come back.
+  for (let i = 0; i < 3; i++) await order({ ago: 5, status: "canceled", back: true, total: 30, items: gel, courier: 4, src: { channel: "meta", ad_id: "3002", campaign: "ABO Гел" } });
+  // Slovakia: no courier price from the API (the fulfilment sends).
+  for (let i = 0; i < 5; i++) await order({ shop: "sk", ago: 10 + i, status: "pending", total: 35, items: gel });
+
+  let pf = await api("/api/ads/profit?account=act_111");
+  assert.equal(pf.status, 200, JSON.stringify(pf.data));
+  const bg = pf.data.shops.find((s) => s.id === "bg");
+  const offer = bg.offers.find((o) => o.name === "Пакет 3+2");
+  assert.ok(offer, JSON.stringify(bg.offers.map((o) => o.name)));
+  assert.equal(offer.cogs, 25, "5 gels for the package from the warehouse links");
+  assert.equal(offer.courier, 4.5);
+  assert.equal(offer.perTaken, 30, "60 − 25 goods − 4,50 courier − 0,50 other (no VAT before the registration)");
+  assert.equal(offer.perReturned, 9.5, "4,50 there + 4,50 back + 0,50");
+  assert.ok(offer.be > 22 && offer.be < 26, String(offer.be));
+  assert.equal(bg.canceled >= 2, true);
+  assert.ok(!bg.missing?.includes("Упътване (PDF)"), "a digital line needs no cost");
+  const sk = pf.data.shops.find((s) => s.id === "sk");
+  assert.equal(sk.courier, 4, "no price from the courier: the median of the known ones");
+  assert.equal(pf.data.countries.find((c) => c.country === "SK").guessed, 5);
+  const p = pf.data.account.profit;
+  assert.deepEqual(p.shops, ["bg"]);
+  assert.ok(Math.abs(p.be - ((p.takePct / 100) * p.perTaken - (1 - p.takePct / 100) * p.perReturned)) < 0.03, JSON.stringify(p));
+  assert.equal(p.on, false, "the goals are not from the profit until it is switched on");
+  assert.equal(pf.data.account.goals.maxCpa, 20);
+
+  // The costs a courier does not tell: per country.
+  const cs = await api("/api/ads/profit/settings", { countries: { SK: { ship: "6", fulfil: 1.2, ret: 3, other: "0,4" } }, days: 60 });
+  assert.equal(cs.status, 200, JSON.stringify(cs.data));
+  assert.deepEqual(cs.data.settings.countries.SK, { ship: 6, fulfil: 1.2, ret: 3, other: 0.4 });
+  pf = await api("/api/ads/profit?account=act_111");
+  const sk2 = pf.data.shops.find((s) => s.id === "sk");
+  assert.equal(sk2.courier, 6);
+  assert.equal(sk2.perTaken, 22.4, "35 − 5 − 6 − 1,20 − 0,40");
+  assert.equal(sk2.perReturned, 10.6, "6 + 3 + 1,20 + 0,40");
+  assert.equal(pf.data.days, 60);
+
+  // VAT: after the registration the price is without it.
+  await db.query(`INSERT INTO settings (key, value) VALUES ('acc@1', '{"vatFrom": "2020-01"}') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
+  pf = await api("/api/ads/profit?account=act_111");
+  const offerV = pf.data.shops.find((s) => s.id === "bg").offers.find((o) => o.name === "Пакет 3+2");
+  assert.equal(offerV.perTaken, 20, "60 / 1,2 = 50 − 25 − 4,50 − 0,50");
+
+  // The ad whose parcels come back may cost less.
+  let rep = (await api("/api/ads/report?account=act_111&days=7")).data;
+  const flat = rep.tree.flatMap((c) => c.adsets.flatMap((x) => x.ads));
+  const a2 = flat.find((a) => a.id === "3002");
+  assert.equal(a2.fate.returned, 3);
+  assert.equal(a2.fate.refusal, 100);
+  assert.ok(a2.be < rep.profit.be, `${a2.be} < ${rep.profit.be}`);
+  assert.equal(a2.profit, Math.round((a2.conv * a2.be - a2.spend) * 100) / 100);
+  assert.equal(typeof rep.totals.profit, "number");
+
+  // Switched on: the goals come from the profit (the ones in the fields stay as a reserve).
+  // (Meta was disconnected above, so the goals are taken from the report – as the page sends all of them.)
+  const on = await api("/api/ads/settings", { accounts: { act_111: { goals: { ...rep.goals, profitGoals: true, profitKeep: 20 } } } });
+  assert.equal(on.status, 200);
+  rep = (await api("/api/ads/report?account=act_111&days=7")).data;
+  assert.equal(rep.profit.on, true);
+  assert.equal(rep.goals.maxCpa, rep.profit.be);
+  assert.equal(rep.goals.targetCpa, Math.round(rep.profit.be * 0.8 * 100) / 100);
+  assert.deepEqual(rep.manualGoals, { targetCpa: 12, maxCpa: 20 });
+  assert.equal(rep.profit.keep, 20);
+  await db.end();
 });
 
 test("not logged in: nothing", async () => {

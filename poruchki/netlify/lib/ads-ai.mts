@@ -94,8 +94,8 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 /** Claude reads the account's numbers and writes what is happening and what to do today. Saved in ads_notes. */
 export async function analyzeAccount(account: string) {
   const s = await adsSettings();
-  const g = goalsOf(s, account);
   const rep: any = await accountReport(account, 7);
+  const g = rep.goals || goalsOf(s, account);
   const today = sofiaDay();
   const journey: any = await journeyReport(addDay(today, -29), today).catch(() => null);
   const slim = (x: any) => ({
@@ -111,9 +111,13 @@ export async function analyzeAccount(account: string) {
     cpm: x.cpm,
     taken_eur: x.taken,
     returned: x.returned,
+    profit_after_ads_eur: x.profit ?? undefined,
   });
   const data = {
     goals: g,
+    profit: rep.profit?.be != null
+      ? { break_even_cpa_eur: rep.profit.be, taken_pct: rep.profit.takePct, profit_if_taken_eur: rep.profit.perTaken, loss_if_returned_eur: rep.profit.perReturned, goals_from_profit: rep.profit.on }
+      : undefined,
     mode: rep.mode,
     period: `${rep.from} – ${rep.to}`,
     totals: slim({ name: "общо", on: true, ...rep.totals }),
@@ -130,7 +134,7 @@ export async function analyzeAccount(account: string) {
         active_ads: x.activeAds,
         ads: x.ads
           .filter((a: any) => a.on || a.spend > 0)
-          .map((a: any) => ({ ...slim(a), freq7: a.freq, age_h: Math.round(a.ageH), verdict: a.verdict?.label, why: a.verdict?.why, text: String(a.body || "").slice(0, 160), landing: a.landing })),
+          .map((a: any) => ({ ...slim(a), refused_pct_30d: a.fate?.refusal ?? undefined, freq7: a.freq, age_h: Math.round(a.ageH), verdict: a.verdict?.label, why: a.verdict?.why, text: String(a.body || "").slice(0, 160), landing: a.landing })),
       })),
     })),
     engine_suggestions: rep.actions.map((a: any) => `${a.kind} ${a.name}${a.to != null ? ` → ${a.to} €` : ""}: ${a.reason}`),
@@ -148,7 +152,8 @@ export async function analyzeAccount(account: string) {
   const system = `Ти си старши медиа байър за Meta реклами на онлайн магазини с наложен платеж в България и ЕС. Анализираш един рекламен профил по реалните данни: разход от Meta, реални поръчки от OrderDesk (без отказаните и дублираните), взети пари (наложеният платеж се взема чак при доставка; „collect_rate_pct“ е % взети пратки), лендингите (хора от Meta → до формата → поръчали; Clarity: scroll %, активно време, rage/quickback клик) и пътя на клиента (колко дни и посещения до поръчка, часове).
 Пиши на български, кратко и конкретно, като за собственика (не е технически човек). Без измислени числа – само от данните. Ако данните са малко, кажи го.
 Формат (обикновен текст, кратки редове, заглавия с главни букви):
-КАКВО СТАВА – 3–5 реда за общата картина спрямо целите (цена на поръчка, ROAS, бюджет).
+Целта е печалба: „profit“ дава рентабилната цена за поръчка (с ДДС, стоката, куриера и върнатите пратки) и „profit_after_ads_eur“ – колко остава след рекламата; реклама с много върнати пратки (refused_pct_30d) губи, дори поръчката да е евтина.
+КАКВО СТАВА – 3–5 реда за общата картина спрямо целите (печалба след рекламата, цена на поръчка, бюджет).
 РАБОТИ – кои реклами/ад сетове и защо.
 НЕ РАБОТИ – кои и защо (криейтив, честота, лендинг, аудитория, бюджет).
 ЛЕНДИНГИ – само ако има какво да се каже.

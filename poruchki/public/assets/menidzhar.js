@@ -1,9 +1,10 @@
 // Рекламен мениджър: Meta рекламите в OrderDesk – табло с решенията, реклами (банерите като галерия), автопилот
-// (нови реклами от kie.ai по плана на Claude – avtopilot.js), лендинги (тестове A/B на страниците – lendingi.js), цели и правила, нови реклами, дневник, AI анализ и
+// (нови реклами от kie.ai по плана на Claude – avtopilot.js), печалба (колко може да струва поръчка – pechalba.js), лендинги (тестове A/B на страниците – lendingi.js), цели и правила, нови реклами, дневник, AI анализ и
 // връзката с Meta. Данните: /api/ads/* (functions/ads.mts).
 import { api, esc, eur, num, shell, when, ago, qs, setQs } from "./app.js";
 import { viewAvtopilot } from "./avtopilot.js";
 import { viewLendingi } from "./lendingi.js";
+import { viewPechalba } from "./pechalba.js";
 
 const $ = (id) => document.getElementById(id);
 const me = await shell("menidzhar");
@@ -11,6 +12,7 @@ const admin = me.role === "admin";
 
 const TABS = [
   ["tablo", "Табло"],
+  ["pechalba", "Печалба"],
   ["reklami", "Реклами"],
   ["avtopilot", "Автопилот"],
   ["lendingi", "Лендинги"],
@@ -216,13 +218,25 @@ function render() {
     $("view").innerHTML = `<section class="card">Токенът не вижда нито един рекламен профил. Провери в Business Manager → System users → Assign assets.</section>`;
     return;
   }
-  ({ tablo: viewTablo, reklami: viewReklami, avtopilot: viewAuto, lendingi: viewLp, nova: viewNova, celi: viewCeli, dnevnik: viewLog, analiz: viewAi, vruzka: viewConnect })[st.tab]();
+  ({ tablo: viewTablo, pechalba: viewPf, reklami: viewReklami, avtopilot: viewAuto, lendingi: viewLp, nova: viewNova, celi: viewCeli, dnevnik: viewLog, analiz: viewAi, vruzka: viewConnect })[st.tab]();
 }
 
 // ---------- Автопилот (avtopilot.js) ----------
 
 function viewAuto() {
   return viewAvtopilot({ st, admin, toast, busy, dialog, money, f2, pctTxt, acc, lightbox });
+}
+
+// ---------- Печалба (pechalba.js) ----------
+
+function viewPf() {
+  return viewPechalba({ st, admin, toast, busy, money, f2, pctTxt, acc, saveGoals });
+}
+/** Change some goals of the account (the rest stay as they are). */
+async function saveGoals(patch) {
+  const p = typeof patch === "function" ? patch() : patch;
+  st.ov = await api("/api/ads/settings", { method: "POST", body: { accounts: { [st.acc]: { goals: { ...acc().goals, ...p } } } } });
+  st.rep = null;
 }
 
 // ---------- Лендинги (lendingi.js) ----------
@@ -267,8 +281,13 @@ function viewTablo() {
     <section class="tiles am-tiles">
       ${tile("Разход", money(t.spend), `${r.days === 1 ? "днес" : `${r.days} дни`} · ${money(r.totalBudget)}/ден бюджет · таван ${money(g.dailyCap)}`)}
       ${tile("Поръчки", f2(t.conv), `${num(t.orders)} вързани в OrderDesk · Meta: ${f2(t.purchases)} · 1 покупка ≈ ${f2(r.ratio)} поръчки`)}
-      ${tile("Цена на поръчка", `<span class="${cpaCls}">${money(t.cpa)}</span>`, `цел ${money(g.targetCpa)} · макс. ${money(g.maxCpa)}`)}
+      ${tile("Цена на поръчка", `<span class="${cpaCls}">${money(t.cpa)}</span>`, `цел ${money(g.targetCpa)} · макс. ${money(g.maxCpa)}${r.profit?.on ? " (по печалба)" : ""}`)}
       ${tile("Очаквани взети пари", money(t.value), `ROAS ${f2(t.roas)}${g.targetRoas ? ` (цел ${f2(g.targetRoas)})` : ""} · взети пратки ${f2(r.collect)}% · ср. поръчка ${money(r.avgOrder)}`)}
+      ${
+        t.profit != null
+          ? `<a class="tile" href="#pechalba"><div class="lbl">Печалба след рекламата</div><div class="big ${t.profit >= 0 ? "ok" : "err"}">${money(t.profit)}</div><div class="sub">${esc(`поръчка може да струва до ${money(r.profit.be)} · ${f2(r.profit.takePct)}% взети`)}${r.profit.on ? "" : ` · <span class="${r.profit.be < g.maxCpa ? "err" : ""}">целите не са по печалба ›</span>`}</div></a>`
+          : ""
+      }
     </section>
     ${chart(r.daily)}
     <section class="card stack" id="todo"></section>
@@ -424,7 +443,11 @@ function renderTree() {
         : `<span class="muted small">${o.level === "adset" && o.cbo ? "CBO" : "–"}</span>`;
   const ordersCell = (o) =>
     `${o.estimated ? `<span title="оценка по покупките в Meta">≈</span>` : ""}<b>${f2(o.conv)}</b>${o.orders ? `<div class="muted small">${num(o.orders)} реални${o.returned ? ` · ${num(o.returned)} върн.` : ""}</div>` : o.purchases ? `<div class="muted small">Meta ${f2(o.purchases)}</div>` : ""}`;
-  const cells = (o) => `<td class="r">${money(o.spend)}</td><td class="r">${ordersCell(o)}</td><td class="r ${cpaCls(o)}">${money(o.cpa)}</td>
+  const profitCell = (o) =>
+    o.profit == null
+      ? `<td class="r">–</td>`
+      : `<td class="r ${o.profit >= 0 ? "ok" : "err"}" title="поръчки × какво оставя една поръчка − разходът (таб „Печалба“)">${money(o.profit)}${o.fate?.refusal != null ? `<div class="muted small" title="върнати пратки от поръчките ѝ за 30 дни">${pctTxt(o.fate.refusal)} върн. (${num(o.fate.taken + o.fate.returned)})</div>` : ""}</td>`;
+  const cells = (o) => `<td class="r">${money(o.spend)}</td><td class="r">${ordersCell(o)}</td><td class="r ${cpaCls(o)}">${money(o.cpa)}</td>${profitCell(o)}
     <td class="r">${pctTxt(o.ctr)}</td><td class="r">${money(o.cpm)}</td>`;
   const menu = (o) =>
     admin
@@ -454,7 +477,7 @@ function renderTree() {
     }
   }
   $("tree").innerHTML = rows.length
-    ? `<table class="tbl am-tbl"><thead><tr><th>Име</th><th class="r">Бюджет/ден</th><th class="r">Разход</th><th class="r">Поръчки</th><th class="r">Цена/поръчка</th><th class="r">CTR</th><th class="r">CPM</th><th class="r">Честота</th><th class="r">Лендинг</th><th></th><th></th></tr></thead><tbody>${rows.join("")}</tbody></table>`
+    ? `<table class="tbl am-tbl"><thead><tr><th>Име</th><th class="r">Бюджет/ден</th><th class="r">Разход</th><th class="r">Поръчки</th><th class="r">Цена/поръчка</th><th class="r">Печалба</th><th class="r">CTR</th><th class="r">CPM</th><th class="r">Честота</th><th class="r">Лендинг</th><th></th><th></th></tr></thead><tbody>${rows.join("")}</tbody></table>`
     : `<div class="muted">Няма ${onlyOn ? "работещи " : ""}кампании в този профил${st.rep.account.synced_at ? "" : " – натисни „Обнови от Meta“"}.</div>`;
   const tree = $("tree");
   tree.querySelectorAll("[data-tw]").forEach(
@@ -1464,6 +1487,7 @@ const FIELDS = [
     ["maxCpa", "Максимална цена на поръчка", "€", "над нея рекламата се спира"],
     ["targetRoas", "Целеви ROAS (взети пари / разход)", "", "0 = не се гледа"],
     ["targetOrdersDay", "Цел поръчки на ден", "", "0 = без цел; при достигната не вдига бюджета"],
+    ["profitKeep", "Остава за фирмата (цени по печалба)", "%", "целева = рентабилната цена без този %"],
   ]],
   ["Бюджет", [
     ["dailyCap", "Дневен таван за профила", "€", "автоматичният никога не минава общо над него"],
@@ -1518,9 +1542,9 @@ function viewCeli() {
         .map(
           ([k, label, unit, hint]) => `<label class="am-f"><span>${label}${own[k] != null ? ` <span class="pill" title="само за този профил">свое</span>` : ""}</span>
           <span class="am-in"><input type="number" step="any" data-g="${k}" value="${g[k]}"${dis}>${unit ? `<span class="muted small">${unit}</span>` : ""}</span>
-          <span class="muted small">${esc(hint)}${k === "killSpendX" ? ` = ${money(g.killSpendX * g.targetCpa)}` : ""}</span></label>`,
+          <span class="muted small">${g.profitGoals && (k === "targetCpa" || k === "maxCpa") ? "резерва – сега се смята от печалбата (таб „Печалба“)" : esc(hint)}${k === "killSpendX" ? ` = ${money(g.killSpendX * g.targetCpa)}` : ""}</span></label>`,
         )
-        .join("")}</div>${title === "Автоматика" ? `<div class="am-allow">${ALLOW.map(([k, t]) => `<label class="am-chk"><input type="checkbox" data-a="${k}"${g[k] ? " checked" : ""}${dis}> ${t}</label>`).join("")}</div>` : ""}</section>`,
+        .join("")}</div>${title === "Цели" ? `<div class="am-allow"><label class="am-chk"><input type="checkbox" data-a="profitGoals"${g.profitGoals ? " checked" : ""}${dis}> Цените по печалба: целевата и максималната цена на поръчка се смятат сами от реалните поръчки (ДДС, стока, куриер, върнати пратки) – виж таб „Печалба“</label></div>` : ""}${title === "Автоматика" ? `<div class="am-allow">${ALLOW.map(([k, t]) => `<label class="am-chk"><input type="checkbox" data-a="${k}"${g[k] ? " checked" : ""}${dis}> ${t}</label>`).join("")}</div>` : ""}</section>`,
     ).join("")}
     ${admin ? `<div class="row"><button class="btn primary" id="gSave" type="button">Запази за ${esc(a.name)}</button><button class="btn" id="gAll" type="button">Запази като общи (за всички профили)</button><button class="btn link" id="gReset" type="button">Върни общите за този профил</button></div>` : ""}
     <section class="card stack">

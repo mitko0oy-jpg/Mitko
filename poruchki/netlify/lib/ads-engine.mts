@@ -30,6 +30,8 @@ export type Goals = {
   allowBudgetDown: boolean;
   allowLaunch: boolean;
   allowReplace: boolean; // уморена реклама (честота / слаб CTR) → готовата нова от опашката влиза на нейно място
+  profitGoals: boolean; // целевата и максималната цена идват от печалбата (таб „Печалба“), не от полетата горе
+  profitKeep: number; // % от рентабилната цена, който остава за фирмата: целева = рентабилна × (100 − keep)%
 };
 
 export const DEFAULT_GOALS: Goals = {
@@ -59,6 +61,8 @@ export const DEFAULT_GOALS: Goals = {
   allowBudgetDown: true,
   allowLaunch: true,
   allowReplace: true,
+  profitGoals: false,
+  profitKeep: 25,
 };
 
 // [key, min, max] – the fields that are numbers, with the range a person may set.
@@ -84,8 +88,9 @@ export const GOAL_LIMITS: [keyof Goals, number, number][] = [
   ["checkEveryHours", 1, 24],
   ["hoursFrom", 0, 23],
   ["hoursTo", 1, 24],
+  ["profitKeep", 0, 80],
 ];
-const FLAGS: (keyof Goals)[] = ["allowPause", "allowBudgetUp", "allowBudgetDown", "allowLaunch", "allowReplace"];
+const FLAGS: (keyof Goals)[] = ["allowPause", "allowBudgetUp", "allowBudgetDown", "allowLaunch", "allowReplace", "profitGoals"];
 
 /** What a person typed → goals within the limits (missing = the base value). */
 export function cleanGoals(raw: any, base: Goals = DEFAULT_GOALS): Goals {
@@ -125,6 +130,9 @@ export type AdIn = {
   conv: number; // real orders (or the corrected Meta purchases)
   cpa: number | null;
   landingWeak?: boolean; // people click but the page does not sell
+  // Its own prices from the profit (more refused parcels = a lower price an order may cost); missing = the goals'.
+  targetCpa?: number;
+  maxCpa?: number;
 };
 
 export type BoxIn = {
@@ -185,8 +193,9 @@ const e = (n: number) => `${r2(n).toFixed(2).replace(".", ",")} €`;
 const hoursSince = (iso: string | null, now: Date) => (iso ? (now.getTime() - Date.parse(iso)) / 3600e3 : Infinity);
 
 /** One ad: what is it doing. */
-export function judgeAd(a: AdIn, g: Goals): { v: Verdict; why: string } {
+export function judgeAd(a: AdIn, g0: Goals): { v: Verdict; why: string } {
   if (!a.active) return { v: "off", why: "" };
+  const g = a.targetCpa != null && a.maxCpa != null ? { ...g0, targetCpa: a.targetCpa, maxCpa: a.maxCpa } : g0;
   const kill = g.killSpendX * g.targetCpa;
   const young = a.ageH < g.learningHours && a.spend < 2 * g.maxCpa;
   const ctr = a.impressions ? (a.clicks / a.impressions) * 100 : null;

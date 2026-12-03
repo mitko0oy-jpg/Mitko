@@ -49,6 +49,7 @@ import {
   scanNow,
   useIdea,
 } from "../lib/ads-auto.mts";
+import { profitView, saveProfitSettings } from "../lib/profit.mts";
 import { approveTest, editTest, endTest, lpLight, lpOverview, pausePage, regenMedia, rejectTest, removeBase, requestPlan, resnapPage, runLanding, saveLpSettings } from "../lib/landing.mts";
 
 const ACC = /^act_\d{3,30}$/;
@@ -77,6 +78,21 @@ async function overview() {
     verdicts: VERDICTS,
     shops,
     utm: UTM_TAGS,
+  };
+}
+
+/** Таб „Печалба“: магазините и офертите на фирмата + профилът (рентабилна цена, целите, рекламите по печалба). */
+async function profitTab(acc: string) {
+  const rep: any = await accountReport(acc, 14);
+  const flat = rep.tree.flatMap((c: any) => c.adsets.flatMap((x: any) => x.ads.map((a: any) => ({ ...a, adset: x.name, campaign: c.name }))));
+  const ads = flat
+    .filter((a: any) => a.spend > 0)
+    .map((a: any) => ({ id: a.id, name: a.name, adset: a.adset, campaign: a.campaign, on: a.on, thumb: a.thumb, spend: a.spend, conv: a.conv, estimated: a.estimated, cpa: a.cpa, fate: a.fate, be: a.be, profit: a.profit, verdict: a.verdict }))
+    .sort((a: any, b: any) => (a.profit ?? 0) - (b.profit ?? 0));
+  const view = await profitView(rep.profit.keep);
+  return {
+    ...view,
+    account: { id: rep.account.id, name: rep.account.name, from: rep.from, to: rep.to, profit: rep.profit, goals: rep.goals, manual: rep.manualGoals, totals: rep.totals, ads },
   };
 }
 
@@ -118,6 +134,7 @@ export default handle(async (req, ctx) => {
     }
     if (what === "lp") return json(idPart === "light" ? await lpLight() : await lpOverview(account(sp.get("account"))));
     if (what === "nova") return json(await novaView(account(sp.get("account"))));
+    if (what === "profit") return json(await profitTab(account(sp.get("account"))));
     if (what === "adset") {
       const id = str(sp.get("id"), 30);
       if (!ID.test(id)) throw bad("adset", "Избери ад сет.");
@@ -131,6 +148,10 @@ export default handle(async (req, ctx) => {
   const b: any = await body(req, what === "upload" ? 7_000_000 : 200_000);
 
   switch (what) {
+    case "profit": {
+      if (idPart !== "settings") throw notFound();
+      return json({ settings: await saveProfitSettings(b) });
+    }
     case "connect": {
       const token = str(b.token, 1000).replace(/\s+/g, "");
       if (token.length < 50) throw bad("token", "Това не прилича на токен от Meta – копирай го целия.");

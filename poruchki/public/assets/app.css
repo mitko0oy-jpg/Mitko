@@ -1953,3 +1953,17 @@ a.cl:hover { text-decoration: none; color: var(--text); background: color-mix(in
 .am-ai-ed { display: grid; grid-template-columns: 110px 1fr; gap: 12px; align-items: start; }
 .am-ai-ed img { width: 110px; border-radius: 8px; display: block; }
 @media (max-width: 560px) { .am-ai-ed { grid-template-columns: 1fr; } .am-ai-ed img { width: 160px; } }
+
+/* Рекламен мениджър → „Печалба“ (pechalba.js) */
+.am-pf-math { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); line-height: 1.5; }
+.am-pf-use { display: grid; gap: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); font-size: 14px; line-height: 1.5; }
+.am-pf-use.on { border-color: color-mix(in srgb, var(--good) 45%, transparent); background: color-mix(in srgb, var(--good) 7%, transparent); }
+.am-pf-use .row { gap: 8px; align-items: center; }
+.am-inline { display: flex; align-items: center; gap: 8px; }
+.am-inline .am-in input { width: 72px; }
+.am-pf-tbl td, .am-pf-tbl th { white-space: nowrap; }
+.am-pf-tbl td:first-child { white-space: normal; min-width: 180px; }
+.am-pf-cost input { width: 96px; }
+.am-pf-cost th { vertical-align: bottom; }
+.am-pf-cost td:first-child { min-width: 150px; }
+a.tile { color: inherit; text-decoration: none; }

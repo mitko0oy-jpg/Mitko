@@ -226,8 +226,8 @@ export async function planContext(account: string) {
   const { acc, s, conf, lang, mode } = await accountInfo(account);
   const auto = await autoSettings();
   const aconf = auto.accounts[account] || {};
-  const g = goalsOf(s, account);
   const rep: any = await accountReport(account, 14);
+  const g = rep.goals || goalsOf(s, account);
   const today = sofiaDay();
   const shops = conf.shop ? [conf.shop] : rep.account.shops || [];
   const angleRows = await q<any>("SELECT ad_id, angle FROM ads_angles WHERE company_id = $1 AND account_id = $2", [companyId(), account]);
@@ -250,6 +250,17 @@ export async function planContext(account: string) {
   const data = {
     account: { name: acc.name, currency: acc.currency, language: LANG_BG[lang] || lang, country: aconf.country || LANG_COUNTRY[lang] || "BG", mode },
     goals: { target_cpa_eur: g.targetCpa, max_cpa_eur: g.maxCpa, target_roas: g.targetRoas || null, daily_cap_eur: g.dailyCap, target_orders_day: g.targetOrdersDay || null },
+    // What an order really leaves (without VAT, goods, courier, returns): the ad may cost at most `break_even_cpa_eur`.
+    profit: rep.profit?.be != null
+      ? {
+          break_even_cpa_eur: rep.profit.be,
+          taken_pct: rep.profit.takePct,
+          avg_order_eur: rep.profit.gross,
+          profit_if_taken_eur: rep.profit.perTaken,
+          loss_if_returned_eur: rep.profit.perReturned,
+          profit_after_ads_14d_eur: rep.totals.profit,
+        }
+      : undefined,
     period: `${rep.from} – ${rep.to} (14 дни)`,
     totals: { spend: rep.totals.spend, orders: rep.totals.conv, cpa: rep.totals.cpa, ctr: rep.totals.ctr, cpm: rep.totals.cpm, roas: rep.totals.roas },
     collect_rate_pct: rep.collect,
@@ -273,6 +284,9 @@ export async function planContext(account: string) {
       orders_estimated: a.estimated || undefined,
       cpa: a.cpa,
       returned: a.returned || undefined,
+      refused_pct_30d: a.fate?.refusal ?? undefined,
+      parcels_done_30d: a.fate ? a.fate.taken + a.fate.returned || undefined : undefined,
+      profit_after_ad_eur: a.profit ?? undefined,
       verdict: a.verdict?.label,
       why: a.verdict?.why,
       format: a.video ? "видео" : a.cards ? "карусел" : "снимка",
@@ -375,6 +389,7 @@ export async function makePlan(
 
 Как мислиш:
 - Реалните поръчки от OrderDesk и взетите пари са истината; покупките в Meta са само ориентир. Цена на поръчка спрямо целта, честота (умора), CTR (кука), лендинг (Clarity: скрол, активно време, rage клик) – кое къде губи.
+- Целта е печалба, не евтина поръчка: „profit“ казва колко най-много може да струва поръчка (break_even_cpa_eur – с ДДС, стоката, куриера и върнатите пратки). Реклама с евтини поръчки, но много върнати пратки (refused_pct_30d), е по-лоша от по-скъпа с малко откази – гледай profit_after_ad_eur. Развивай ъглите, които носят поръчки, които се вземат; не копирай тези, които носят откази.
 - Ъгъл = основното послание/мотивация (болка в ситуация от ежедневието, механизъм, оферта/цена, социално доказателство, сезон, подарък, сравнение със заместители, страх от пропускане, история/персона). Групирай рекламите по ъгъл и виж кой носи поръчки на добра цена.
 - Откъде идват клиентите и как купуват (пътят на клиента): колко дни и посещения до поръчка, кои часове, кои страници. Ако купуват след няколко посещения – идеи за ретаргетинг/доверие; ако купуват веднага – директна оферта.
 - Конкуренцията: дълго вървящите им реклами най-вероятно печелят – какви ъгли, оферти и формати ползват, какво НЕ казват (празнина за нас). Не копирай текстовете им.
@@ -1058,18 +1073,29 @@ function angleStats(rep: any, angleOf: Map<string, string>) {
   for (const a of flatAds(rep)) {
     if (!a.on && !a.spend) continue;
     const k = angleOf.get(a.id) || "";
-    const x = m.get(k) || { angle: k, ads: 0, on: 0, spend: 0, conv: 0, clicks: 0, impressions: 0, best: null as any };
+    const x = m.get(k) || { angle: k, ads: 0, on: 0, spend: 0, conv: 0, clicks: 0, impressions: 0, best: null as any, taken: 0, returned: 0, profit: null as number | null };
     x.ads++;
     if (a.on) x.on++;
     x.spend += a.spend;
     x.conv += a.conv;
+    x.taken += a.fate?.taken || 0;
+    x.returned += a.fate?.returned || 0;
+    if (a.profit != null) x.profit = (x.profit || 0) + a.profit;
     x.clicks += a.clicks;
     x.impressions += a.impressions;
     if (a.conv >= 1 && (!x.best || (a.cpa ?? 1e9) < (x.best.cpa ?? 1e9))) x.best = { id: a.id, name: a.name, cpa: a.cpa, conv: a.conv };
     m.set(k, x);
   }
   return [...m.values()]
-    .map((x) => ({ ...x, spend: r2(x.spend), conv: r2(x.conv), cpa: x.conv >= 0.5 ? r2(x.spend / x.conv) : null, ctr: x.impressions ? r2((x.clicks / x.impressions) * 100) : null }))
+    .map((x) => ({
+      ...x,
+      spend: r2(x.spend),
+      conv: r2(x.conv),
+      cpa: x.conv >= 0.5 ? r2(x.spend / x.conv) : null,
+      ctr: x.impressions ? r2((x.clicks / x.impressions) * 100) : null,
+      refusal: x.taken + x.returned ? r2((x.returned / (x.taken + x.returned)) * 100) : null,
+      profit: x.profit != null ? r2(x.profit) : null,
+    }))
     .sort((a, b) => b.spend - a.spend);
 }
 
