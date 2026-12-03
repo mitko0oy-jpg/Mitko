@@ -356,10 +356,16 @@ export async function reminderInfo(force = false) {
   return info;
 }
 const first = (n) => String(n || "").trim().split(/\s+/)[0] || "";
+// Same as shopName() in netlify/lib/sms.mts: the shop's own domain, otherwise its name without the market.
+function shopName(label, domain) {
+  const d = String(domain || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[/?#].*$/, "");
+  if (/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) && !/(^|\.)convertbuilder\.com$/.test(d)) return d;
+  return String(label || "").replace(/\s+(BG|SK|SI|HU)$/i, "");
+}
 function fill(text, l) {
   const v = {
     "{име}": first(l.name),
-    "{магазин}": String(l.shop_label || "").replace(/\s+(BG|SK|SI|HU)$/i, ""),
+    "{магазин}": shopName(l.shop_label, l.shop_domain),
     "{линк}": l.shop_domain ? `https://${l.shop_domain}${l.page && l.page.startsWith("/") ? l.page : "/"}` : "",
     "{количка}": (l.cart || []).map((c) => `• ${c}`).join("\n"),
     "{сума}": String(l.total || ""),

@@ -161,6 +161,15 @@ export function smsParts(text: string): { chars: number; parts: number; unicode:
   return { chars, unicode, parts: chars === 0 ? 0 : chars <= single ? 1 : Math.ceil(chars / multi) };
 }
 
+/** {магазин} in an SMS or e-mail: the shop's own domain (beevenombg.eu, edubel.bg) – the customer knows the
+ *  site by it (Митко, 03.12.2026). Shops without one of their own (*.convertbuilder.com) keep their name
+ *  without the market: „BeeVenom SK“ → „BeeVenom“. */
+export function shopName(label: unknown, domain: unknown): string {
+  const d = String(domain || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[/?#].*$/, "");
+  if (/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) && !/(^|\.)convertbuilder\.com$/.test(d)) return d;
+  return String(label || "").replace(/\s+(BG|SK|SI|HU)$/i, "");
+}
+
 export function fillTemplate(text: string, o: Record<string, any>): string {
   const euro = (x: number) => `${(Math.round(Number(x) * 100) / 100).toFixed(2).replace(".", ",")} €`;
   const courier = { speedy: "Спиди", econt: "Еконт" }[String(o.courier || o.delivery?.courier || "")] || "куриер";
@@ -169,7 +178,7 @@ export function fillTemplate(text: string, o: Record<string, any>): string {
     "{име}": first,
     "{номер}": String(o.order_no ?? ""),
     "{сума}": o.currency && o.currency !== "EUR" ? `${o.total} ${o.currency}` : euro(o.total),
-    "{магазин}": String(o.shop_label || "").replace(/\s+(BG|SK|SI|HU)$/i, ""),
+    "{магазин}": shopName(o.shop_label, o.shop_domain),
     "{товарителница}": String(o.tracking_no || ""),
     "{куриер}": courier,
     "{офис}": String(o.delivery?.officeName || o.city || ""),

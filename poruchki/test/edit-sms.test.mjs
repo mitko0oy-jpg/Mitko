@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { cleanItems, describe } from "../netlify/lib/edit.mts";
 import { productRows } from "../netlify/lib/products.mts";
-import { fillTemplate, gsmSafe, smsNumber, smsParts, toLatin } from "../netlify/lib/sms.mts";
+import { fillTemplate, gsmSafe, shopName, smsNumber, smsParts, toLatin } from "../netlify/lib/sms.mts";
 
 test("items: quantity × unit price, checks", () => {
   assert.deepEqual(cleanItems([{ name: " Спрей ", qty: 2, price: 12.9 }]), [{ name: "Спрей", qty: 2, total: 25.8 }]);
@@ -67,4 +67,15 @@ test("SMS: numbers, Latin, parts, templates", () => {
     tracking_no: "1055",
   });
   assert.equal(t, "Мария, поръчка № 1734 от BeeVenom за 42,80 €, Еконт 1055.");
+});
+
+test("{магазин}: the shop's own domain, otherwise the name without the market", () => {
+  assert.equal(shopName("BeeVenom BG", "beevenombg.eu"), "beevenombg.eu");
+  assert.equal(shopName("4 Max BG", "www.beeevenom.eu"), "beeevenom.eu");
+  assert.equal(shopName("EduBel (edubel.bg)", "https://edubel.bg/"), "edubel.bg");
+  assert.equal(shopName("BeeVenom SI", "beevenom-sl.convertbuilder.com"), "BeeVenom");
+  assert.equal(shopName("BeeVenom BG", ""), "BeeVenom");
+  assert.equal(shopName("Тест", "127.0.0.1:4100"), "Тест");
+  const t = fillTemplate("Поръчка № {номер} от {магазин}.", { order_no: "7", shop_label: "Здравец Натура", shop_domain: "zdravets.eu", total: 1 });
+  assert.equal(t, "Поръчка № 7 от zdravets.eu.");
 });

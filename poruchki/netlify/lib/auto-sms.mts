@@ -64,7 +64,7 @@ export async function runOfficeReminders(deadline: number) {
   ];
   for (const [step, fromDay, toDay] of steps) {
     const rows = await q<any>(
-      `SELECT o.*, s.label AS shop_label, ${DAY_SQL} AS office_day, floor(extract(epoch FROM o.office_since))::bigint AS since
+      `SELECT o.*, s.label AS shop_label, s.domain AS shop_domain, ${DAY_SQL} AS office_day, floor(extract(epoch FROM o.office_since))::bigint AS since
          FROM orders o JOIN shops s ON s.id = o.shop
         WHERE ${inCompany("o.shop")} AND ${NOT_IMPORTED} AND o.stage = 'at_office' AND o.parcel_status = 'at_office' AND o.office_since IS NOT NULL
           AND coalesce(o.phone, '') <> '' AND ${DAY_SQL} BETWEEN $1 AND $2
@@ -95,7 +95,7 @@ export async function runShippedSms(deadline: number) {
   // In transit by the courier's own tracking (not just a waybill made – it may still be cancelled), sent in the
   // last 3 days, once per waybill number.
   const rows = await q<any>(
-    `SELECT o.*, s.label AS shop_label
+    `SELECT o.*, s.label AS shop_label, s.domain AS shop_domain
        FROM orders o JOIN shops s ON s.id = o.shop
       WHERE ${inCompany("o.shop")} AND ${NOT_IMPORTED} AND o.stage = 'shipped' AND o.parcel_status = 'in_transit' AND ${OUR_COURIERS}
         AND o.tracking_no IS NOT NULL AND coalesce(o.phone, '') <> '' AND o.archived_at IS NULL

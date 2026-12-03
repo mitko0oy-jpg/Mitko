@@ -6,7 +6,7 @@ import { emailSettings, sendEmail } from "./email.mts";
 import { getRates, rateFor } from "./fx.mts";
 import { env, HttpError } from "./http.mts";
 import { MATCH, ORDERED } from "./leads.mts";
-import { gsmSafe, sendSms, smsSettings, toLatin } from "./sms.mts";
+import { gsmSafe, sendSms, shopName, smsSettings, toLatin } from "./sms.mts";
 import { cKey, companyId, inCompany } from "./tenant.mts";
 
 const fail = (m: string) => new HttpError(400, "remind", m);
@@ -191,7 +191,7 @@ const first = (name: string) => String(name || "").trim().split(/\s+/)[0] || "";
 export function fillLead(text: string, l: any) {
   const values: Record<string, string> = {
     "{име}": first(l.name),
-    "{магазин}": String(l.shop_label || "").replace(/\s+(BG|SK|SI|HU)$/i, ""),
+    "{магазин}": shopName(l.shop_label, l.shop_domain),
     "{линк}": l.shop_domain ? `https://${l.shop_domain}${l.page && l.page.startsWith("/") ? l.page : "/"}` : "",
     "{количка}": (l.cart || []).map((c: string) => `• ${c}`).join("\n"),
     "{сума}": String(l.total || ""),
