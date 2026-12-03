@@ -59,7 +59,9 @@ async function publicShop(req: Request, shopId: string): Promise<{ shop: Shop; o
   const shopHost = String(shop.domain).toLowerCase().replace(/^www\./, "");
   if (from && from === shopHost) return { shop: { id: shop.id, label: shop.label, domain: shop.domain, company_id: Number(shop.company_id) }, origin, preview: false };
   // Проба от страницата „Чат“ в OrderDesk: същият сайт и влязъл човек от фирмата на магазина.
-  if ((!from || from === own) && (await getUser(req))?.company === Number(shop.company_id))
+  const me = !from || from === own ? await getUser(req) : null;
+  // Not for a partner (външна фирма): they see only the orders of their shops.
+  if (me && me.role !== "partner" && me.company === Number(shop.company_id))
     return { shop: { id: shop.id, label: shop.label, domain: shop.domain, company_id: Number(shop.company_id) }, origin: origin || "*", preview: true };
   return null;
 }

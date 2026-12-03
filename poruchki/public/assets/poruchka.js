@@ -1,4 +1,4 @@
-import { api, COURIER, esc, eur, money, officeBadge, ONE, qs, shell, when } from "./app.js";
+import { api, COURIER, esc, eur, isPartner, money, officeBadge, ONE, qs, shell, when } from "./app.js";
 import { cancelWaybill, openLabels, openRedirect, openWaybill, quickWaybill } from "./waybill.js";
 import { openNotePop } from "./note-pop.js";
 import { mountProducts, renderHistory } from "./order-edit.js";
@@ -66,7 +66,8 @@ function shopPushNote(o) {
   return ` <span class="small" style="color:var(--bad, #c0392b)" title="${esc(p.error || "")}">· магазинът не прие промяната${o.cb_push_due ? " – ще опитаме пак" : ""}</span>`;
 }
 
-await shell("poruchki");
+// Външна фирма: the order, confirm, cancel and notes only – the rest is hidden (app.css, body.partner) and closed on the server.
+const LIMITED = isPartner(await shell("poruchki"));
 if (document.referrer.includes("/poruchki/")) $("back").href = document.referrer;
 
 /** Reports from nekorekten.com for this phone (their terms: always say where they come from). */
@@ -162,8 +163,8 @@ function render(o) {
         : ""
     }
     <section class="card" id="invoicesCard"></section>
-    ${journeyCard(o)}
-    ${nekCard(o)}
+    ${LIMITED ? "" : journeyCard(o)}
+    ${LIMITED ? "" : nekCard(o)}
     <section class="card" id="historyCard"></section>
   </div>`;
   mountProducts($("productsCard"), o, (fresh) => render(fresh));
@@ -201,7 +202,7 @@ function render(o) {
     };
   renderHistory($("historyCard"), o);
   const refreshAll = async () => render(await api(`/api/orders/${id}`));
-  invoicesCard($("invoicesCard"), o, refreshAll);
+  if (!LIMITED) invoicesCard($("invoicesCard"), o, refreshAll);
   $("invBtn").onclick = async () => (await openInvoice(id)) && refreshAll();
   const reloadNow = async () => render(await api(`/api/orders/${id}`));
   const post = async (action, body = {}) => {
@@ -240,7 +241,8 @@ function render(o) {
   } else if (!CALL_WAIT[o.call?.state]) callMsg = "";
   $("noteBtn").onclick = () => openNotePop(o, $("noteBtn"), render);
   $("archBtn").onclick = () => post(o.archived_at ? "unarchive" : "archive");
-  $("stageBtn").onclick = () => openStageMenu(o, $("stageBtn"), render);
+  if (LIMITED) $("stageBtn").disabled = true;
+  else $("stageBtn").onclick = () => openStageMenu(o, $("stageBtn"), render);
   if ($("cancelOrderBtn"))
     $("cancelOrderBtn").onclick = () => {
       const reason = prompt("Защо е отказана? (може и празно)", "");

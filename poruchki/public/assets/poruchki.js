@@ -1,4 +1,4 @@
-import { api, CMARK, COURIER, esc, eur, money, num, officeBadge, officeDay, ONE, qs, setQs, shell, STAGE_ORDER, STAGES } from "./app.js";
+import { api, CMARK, COURIER, esc, eur, isPartner, money, num, officeBadge, officeDay, ONE, qs, setQs, shell, STAGE_ORDER, STAGES } from "./app.js";
 import { bulkCreate, cancelWaybill, openLabels, openLabelsFor, openRedirect, openWaybill, quickWaybill } from "./waybill.js";
 import { openNotePop } from "./note-pop.js";
 import { openSms } from "./sms.js";
@@ -19,14 +19,18 @@ let rows = [];
 let shopList = [];
 const selected = new Set();
 
-await shell("poruchki");
+const me = await shell("poruchki");
+// Външна фирма: only its shops (the server limits the list too), and only confirm, cancel and notes.
+const LIMITED = isPartner(me);
 
-try {
-  const s = await api("/api/settings");
-  shopList = s.shops.filter((x) => x.active);
-} catch {
-  /* optional */
-}
+if (LIMITED) shopList = me.shops || [];
+else
+  try {
+    const s = await api("/api/settings");
+    shopList = s.shops.filter((x) => x.active);
+  } catch {
+    /* optional */
+  }
 // The product filter's options come with each list; keep the chosen one until they arrive.
 if (qs().get("product")) $("product").innerHTML += `<option>${esc(qs().get("product"))}</option>`;
 for (const f of FIELDS) $(f).value = qs().get(f) || "";
@@ -134,6 +138,7 @@ function riskPop(o) {
 /** The status: a click opens the statuses to choose from (stage-menu.js). */
 function stageBtn(o) {
   const refused = o.parcel_status === "refused" && o.stage === "returned";
+  if (LIMITED) return `<span class="badge ${o.stage}">${refused ? "Отказана" : ONE[o.stage] || o.stage}</span>`;
   return `<button type="button" class="badge ${o.stage} stbtn" data-act="stage" data-id="${o.id}" aria-haspopup="menu" aria-expanded="false" title="Смени статуса">${refused ? "Отказана" : ONE[o.stage] || o.stage}</button>`;
 }
 
@@ -196,7 +201,7 @@ function parcelCell(o) {
   if (!o.tracking_no) return "";
   const mw = ["speedy_ref", "econt_match", "middleware"].includes(o.tracking_source) ? `<span class="sub" title="Товарителницата е от Middleware"> · MW</span>` : "";
   const no = o.tracking_link ? `<a href="${esc(o.tracking_link)}" target="_blank" rel="noopener">${esc(o.tracking_no)}</a>` : esc(o.tracking_no);
-  const pr = ["speedy", "econt"].includes(courierOf(o)) ? `<button class="linkbtn" data-act="print" data-id="${o.id}" title="Печат на етикета" aria-label="Печат на етикета">${ICON.print}</button>` : "";
+  const pr = !LIMITED && ["speedy", "econt"].includes(courierOf(o)) ? `<button class="linkbtn" data-act="print" data-id="${o.id}" title="Печат на етикета" aria-label="Печат на етикета">${ICON.print}</button>` : "";
   return `${o.parcel_text ? `<div class="cour">${esc(o.parcel_text)}</div>` : ""}${officeBadge(o)}<div class="wb">${no}${pr}${mw}</div>`;
 }
 
@@ -204,6 +209,12 @@ function actions(o) {
   // ⓘ opens the details under the row (like in Middleware), so there is no going to another page and back.
   const open = opened.has(o.id);
   const out = [`<button class="iconbtn info${open ? " on" : ""}" title="${open ? "Скрий подробностите" : "Подробности (под реда)"}" aria-label="Подробности" aria-expanded="${open}" data-act="info" data-id="${o.id}">${ICON.info}</button>`];
+  if (LIMITED) {
+    if (!o.confirmed_at && !["canceled", "delivered", "returned"].includes(o.stage))
+      out.push(`<button class="iconbtn primary" title="Потвърди поръчката" aria-label="Потвърди" data-act="confirm" data-id="${o.id}">${ICON.check}</button>`);
+    out.push(`<button class="iconbtn" title="Още" aria-label="Още действия" aria-haspopup="menu" data-act="more" data-id="${o.id}">${ICON.more}</button>`);
+    return out.join("");
+  }
   out.push(`<button class="iconbtn" title="Редактирай клиента и доставката" aria-label="Редактирай" data-act="edit" data-id="${o.id}">${ICON.edit}</button>`);
   out.push(o.phone ? `<button class="iconbtn" title="Изпрати SMS" aria-label="Изпрати SMS" data-act="sms" data-id="${o.id}">${ICON.sms}</button>` : `<span class="iconbtn off" aria-hidden="true">${ICON.sms}</span>`);
   if (canShip(o)) out.push(`<button class="iconbtn primary" title="Създай товарителница" aria-label="Създай товарителница" data-act="ship" data-id="${o.id}">${ICON.ship}</button>`);
@@ -217,6 +228,13 @@ function actions(o) {
 function moreMenu(o) {
   const c = courierOf(o);
   const items = [];
+  if (LIMITED) {
+    items.push(o.confirmed_at ? ["unconfirm", "Махни потвърждението"] : ["confirm", "✓ Потвърди"]);
+    items.push(["note", "Бележка"]);
+    if (o.canceled_at) items.push(["uncancel-order", "Махни отказа"]);
+    else if (!o.tracking_no && !o.cb_shipped && !o.parcel_status && ["abandoned", "new", "duplicate"].includes(o.stage)) items.push(["cancel-order", "✕ Откажи поръчката"]);
+    return items.map(([a, t]) => `<button type="button" data-act="${a}" data-id="${o.id}" role="menuitem">${t}</button>`).join("") + `<a href="/poruchka/?id=${o.id}">Отвори поръчката</a>`;
+  }
   if (!o.confirmed_at) items.push(["confirm", "✓ Потвърди"]);
   else items.push(["unconfirm", "Махни потвърждението"]);
   if (!o.confirmed_at && o.phone && !["requested", "calling"].includes(o.call?.state)) items.push(["ai", "📞 Обади се (Александра)"]);
@@ -251,7 +269,7 @@ function renderSide(f) {
         (k) => `<label class="tgl"><input type="checkbox" data-stage="${k}" ${state.stages.has(k) ? "checked" : ""}><span class="sw" aria-hidden="true"></span><span class="badge ${k}">${STAGES[k].label}</span><span class="n">${num(f.stages[k] || 0)}</span></label>`,
       )
       .join("") +
-    `<a class="tgl" href="/nezavarsheni/" title="Написали са телефона си, но не са поръчали"><span class="sw go" aria-hidden="true">→</span><span class="badge abandoned">Незавършени</span><span class="n">${num(f.abandoned || 0)}</span></a>`;
+    (LIMITED ? "" : `<a class="tgl" href="/nezavarsheni/" title="Написали са телефона си, но не са поръчали"><span class="sw go" aria-hidden="true">→</span><span class="badge abandoned">Незавършени</span><span class="n">${num(f.abandoned || 0)}</span></a>`);
   $("stages").querySelectorAll("input[data-stage]").forEach(
     (c) =>
       (c.onchange = () => {
@@ -425,6 +443,7 @@ function renderTable(d) {
 }
 
 function renderBulk() {
+  if (LIMITED) return; // waybills, labels and archive are not for an outside company
   const list = rows.filter((o) => selected.has(o.id));
   const bar = $("bulk");
   bar.hidden = !selected.size;
@@ -512,6 +531,7 @@ async function act(what, id, btn) {
       const tr = $("table").querySelector(`tr[data-id="${id}"]`);
       return tr && toggleRow(tr);
     }
+    if (LIMITED && !["more", "info", "confirm", "unconfirm", "note", "cancel-order", "uncancel-order"].includes(what)) return;
     if (what === "stage") return openStageMenu(o, btn, () => load(true));
     if (what === "edit") {
       // Like Middleware's ✎: name, phone and delivery right here; products and prices are one click away in the order.
@@ -619,7 +639,7 @@ $("newOrder").onclick = async () => {
   if (r?.id) location.href = `/poruchka/?id=${r.id}`;
 };
 // „Поръчки → Създай поръчка“ from another page: /poruchki/?nova=1 opens the form.
-if (qs().get("nova") === "1") {
+if (qs().get("nova") === "1" && !LIMITED) {
   setQs({ nova: "" });
   $("newOrder").click();
 }

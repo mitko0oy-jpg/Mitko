@@ -1,7 +1,7 @@
 import type { Config } from "@netlify/functions";
 import { timingSafeEqual } from "node:crypto";
 import { burnPasswordCheck, createSession, destroySession, getUser, hashPassword, validEmail, verifyPassword } from "../lib/auth.mts";
-import { hit, one, tx } from "../lib/db.mts";
+import { hit, one, q, tx } from "../lib/db.mts";
 import { bad, body, clientIp, env, forbidden, handle, json, notFound, str, sub, tooMany, unauthorized } from "../lib/http.mts";
 
 const sameText = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -13,7 +13,14 @@ export default handle(async (req, ctx) => {
   if (req.method === "GET" && action === "me") {
     const user = await getUser(req);
     const any = user ? null : await one("SELECT 1 FROM users LIMIT 1");
-    return json({ user: user && { name: user.name, email: user.email, role: user.role, company: user.companyName, owner: user.owner }, needsSetup: !user && !any });
+    // A partner (външна фирма) gets the names of its shops – for the shop filter (it cannot read the settings).
+    const shops = user?.shops
+      ? await q<any>("SELECT id, label FROM shops WHERE company_id = $1 AND id = ANY($2) AND active ORDER BY position, label", [user.company, user.shops])
+      : null;
+    return json({
+      user: user && { name: user.name, email: user.email, role: user.role, company: user.companyName, owner: user.owner, ...(shops ? { shops } : {}) },
+      needsSetup: !user && !any,
+    });
   }
 
   if (req.method !== "POST") throw notFound();
@@ -48,9 +55,9 @@ export default handle(async (req, ctx) => {
     const u = await one<any>("SELECT id, password_hash FROM users WHERE email = $1", [email]);
     if (!u) {
       await burnPasswordCheck(password);
-      throw unauthorized("Грешен имейл или парола.");
+      throw unauthorized("Грешно име (имейл) или парола.");
     }
-    if (!(await verifyPassword(password, u.password_hash))) throw unauthorized("Грешен имейл или парола.");
+    if (!(await verifyPassword(password, u.password_hash))) throw unauthorized("Грешно име (имейл) или парола.");
     return json({ ok: true }, 200, { "set-cookie": await createSession(req, Number(u.id)) });
   }
 

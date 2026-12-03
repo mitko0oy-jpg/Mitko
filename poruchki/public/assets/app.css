@@ -1953,3 +1953,14 @@ a.cl:hover { text-decoration: none; color: var(--text); background: color-mix(in
 .am-ai-ed { display: grid; grid-template-columns: 110px 1fr; gap: 12px; align-items: start; }
 .am-ai-ed img { width: 110px; border-radius: 8px; display: block; }
 @media (max-width: 560px) { .am-ai-ed { grid-template-columns: 1fr; } .am-ai-ed img { width: 160px; } }
+
+/* Външна фирма (role partner): only the orders of its shops – confirm, cancel and notes. The server refuses the
+   rest anyway; this only keeps the buttons out of sight. */
+.rolepill.partner { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--text); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); }
+body.partner #newOrder, body.partner #refresh, body.partner #exportBtn, body.partner .c-check, body.partner #bulk,
+body.partner [data-act="print"], body.partner #smsBtn, body.partner #invBtn, body.partner #dupBtn, body.partner #archBtn,
+body.partner #aiBtn, body.partner #contactBtn, body.partner #wbActs, body.partner #nekCheck, body.partner #nekReport,
+body.partner #invoicesCard, body.partner #peEdit, body.partner #peReset, body.partner #notDupBtn { display: none !important; }
+body.partner #stageBtn { cursor: default; }
+.shoppick { display: grid; gap: 4px; max-height: 220px; overflow: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; }
+.shoppick label { display: flex; gap: 8px; align-items: center; font-weight: 500; }

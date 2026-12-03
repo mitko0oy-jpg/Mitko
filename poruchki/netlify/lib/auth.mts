@@ -1,6 +1,6 @@
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { one, q } from "./db.mts";
-import { enterCompany } from "./tenant.mts";
+import { enterCompany, enterShops } from "./tenant.mts";
 import { cookieHeader, forbidden, getCookie, unauthorized } from "./http.mts";
 
 const COOKIE = "pr_s";
@@ -45,29 +45,52 @@ export async function destroySession(req: Request): Promise<string> {
   return cookieHeader(COOKIE, "", 0, new URL(req.url).protocol === "https:");
 }
 
-export type User = { id: number; email: string; name: string; role: "admin" | "staff"; company: number; companyName: string; owner: boolean };
+/**
+ * Roles: admin = собственик, staff = служител, partner = външна фирма (e.g. a call centre that confirms orders):
+ * sees only the orders of its shops (`shops`) and may only confirm, cancel and write notes – see PARTNER in orders.mts.
+ */
+export type Role = "admin" | "staff" | "partner";
+export type User = { id: number; email: string; name: string; role: Role; company: number; companyName: string; owner: boolean; shops: string[] | null };
+export const ROLES: Role[] = ["admin", "staff", "partner"];
 
 export async function getUser(req: Request): Promise<User | null> {
   const token = getCookie(req, COOKIE);
   if (!token || token.length > 100) return null;
   const row = await one<any>(
-    `SELECT u.id, u.email, u.name, u.role, u.company_id, u.is_owner, c.name AS company_name
+    `SELECT u.id, u.email, u.name, u.role, u.company_id, u.is_owner, u.shops, c.name AS company_name
        FROM sessions s JOIN users u ON u.id = s.user_id JOIN companies c ON c.id = u.company_id
       WHERE s.token_hash = $1 AND s.expires_at > now() AND c.archived_at IS NULL`,
     [sha256(token)],
   );
   return row
-    ? { id: Number(row.id), email: row.email, name: row.name, role: row.role, company: Number(row.company_id), companyName: row.company_name, owner: Boolean(row.is_owner) }
+    ? {
+        id: Number(row.id),
+        email: row.email,
+        name: row.name,
+        role: row.role,
+        company: Number(row.company_id),
+        companyName: row.company_name,
+        owner: Boolean(row.is_owner),
+        // Only a partner is limited to some shops; for the others the column is empty (a DB check keeps it so).
+        shops: row.role === "partner" ? (Array.isArray(row.shops) ? row.shops.map(String) : []) : null,
+      }
     : null;
 }
 
-export async function requireUser(req: Request, roles: User["role"][] = ["admin", "staff"]): Promise<User> {
+/**
+ * The person behind the request, or 401/403. By default owners and staff only: a page or action that a partner
+ * (външна фирма) may use asks for it by name – so everything new stays closed to them unless opened on purpose.
+ */
+export async function requireUser(req: Request, roles: Role[] = ["admin", "staff"]): Promise<User> {
   const user = await getUser(req);
   if (!user) throw unauthorized();
-  if (!roles.includes(user.role)) throw forbidden("Само собственикът може да прави това.");
-  // Everything after this works only with this person's company.
+  if (!roles.includes(user.role)) throw forbidden(user.role === "partner" ? "Нямаш достъп до това." : "Само собственикът може да прави това.");
+  // Everything after this works only with this person's company – and, for a partner, only with its shops.
   enterCompany(user.company);
+  enterShops(user.shops);
   return user;
 }
 
 export const validEmail = (s: string) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(s);
+/** A login name without @ (for people without a work e-mail, e.g. an outside call centre): 3–40 letters, digits, . _ - */
+export const validUsername = (s: string) => /^[a-z0-9][a-z0-9._-]{2,39}$/.test(s);

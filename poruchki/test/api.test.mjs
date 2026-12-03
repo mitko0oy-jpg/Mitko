@@ -1019,6 +1019,105 @@ test("people like Middleware: add with a role, change, new password ends their s
   assert.equal((await api("/api/settings/users/delete", { id: Number(maria.id) })).status, 200);
 });
 
+test("външна фирма: a user name, only the chosen shops, only confirm / cancel / notes", async () => {
+  // Checks when adding: shops are required and must be ours, the user name is plain, the password at least 8.
+  const base = { name: "Кол център Тест", email: "callcenter", password: "lesna123", role: "partner" };
+  assert.equal((await api("/api/settings/users", { ...base })).status, 400, "no shops");
+  assert.equal((await api("/api/settings/users", { ...base, shops: ["nope"] })).status, 400, "unknown shop");
+  assert.equal((await api("/api/settings/users", { ...base, shops: ["hu"], password: "short12" })).status, 400, "7 letters");
+  assert.equal((await api("/api/settings/users", { ...base, shops: ["hu"], email: "Кол Център" })).status, 400, "bad user name");
+  const add = await api("/api/settings/users", { ...base, shops: ["hu"] });
+  assert.equal(add.status, 200, JSON.stringify(add.data));
+  const cc = add.data.users.find((u) => u.email === "callcenter");
+  assert.equal(cc.role, "partner");
+  assert.deepEqual(cc.shops, ["hu"]);
+  assert.equal((await api("/api/settings/users", { ...base, shops: ["hu"] })).status, 400, "the name is taken");
+  // A staff member cannot get a shop list (the list goes with the partner role only).
+  const st = await api("/api/settings/users", { name: "Служител", email: "staff1@example.com", password: "staff-password-1", role: "staff", shops: ["hu"] });
+  assert.equal(st.data.users.find((u) => u.email === "staff1@example.com").shops, null);
+
+  let ck = "";
+  const as = async (p, body, method) => {
+    const r = await fetch(B + p, { method: method || (body ? "POST" : "GET"), headers: { ...(body ? { "content-type": "application/json" } : {}), cookie: ck }, body: body ? JSON.stringify(body) : undefined });
+    const set = r.headers.get("set-cookie");
+    if (set) ck = set.split(";")[0];
+    return { status: r.status, data: await r.json().catch(() => null) };
+  };
+  assert.equal((await as("/api/auth/login", { email: "CallCenter", password: "lesna123" })).status, 200, "the user name logs in (any case)");
+  const me = (await as("/api/auth/me")).data.user;
+  assert.equal(me.role, "partner");
+  assert.deepEqual(me.shops.map((x) => x.id), ["hu"]);
+
+  // Only its shops: no BG orders, whatever the filters say.
+  const mine = await api("/api/orders?tab=&shop=bg");
+  assert.ok(mine.data.total > 0, "the owner has BG orders");
+  const bgOrder = mine.data.orders[0];
+  for (const q of ["/api/orders?tab=", "/api/orders?tab=&shop=bg", "/api/orders?tab=&shop=bg,hu", `/api/orders?q=${encodeURIComponent(bgOrder.order_no)}`]) {
+    const r = await as(q);
+    assert.equal(r.status, 200, q);
+    assert.equal(r.data.total, 0, q);
+    assert.equal(r.data.facets.abandoned, 0, q);
+  }
+  assert.equal((await as(`/api/orders/${bgOrder.id}`)).status, 404, "another shop's order is not there");
+  assert.equal((await as(`/api/orders/${bgOrder.id}/note`, { text: "x" })).status, 404);
+
+  // Now it sees BG: the same orders as the owner, and the allowed actions work.
+  const ch = await api("/api/settings/users/change", { id: Number(cc.id), shops: ["bg"] });
+  assert.equal(ch.status, 200, JSON.stringify(ch.data));
+  const list = await as("/api/orders?tab=&shop=bg");
+  assert.equal(list.data.total, mine.data.total);
+  assert.equal((await as("/api/orders?tab=")).data.total, mine.data.total, "no other shop shows up");
+  const o = list.data.orders.find((x) => !x.confirmed_at && !x.tracking_no && x.stage === "new") || list.data.orders[0];
+  assert.equal((await as(`/api/orders/${o.id}`)).status, 200);
+  const noted = await as(`/api/orders/${o.id}/note`, { text: "Потвърдила по телефона, иска до офис" });
+  assert.equal(noted.status, 200, JSON.stringify(noted.data));
+  assert.equal(noted.data.note, "Потвърдила по телефона, иска до офис");
+  const conf = await as(`/api/orders/${o.id}/confirm`, {});
+  assert.equal(conf.status, 200);
+  assert.equal(conf.data.confirmed_by, "Кол център Тест");
+  assert.equal((await as(`/api/orders/${o.id}/unconfirm`, {})).status, 200);
+  assert.equal((await as("/api/orders/saved")).status, 200);
+
+  // Everything else is closed.
+  const closed = [
+    ["/api/orders/export?tab="],
+    ["/api/orders/customer?phone=0888100001"],
+    ["/api/orders", { name: "X", phone: "0888123456" }],
+    [`/api/orders/${o.id}/edit`, { items: [] }],
+    [`/api/orders/${o.id}/stage`, { stage: "delivered" }],
+    [`/api/orders/${o.id}/archive`, {}],
+    [`/api/orders/${o.id}/ai-call`, {}],
+    [`/api/orders/${o.id}/contact`, { name: "X" }],
+    [`/api/orders/${o.id}/refresh`, {}],
+    ["/api/orders/archive-many", { ids: [o.id] }],
+    ["/api/stats/summary"],
+    ["/api/stats/alerts"],
+    ["/api/settings"],
+    ["/api/settings/sync", {}],
+    ["/api/settings/users", { name: "Y", email: "y-user", password: "lesna1234", role: "partner", shops: ["bg"] }],
+    ["/api/klienti"],
+    ["/api/leads"],
+    ["/api/calls"],
+    ["/api/invoices"],
+    [`/api/waybills/draft?id=${o.id}`],
+    ["/api/stock"],
+    [`/api/sms/order/${o.id}`],
+  ];
+  for (const [p, body] of closed) {
+    const r = await as(p, body);
+    assert.ok([403, 404].includes(r.status), `${p} → ${r.status}`);
+  }
+  assert.equal((await as("/api/settings")).status, 403);
+
+  // Back to a normal staff member: every shop, no list kept.
+  const back = await api("/api/settings/users/change", { id: Number(cc.id), role: "staff", password: "staff-password-9" });
+  assert.equal(back.status, 200, JSON.stringify(back.data));
+  assert.equal(back.data.users.find((u) => u.email === "callcenter").shops, null);
+  assert.equal((await api("/api/settings/users/change", { id: Number(cc.id), role: "partner" })).status, 400, "partner again needs shops");
+  for (const u of back.data.users.filter((x) => ["callcenter", "staff1@example.com"].includes(x.email)))
+    assert.equal((await api("/api/settings/users/delete", { id: Number(u.id) })).status, 200);
+});
+
 test("couriers page: Speedy sender objects for the dropdown, sender settings saved", async () => {
   const r = await api("/api/waybills/clients?courier=speedy");
   assert.equal(r.status, 200, JSON.stringify(r.data));
