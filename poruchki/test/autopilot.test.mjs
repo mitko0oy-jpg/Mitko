@@ -294,7 +294,8 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   const imp = await api("/api/ads/auto/market-import", {
     account: "act_111",
     ads: [
-      { id: "9000000001", page_name: "Браузър Конкурент", started: day60, body: "Карти за НВО – плащате при получаване.", platforms: ["facebook"], query: "НВО" },
+      // The body was cut in the browser in the middle of an emoji (a lone surrogate) – Postgres would refuse it.
+      { id: "9000000001", page_name: "Браузър Конкурент", started: day60, body: "Карти за НВО – плащате при получаване. \ud83d", platforms: ["facebook"], query: "НВО" },
       { id: "9000000002", page_id: "555", page_name: "BeeVenom", started: day60, body: "Нашата реклама" },
       { id: "abc", page_name: "Без номер", body: "x" },
     ],
@@ -306,6 +307,12 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   assert.equal(ov.market.ads[0].page_name, "Браузър Конкурент", "the longest running first");
   assert.match(ov.market.ads[0].found_by, /^библиотеката \(браузър\): НВО/);
   assert.ok(ov.marketState.browser);
+  assert.equal(ov.market.ads[0].bodies[0], "Карти за НВО – плащате при получаване. ");
+  // A wrong one out again (only those read in the browser).
+  const rm = await api("/api/ads/auto/market-import", { account: "act_111", remove: ["9000000001", "lib1"] });
+  assert.equal(rm.data.removed, 1);
+  ov = (await api("/api/ads/auto?account=act_111")).data;
+  assert.equal(ov.market.ads.length, 2);
 
   // The plan (in the background – here, right away).
   const plan = await api("/api/ads/auto/plan", { account: "act_111", n: 3, brief: "Повече за сутринта." });

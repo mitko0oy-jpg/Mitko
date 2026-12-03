@@ -56,7 +56,17 @@ export function pageIdOf(s: string) {
 // Meta's ad_snapshot_url carries the access token – never kept or shown; the public page of the ad instead.
 const libraryLink = (id: string) => (/^\d{3,30}$/.test(id) ? `https://www.facebook.com/ads/library/?id=${id}` : null);
 
-const arr = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x || "").slice(0, 1500)).filter(Boolean).slice(0, 5) : []);
+/**
+ * Text for the database: by whole characters (an emoji cut in half is a lone surrogate, which Postgres refuses in
+ * jsonb – the first browser import on 03.12.2026 failed with 500 because of it), without NUL.
+ */
+export function cut(v: unknown, n: number) {
+  const s = String(v ?? "")
+    .replace(/\u0000/g, "")
+    .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
+  return Array.from(s).slice(0, n).join("");
+}
+const arr = (v: unknown) => (Array.isArray(v) ? v.map((x) => cut(x || "", 1500)).filter(Boolean).slice(0, 5) : []);
 
 function permissionHelp(e: MetaError) {
   if (e.code === 10 || e.code === 200 || e.code === 2332002 || e.code === 2332004 || /permission|ads_archive|ID confirm|identity/i.test(e.message))
@@ -131,7 +141,7 @@ async function saveAd(co: number, account: string, a: any, by: string, country: 
        titles = EXCLUDED.titles, descriptions = EXCLUDED.descriptions, captions = EXCLUDED.captions, snapshot_url = EXCLUDED.snapshot_url, platforms = EXCLUDED.platforms,
        page_id = coalesce(EXCLUDED.page_id, ads_market.page_id), reach = coalesce(EXCLUDED.reach, ads_market.reach),
        started_at = coalesce(EXCLUDED.started_at, ads_market.started_at), stopped_at = EXCLUDED.stopped_at, seen_at = now()`,
-    [co, String(a.id), account, a.page_id ? String(a.page_id) : null, String(a.page_name || "").slice(0, 200), String(by || "").slice(0, 100), country,
+    [co, String(a.id), account, a.page_id ? String(a.page_id) : null, cut(a.page_name || "", 200), cut(by || "", 100), country,
       JSON.stringify(arr(a.ad_creative_bodies)), JSON.stringify(arr(a.ad_creative_link_titles)), JSON.stringify(arr(a.ad_creative_link_descriptions)),
       JSON.stringify(arr(a.ad_creative_link_captions)), libraryLink(String(a.id)), JSON.stringify(arr(a.publisher_platforms)),
       Number.isFinite(Number(a.eu_total_reach)) && a.eu_total_reach !== null && a.eu_total_reach !== "" ? Number(a.eu_total_reach) : null,
@@ -184,6 +194,14 @@ export async function importMarket(account: string, ads: any[], country: string)
     saved++;
   }
   return { saved, skipped };
+}
+
+/** Ads read in the browser that should not be there (e.g. a wrong page) – only those, never the API's. */
+export async function removeMarket(account: string, ids: unknown[]) {
+  const list = (Array.isArray(ids) ? ids : []).map(String).filter((x) => /^\d{5,30}$/.test(x)).slice(0, 300);
+  if (!list.length) return { removed: 0 };
+  const r = await q<any>(`DELETE FROM ads_market WHERE company_id = $1 AND account_id = $2 AND id = ANY($3) AND found_by LIKE '${BROWSER_MARK}%' RETURNING id`, [companyId(), account, list]);
+  return { removed: r.length };
 }
 
 // Still „on the market“: seen by the API in the last 4 days, or read in the browser in the last 14.

@@ -22,7 +22,7 @@ import { ADS_MODEL, toolAnswer } from "./ads-ai.mts";
 import { journeyReport } from "./journey.mts";
 import { metaToken, uploadImage, MetaError } from "./meta.mts";
 import { DEFAULT_MODEL, FORMATS, KIE_MODELS, KieError, download, imageTask, kieConf, kieKey, modelOf, noteKie, startImage } from "./kie.mts";
-import { LANG_COUNTRY, importMarket, libConf, marketView, scanMarket } from "./ads-market.mts";
+import { LANG_COUNTRY, cut, importMarket, libConf, marketView, removeMarket, scanMarket } from "./ads-market.mts";
 import { finishLanding, runLpJob } from "./landing.mts";
 
 // ---------- settings ----------
@@ -302,7 +302,7 @@ export async function planContext(account: string) {
         running_days: m.days,
         reach: m.reach || undefined,
         headline: (m.titles || [])[0] || "",
-        text: String((m.bodies || [])[0] || "").slice(0, 380),
+        text: cut((m.bodies || [])[0] || "", 380),
         found_by: m.found_by,
       })),
       scanned: market.lastAt,
@@ -877,7 +877,9 @@ export async function scanNow(account: string, deadline: number) {
 }
 
 /** The competitors' ads read from the public library in the owner's browser (Meta gives the API only to a confirmed person). */
-export async function importMarketNow(account: string, ads: any[]) {
+export async function importMarketNow(account: string, ads: any[], remove: unknown[] = []) {
+  const gone = await removeMarket(account, remove);
+  if (!ads.length) return { removed: gone.removed, saved: 0, skipped: 0 };
   const { lang } = await accountInfo(account);
   const conf = (await autoSettings()).accounts[account] || {};
   const country = /^[A-Z]{2}$/.test(conf.country || "") ? (conf.country as string) : LANG_COUNTRY[lang] || "BG";
@@ -885,7 +887,7 @@ export async function importMarketNow(account: string, ads: any[]) {
   const st = await autoState();
   st.market = { ...(st.market || {}), [account]: { day: sofiaDay(), at: new Date().toISOString(), saved: r.saved, error: null, browser: true } };
   await putAutoState(st);
-  return { country, ...r };
+  return { country, removed: gone.removed, ...r };
 }
 
 /** Start banners from the waiting ideas where the ad sets need them, within the day's limit. */

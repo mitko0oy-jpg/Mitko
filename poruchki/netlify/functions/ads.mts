@@ -291,8 +291,10 @@ export default handle(async (req, ctx) => {
         case "scan":
           return json(await scanNow(account(b.account), Date.now() + 20_000));
         case "market-import": {
-          if (!Array.isArray(b.ads) || !b.ads.length) throw bad("ads", "Няма реклами за внасяне.");
-          return json(await importMarketNow(account(b.account), b.ads));
+          const ads = Array.isArray(b.ads) ? b.ads : [];
+          const remove = Array.isArray(b.remove) ? b.remove : [];
+          if (!ads.length && !remove.length) throw bad("ads", "Няма реклами за внасяне.");
+          return json(await importMarketNow(account(b.account), ads, remove));
         }
         case "run": {
           const acc = account(b.account);
