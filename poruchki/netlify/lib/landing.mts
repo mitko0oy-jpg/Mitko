@@ -631,7 +631,7 @@ export async function planLanding(pageId: number, opts: { account: string; by: s
   const r = await toolAnswer(
     {
       model: ADS_MODEL(),
-      max_tokens: 6000,
+      max_tokens: 12000,
       system: SYSTEM(lang, auto.brand, adsS.copyRules, notes, s.video),
       tools: [PLAN_TOOL],
       messages: [

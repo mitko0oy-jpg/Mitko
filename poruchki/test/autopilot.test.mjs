@@ -38,6 +38,12 @@ const kie = [];
 const library = [];
 let bannerChecks = 0;
 let planAsks = 0;
+// The second answer to a plan sends its lists as text („[{…}]“) – OrderDesk turns them back into lists.
+const listsAsText = (m) => {
+  const u = m.content.find((c) => c.type === "tool_use");
+  if (u && planAsks === 2) for (const k of ["ideas", "angles"]) u.input[k] = JSON.stringify(u.input[k]);
+  return m;
+};
 const FORCED = ["tool", "any"];
 const FORCED_ERR = { type: "error", error: { type: "invalid_request_error", message: 'tool_choice: type "tool" and "any" are not supported for this model.' } };
 let badScene = ""; // a banner with this in its scene never passes the check („Нова реклама“ test)
@@ -88,7 +94,7 @@ const fake = createServer(async (req, res) => {
     // The first plan comes back as plain text – OrderDesk has to ask again for the tool.
     if (tool === "creative_plan" && planAsks++ === 0) return out(msg([{ type: "text", text: "Ето плана: …" }], "end_turn"));
     if (tool === "creative_plan")
-      return out(
+      return out(listsAsText(
         msg([
           {
             type: "tool_use",
@@ -110,7 +116,7 @@ const fake = createServer(async (req, res) => {
               ],
             },
           },
-        ]),
+        ])),
       );
     if (tool === "banner_check") {
       bannerChecks++;
