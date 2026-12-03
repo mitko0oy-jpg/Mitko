@@ -31,7 +31,10 @@ const KEYS = CFG.DECK_KEYS;
 const LATER = CFG.FREE_SHIP_LATER;
 const FREE = Math.max(1, Number(SET.freeShipDecks) || (LATER && Date.now() >= Date.parse(LATER.from) ? LATER.decks : CFG.FREE_SHIP_DECKS) || 2);
 const FREE_NUMS = Array.from({ length: Math.max(1, MAX_DECKS - FREE + 1) }, (_, i) => Math.min(FREE, MAX_DECKS) + i);
-const FREE_WORDS = `при ${FREE_NUMS.join(" и ")} тестета`;
+// or free from an order total (CFG.FREE_SHIP_FROM, euro cents): then no package of decks alone ships free
+const FREE_FROM = SET.freeFrom > 0 ? Math.round(SET.freeFrom * 100) : CFG.FREE_SHIP_FROM || 0;
+const FREE_TXT = euro(FREE_FROM).replace(",00", "");
+const FREE_WORDS = FREE_FROM ? `над ${FREE_TXT}` : `при ${FREE_NUMS.join(" и ")} тестета`;
 const PKG_CART = {};
 for (let a = 0; a <= MAX_DECKS; a++) for (let b = 0; a + b <= MAX_DECKS; b++) for (let m = 0; a + b + m <= MAX_DECKS; m++) {
   const c = { lit: a, ezik: b, mat: m };
@@ -39,7 +42,7 @@ for (let a = 0; a <= MAX_DECKS; a++) for (let b = 0; a + b <= MAX_DECKS; b++) fo
   if (!k) continue;
   PKG_CART[k] = c;
   if (!PACKAGES[k]) PACKAGES[k] = { title: CFG.COMBOS[k] || k, boxes: KEYS.flatMap((d) => Array(c[d]).fill(d)) };
-  PACKAGES[k].freeShip = a + b + m >= FREE;
+  PACKAGES[k].freeShip = !FREE_FROM && a + b + m >= FREE;
 }
 for (const [k, d] of Object.entries(DECKS)) if (d.plain) PLAIN.add(k);
 const ladder = (n) =>
@@ -47,6 +50,7 @@ const ladder = (n) =>
 // the added packages follow the price steps; again after shop.js has applied the block's prices
 const syncCombos = () => {
   for (const k of Object.keys(CFG.COMBOS)) PACKAGES[k].price = ladder(PACKAGES[k].boxes.length);
+  if (FREE_FROM) for (const k of Object.keys(PKG_CART)) PACKAGES[k].freeShip = PACKAGES[k].price >= FREE_FROM;
 };
 syncCombos();
 setRegular(CFG.REGULAR ?? REGULAR);
@@ -177,7 +181,7 @@ const MENU = [
   ["lit", "Карти по литература", "Най-продавани · 22 творби в 40 карти", "kutiya-literatura.webp"],
   ["ezik", "Карти по български език", "20 правила + 20 упражнения", "kutiya-ezik.webp"],
   ["mat", "Карти по математика", "Ново · 50 карти за 5.–7. клас", "kutiya-matematika.webp"],
-  ["duo", "Комплект: литература + език", FREE <= 2 ? "80 карти · безплатна доставка" : "80 карти · 2 кутии", "kutiya-ezik.webp"],
+  ["duo", "Комплект: литература + език", !FREE_FROM && FREE <= 2 ? "80 карти · безплатна доставка" : "80 карти · 2 кутии", "kutiya-ezik.webp"],
   ["dosieta", "Литературни досиета", "книга-игра · 24 досиета", "dosieta/korica-hd.webp"],
   ["trenazhor", "НВО тренажор", "200 задачи онлайн · 1, 6 или 12 месеца", "trener/m-hi.webp"],
   ["produkti", "Всички продукти", "всичко на едно място", "trener/i-karti.webp"],
@@ -371,7 +375,7 @@ function render() {
     const extra = ladder(n + 1) - ladder(n);
     const one = single("lit").price;
     const what = n === 1 ? "второ" : "трето";
-    const why = `Само ${euro(extra)} вместо ${euro(one)}${n + 1 >= FREE && n < FREE ? " + безплатна доставка" : n === 2 ? ` – трите за ${euro(ladder(3))}` : ""}`;
+    const why = `Само ${euro(extra)} вместо ${euro(one)}${!FREE_FROM && n + 1 >= FREE && n < FREE ? " + безплатна доставка" : n === 2 ? ` – трите за ${euro(ladder(3))}` : ""}`;
     up.innerHTML = KEYS.filter((k) => !cart[k])
       .map((k) => {
         const d = DECKS[k];
@@ -416,7 +420,18 @@ function render() {
   const msg = $(".meter-msg", cartDlg);
   const bar = $(".meter span", cartDlg);
   const left = FREE - n;
-  if (n >= FREE) {
+  // free from an order total: the decks and the add-ons together against the threshold
+  const total = (p ? decks : 0) + xSum();
+  const free = FREE_FROM ? n > 0 && total >= FREE_FROM : n >= FREE;
+  if (FREE_FROM && n) {
+    msg.innerHTML = free
+      ? `${ICON.check}<span><b>Доставката е безплатна.</b>${disc > 0 ? ` Спестявате ${euro(disc)} спрямо отделните тестета.` : ""}</span>`
+      : `<span>Още <b>${euro(FREE_FROM - total)}</b> до <b>безплатна доставка</b> – тя е при поръчка ${FREE_WORDS}.</span>`;
+    bar.style.width = `${Math.min(100, Math.round((total / FREE_FROM) * 100))}%`;
+  } else if (FREE_FROM) {
+    msg.innerHTML = `<span>Безплатна доставка при поръчка ${FREE_WORDS}. Три тестета – за ${euro(ladder(3))}.</span>`;
+    bar.style.width = "0%";
+  } else if (n >= FREE) {
     const next = n < MAX_DECKS ? ` Трето тесте – само ${euro(ladder(3) - ladder(2))}.` : allKinds() && n < CART_MAX ? ` Всяко следващо тесте – само ${euro(EXTRA_DECK.price)}.` : "";
     msg.innerHTML = `${ICON.check}<span><b>Доставката е безплатна.</b> Спестявате ${euro(disc)} от редовната цена.${next}</span>`;
     bar.style.width = "100%";
@@ -427,13 +442,13 @@ function render() {
     msg.innerHTML = `<span>Безплатна доставка ${FREE_WORDS}. Три тестета – за ${euro(ladder(3))}.</span>`;
     bar.style.width = "0%";
   }
-  $(".cart-meter", cartDlg).classList.toggle("done", n >= FREE);
+  $(".cart-meter", cartDlg).classList.toggle("done", free);
 
   $(".s-sub", cartDlg).textContent = euro(sub + xSum());
   $(".s-disc-row", cartDlg).hidden = !(disc > 0);
   $(".s-disc-t", cartDlg).textContent = "Отстъпка";
   $(".s-disc", cartDlg).textContent = `−${euro(disc)}`;
-  $(".s-ship", cartDlg).textContent = n >= FREE ? "Безплатна" : `от ${euro(DELIVERY_FROM)}`;
+  $(".s-ship", cartDlg).textContent = free ? "Безплатна" : `от ${euro(DELIVERY_FROM)}`;
   $(".s-tot", cartDlg).textContent = p ? euro(decks + xSum()) : euro(0);
   const go = $(".cart-go", cartDlg);
   go.href = pkg ? checkoutOf(pkg, xsOf(), more) : "#";
@@ -472,7 +487,9 @@ for (const el of $$("[data-until]")) if (Date.now() > Date.parse(el.dataset.unti
 // Texts that follow the free-delivery threshold: <span data-free="или">2 или 3</span> gets the deck counts,
 // [data-free-duo] is about free delivery with two decks – without it the text in the attribute stays, or nothing.
 for (const el of $$("[data-free]")) el.textContent = FREE_NUMS.join(` ${el.dataset.free || "и"} `);
-if (FREE > 2) for (const el of $$("[data-free-duo]")) el.dataset.freeDuo ? (el.textContent = el.dataset.freeDuo) : el.remove();
+// <span data-free-from>50 €</span> gets the order total from which delivery is free
+for (const el of $$("[data-free-from]")) el.textContent = FREE_TXT;
+if (FREE_FROM || FREE > 2) for (const el of $$("[data-free-duo]")) el.dataset.freeDuo ? (el.textContent = el.dataset.freeDuo) : el.remove();
 
 /* ---------- digital products: each button opens that product's own checkout ---------- */
 const DIG = Object.fromEntries(Object.entries(CFG.DIGITAL).map(([k, d]) => {

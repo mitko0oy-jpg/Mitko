@@ -129,9 +129,13 @@ export const PRICES = { "lit-1": 2490, "ezik-1": 2490, "lit-2": 3990, "ezik-2": 
 // checkout. A package of several decks is still compared with buying them one by one (2 × 24,90 €).
 export const REGULAR = 0;
 
-// Delivery with one deck (euro cents), as in the ConvertBuilder checkout: from this price to an office.
+// Delivery (euro cents), as in the ConvertBuilder checkout: from this price to an office.
 export const DELIVERY_FROM = 490;
-// From how many decks the delivery is free (as the free-delivery threshold of the ConvertBuilder store):
+// Delivery is free from this order total (euro cents), as the shipping methods of the ConvertBuilder
+// store: from 3.12.2026 free from 50 € (the paid ones up to 49,99 €), so a package of decks alone pays
+// delivery and an add-on unlocks it. Change it together with the store. 0 = by the number of decks below.
+export const FREE_SHIP_FROM = 5000;
+// From how many decks the delivery is free when FREE_SHIP_FROM is 0:
 // 2 → "при 2 и 3 тестета", 3 → "при 3 тестета". Change it together with the store's shipping settings.
 export const FREE_SHIP_DECKS = 2;
 // A planned change of the above: from this moment the site says FREE_SHIP_LATER.decks by itself
