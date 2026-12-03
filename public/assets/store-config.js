@@ -170,3 +170,6 @@ export const EXTRA_DECK = { price: 1490, store: { lit: 62, ezik: 63, mat: 64 } }
 // (product 69, 0 €), with no end. The trio's own checkout lists its gift products
 // by itself; in the cart checkout (trio + extra decks) they are added after the package until then.
 export const TRIO_GIFT = { until: "2099-12-31T23:59:59+02:00", store: [69] };
+// The gift with every order: the PDF „Пробен изпит по БЕЛ – ноември“ (product 44, 0 €). The checkouts
+// of their own list it by themselves; the cart checkout adds it last.
+export const ORDER_GIFT = [44];

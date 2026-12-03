@@ -75,6 +75,7 @@ async function fill(pkg, xs, more) {
   for (const [k, n] of Object.entries(more)) await addProduct(DSTORE[k], n);
   if (pkg === "trio" && giftNow()) for (const id of CFG.TRIO_GIFT.store) await addProduct(id);
   for (const x of xs) if (XSTORE[x]) await addProduct(XSTORE[x]);
+  for (const id of CFG.ORDER_GIFT || []) await addProduct(id);
 }
 
 // every line is fixed: no "+" and "−" and no number to change
