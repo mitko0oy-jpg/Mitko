@@ -40,11 +40,14 @@ import {
   editIdea,
   enqueuePlan,
   generateIdea,
+  novaStart,
+  novaView,
   rejectIdea,
   runAdsJob,
   runAutopilot,
   saveAutoSettings,
   scanNow,
+  useIdea,
 } from "../lib/ads-auto.mts";
 import { approveTest, editTest, endTest, lpLight, lpOverview, pausePage, regenMedia, rejectTest, removeBase, requestPlan, resnapPage, runLanding, saveLpSettings } from "../lib/landing.mts";
 
@@ -114,6 +117,7 @@ export default handle(async (req, ctx) => {
       return json(idPart === "light" ? await autoLight(acc) : await autoOverview(acc));
     }
     if (what === "lp") return json(idPart === "light" ? await lpLight() : await lpOverview(account(sp.get("account"))));
+    if (what === "nova") return json(await novaView(account(sp.get("account"))));
     if (what === "adset") {
       const id = str(sp.get("id"), 30);
       if (!ID.test(id)) throw bad("adset", "Избери ад сет.");
@@ -210,19 +214,32 @@ export default handle(async (req, ctx) => {
       return json(await writeTexts(account(b.account), ID.test(adset) ? adset : "", { brief: str(b.brief, 2000), link: str(b.link, 500), n: Number(b.n) || 3 }));
     }
     case "drafts": {
-      if (!idPart) return json(await saveDraft(b));
+      if (!idPart) {
+        const d = await saveDraft(b);
+        // A banner made with AI in „Нова реклама“: it leaves the page's list and its idea follows the ad.
+        if (b.idea_id) await useIdea(Number(b.idea_id), d);
+        return json(d);
+      }
       const id = Number(idPart);
       if (!Number.isSafeInteger(id)) throw notFound();
       if (verb === "launch") return json(await launchDraft(id, b.status === "PAUSED" ? "PAUSED" : "ACTIVE", by));
       if (verb === "delete") {
         const r = await one<any>("DELETE FROM ads_drafts WHERE id = $1 AND company_id = $2 AND status <> 'launched' RETURNING id", [id, companyId()]);
         if (!r) throw notFound("Няма такава чернова.");
+        await q("UPDATE ads_ideas SET status = 'rejected', draft_id = NULL, updated_at = now() WHERE company_id = $1 AND draft_id = $2 AND status <> 'launched'", [companyId(), id]);
         return json({ ok: true });
       }
       throw notFound();
     }
     case "analyze":
       return json(await analyzeAccount(account(b.account)));
+    // Нова реклама → „✨ Банери с AI“ (lib/ads-auto.mts novaStart): the plan and the banners go in the background.
+    case "nova": {
+      const adset = str(b.adset, 30);
+      if (!ID.test(adset)) throw bad("adset", "Избери ад сет.");
+      const job = await novaStart(account(b.account), { adset, n: Number(b.n) || 4, brief: str(b.brief, 2000), link: str(b.link, 500), format: str(b.format, 5) }, by);
+      return json({ job, run: await kick(ctx) });
+    }
     case "auto":
       switch (idPart) {
         case "settings":
@@ -317,7 +334,7 @@ export default handle(async (req, ctx) => {
       const id = Number(idPart);
       if (!Number.isSafeInteger(id)) throw notFound();
       if (verb === "generate") {
-        const r = await generateIdea(id, { by });
+        const r = await generateIdea(id, { by, fix: str(b.fix, 500) || undefined });
         return json({ idea: r, run: await kick(ctx) });
       }
       if (verb === "approve") return json(await approveIdea(id, b.launch === true, by));

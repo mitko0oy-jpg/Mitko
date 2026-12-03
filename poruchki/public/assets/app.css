@@ -1932,3 +1932,24 @@ a.cl:hover { text-decoration: none; color: var(--text); background: color-mix(in
   .lp-media { width: 100%; max-width: 260px; }
 }
 .am-f input:not([type]) { width: 100%; }
+
+/* Нова реклама → „✨ Банери с AI“ (menidzhar.js viewNova) */
+.am-gen { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.am-gen-st { display: flex; gap: 10px; align-items: center; font-size: 14px; }
+.am-gen-it { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; }
+.am-gen-it.bad { grid-template-columns: 1fr; }
+.am-gen-it img { width: 64px; height: 80px; object-fit: cover; border-radius: 8px; cursor: zoom-in; background: var(--surface); }
+.am-gen-it .row { margin-top: 6px; gap: 6px; }
+.am-gen .warn, .modal .warn { color: var(--warn); }
+.am-spin { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent, #2563eb) 25%, transparent); border-top-color: var(--accent, #2563eb); animation: am-spin .9s linear infinite; }
+@keyframes am-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .am-spin { animation-duration: 3s; } }
+.am-img img { cursor: zoom-in; }
+.am-img.ai img { outline: 2px solid color-mix(in srgb, var(--accent, #2563eb) 45%, transparent); outline-offset: -2px; }
+.am-img .am-ed { right: 34px; }
+.am-img.wait .am-ph { width: 120px; height: 120px; border-radius: 10px; border: 1px dashed var(--line); display: grid; place-items: center; align-content: center; gap: 6px; font-size: 12px; color: var(--text-2); background: var(--surface-2); }
+.am-own { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; line-height: 1.4; }
+.am-own input { margin-top: 3px; }
+.am-ai-ed { display: grid; grid-template-columns: 110px 1fr; gap: 12px; align-items: start; }
+.am-ai-ed img { width: 110px; border-radius: 8px; display: block; }
+@media (max-width: 560px) { .am-ai-ed { grid-template-columns: 1fr; } .am-ai-ed img { width: 160px; } }

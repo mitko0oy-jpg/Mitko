@@ -109,7 +109,7 @@ export async function accountInfo(account: string) {
 /** Banners started today (Sofia) in an account – the autopilot's daily limit. */
 export async function madeToday(account: string) {
   const r = await one<any>(
-    `SELECT count(*)::int AS n FROM ads_ideas WHERE company_id = $1 AND account_id = $2
+    `SELECT count(*)::int AS n FROM ads_ideas WHERE company_id = $1 AND account_id = $2 AND NOT nova
         AND started_at >= (date_trunc('day', now() AT TIME ZONE 'Europe/Sofia') AT TIME ZONE 'Europe/Sofia')`,
     [companyId(), account],
   );
@@ -135,7 +135,7 @@ async function needOf(account: string, rep: any, auto: AutoSettings) {
   const pend = await q<any>(
     `SELECT adset_id, count(*)::int AS n FROM (
        SELECT adset_id FROM ads_drafts WHERE company_id = $1 AND account_id = $2 AND status IN ('draft', 'ready')
-       UNION ALL SELECT adset_id FROM ads_ideas WHERE company_id = $1 AND account_id = $2 AND status IN ('generating', 'finishing', 'review')) x
+       UNION ALL SELECT adset_id FROM ads_ideas WHERE company_id = $1 AND account_id = $2 AND NOT nova AND status IN ('generating', 'finishing', 'review')) x
      GROUP BY 1`,
     [companyId(), account],
   );
@@ -356,10 +356,20 @@ const PLAN_TOOL = {
   },
 };
 
-export async function makePlan(account: string, opts: { n?: number; adsetId?: string; brief?: string; by?: string } = {}) {
+/** `nova` – banners asked by hand in „Нова реклама“ for one ad set (also a paused one): built on what has worked, they
+ * do not become drafts by themselves (see `novaStart`). */
+export async function makePlan(
+  account: string,
+  opts: { n?: number; adsetId?: string; brief?: string; by?: string; nova?: boolean; format?: string; link?: string; adsetName?: string } = {},
+) {
   const ctx = await planContext(account);
   const n = clampInt(opts.n, 1, 8, 4);
   const lang = LANG_BG[ctx.lang] || "български";
+  const format = (FORMATS as readonly string[]).includes(String(opts.format)) ? String(opts.format) : ctx.auto.format;
+  const fixedSet = opts.adsetId && (ctx.adsetIds.has(opts.adsetId) || opts.nova) ? opts.adsetId : null;
+  const mix = opts.nova
+    ? `СЕГА собственикът прави нова реклама в ад сет ${opts.adsetId}${opts.adsetName ? ` („${opts.adsetName}“)` : ""}${opts.link ? ` с линк ${opts.link}` : ""} и иска ${n} банера с текст за нея. Опирай се на това, което е вървяло – рекламите с поръчки на добра цена (първо в този ад сет, после в профила): техните ъгли, сцени, думи на банера и формат. Повечето идеи – „iterate“ (печелившият ъгъл с нова сцена, персона или кука – не копие), поне една „new“ от данните; всяка да е наистина различна концепция. Ако банер на печеливша реклама е в reference_pictures (r…), сложи го в refs заедно със снимката на продукта. Анализът – кратко, до 8 реда: кое е вървяло и какво правиш сега.`
+    : `Микс на ${n}-те идеи: поне една „iterate“ (нов вариант на най-добрия ъгъл, ако има печеливш), поне една „new“ и, ако има данни за конкуренцията, една „gap“. Сложи ги в ад сетовете от „ad_sets_needing_new_ads“ (иначе в най-добрия работещ ад сет).${opts.adsetId ? ` Всички идеи са за ад сет ${opts.adsetId}.` : ""}`;
   const system = `Ти си най-добрият performance маркетолог и креативен стратег за Meta реклами на онлайн магазини с наложен платеж в България и ЕС. Работиш по данни, не по усещане.
 Задачата: (1) анализ какво става и защо; (2) ъгълът на всяка сегашна реклама; (3) ${n} нови реклами, всяка с ясна причина в данните.
 
@@ -370,11 +380,11 @@ export async function makePlan(account: string, opts: { n?: number; adsetId?: st
 - Конкуренцията: дълго вървящите им реклами най-вероятно печелят – какви ъгли, оферти и формати ползват, какво НЕ казват (празнина за нас). Не копирай текстовете им.
 - Нашите минали идеи: кои ъгли са пробвани и как са се представили – не повтаряй провалените, развий успешните.
 - Andromeda (Meta 2025+): в ад сет трябват 3–5 наистина различни концепции (различна сцена, персона, формат, кука), не 5 варианта на един банер.
-Микс на ${n}-те идеи: поне една „iterate“ (нов вариант на най-добрия ъгъл, ако има печеливш), поне една „new“ и, ако има данни за конкуренцията, една „gap“. Сложи ги в ад сетовете от „ad_sets_needing_new_ads“ (иначе в най-добрия работещ ад сет).${opts.adsetId ? ` Всички идеи са за ад сет ${opts.adsetId}.` : ""}
+${mix}
 
 Текстовете на рекламите са на ${lang} език, естествено, като от човек от страната. Основен текст 300–700 знака: кука → ситуация/проблем → какво е и защо работи → офертата → призив. Заглавие до 40 знака, описание до 30.
 Думите на банера (overlay): до 6 думи, на ${lang}, силни и четливи; празно, ако картината е по-силна без текст.
-image_prompt: на английски, конкретна сцена за модел за картинки (продуктът в ръка/на маса/в употреба, хора от страната, домашна обстановка, светлина, ъгъл на камерата, композиция за ${ctx.auto.format}). Ако има снимка на продукта в reference_pictures – сложи ключа ѝ в refs и опиши продукта като „the product from the reference image“.
+image_prompt: на английски, конкретна сцена за модел за картинки (продуктът в ръка/на маса/в употреба, хора от страната, домашна обстановка, светлина, ъгъл на камерата, композиция за ${format}). Ако има снимка на продукта в reference_pictures – сложи ключа ѝ в refs и опиши продукта като „the product from the reference image“.
 Правила на фирмата (задължителни и за текста, и за банера):
 ${ctx.rules || "(няма)"}
 ${ctx.auto.brand ? `Факти за марката и офертата (само тези числа, цени и обещания може да се ползват):\n${ctx.auto.brand}\n` : ""}${ctx.aconf.notes ? `Бележки на собственика за този пазар:\n${ctx.aconf.notes}\n` : ""}Не измисляй цени, отстъпки, брой клиенти, отзиви, лекари или изследвания, които ги няма в данните, фактите или сегашните реклами. Без здравни обещания (лекува, спира болката, без болка).
@@ -403,11 +413,11 @@ ${ctx.auto.brand ? `Факти за марката и офертата (само
     );
   }
   // The ideas: only into working ad sets of this account; the pictures only from the list.
-  const fallbackSet = opts.adsetId && ctx.adsetIds.has(opts.adsetId) ? opts.adsetId : ctx.need.sets.find((x: any) => x.need > 0)?.id || [...ctx.adsetIds][0] || null;
+  const fallbackSet = fixedSet || ctx.need.sets.find((x: any) => x.need > 0)?.id || [...ctx.adsetIds][0] || null;
   const refByKey = new Map(ctx.refs.map((r) => [r.key, r]));
   const ideas = [];
   for (const i of ideasIn.slice(0, n)) {
-    const adset = opts.adsetId && ctx.adsetIds.has(opts.adsetId) ? opts.adsetId : ctx.adsetIds.has(String(i.adset_id)) ? String(i.adset_id) : fallbackSet;
+    const adset = fixedSet || (ctx.adsetIds.has(String(i.adset_id)) ? String(i.adset_id) : fallbackSet);
     const refs = (Array.isArray(i.refs) ? i.refs : []).map((k: string) => refByKey.get(String(k))).filter(Boolean).slice(0, 4).map(({ k, id, url, what }: any) => ({ k, id, url, what }));
     // Without a chosen picture, the product's photo (or the best banner) – so the banner shows the real product.
     if (!refs.length && ctx.refs.length) {
@@ -419,12 +429,12 @@ ${ctx.auto.brand ? `Факти за марката и офертата (само
     if (hook && !primary.startsWith(hook.slice(0, 20))) primary = `${hook}\n\n${primary}`;
     ideas.push(
       await one<any>(
-        `INSERT INTO ads_ideas (company_id, account_id, adset_id, plan_id, kind, angle, why, test, texts, overlay, visual, prompt, refs, format, priority, by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13::jsonb, $14, $15, $16) RETURNING *`,
+        `INSERT INTO ads_ideas (company_id, account_id, adset_id, plan_id, kind, angle, why, test, texts, overlay, visual, prompt, refs, format, priority, by, nova)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13::jsonb, $14, $15, $16, $17) RETURNING *`,
         [co, account, adset, note.id, ["iterate", "new", "gap"].includes(i.kind) ? i.kind : "new", String(i.angle || "").trim().slice(0, 60), String(i.why || "").slice(0, 1500),
           String(i.test || "").slice(0, 600), JSON.stringify({ hook: hook.slice(0, 300), primary: primary.slice(0, 2200), headline: String(i.headline || "").slice(0, 255), description: String(i.description || "").slice(0, 255) }),
-          String(i.overlay || "").trim().slice(0, 120), String(i.visual || "").slice(0, 600), String(i.image_prompt || "").slice(0, 4000), JSON.stringify(refs), ctx.auto.format,
-          clampInt(i.priority, 1, 5, 3), opts.by || "auto"],
+          String(i.overlay || "").trim().slice(0, 120), String(i.visual || "").slice(0, 600), String(i.image_prompt || "").slice(0, 4000), JSON.stringify(refs), format,
+          clampInt(i.priority, 1, 5, 3), opts.by || "auto", !!opts.nova],
       ),
     );
   }
@@ -562,20 +572,24 @@ export async function checkBanner(d: any, buf: Buffer, mime: string, lang: strin
   };
 }
 
-/** The banner into the ad account and a draft in its ad set. `queue` = ready for the automatic mode. */
-async function toMeta(d: any, buf: Buffer | null, queue: boolean) {
+/** The banner into the ad account's picture library (hash + Meta's lasting address). */
+async function uploadBanner(d: any, buf: Buffer | null) {
   const token = await metaToken();
   if (!token) throw new HttpError(400, "not_connected", "Първо свържи OrderDesk с Meta.");
-  if (!d.adset_id) throw new HttpError(400, "adset", "Избери ад сет за тази реклама.");
-  const def = await adsetDefaults(d.account_id, d.adset_id);
-  if (!def.link || !def.page_id) throw new HttpError(400, "incomplete", "В този ад сет няма реклама с линк и страница – избери друг ад сет.");
   const bytes = buf || (await download(String(d.image_url || ""))).buf;
-  let up;
   try {
-    up = await uploadImage(token, d.account_id, bytes.toString("base64"), `autopilot-${d.id}.jpg`);
+    return await uploadImage(token, d.account_id, bytes.toString("base64"), `${d.nova ? "nova" : "autopilot"}-${d.id}.jpg`);
   } catch (e: any) {
     throw new HttpError(502, "meta", e instanceof MetaError ? e.message : e?.message || String(e));
   }
+}
+
+/** The banner into the ad account and a draft in its ad set. `queue` = ready for the automatic mode. */
+async function toMeta(d: any, buf: Buffer | null, queue: boolean) {
+  if (!d.adset_id) throw new HttpError(400, "adset", "Избери ад сет за тази реклама.");
+  const def = await adsetDefaults(d.account_id, d.adset_id);
+  if (!def.link || !def.page_id) throw new HttpError(400, "incomplete", "В този ад сет няма реклама с линк и страница – избери друг ад сет.");
+  const up = await uploadBanner(d, buf);
   const t = d.texts || {};
   const draft = await saveDraft({
     account: d.account_id,
@@ -664,13 +678,26 @@ export async function finishIdeas(deadline: number) {
           out.retried++;
           continue;
         }
-        // Still not right after the second try: it waits for a person.
+        // Still not right after the second try: it waits for a person (a banner for „Нова реклама“ – with its picture,
+        // so the page can show it with the problems).
+        if (claim.nova) {
+          const up = await uploadBanner(claim, buf);
+          await q("UPDATE ads_ideas SET status = 'review', qa = $2, image_hash = $3, meta_url = $4, error = NULL, updated_at = now() WHERE id = $1", [claim.id, JSON.stringify(qa), up.hash, up.url]);
+          out.review++;
+          continue;
+        }
         await q("UPDATE ads_ideas SET status = 'review', qa = $2, updated_at = now() WHERE id = $1", [claim.id, JSON.stringify(qa)]);
         out.review++;
         say(claim.account_id, `⚠️ ${claim.angle} – провери банера: ${qa.problems.slice(0, 2).join("; ") || "ниска оценка"}`);
         continue;
       }
       if (qa) await q("UPDATE ads_ideas SET qa = $2 WHERE id = $1", [claim.id, JSON.stringify(qa)]);
+      if (claim.nova) {
+        const up = await uploadBanner(claim, buf);
+        await q("UPDATE ads_ideas SET status = 'ready', image_hash = $2, meta_url = $3, error = NULL, updated_at = now() WHERE id = $1", [claim.id, up.hash, up.url]);
+        out.ready++;
+        continue;
+      }
       const queue = await queues(claim.account_id, auto);
       await toMeta(claim, buf, queue);
       out.ready++;
@@ -763,12 +790,77 @@ export async function addIdea(account: string, raw: any, by: string) {
   );
 }
 
+// ---------- „Нова реклама“ → „✨ Банери с AI“ ----------
+
+const NOVA_COLS = "id, adset_id, kind, angle, why, texts, overlay, visual, format, status, qa, error, image_url, image_hash, meta_url, tries, created_at, updated_at";
+
+/** Banners for a new ad in one ad set, built on what has worked: a plan (in the background) → kie.ai → Claude's check
+ * → the account's picture library. They wait on the page (not as drafts) until the owner makes the ads from them. */
+export async function novaStart(account: string, p: { adset: string; n?: number; brief?: string; link?: string; format?: string }, by: string) {
+  await accountInfo(account);
+  if (!(await metaToken())) throw new HttpError(400, "not_connected", "Първо свържи OrderDesk с Meta.");
+  if (!(await kieKey())) throw new HttpError(400, "no_kie", "Свържи kie.ai (Автопилот → Настройки на автопилота), за да се правят банерите.");
+  const co = companyId();
+  const set = await one<any>("SELECT id, name FROM meta_objects WHERE company_id = $1 AND account_id = $2 AND id = $3 AND level = 'adset'", [co, account, String(p.adset || "")]);
+  if (!set) throw new HttpError(400, "adset", "Избери ад сет.");
+  const open = await one<any>(
+    `SELECT * FROM ads_jobs WHERE company_id = $1 AND account_id = $2 AND kind = 'plan' AND params->>'nova' = 'true' AND status IN ('waiting', 'running') AND created_at > now() - interval '20 minutes'`,
+    [co, account],
+  );
+  if (open) return open;
+  const link = String(p.link || "").trim();
+  const params = {
+    nova: true,
+    n: clampInt(p.n, 1, 6, 4),
+    adsetId: set.id,
+    adsetName: String(set.name || "").slice(0, 200),
+    brief: String(p.brief || "").trim().slice(0, 2000) || undefined,
+    link: /^https:\/\/\S+$/.test(link) ? link.slice(0, 500) : undefined,
+    format: (FORMATS as readonly string[]).includes(String(p.format)) ? p.format : undefined,
+  };
+  return one<any>("INSERT INTO ads_jobs (company_id, account_id, kind, params, by) VALUES ($1, $2, 'plan', $3::jsonb, $4) RETURNING *", [co, account, JSON.stringify(params), by]);
+}
+
+/** What „Нова реклама“ shows: the banners asked for it (not yet made into ads) and the last request. */
+export async function novaView(account: string) {
+  const co = companyId();
+  const [ideas, job, key, auto] = await Promise.all([
+    q<any>(
+      `SELECT ${NOVA_COLS} FROM ads_ideas WHERE company_id = $1 AND account_id = $2 AND nova AND draft_id IS NULL AND status NOT IN ('rejected', 'launched')
+          AND created_at > now() - interval '3 days' ORDER BY id`,
+      [co, account],
+    ),
+    one<any>(
+      `SELECT id, status, params, result, error, created_at, started_at, finished_at FROM ads_jobs
+        WHERE company_id = $1 AND account_id = $2 AND kind = 'plan' AND params->>'nova' = 'true' ORDER BY id DESC LIMIT 1`,
+      [co, account],
+    ),
+    kieKey(),
+    autoSettings(),
+  ]);
+  return { ideas, job, kie: Boolean(key), format: auto.format, model: modelOf(auto.model).label };
+}
+
+/** A banner of „Нова реклама“ became a draft: it leaves the page's list, keeps the texts it went out with (what the
+ * plans learn from), and `launchDraft` marks it launched with its angle. */
+export async function useIdea(ideaId: number, draft: any) {
+  if (!Number.isSafeInteger(ideaId) || !draft?.id) return null;
+  return one<any>(
+    `UPDATE ads_ideas SET draft_id = $3, status = 'ready', adset_id = coalesce($4, adset_id), texts = texts || $5::jsonb, updated_at = now()
+      WHERE id = $1 AND company_id = $2 AND account_id = $6 AND nova AND draft_id IS NULL AND status IN ('ready', 'review') RETURNING id`,
+    [ideaId, companyId(), draft.id, draft.adset_id || null, JSON.stringify(draft.texts || {}), draft.account_id],
+  );
+}
+
 // ---------- the background work ----------
 
 /** A plan into the queue of the background function (one open plan per account). */
 export async function enqueuePlan(account: string, params: { n?: number; adsetId?: string; brief?: string; auto?: boolean }, by: string) {
   const co = companyId();
-  const open = await one<any>("SELECT * FROM ads_jobs WHERE company_id = $1 AND account_id = $2 AND kind = 'plan' AND status IN ('waiting', 'running') AND created_at > now() - interval '20 minutes'", [co, account]);
+  const open = await one<any>(
+    "SELECT * FROM ads_jobs WHERE company_id = $1 AND account_id = $2 AND kind = 'plan' AND (params->>'nova') IS DISTINCT FROM 'true' AND status IN ('waiting', 'running') AND created_at > now() - interval '20 minutes'",
+    [co, account],
+  );
   if (open) return open;
   return one<any>("INSERT INTO ads_jobs (company_id, account_id, kind, params, by) VALUES ($1, $2, 'plan', $3::jsonb, $4) RETURNING *", [co, account, JSON.stringify(params), by]);
 }
@@ -798,7 +890,7 @@ export async function autoStart(account: string, rep?: any) {
   const room = Math.max(0, auto.perDay - (await madeToday(account)));
   const left = new Map(need.sets.map((x: any) => [x.id, x.need]));
   const ideas = await q<any>(
-    "SELECT id, adset_id FROM ads_ideas WHERE company_id = $1 AND account_id = $2 AND status = 'idea' AND created_at > now() - interval '10 days' ORDER BY priority, created_at LIMIT 30",
+    "SELECT id, adset_id FROM ads_ideas WHERE company_id = $1 AND account_id = $2 AND status = 'idea' AND NOT nova AND created_at > now() - interval '10 days' ORDER BY priority, created_at LIMIT 30",
     [companyId(), account],
   );
   let started = 0;
@@ -828,8 +920,20 @@ async function runJob(job: any) {
     }
     if (job.kind !== "plan") throw new Error("непозната задача");
     const p = job.params || {};
-    const r = await makePlan(job.account_id, { n: p.n, adsetId: p.adsetId, brief: p.brief, by: job.by });
+    const r = await makePlan(job.account_id, { n: p.n, adsetId: p.adsetId, brief: p.brief, by: job.by, nova: !!p.nova, format: p.format, link: p.link, adsetName: p.adsetName });
     const result: any = { plan: r.planId, ideas: r.ideas.length };
+    if (p.nova) {
+      result.started = 0;
+      for (const i of r.ideas) {
+        try {
+          await generateIdea(Number(i.id), { by: job.by });
+          result.started++;
+        } catch (e: any) {
+          result.error = e.message;
+          if (e.code === "no_kie" || /кредит|ключ/.test(e.message)) break;
+        }
+      }
+    }
     if (p.auto) {
       const s = await adsSettings();
       if (modeOf(s, job.account_id) !== "manual") {
@@ -932,6 +1036,7 @@ async function ideaRows(account: string) {
        LEFT JOIN ads_drafts d ON d.company_id = i.company_id AND d.id = i.draft_id
        LEFT JOIN meta_objects s ON s.company_id = i.company_id AND s.id = i.adset_id
       WHERE i.company_id = $1 AND i.account_id = $2 AND (i.status NOT IN ('rejected', 'failed') OR i.updated_at > now() - interval '7 days')
+        AND (NOT i.nova OR i.draft_id IS NOT NULL)
       ORDER BY i.created_at DESC LIMIT 80`,
     [companyId(), account],
   );

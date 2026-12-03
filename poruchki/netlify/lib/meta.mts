@@ -7,7 +7,7 @@ import { env, HttpError } from "./http.mts";
 import { seal, unseal } from "./secret.mts";
 import { cKey } from "./tenant.mts";
 
-const BASE = () => `${(env("META_API_URL") || "https://graph.facebook.com").replace(/\/$/, "")}/${env("META_API_VERSION") || "v24.0"}`;
+const BASE = () => `${(env("META_API_URL") || "https://graph.facebook.com").replace(/\/$/, "")}/${env("META_API_VERSION") || "v25.0"}`;
 
 // Currencies Meta counts without cents (a daily budget of 2000 HUF is sent as "2000", 5 EUR as "500").
 const NO_CENTS = new Set(["CLP", "COP", "CRC", "HUF", "ISK", "IDR", "JPY", "KRW", "PYG", "TWD", "VND"]);

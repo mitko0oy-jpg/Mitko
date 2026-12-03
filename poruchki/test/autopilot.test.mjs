@@ -37,6 +37,7 @@ const claude = [];
 const kie = [];
 const library = [];
 let bannerChecks = 0;
+let badScene = ""; // a banner with this in its scene never passes the check („Нова реклама“ test)
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(600, 7), Buffer.from([0xff, 0xd9])]);
 const msg = (content, stop = "tool_use") => ({ id: "m", type: "message", role: "assistant", model: "fake", stop_reason: stop, usage: { input_tokens: 1, output_tokens: 1 }, content });
 
@@ -106,7 +107,7 @@ const fake = createServer(async (req, res) => {
       );
     if (tool === "banner_check") {
       bannerChecks++;
-      const bad = bannerChecks === 1;
+      const bad = bannerChecks === 1 || (badScene && JSON.stringify(b.messages).includes(badScene));
       return out(
         msg([
           {
@@ -377,6 +378,92 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   assert.equal(ov.today.made, 3);
   assert.equal((await api("/api/ads/auto/run", { account: "act_111" })).data.act_111.start.started, 0, "the day's limit");
   assert.ok(kie.some((k) => k.input.prompt.includes('"Под 1 € на ден"')), "the edited words on the banner");
+  await db.end();
+});
+
+test("„Нова реклама“ → banners with AI: built on what worked, into the page's list, then an ad", async () => {
+  const pg = (await import("pg")).default;
+  const db = new pg.Client({ connectionString: dbUrl });
+  await db.connect();
+  const draftsBefore = (await api("/api/ads/drafts?account=act_111")).data.drafts.length;
+  const notesBefore = notes.length;
+  const kieBefore = kie.length;
+  const madeBefore = (await api("/api/ads/auto?account=act_111")).data.today.made;
+  badScene = "Цена на ден";
+
+  let nv = (await api("/api/ads/nova?account=act_111")).data;
+  assert.equal(nv.kie, true);
+  assert.deepEqual(nv.ideas, []);
+  assert.equal(nv.job, null);
+  assert.equal((await api("/api/ads/nova", { account: "act_111", adset: "777777", n: 3 })).status, 400, "an ad set of another profile");
+
+  // The plan (in the background – here, right away) and the banners right after it.
+  const r = await api("/api/ads/nova", { account: "act_111", adset: "2001", n: 3, brief: "Коледа – подарък", link: "https://shop.test/gel", format: "1:1" });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const call = claude.filter((c) => c.tool_choice?.name === "creative_plan").at(-1);
+  assert.match(call.system, /СЕГА собственикът прави нова реклама в ад сет 2001 \(„Коляно“\) с линк https:\/\/shop\.test\/gel/);
+  assert.match(call.system, /Опирай се на това, което е вървяло/);
+  assert.match(call.messages[0].content, /Коледа – подарък/);
+  assert.match(call.messages[0].content, /Winner/, "the ads with their numbers");
+  const made = kie.slice(kieBefore);
+  assert.ok(made.length >= 4, "3 banners + a second try for the bad one");
+  assert.ok(made.every((k) => k.input.aspect_ratio === "1:1"));
+
+  nv = (await api("/api/ads/nova?account=act_111")).data;
+  assert.equal(nv.job.status, "done", JSON.stringify(nv.job));
+  assert.equal(nv.job.result.started, 3);
+  assert.equal(nv.ideas.length, 3);
+  assert.ok(nv.ideas.every((i) => i.adset_id === "2001"), "all for the chosen ad set (also the one Claude put elsewhere)");
+  const ready = nv.ideas.filter((i) => i.status === "ready");
+  const review = nv.ideas.find((i) => i.status === "review");
+  assert.equal(ready.length, 2, JSON.stringify(nv.ideas.map((i) => [i.angle, i.status, i.error])));
+  assert.ok(ready.every((i) => i.image_hash === "hashAP" && i.meta_url), "in the account's picture library");
+  assert.equal(review.angle, "Цена на ден");
+  assert.equal(review.tries, 2);
+  assert.ok(review.image_hash, "the one with problems is there too, to look at");
+  assert.ok(review.qa.problems.length);
+  assert.ok(writes.some((w) => w.path === "act_111/adimages" && /^nova-/.test(w.params.name)));
+  // Not drafts, not in the autopilot's tab, not in its daily limit, no Telegram.
+  assert.equal((await api("/api/ads/drafts?account=act_111")).data.drafts.length, draftsBefore);
+  const ov = (await api("/api/ads/auto?account=act_111")).data;
+  assert.ok(!ov.ideas.some((i) => nv.ideas.some((x) => x.id === i.id)));
+  assert.equal(ov.today.made, madeBefore);
+  assert.equal(notes.length, notesBefore);
+
+  // One becomes an ad with the owner's text: it leaves the list and the ad carries its angle.
+  const [a, b] = ready;
+  const d = await api("/api/ads/drafts", { account: "act_111", adset_id: "2001", name: "Нова | " + a.angle, image_hash: a.image_hash, image_url: a.meta_url, link: "https://shop.test/gel", page_id: "555",
+    texts: { primary: "Моят текст", headline: "Моето заглавие", description: "" }, cta: "ORDER_NOW", status: "draft", idea_id: a.id });
+  assert.equal(d.status, 200, JSON.stringify(d.data));
+  const l = await api(`/api/ads/drafts/${d.data.id}/launch`, { status: "ACTIVE" });
+  assert.equal(l.status, 200, JSON.stringify(l.data));
+  const row = (await db.query("SELECT status, ad_id, draft_id, texts FROM ads_ideas WHERE id = $1", [a.id])).rows[0];
+  assert.equal(row.status, "launched");
+  assert.ok(row.ad_id);
+  assert.equal(row.texts.primary, "Моят текст", "the text it went out with (what the plans learn from)");
+  assert.ok(row.texts.hook, "the idea's hook stays");
+  assert.equal((await db.query("SELECT angle, source FROM ads_angles WHERE ad_id = $1", [row.ad_id])).rows[0].angle, a.angle);
+  nv = (await api("/api/ads/nova?account=act_111")).data;
+  assert.ok(!nv.ideas.some((i) => i.id === a.id));
+  assert.ok((await api("/api/ads/auto?account=act_111")).data.ideas.some((i) => i.id === a.id && i.status === "launched"), "as an ad – in the autopilot's history");
+
+  // The one with problems: out of the list. Another: a new picture with what to change.
+  assert.equal((await api(`/api/ads/ideas/${review.id}/reject`, {})).status, 200);
+  const k0 = kie.length;
+  const again = await api(`/api/ads/ideas/${b.id}/generate`, { fix: "по-едър текст" });
+  assert.equal(again.status, 200, JSON.stringify(again.data));
+  assert.match(kie[k0].input.prompt, /fix this from the previous attempt: по-едър текст/);
+  nv = (await api("/api/ads/nova?account=act_111")).data;
+  assert.deepEqual(nv.ideas.map((i) => [i.id, i.status]), [[b.id, "ready"]]);
+
+  // Into the queue and then the draft deleted: the idea is refused (it does not come back to the list).
+  const q = await api("/api/ads/drafts", { account: "act_111", adset_id: "2001", name: "Опашка", image_hash: b.image_hash, image_url: b.meta_url, link: "https://shop.test/gel", page_id: "555",
+    texts: { primary: "Текст", headline: "Заглавие" }, status: "ready", idea_id: b.id });
+  assert.equal(q.status, 200);
+  assert.deepEqual((await api("/api/ads/nova?account=act_111")).data.ideas, []);
+  assert.equal((await api(`/api/ads/drafts/${q.data.id}/delete`, {})).status, 200);
+  assert.equal((await db.query("SELECT status FROM ads_ideas WHERE id = $1", [b.id])).rows[0].status, "rejected");
+  badScene = "";
   await db.end();
 });
 

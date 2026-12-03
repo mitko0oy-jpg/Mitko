@@ -1088,7 +1088,8 @@ async function viewNova() {
     <section class="card stack">
       <h2>2. Банери</h2>
       <p class="muted small" style="margin:0">Квадрат 1080×1080 или 4:5 (1080×1350). Всеки банер става отделна реклама. Качват се направо в библиотеката на профила в Meta.</p>
-      <div class="row"><label class="btn"><input type="file" id="nFiles" accept="image/jpeg,image/png,image/webp" multiple hidden>＋ Избери банери</label><span class="muted small" id="nUp"></span></div>
+      <div class="row"><label class="btn"><input type="file" id="nFiles" accept="image/jpeg,image/png,image/webp" multiple hidden>＋ Избери банери</label>${admin ? `<button class="btn" id="nGen" type="button">✨ Направи банери с AI</button>` : ""}<span class="muted small" id="nUp"></span></div>
+      <div class="am-gen" id="nGenBox" hidden></div>
       <div class="am-imgs" id="nImgs"></div>
     </section>
     <section class="card stack">
@@ -1096,6 +1097,7 @@ async function viewNova() {
       <label class="am-f">Какво да пише AI (ъгъл, оферта, за кого) – по желание<textarea id="nBrief" rows="3" placeholder="напр. зимна кука: студът връща болката в коленете; оферта 5 гела + 36 пластира подарък за 34,90 €">${esc(n.brief || "")}</textarea></label>
       <div class="row"><button class="btn" id="nAi" type="button">✨ Напиши 3 варианта с AI</button><span class="muted small">по правилата от „Цели и правила“, на езика на профила</span></div>
       <div class="am-vars" id="nVars"></div>
+      <label class="chk am-own" id="nOwnRow" hidden><input type="checkbox" id="nOwn"${n.own === false ? "" : " checked"}> <span>✨ AI банерите тръгват всеки със <b>своя текст</b> (AI го написа за него – виж и промени с ✎ на банера). Полетата долу са за останалите банери.</span></label>
       <label class="am-f">Основен текст<textarea id="tPrimary" rows="6">${esc(n.texts.primary)}</textarea></label>
       <div class="am-grid"><label class="am-f">Заглавие<input type="text" id="tHead" maxlength="255" value="${esc(n.texts.headline)}"></label>
         <label class="am-f">Описание<input type="text" id="tDesc" maxlength="255" value="${esc(n.texts.description)}"></label></div>
@@ -1127,17 +1129,206 @@ async function viewNova() {
   };
   fill();
 
-  const imgs = () =>
-    ($("nImgs").innerHTML = n.images
-      .map((im, i) => `<figure class="am-img"><img src="${esc(im.preview || im.url)}" alt=""><figcaption>${esc(im.name)}</figcaption><button class="iconbtn" data-rm="${i}" type="button" aria-label="Махни">✕</button></figure>`)
-      .join(""));
+  const imgs = () => {
+    const drawing = (ai().ideas || []).filter((i) => DRAWING.includes(i.status) && !i.error);
+    $("nImgs").innerHTML =
+      n.images
+        .map(
+          (im, i) => `<figure class="am-img${im.idea ? " ai" : ""}"><img src="${esc(im.preview || im.url)}" alt="${esc(im.name)}" referrerpolicy="no-referrer" data-zoom="${i}" title="Виж го голям">
+            <figcaption title="${esc(im.why || im.name)}">${im.idea ? "✨ " : ""}${esc(im.name)}</figcaption>${im.idea ? `<button class="iconbtn am-ed" data-ed="${i}" type="button" aria-label="Текстът на банера ${esc(im.name)}" title="Текстът на банера">✎</button>` : ""}<button class="iconbtn" data-rm="${i}" type="button" aria-label="Махни">✕</button></figure>`,
+        )
+        .join("") +
+      drawing.map((i) => `<figure class="am-img wait"><div class="am-ph"><span class="am-spin" aria-hidden="true"></span><span>рисува…</span></div><figcaption>✨ ${esc(i.angle || "…")}</figcaption></figure>`).join("");
+    $("nOwnRow").hidden = !n.images.some((im) => im.texts?.primary);
+  };
   imgs();
   $("nImgs").onclick = (e) => {
+    const z = e.target.closest("[data-zoom]");
+    if (z) {
+      const im = n.images[Number(z.dataset.zoom)];
+      return im && lightbox(im.preview || im.url, im.name);
+    }
+    const ed = e.target.closest("[data-ed]");
+    if (ed) return aiTextDialog(Number(ed.dataset.ed));
     const b = e.target.closest("[data-rm]");
     if (!b) return;
-    n.images.splice(Number(b.dataset.rm), 1);
+    const [im] = n.images.splice(Number(b.dataset.rm), 1);
+    // An AI banner taken out does not come back (the idea is refused; the plans learn from it).
+    if (im?.idea) api(`/api/ads/ideas/${im.idea}/reject`, { method: "POST", body: {} }).catch(() => {});
     imgs();
   };
+
+  // ---- ✨ Banners with AI (lib/ads-auto.mts novaStart): built on what has worked, they come here when ready ----
+  const DRAWING = ["idea", "generating", "finishing"];
+  function ai() {
+    return st.novaAi?.acc === st.acc ? st.novaAi : { ideas: [], job: null };
+  }
+  const jobBusy = (j) => j && (j.status === "waiting" || j.status === "running");
+  const aiBusy = (x) => jobBusy(x.job) || (x.ideas || []).some((i) => DRAWING.includes(i.status) && !i.error);
+  /** A finished banner into the list (once); the ones with problems wait in the box above. */
+  const takeReady = () => {
+    const have = new Set(n.images.map((im) => im.idea).filter(Boolean));
+    for (const i of ai().ideas || []) {
+      if (have.has(i.id) || !i.image_hash || !(i.status === "ready" || (i.status === "review" && i.take))) continue;
+      const t = i.texts || {};
+      n.images.push({
+        hash: i.image_hash,
+        url: i.meta_url || i.image_url,
+        preview: i.meta_url || i.image_url,
+        name: i.angle || `AI банер ${i.id}`,
+        idea: i.id,
+        why: i.why || "",
+        qa: i.qa || null,
+        texts: { primary: t.primary || "", headline: t.headline || "", description: t.description || "" },
+      });
+    }
+  };
+  const genBox = () => {
+    const x = ai();
+    const box = $("nGenBox");
+    const lines = [];
+    const drawing = (x.ideas || []).filter((i) => DRAWING.includes(i.status) && !i.error);
+    const done = (x.ideas || []).filter((i) => i.status === "ready" || i.status === "review").length;
+    if (jobBusy(x.job))
+      lines.push(`<div class="am-gen-st"><span class="am-spin" aria-hidden="true"></span><span>🧠 AI гледа кои реклами са донесли поръчки и измисля ${num(x.job.params?.n || 4)} банера с текст… <span class="muted">(1–3 мин; може да продължиш с другото)</span></span></div>`);
+    else if (drawing.length)
+      lines.push(`<div class="am-gen-st"><span class="am-spin" aria-hidden="true"></span><span>🎨 Рисува банерите: ${num(done)} от ${num(done + drawing.length)} готови… <span class="muted">(всеки се проверява – правопис, продукт, правила)</span></span></div>`);
+    const recent = (t) => t && Date.now() - Date.parse(t) < 3600e3;
+    if (x.job?.status === "failed" && recent(x.job.finished_at)) lines.push(`<div class="err small">AI не направи плана: ${esc(x.job.error || "грешка")}</div>`);
+    else if (x.job?.result?.error && recent(x.job.finished_at) && !drawing.length) lines.push(`<div class="err small">${esc(x.job.result.error)}</div>`);
+    for (const i of (x.ideas || []).filter((i) => i.status === "review" && !i.take)) {
+      const pr = (i.qa?.problems || []).slice(0, 3).join("; ") || "ниска оценка";
+      lines.push(`<div class="am-gen-it"><img src="${esc(i.meta_url || i.image_url || "")}" alt="${esc(i.angle)}" referrerpolicy="no-referrer" data-gz="${i.id}" title="Виж го голям">
+        <div><b>✨ ${esc(i.angle)}</b><div class="small warn">⚠ AI проверката: ${esc(pr)}${i.qa?.score ? ` (оценка ${i.qa.score}/10)` : ""}</div>
+        <div class="row"><button class="btn sm" type="button" data-take="${i.id}">＋ Добави въпреки това</button><button class="btn sm" type="button" data-again="${i.id}">↻ Нов банер</button><button class="btn sm" type="button" data-drop="${i.id}">✕ Махни</button></div></div></div>`);
+    }
+    for (const i of (x.ideas || []).filter((i) => i.status === "failed" || (i.status === "idea" && i.error)))
+      lines.push(`<div class="am-gen-it bad"><div><b>✨ ${esc(i.angle)}</b> – <span class="err small">${esc(i.error || "не стана")}</span>
+        <div class="row"><button class="btn sm" type="button" data-again="${i.id}">↻ Опитай пак</button><button class="btn sm" type="button" data-drop="${i.id}">✕ Махни</button></div></div></div>`);
+    box.innerHTML = lines.join("");
+    box.hidden = !lines.length;
+  };
+  let lastKick = Date.now();
+  const loadAi = async () => {
+    const acc = st.acc;
+    const r = await api(`/api/ads/nova?account=${encodeURIComponent(acc)}`).catch(() => null);
+    if (!r || st.tab !== "nova" || st.acc !== acc || !$("nImgs")) return;
+    const took = new Set((ai().ideas || []).filter((i) => i.take).map((i) => i.id));
+    // The ids come as text (bigint); here they are numbers everywhere.
+    st.novaAi = { ...r, acc, ideas: r.ideas.map((i) => ({ ...i, id: Number(i.id), take: took.has(Number(i.id)) })) };
+    takeReady();
+    imgs();
+    genBox();
+    // One timer for the page (a redrawn tab replaces the old one).
+    clearTimeout(st.novaPoll);
+    if (aiBusy(st.novaAi))
+      st.novaPoll = setTimeout(() => {
+        if (document.hidden || st.tab !== "nova") return;
+        // The background function does the work; if it stopped, the page asks for it again.
+        if (admin && Date.now() - lastKick > 90_000) {
+          lastKick = Date.now();
+          api("/api/ads/auto/kick", { method: "POST", body: {} }).catch(() => {});
+        }
+        loadAi();
+      }, 6000);
+  };
+  st.novaLoad = loadAi;
+  loadAi();
+  if (!st.novaVis) {
+    st.novaVis = true;
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && st.tab === "nova" && st.novaAi && aiBusy(st.novaAi)) st.novaLoad?.();
+    });
+  }
+  $("nGenBox").onclick = (e) => {
+    const z = e.target.closest("[data-gz]");
+    if (z) return lightbox(z.src, z.alt);
+    const take = e.target.closest("[data-take]");
+    if (take) {
+      const i = ai().ideas.find((x) => x.id === Number(take.dataset.take));
+      if (i) i.take = true;
+      takeReady();
+      imgs();
+      return genBox();
+    }
+    const again = e.target.closest("[data-again]");
+    if (again) return aiAgain(Number(again.dataset.again), "", again);
+    const drop = e.target.closest("[data-drop]");
+    if (drop)
+      busy(drop, async () => {
+        await api(`/api/ads/ideas/${drop.dataset.drop}/reject`, { method: "POST", body: {} });
+        await loadAi();
+      });
+  };
+  /** A new picture for an AI banner (with what to change); it comes back to the list when ready. */
+  const aiAgain = (id, fix, btn) =>
+    busy(btn, async () => {
+      await api(`/api/ads/ideas/${id}/generate`, { method: "POST", body: fix ? { fix } : {} });
+      const k = n.images.findIndex((im) => im.idea === id);
+      if (k >= 0) n.images.splice(k, 1);
+      const i = ai().ideas.find((x) => x.id === id);
+      if (i) i.take = false;
+      toast("Прави се нов банер – идва тук след минута-две.");
+      await loadAi();
+    });
+  function aiTextDialog(k) {
+    const im = n.images[k];
+    if (!im) return;
+    const t = im.texts || {};
+    const pr = im.qa?.problems?.length ? `<div class="small warn">⚠ AI проверката: ${esc(im.qa.problems.slice(0, 3).join("; "))}</div>` : "";
+    const d = dialog(`<form method="dialog" class="mh"><h2>✨ ${esc(im.name)}</h2><button class="iconbtn" value="close" aria-label="Затвори">✕</button></form>
+      <form class="mb stack" id="aiTForm">
+        <div class="am-ai-ed"><img src="${esc(im.preview || im.url)}" alt="${esc(im.name)}" referrerpolicy="no-referrer"><div class="small stack">${im.why ? `<div><b>Защо тази идея:</b> ${esc(im.why)}</div>` : ""}${pr}</div></div>
+        <label class="am-f">Основен текст<textarea data-f="primary" rows="7">${esc(t.primary || "")}</textarea></label>
+        <div class="am-grid"><label class="am-f">Заглавие<input type="text" data-f="headline" maxlength="255" value="${esc(t.headline || "")}"></label>
+          <label class="am-f">Описание<input type="text" data-f="description" maxlength="255" value="${esc(t.description || "")}"></label></div>
+        <label class="am-f">Нов банер – какво да е различно (по желание)<input type="text" data-f="fix" placeholder="напр. по-едър текст; детето да е по-голямо; без хора"></label>
+      </form>
+      <div class="mf"><button class="btn mfleft" type="button" id="aiTNew">↻ Нов банер</button><button class="btn" type="button" id="aiTCancel">Отказ</button><button class="btn primary" type="submit" form="aiTForm">Запази текста</button></div>`);
+    const f = (x) => d.querySelector(`[data-f="${x}"]`).value.trim();
+    d.querySelector("#aiTCancel").onclick = () => d.close();
+    d.querySelector("#aiTForm").onsubmit = (e) => {
+      e.preventDefault();
+      im.texts = { primary: f("primary"), headline: f("headline"), description: f("description") };
+      d.close();
+      imgs();
+    };
+    d.querySelector("#aiTNew").onclick = (e) => {
+      d.close();
+      aiAgain(im.idea, f("fix"), e.currentTarget);
+    };
+  }
+  if ($("nGen"))
+    $("nGen").onclick = () => {
+      const x = ai();
+      const setName = $("nAdset").selectedOptions[0]?.textContent.replace(/^[●○]\s*/, "") || "";
+      const fmt = x.format || "4:5";
+      const d = dialog(`<form method="dialog" class="mh"><h2>✨ Банери с AI</h2><button class="iconbtn" value="close" aria-label="Затвори">✕</button></form>
+        <form class="mb stack" id="aiGForm">
+          ${st.novaAi?.acc === st.acc && !x.kie ? `<div class="err small">Няма връзка с kie.ai (там се рисуват банерите). Свържи я в таб „Автопилот“ → „Настройки на автопилота“.</div>` : ""}
+          <p class="muted small" style="margin:0">AI гледа кои реклами в профила са донесли поръчки на добра цена – ъглите, сцените и думите им – и прави нови банери в същия дух за <b>${esc(setName)}</b>: всеки с различна идея и със свой текст. Всеки банер се проверява (правопис, продукт, правила), преди да дойде тук. Отнема 2–5 минути – може да продължиш с другото междувременно.</p>
+          <div class="am-grid">
+            <label class="am-f">Колко банера<select data-f="n">${[2, 3, 4, 6].map((k) => `<option${k === 4 ? " selected" : ""}>${k}</option>`).join("")}</select></label>
+            <label class="am-f">Формат<select data-f="format">${[["4:5", "4:5 – фийд (1080×1350)"], ["1:1", "1:1 – квадрат"], ["9:16", "9:16 – Stories и Reels"]].map(([k, l]) => `<option value="${k}"${k === fmt ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+          </div>
+          <label class="am-f">Какво да покажат – по желание<textarea data-f="brief" rows="3" placeholder="напр. детето решава задачи с картите вкъщи; акцент: спокойствие преди НВО по математика"></textarea></label>
+          <p class="muted small" style="margin:0">Рисува ${esc(x.model || "моделът от Автопилота")} в kie.ai (плаща се там, по банер); лош банер се прави наново веднъж.</p>
+        </form>
+        <div class="mf"><button class="btn" type="button" id="aiGCancel">Отказ</button><button class="btn primary" type="submit" form="aiGForm" id="aiGGo">✨ Направи банерите</button></div>`);
+      const f = (k) => d.querySelector(`[data-f="${k}"]`).value;
+      d.querySelector("#aiGCancel").onclick = () => d.close();
+      d.querySelector("#aiGForm").onsubmit = (e) => {
+        e.preventDefault();
+        busy(d.querySelector("#aiGGo"), async () => {
+          const r = await api("/api/ads/nova", { method: "POST", body: { account: st.acc, adset: $("nAdset").value, n: Number(f("n")), format: f("format"), brief: f("brief").trim(), link: $("nLink").value.trim() } });
+          d.close();
+          st.novaAi = { ...ai(), acc: st.acc, job: r.job };
+          genBox();
+          lastKick = Date.now();
+          await loadAi();
+        });
+      };
+    };
   $("nFiles").onchange = async () => {
     const files = [...$("nFiles").files];
     $("nFiles").value = "";
@@ -1186,19 +1377,26 @@ async function viewNova() {
     n.texts = { primary: $("tPrimary").value.trim(), headline: $("tHead").value.trim(), description: $("tDesc").value.trim() };
   };
   v.addEventListener("input", keep);
+  $("nOwn").onchange = () => (n.own = $("nOwn").checked);
   const go = (mode) => async (e) => {
     keep();
     if (!n.images.length) return toast("Качи поне един банер.", true);
-    if (!n.texts.primary || !n.texts.headline) return toast("Напиши основен текст и заглавие.", true);
+    // An AI banner goes with its own text (if that is on); the others with the fields of step 3.
+    const own = n.own !== false;
+    const textsOf = (im) => (own && im.texts?.primary && im.texts?.headline ? im.texts : n.texts);
+    if (n.images.some((im) => textsOf(im) === n.texts) && (!n.texts.primary || !n.texts.headline)) return toast("Напиши основен текст и заглавие.", true);
     if (!/^https:\/\//.test(n.link)) return toast("Линкът трябва да започва с https://", true);
     if (!n.page) return toast("Липсва страницата във Facebook (ID).", true);
     await busy(e.currentTarget, async () => {
       let ok = 0;
       for (const [i, im] of n.images.entries()) {
-        const name = `${n.name || n.texts.headline}${n.images.length > 1 ? ` | ${im.name || i + 1}` : ""}`;
+        const texts = textsOf(im);
+        const base = n.name || texts.headline;
+        const tag = im.name || String(i + 1);
+        const name = n.images.length > 1 && tag !== base ? `${base} | ${tag}` : base;
         const d = await api("/api/ads/drafts", {
           method: "POST",
-          body: { account: st.acc, adset_id: $("nAdset").value, name, image_hash: im.hash, image_url: im.url, link: n.link, page_id: n.page, texts: n.texts, cta: n.cta, status: mode === "ready" ? "ready" : "draft" },
+          body: { account: st.acc, adset_id: $("nAdset").value, name, image_hash: im.hash, image_url: im.url, link: n.link, page_id: n.page, texts, cta: n.cta, status: mode === "ready" ? "ready" : "draft", idea_id: im.idea || undefined },
         });
         if (mode !== "ready") await api(`/api/ads/drafts/${d.id}/launch`, { method: "POST", body: { status: mode === "active" ? "ACTIVE" : "PAUSED" } });
         ok++;
@@ -1225,13 +1423,13 @@ async function loadDrafts() {
   const ST = { draft: "чернова", ready: "в опашката", launched: "пусната", failed: "грешка" };
   box.className = "";
   box.innerHTML = drafts.length
-    ? `<table class="tbl"><thead><tr><th></th><th>Реклама</th><th>Ад сет</th><th>Статус</th><th></th></tr></thead><tbody>${drafts
+    ? `<div class="scroll"><table class="tbl"><thead><tr><th></th><th>Реклама</th><th>Ад сет</th><th>Статус</th><th></th></tr></thead><tbody>${drafts
         .map(
           (d) => `<tr><td>${d.image_url ? `<img class="am-thumb" src="${esc(d.image_url)}" alt="" referrerpolicy="no-referrer">` : ""}</td><td><b>${esc(d.name)}</b><div class="muted small">${esc(d.texts?.headline || "")}</div></td>
           <td class="small">${esc(d.adset_name || "–")}</td><td><span class="pill ${d.status === "launched" ? "delivered" : d.status === "failed" ? "returned" : ""}">${ST[d.status] || d.status}</span>${d.error ? `<div class="err small">${esc(d.error)}</div>` : ""}<div class="muted small">${when(d.launched_at || d.created_at)}</div></td>
           <td class="r">${admin && d.status !== "launched" ? `<button class="btn sm" data-launch="${d.id}" type="button">Пусни</button> <button class="iconbtn" data-del="${d.id}" type="button" aria-label="Изтрий">✕</button>` : ""}</td></tr>`,
         )
-        .join("")}</tbody></table>`
+        .join("")}</tbody></table></div>`
     : `<div class="muted">Няма чернови.</div>`;
   box.querySelectorAll("[data-launch]").forEach((b) => (b.onclick = () => busy(b, () => api(`/api/ads/drafts/${b.dataset.launch}/launch`, { method: "POST", body: { status: "ACTIVE" } }).then(() => toast("Пусната.")).then(loadDrafts))));
   box.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => busy(b, () => api(`/api/ads/drafts/${b.dataset.del}/delete`, { method: "POST", body: {} }).then(loadDrafts))));

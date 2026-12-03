@@ -86,7 +86,7 @@ const meta = createServer(async (req, res) => {
       if (Number(u.searchParams.get("limit")) > 50) return out({ error: { message: "Please reduce the amount of data you're asking for, then retry your request", code: 1, error_subcode: 99 } }, 500);
       // Two pages, to check the paging.
       if (u.searchParams.get("after") === "p2") return out({ data: [ads.a4, ads.a5, ...Object.values(ads).filter((a) => a.id.startsWith("39"))] });
-      return out({ data: [ads.a1, ads.a2, ads.a3], paging: { next: `http://127.0.0.1:${FAKE_PORT}/v24.0/act_111/ads?after=p2&access_token=${TOKEN}` } });
+      return out({ data: [ads.a1, ads.a2, ads.a3], paging: { next: `http://127.0.0.1:${FAKE_PORT}/v25.0/act_111/ads?after=p2&access_token=${TOKEN}` } });
     }
     if (p === "act_111/insights") {
       if (params.date_preset === "last_7d") return out({ data: Object.keys(SPEND).map((id) => ({ ad_id: id, frequency: id === "3001" ? "1.4" : "2.1", inline_link_click_ctr: "1.2" })) });
@@ -509,7 +509,7 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   assert.equal((await api("/api/ads/notes?account=act_111")).data.notes.length, 1);
 
   // An expired token is shown on the connection.
-  const sy2 = await fetch(`http://127.0.0.1:${FAKE_PORT}/v24.0/me?access_token=wrong`).then((r) => r.json());
+  const sy2 = await fetch(`http://127.0.0.1:${FAKE_PORT}/v25.0/me?access_token=wrong`).then((r) => r.json());
   assert.equal(sy2.error.code, 190);
 
   // Disconnect.
