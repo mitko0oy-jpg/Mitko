@@ -1,0 +1,1577 @@
+{
+ "t001": {
+  "sk": "Bee Venom – rozhýb stuhnuté kĺby | krém s včelím jedom",
+  "sl": "Bee Venom – razgibaj otrdele sklepe | krema s čebeljim strupom",
+  "hu": "Bee Venom – mozgasd át a merev ízületeket | méhmérges krém"
+ },
+ "t002": {
+  "sk": "Kozmetický krém na vonkajšie použitie s včelím jedom, glukozamínom, chondroitínom, extraktom z arniky a vitamínom K2. 30 g.",
+  "sl": "Kozmetična krema za zunanjo uporabo s čebeljim strupom, glukozaminom, hondroitinom, izvlečkom arnike in vitaminom K2. 30 g.",
+  "hu": "Külsőleg alkalmazható kozmetikai krém méhméreggel, glükózaminnal, kondroitinnal, árnikakivonattal és K2-vitaminnal. 30 g."
+ },
+ "t003": {
+  "sk": " \"name\": \"Bee Venom – krém na kĺby s včelím jedom\",",
+  "sl": "  \"name\": \"Bee Venom – krema za sklepe s čebeljim strupom\",",
+  "hu": "  \"name\": \"Bee Venom – ízületi krém méhméreggel\","
+ },
+ "t004": {
+  "sk": " \"image\": \"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@782d0c4dae22e29bd72987c179ecf8da901492eb/krem-lok/bvkrem-sk-24.webp\",",
+  "sl": "  \"image\": \"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@782d0c4dae22e29bd72987c179ecf8da901492eb/krem-lok/bvkrem-sl-24.webp\",",
+  "hu": "  \"image\": \"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@782d0c4dae22e29bd72987c179ecf8da901492eb/krem-lok/bvkrem-hu-24.webp\","
+ },
+ "t005": {
+  "sk": " \"description\": \"Kozmetický krém na vonkajšie použitie s včelím jedom, glukozamínom, chondroitínom, extraktom z arniky a vitamínom K2. 30 g.\",",
+  "sl": "  \"description\": \"Kozmetična krema za zunanjo uporabo s čebeljim strupom, glukozaminom, hondroitinom, izvlečkom arnike in vitaminom K2. 30 g.\",",
+  "hu": "  \"description\": \"Külsőleg alkalmazható kozmetikai krém méhméreggel, glükózaminnal, kondroitinnal, árnikakivonattal és K2-vitaminnal. 30 g.\","
+ },
+ "t006": {
+  "sk": "  \"priceCurrency\": \"EUR\",",
+  "sl": "    \"priceCurrency\": \"EUR\",",
+  "hu": "    \"priceCurrency\": \"HUF\","
+ },
+ "t007": {
+  "sk": "  \"lowPrice\": \"17.90\",",
+  "sl": "    \"lowPrice\": \"17.90\",",
+  "hu": "    \"lowPrice\": \"6490\","
+ },
+ "t008": {
+  "sk": "  \"highPrice\": \"29.90\",",
+  "sl": "    \"highPrice\": \"29.90\",",
+  "hu": "    \"highPrice\": \"10790\","
+ },
+ "t009": {
+  "sk": "Výhody",
+  "sl": "Prednosti",
+  "hu": "Előnyök"
+ },
+ "t010": {
+  "sk": "🎁 2 kelímky zadarmo pri balíku 3+2",
+  "sl": "🎁 2 lončka brezplačno ob paketu 3+2",
+  "hu": "🎁 2 tégely ajándékba a 3+2 csomaghoz"
+ },
+ "t011": {
+  "sk": "🚚 Doručenie do 3–5 pracovných dní po celom Slovensku",
+  "sl": "🚚 Dostava na naslov po vsej Sloveniji",
+  "hu": "🚚 Házhoz szállítás egész Magyarországon"
+ },
+ "t012": {
+  "sk": "💶 Platíš pri prevzatí",
+  "sl": "💶 Plačaš ob prevzemu",
+  "hu": "💶 Átvételkor fizetsz"
+ },
+ "t013": {
+  "sk": "🛡️ 30 dní na vyskúšanie",
+  "sl": "🛡️ 30 dni za preizkus",
+  "hu": "🛡️ 30 napos kipróbálási idő"
+ },
+ "t014": {
+  "sk": "Bee Venom – úvod",
+  "sl": "Bee Venom – začetek",
+  "hu": "Bee Venom – kezdőlap"
+ },
+ "t015": {
+  "sk": "Hlavná navigácia",
+  "sl": "Glavna navigacija",
+  "hu": "Fő navigáció"
+ },
+ "t016": {
+  "sk": "Ako pôsobí",
+  "sl": "Kako deluje",
+  "hu": "Hogyan hat"
+ },
+ "t017": {
+  "sk": "Zloženie",
+  "sl": "Sestava",
+  "hu": "Összetétel"
+ },
+ "t018": {
+  "sk": "Otázky",
+  "sl": "Vprašanja",
+  "hu": "Kérdések"
+ },
+ "t019": {
+  "sk": "Objednať",
+  "sl": "Naroči",
+  "hu": "Megrendelem"
+ },
+ "t020": {
+  "sk": "Bee Venom krém na kĺby s včelím jedom",
+  "sl": "Bee Venom krema za sklepe s čebeljim strupom",
+  "hu": "Bee Venom méhmérges ízületi krém"
+ },
+ "t021": {
+  "sk": "🐝 Nová formula, ktorá preniká do hĺbky",
+  "sl": "🐝 Nova formula, ki prodre v globino",
+  "hu": "🐝 Új formula, amely mélyen behatol"
+ },
+ "t022": {
+  "sk": "Krém na kĺby s včelím jedom",
+  "sl": "Krema za sklepe s čebeljim strupom",
+  "hu": "Ízületi krém méhméreggel"
+ },
+ "t023": {
+  "sk": "Rozhýb ",
+  "sl": "Razgibaj ",
+  "hu": "Mozgasd át "
+ },
+ "t024": {
+  "sk": "stuhnuté",
+  "sl": "otrdele",
+  "hu": "a merev"
+ },
+ "t025": {
+  "sk": " kĺby",
+  "sl": " sklepe",
+  "hu": " ízületeket"
+ },
+ "t026": {
+  "sk": "23,90 €",
+  "sl": "23,90 €",
+  "hu": "8 690 Ft"
+ },
+ "t027": {
+  "sk": "53,70 €",
+  "sl": "53,70 €",
+  "hu": "19 470 Ft"
+ },
+ "t028": {
+  "sk": "Cena za balík 2 + 1 zadarmo · 7,97 € za kelímok · platíš pri prevzatí",
+  "sl": "Cena za paket 2 + 1 brezplačno · 7,97 € za lonček · plačaš ob prevzemu",
+  "hu": "Csomagár: 2 + 1 ajándék · 2 897 Ft tégelyenként · átvételkor fizetsz"
+ },
+ "t029": {
+  "sk": "Včelí jed, glukozamín, chondroitín, arnika a vitamín K2 – 5 aktívnych zložiek v 30 g na každodennú starostlivosť o namáhané kĺby.",
+  "sl": "Čebelji strup, glukozamin, hondroitin, arnika in vitamin K2 – 5 aktivnih sestavin v 30 g za vsakodnevno nego obremenjenih sklepov.",
+  "hu": "Méhméreg, glükózamin, kondroitin, árnika és K2-vitamin – 5 hatóanyag 30 g-ban az igénybe vett ízületek mindennapi ápolásához."
+ },
+ "t030": {
+  "sk": "Pocítiš rozdiel už po prvom nanesení",
+  "sl": "Občuti razliko že po prvem nanosu",
+  "hu": "Érezd a különbséget már az első használat után"
+ },
+ "t031": {
+  "sk": "Na kolená, kríže, ramená aj členky",
+  "sl": "Za kolena, križ, ramena in gležnje",
+  "hu": "Térdre, derékra, vállra és bokára"
+ },
+ "t032": {
+  "sk": "Stačí malé množstvo – 1 kelímok ≈ 60 nanesení",
+  "sl": "Dovolj je majhna količina – 1 lonček ≈ 60 nanosov",
+  "hu": "Kis mennyiség is elég – 1 tégely ≈ 60 használat"
+ },
+ "t033": {
+  "sk": "Platíš až pri prevzatí, 30 dní na vyskúšanie",
+  "sl": "Plačaš ob prevzemu, 30 dni za preizkus",
+  "hu": "Átvételkor fizetsz, 30 napos kipróbálási idő"
+ },
+ "t034": {
+  "sk": "Vyber si balík",
+  "sl": "Izberi paket",
+  "hu": "Válaszd ki a csomagod"
+ },
+ "t035": {
+  "sk": "17,90 €",
+  "sl": "17,90 €",
+  "hu": "6 490 Ft"
+ },
+ "t036": {
+  "sk": "Cena za balík 1 kelímok · 17,90 € za kelímok · platíš pri prevzatí",
+  "sl": "Cena za paket 1 lonček · 17,90 € za lonček · plačaš ob prevzemu",
+  "hu": "Csomagár: 1 tégely · 6 490 Ft tégelyenként · átvételkor fizetsz"
+ },
+ "t037": {
+  "sk": "1 kelímok",
+  "sl": "1 lonček",
+  "hu": "1 tégely"
+ },
+ "t038": {
+  "sk": "60 dávok · na vyskúšanie · 17,90 € za kelímok",
+  "sl": "60 odmerkov · za preizkus · 17,90 € za lonček",
+  "hu": "60 adag · kipróbálásra · 6 490 Ft tégelyenként"
+ },
+ "t039": {
+  "sk": "19,90 €",
+  "sl": "19,90 €",
+  "hu": "7 290 Ft"
+ },
+ "t040": {
+  "sk": "35,80 €",
+  "sl": "35,80 €",
+  "hu": "12 980 Ft"
+ },
+ "t041": {
+  "sk": "Cena za balík 1 + 1 zadarmo · 9,95 € za kelímok · platíš pri prevzatí",
+  "sl": "Cena za paket 1 + 1 brezplačno · 9,95 € za lonček · plačaš ob prevzemu",
+  "hu": "Csomagár: 1 + 1 ajándék · 3 645 Ft tégelyenként · átvételkor fizetsz"
+ },
+ "t042": {
+  "sk": "1 + 1 zadarmo",
+  "sl": "1 + 1 brezplačno",
+  "hu": "1 + 1 ajándék"
+ },
+ "t043": {
+  "sk": "2 kelímky · 120 dávok · 9,95 € za kelímok",
+  "sl": "2 lončka · 120 odmerkov · 9,95 € za lonček",
+  "hu": "2 tégely · 120 adag · 3 645 Ft tégelyenként"
+ },
+ "t044": {
+  "sk": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@d2dcc1acb4f64c908c2bc906a644ccf220a0664c/krem-pdp/gift-naplasti-sk.webp",
+  "sl": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@d2dcc1acb4f64c908c2bc906a644ccf220a0664c/krem-pdp/gift-naplasti-sl.webp",
+  "hu": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@d2dcc1acb4f64c908c2bc906a644ccf220a0664c/krem-pdp/gift-naplasti-hu.webp"
+ },
+ "t045": {
+  "sk": "Náplasti na kĺby – 12 ks",
+  "sl": "Obliži za sklepe – 12 kos",
+  "hu": "Ízületi tapasz – 12 db"
+ },
+ "t046": {
+  "sk": "+ darček: náplasti na kĺby (12 ks)",
+  "sl": "+ darilo: obliži za sklepe (12 kos)",
+  "hu": "+ ajándék: ízületi tapasz (12 db)"
+ },
+ "t047": {
+  "sk": "zadarmo",
+  "sl": "brezplačno",
+  "hu": "ingyenes"
+ },
+ "t048": {
+  "sk": "⭐ Najobľúbenejší",
+  "sl": "⭐ Najbolj priljubljen",
+  "hu": "⭐ A legnépszerűbb"
+ },
+ "t049": {
+  "sk": "2 + 1 zadarmo",
+  "sl": "2 + 1 brezplačno",
+  "hu": "2 + 1 ajándék"
+ },
+ "t050": {
+  "sk": "3 kelímky · 180 dávok · 7,97 € za kelímok",
+  "sl": "3 lončki · 180 odmerkov · 7,97 € za lonček",
+  "hu": "3 tégely · 180 adag · 2 897 Ft tégelyenként"
+ },
+ "t051": {
+  "sk": "29,90 €",
+  "sl": "29,90 €",
+  "hu": "10 790 Ft"
+ },
+ "t052": {
+  "sk": "89,50 €",
+  "sl": "89,50 €",
+  "hu": "32 450 Ft"
+ },
+ "t053": {
+  "sk": "Cena za balík 3 + 2 zadarmo · 5,98 € za kelímok · platíš pri prevzatí",
+  "sl": "Cena za paket 3 + 2 brezplačno · 5,98 € za lonček · plačaš ob prevzemu",
+  "hu": "Csomagár: 3 + 2 ajándék · 2 158 Ft tégelyenként · átvételkor fizetsz"
+ },
+ "t054": {
+  "sk": "💰 Najvýhodnejší",
+  "sl": "💰 Najugodnejši",
+  "hu": "💰 A legkedvezőbb"
+ },
+ "t055": {
+  "sk": "3 + 2 zadarmo",
+  "sl": "3 + 2 brezplačno",
+  "hu": "3 + 2 ajándék"
+ },
+ "t056": {
+  "sk": "5 kelímkov · 300 dávok · 5,98 € za kelímok",
+  "sl": "5 lončkov · 300 odmerkov · 5,98 € za lonček",
+  "hu": "5 tégely · 300 adag · 2 158 Ft tégelyenként"
+ },
+ "t057": {
+  "sk": "Objednať teraz ",
+  "sl": "Naroči zdaj ",
+  "hu": "Megrendelem most "
+ },
+ "t058": {
+  "sk": "Bez platby vopred – platíš kuriérovi",
+  "sl": "Brez plačila vnaprej – plačaš kurirju",
+  "hu": "Előre fizetés nélkül – a futárnak fizetsz"
+ },
+ "t059": {
+  "sk": "🚚 Doručenie 3–5 dní",
+  "sl": "🚚 Dostava na naslov",
+  "hu": "🚚 Házhoz szállítás"
+ },
+ "t060": {
+  "sk": "🛡️ 30 dní na vyskúšanie",
+  "sl": "🛡️ 30 dni za preizkus",
+  "hu": "🛡️ 30 napos kipróbálás"
+ },
+ "t061": {
+  "sk": "Platíš pri prevzatí",
+  "sl": "Plačaš ob prevzemu",
+  "hu": "Átvételkor fizetsz"
+ },
+ "t062": {
+  "sk": "kuriérovi pri prevzatí",
+  "sl": "kurirju ob prevzemu",
+  "hu": "a futárnak átvételkor"
+ },
+ "t063": {
+  "sk": "3–5 pracovných dní",
+  "sl": "Dostava na naslov",
+  "hu": "Futárszolgálat"
+ },
+ "t064": {
+  "sk": "kuriérom na adresu",
+  "sl": "kurir paket dostavi na naslov",
+  "hu": "házhoz szállítva"
+ },
+ "t065": {
+  "sk": "30 dní na vyskúšanie",
+  "sl": "30 dni za preizkus",
+  "hu": "30 napos kipróbálási idő"
+ },
+ "t066": {
+  "sk": "nie si spokojný – vrátime peniaze",
+  "sl": "nisi zadovoljen – vrnemo denar",
+  "hu": "nem vagy elégedett – visszaadjuk a pénzt"
+ },
+ "t067": {
+  "sk": "Napíš nám",
+  "sl": "Piši nam",
+  "hu": "Írj nekünk"
+ },
+ "t068": {
+  "sk": "Poznáš to?",
+  "sl": "Ti je znano?",
+  "hu": "Ismerős?"
+ },
+ "t069": {
+  "sk": "Keď je pohyb ťažší, ",
+  "sl": "Ko gibanje postane težje, ",
+  "hu": "Amikor a mozgás nehezebbé válik, "
+ },
+ "t070": {
+  "sk": "telo vysiela signál",
+  "sl": "telo pošilja signal",
+  "hu": "a test jelez"
+ },
+ "t071": {
+  "sk": "Kĺby sa ozývajú pri tých najobyčajnejších veciach. Spoznávaš sa?",
+  "sl": "Sklepi se oglasijo pri najbolj vsakdanjih stvareh. Se prepoznaš?",
+  "hu": "Az ízületek a leghétköznapibb dolgoknál jelentkeznek. Magadra ismersz?"
+ },
+ "t072": {
+  "sk": "Muž sedí ráno na kraji postele a masíruje si koleno",
+  "sl": "Moški zjutraj sedi na robu postelje in si mane koleno",
+  "hu": "Férfi reggel az ágy szélén ülve masszírozza a térdét"
+ },
+ "t073": {
+  "sk": "Ráno ťažšie vstávaš z postele",
+  "sl": "Zjutraj težje vstaneš iz postelje",
+  "hu": "Reggel nehezebben kelsz ki az ágyból"
+ },
+ "t074": {
+  "sk": "Žena sa zastaví na schodoch s taškami v rukách",
+  "sl": "Ženska se z vrečkami v rokah ustavi na stopnicah",
+  "hu": "Nő megáll a lépcsőn szatyrokkal a kezében"
+ },
+ "t075": {
+  "sk": "Schody s taškami sú skúškou",
+  "sl": "Stopnice z vrečkami postanejo preizkušnja",
+  "hu": "A lépcső a szatyrokkal próbatétel"
+ },
+ "t076": {
+  "sk": "Muž vystupuje z auta a naťahuje sa, drží sa za kríže",
+  "sl": "Moški izstopa iz avta in se pretegne, z roko na križu",
+  "hu": "Férfi kiszáll az autóból és nyújtózik, a derekát fogja"
+ },
+ "t077": {
+  "sk": "Po dlhej ceste autom si stuhnutý",
+  "sl": "Po dolgi vožnji z avtom si otrdel",
+  "hu": "Hosszú autóút után merev vagy"
+ },
+ "t078": {
+  "sk": "Žena v slamenom klobúku sa vystiera v záhrade",
+  "sl": "Ženska s slamnikom se v vrtu zravna",
+  "hu": "Szalmakalapos nő felegyenesedik a kertben"
+ },
+ "t079": {
+  "sk": "Záhrada si už pýta viac prestávok",
+  "sl": "Vrt zahteva vedno več počitka",
+  "hu": "A kert egyre több pihenőt kíván"
+ },
+ "t080": {
+  "sk": "Dedko dvíha vnúča na dvore",
+  "sl": "Dedek na dvorišču dviguje vnuka",
+  "hu": "Nagyapa felemeli az unokáját az udvaron"
+ },
+ "t081": {
+  "sk": "Vnúčatá chcú, aby si ich zdvihol na ruky",
+  "sl": "Vnuki želijo, da jih dvigneš v naročje",
+  "hu": "Az unokák azt szeretnék, hogy felvedd őket"
+ },
+ "t082": {
+  "sk": "Žena leží v noci hore a masíruje si rameno",
+  "sl": "Ženska ponoči leži budna in si mane ramo",
+  "hu": "Nő éjjel ébren fekszik és a vállát masszírozza"
+ },
+ "t083": {
+  "sk": "Nepohodlie, ktoré ťa nenechá spať",
+  "sl": "Nelagodje, ki ti ne da spati",
+  "hu": "Kellemetlenség, ami nem hagy aludni"
+ },
+ "t084": {
+  "sk": "Vráť ľahkosť do svojho pohybu ",
+  "sl": "Vrni lahkotnost v svoje gibanje ",
+  "hu": "Hozd vissza a könnyedséget a mozgásodba "
+ },
+ "t085": {
+  "sk": "Objednaj dnes – očakávané doručenie: ",
+  "sl": "Naroči danes – pričakovana dostava: ",
+  "hu": "Rendeld meg ma – várható kézbesítés: "
+ },
+ "t086": {
+  "sk": "do 3–5 pracovných dní",
+  "sl": "v nekaj delovnih dneh",
+  "hu": "3–5 munkanapon belül"
+ },
+ "t087": {
+  "sk": "🎁 Pri balíku 3+2 – 2 kelímky zadarmo.",
+  "sl": "🎁 Ob paketu 3+2 – 2 lončka brezplačno.",
+  "hu": "🎁 A 3+2 csomaghoz – 2 tégely ajándékba."
+ },
+ "t088": {
+  "sk": "Vyber si balík",
+  "sl": "Izberi paket",
+  "hu": "Válassz csomagot"
+ },
+ "t089": {
+  "sk": "Bee Venom · krém na kĺby",
+  "sl": "Bee Venom · krema za sklepe",
+  "hu": "Bee Venom · ízületi krém"
+ },
+ "t090": {
+  "sk": "Ultra silná formula, ktorá ",
+  "sl": "Ultra močna formula, ki ",
+  "hu": "Ultraerős formula, amely "
+ },
+ "t091": {
+  "sk": "preniká do hĺbky",
+  "sl": "prodre v globino",
+  "hu": "mélyen behatol"
+ },
+ "t092": {
+  "sk": "Včelí jed, glukozamín, chondroitín, arnika a vitamín K2 – v jednom kelímku. Malé množstvo prenikne hlboko – presne tam, odkiaľ prichádza stuhnutosť. Rozdiel pocítiš už po prvom nanesení.",
+  "sl": "Čebelji strup, glukozamin, hondroitin, arnika in vitamin K2 – v enem lončku. Majhna količina prodre globoko – točno tja, od koder prihaja otrdelost. Razliko občutiš že po prvem nanosu.",
+  "hu": "Méhméreg, glükózamin, kondroitin, árnika és K2-vitamin – egyetlen tégelyben. Kis mennyiség is mélyre jut – pontosan oda, ahonnan a merevség ered. A különbséget már az első használat után érzed."
+ },
+ "t093": {
+  "sk": "aktívnych zložiek v jednej formule",
+  "sl": "aktivnih sestavin v eni formuli",
+  "hu": "hatóanyag egyetlen formulában"
+ },
+ "t094": {
+  "sk": "krému v jednom kelímku",
+  "sl": "kreme v enem lončku",
+  "hu": "krém egy tégelyben"
+ },
+ "t095": {
+  "sk": "nanesení v jednom kelímku – vždy veľkosti hrášku",
+  "sl": "nanosov v enem lončku – vsakič za grahovo zrno",
+  "hu": "használat egy tégelyben – mindig borsónyi mennyiség"
+ },
+ "t096": {
+  "sk": "krát denne – alebo večer pred spaním",
+  "sl": "krat na dan – ali zvečer pred spanjem",
+  "hu": "alkalommal naponta – vagy este lefekvés előtt"
+ },
+ "t097": {
+  "sk": "Animácia: včela púšťa zlaté čiastočky a krém preniká do hĺbky ku kolenu",
+  "sl": "Animacija: čebela spušča zlate delce, krema pa prodira v globino proti kolenu",
+  "hu": "Animáció: a méh arany részecskéket enged, a krém mélyen a térd felé hatol"
+ },
+ "t098": {
+  "sk": "Čo dostaneš",
+  "sl": "Kaj dobiš",
+  "hu": "Mit kapsz"
+ },
+ "t099": {
+  "sk": "Prečo si vybrať ",
+  "sl": "Zakaj izbrati ",
+  "hu": "Miért válaszd a "
+ },
+ "t100": {
+  "sk": "Ruky masírujú koleno, ktoré sa zahrieva",
+  "sl": "Roke masirajo koleno, ki se ogreva",
+  "hu": "Kezek masszírozzák a felmelegedő térdet"
+ },
+ "t101": {
+  "sk": "Pocítiš ho za pár minút",
+  "sl": "Občutiš ga v nekaj minutah",
+  "hu": "Pár perc alatt érzed"
+ },
+ "t102": {
+  "sk": "Minúta jemnej masáže – a krém sa vstrebe presne tam, kde ťa to sťahuje. Rozdiel pocítiš už po prvom nanesení.",
+  "sl": "Minuta nežne masaže – in krema se vpije točno tam, kjer te stiska. Razliko občutiš že po prvem nanosu.",
+  "hu": "Egy perc gyengéd masszázs – és a krém pontosan ott szívódik fel, ahol feszülést érzel. A különbséget már az első használat után érzed."
+ },
+ "t103": {
+  "sk": "Zlaté kvapky prenikajú cez vrstvy pokožky",
+  "sl": "Zlate kapljice prodirajo skozi plasti kože",
+  "hu": "Arany cseppek hatolnak át a bőr rétegein"
+ },
+ "t104": {
+  "sk": "Nemaskuje – pôsobí",
+  "sl": "Ne prikriva – deluje",
+  "hu": "Nem elfed – hat"
+ },
+ "t105": {
+  "sk": "Bežné krémy zostávajú na povrchu. Tento preniká hlboko – presne tam, odkiaľ prichádza problém.",
+  "sl": "Običajne kreme ostanejo na površini. Ta prodre globoko – točno tja, od koder prihaja težava.",
+  "hu": "A hagyományos krémek a felszínen maradnak. Ez mélyen behatol – pontosan oda, ahonnan a probléma ered."
+ },
+ "t106": {
+  "sk": "Usmievavá žena si masíruje krk a rameno",
+  "sl": "Nasmejana ženska si mane vrat in ramo",
+  "hu": "Mosolygó nő a nyakát és vállát masszírozza"
+ },
+ "t107": {
+  "sk": "Kolená, kríže, ramená, členky",
+  "sl": "Kolena, križ, ramena, gležnji",
+  "hu": "Térd, derék, váll, boka"
+ },
+ "t108": {
+  "sk": "Jeden krém na každé miesto, ktoré ťa ráno brzdí a večer ti pripomína samé seba.",
+  "sl": "Ena krema za vsako mesto, ki te zjutraj ustavi in te zvečer opomni nase.",
+  "hu": "Egy krém minden területre, amely reggel visszatart, este pedig emlékeztet magára."
+ },
+ "t109": {
+  "sk": "Kelímok Bee Venom s plástom, arnikou, glukozamínom a vitamínom K2",
+  "sl": "Lonček Bee Venom s satjem, arniko, glukozaminom in vitaminom K2",
+  "hu": "Bee Venom tégely lépes mézzel, árnikával, glükózaminnal és K2-vitaminnal"
+ },
+ "t110": {
+  "sk": "Ultra silná formula s 5 aktívnymi zložkami",
+  "sl": "Ultra močna formula s 5 aktivnimi sestavinami",
+  "hu": "Ultraerős formula 5 hatóanyaggal"
+ },
+ "t111": {
+  "sk": "Včelí jed + glukozamín + chondroitín + arnika + vitamín K2. Nie sú vybrané náhodne – každá zložka dopĺňa ostatné, aby formula pôsobila naplno.",
+  "sl": "Čebelji strup + glukozamin + hondroitin + arnika + vitamin K2. Niso izbrani naključno – vsaka sestavina dopolnjuje druge, da formula deluje s polno močjo.",
+  "hu": "Méhméreg + glükózamin + kondroitin + árnika + K2-vitamin. Nem véletlenül választottuk őket – minden összetevő kiegészíti a többit, hogy a formula teljes erővel hasson."
+ },
+ "t112": {
+  "sk": "Žena si nanáša trochu krému na koleno",
+  "sl": "Ženska si nanese malo kreme na koleno",
+  "hu": "Nő egy kevés krémet visz fel a térdére"
+ },
+ "t113": {
+  "sk": "Málo stačí na veľa",
+  "sl": "Malo zadošča za veliko",
+  "hu": "Kevés is sokra elég"
+ },
+ "t114": {
+  "sk": "Formula je silná – množstvo veľkosti hrášku pokryje celú oblasť. Jeden kelímok 30 g = asi 60 nanesení.",
+  "sl": "Formula je močna – količina za grahovo zrno pokrije celo področje. En lonček 30 g = približno 60 nanosov.",
+  "hu": "A formula erős – borsónyi mennyiség az egész területet befedi. Egy 30 g-os tégely = kb. 60 használat."
+ },
+ "t115": {
+  "sk": "Pár nad 50 na túre v horách",
+  "sl": "Par nad 50 na pohodu v gorah",
+  "hu": "50 feletti pár túrázik a hegyekben"
+ },
+ "t116": {
+  "sk": "Na každý deň – aj na aktívne dni",
+  "sl": "Za vsak dan – tudi za aktivne dni",
+  "hu": "Minden napra – az aktív napokra is"
+ },
+ "t117": {
+  "sk": "Pred prácou, po práci, po záťaži, úraze či zranení.",
+  "sl": "Pred delom, po delu, po naporu, poškodbi ali udarcu.",
+  "hu": "Munka előtt, munka után, megterhelés, sérülés vagy ütés után."
+ },
+ "t118": {
+  "sk": "Posuň do strany ",
+  "sl": "Podrsaj vstran ",
+  "hu": "Húzd oldalra "
+ },
+ "t119": {
+  "sk": "Kvalita a bezpečnosť",
+  "sl": "Kakovost in varnost",
+  "hu": "Minőség és biztonság"
+ },
+ "t120": {
+  "sk": "Kozmetický krém na vonkajšie použitie – nie je liek",
+  "sl": "Kozmetična krema za zunanjo uporabo – ni zdravilo",
+  "hu": "Külsőleg alkalmazható kozmetikai krém – nem gyógyszer"
+ },
+ "t121": {
+  "sk": "Úplný zoznam zložiek je vytlačený na obale",
+  "sl": "Celoten seznam sestavin je natisnjen na embalaži",
+  "hu": "Az összetevők teljes listája a csomagoláson található"
+ },
+ "t122": {
+  "sk": "Pri citlivej pokožke – najprv test na malej ploche",
+  "sl": "Pri občutljivi koži – najprej preizkus na majhni površini",
+  "hu": "Érzékeny bőrnél – először próbáld ki egy kis felületen"
+ },
+ "t123": {
+  "sk": "Pri alergii na včelie produkty – najprv rozhovor s lekárom",
+  "sl": "Pri alergiji na čebelje izdelke – najprej posvet z zdravnikom",
+  "hu": "Méhészeti termékekre való allergia esetén – előbb beszélj orvosoddal"
+ },
+ "t124": {
+  "sk": "ZÁRUKA · VRÁTIME PENIAZE · ZÁRUKA ·",
+  "sl": "GARANCIJA · VRNEMO DENAR · GARANCIJA ·",
+  "hu": "GARANCIA · VISSZAADJUK A PÉNZT · GARANCIA ·"
+ },
+ "t125": {
+  "sk": "DNÍ",
+  "sl": "DNI",
+  "hu": "NAP"
+ },
+ "t126": {
+  "sk": "Vyskúšaj produkt. Ak nie si spokojný – napíš nám a vrátime ti peniaze. Každý prípad riešime rýchlo a ľudsky.",
+  "sl": "Preizkusi izdelek. Če nisi zadovoljen – piši nam in vrnili ti bomo denar. Vsak primer rešimo hitro in človeško.",
+  "hu": "Próbáld ki a terméket. Ha nem vagy elégedett – írj nekünk, és visszaadjuk a pénzed. Minden esetet gyorsan és emberien intézünk."
+ },
+ "t127": {
+  "sk": "Máš otázku? Napíš nám",
+  "sl": "Imaš vprašanje? Piši nam",
+  "hu": "Kérdésed van? Írj nekünk"
+ },
+ "t128": {
+  "sk": "✉️ zdravecnatura@gmail.com",
+  "sl": "zdravecnatura@gmail.com",
+  "hu": "zdravecnatura@gmail.com"
+ },
+ "t129": {
+  "sk": "Sme tu pre teba",
+  "sl": "Tu smo zate",
+  "hu": "Itt vagyunk neked"
+ },
+ "t130": {
+  "sk": "🚚 Doručenie 3–5 dní · Platba pri prevzatí",
+  "sl": "🚚 Dostava na naslov · Plačilo po povzetju",
+  "hu": "🚚 Házhoz szállítás · Fizetés átvételkor"
+ },
+ "t131": {
+  "sk": "PLATÍŠ PRI PREVZATÍ",
+  "sl": "PLAČAŠ OB PREVZEMU",
+  "hu": "ÁTVÉTELKOR FIZETSZ"
+ },
+ "t132": {
+  "sk": "DORUČENIE 3–5 DNÍ",
+  "sl": "DOSTAVA NA NASLOV",
+  "hu": "HÁZHOZ SZÁLLÍTÁS"
+ },
+ "t133": {
+  "sk": "30 DNÍ NA VYSKÚŠANIE",
+  "sl": "30 DNI ZA PREIZKUS",
+  "hu": "30 NAPOS KIPRÓBÁLÁS"
+ },
+ "t134": {
+  "sk": "2 KELÍMKY ZADARMO PRI 3+2",
+  "sl": "2 LONČKA BREZPLAČNO OB 3+2",
+  "hu": "2 TÉGELY AJÁNDÉK A 3+2-HÖZ"
+ },
+ "t135": {
+  "sk": "VČELÍ JED",
+  "sl": "ČEBELJI STRUP",
+  "hu": "MÉHMÉREG"
+ },
+ "t136": {
+  "sk": "GLUKOZAMÍN",
+  "sl": "GLUKOZAMIN",
+  "hu": "GLÜKÓZAMIN"
+ },
+ "t137": {
+  "sk": "CHONDROITÍN",
+  "sl": "HONDROITIN",
+  "hu": "KONDROITIN"
+ },
+ "t138": {
+  "sk": "ARNIKA",
+  "sl": "ARNIKA",
+  "hu": "ÁRNIKA"
+ },
+ "t139": {
+  "sk": "VITAMÍN K2",
+  "sl": "VITAMIN K2",
+  "hu": "K2-VITAMIN"
+ },
+ "t140": {
+  "sk": "ULTRA SILNÁ FORMULA",
+  "sl": "ULTRA MOČNA FORMULA",
+  "hu": "ULTRAERŐS FORMULA"
+ },
+ "t141": {
+  "sk": "Špeciálne ceny",
+  "sl": "Posebne cene",
+  "hu": "Különleges árak"
+ },
+ "t142": {
+  "sk": "Vezmi si svoj balík Bee Venom ",
+  "sl": "Izberi svoj paket Bee Venom ",
+  "hu": "Válaszd ki a Bee Venom csomagod "
+ },
+ "t143": {
+  "sk": "za výhodnú cenu",
+  "sl": "po ugodni ceni",
+  "hu": "kedvező áron"
+ },
+ "t144": {
+  "sk": "Väčšina zákazníkov si vyberá balík – krém vystačí na viac miest a cena za kelímok klesne takmer na polovicu.",
+  "sl": "Večina kupcev izbere paket – krema zadošča za več mest, cena za lonček pa pade skoraj na polovico.",
+  "hu": "A legtöbb vásárló csomagot választ – a krém több területre is elég, és a tégelyenkénti ár majdnem a felére csökken."
+ },
+ "t145": {
+  "sk": "Bee Venom krém na kĺby s včelím jedom – 1 kelímok",
+  "sl": "Bee Venom krema za sklepe s čebeljim strupom – 1 lonček",
+  "hu": "Bee Venom méhmérges ízületi krém – 1 tégely"
+ },
+ "t146": {
+  "sk": "60 dávok · na vyskúšanie",
+  "sl": "60 odmerkov · za preizkus",
+  "hu": "60 adag · kipróbálásra"
+ },
+ "t147": {
+  "sk": "17,90 € za kelímok",
+  "sl": "17,90 € za lonček",
+  "hu": "6 490 Ft tégelyenként"
+ },
+ "t148": {
+  "sk": "Vyberám tento balík",
+  "sl": "Izberem ta paket",
+  "hu": "Ezt a csomagot választom"
+ },
+ "t149": {
+  "sk": "Bee Venom krém na kĺby s včelím jedom – 1 + 1 zadarmo",
+  "sl": "Bee Venom krema za sklepe s čebeljim strupom – 1 + 1 brezplačno",
+  "hu": "Bee Venom méhmérges ízületi krém – 1 + 1 ajándék"
+ },
+ "t150": {
+  "sk": "2 kelímky · 120 dávok",
+  "sl": "2 lončka · 120 odmerkov",
+  "hu": "2 tégely · 120 adag"
+ },
+ "t151": {
+  "sk": "+ darček: 12 náplastí na kĺby",
+  "sl": "+ darilo: 12 obližev za sklepe",
+  "hu": "+ ajándék: 12 ízületi tapasz"
+ },
+ "t152": {
+  "sk": "✓ Ušetríš 15,90 €",
+  "sl": "✓ Prihraniš 15,90 €",
+  "hu": "✓ 5 690 Ft megtakarítás"
+ },
+ "t153": {
+  "sk": "9,95 € za kelímok",
+  "sl": "9,95 € za lonček",
+  "hu": "3 645 Ft tégelyenként"
+ },
+ "t154": {
+  "sk": "Bee Venom krém na kĺby s včelím jedom – 2 + 1 zadarmo",
+  "sl": "Bee Venom krema za sklepe s čebeljim strupom – 2 + 1 brezplačno",
+  "hu": "Bee Venom méhmérges ízületi krém – 2 + 1 ajándék"
+ },
+ "t155": {
+  "sk": "3 kelímky · 180 dávok",
+  "sl": "3 lončki · 180 odmerkov",
+  "hu": "3 tégely · 180 adag"
+ },
+ "t156": {
+  "sk": "✓ Ušetríš 29,80 €",
+  "sl": "✓ Prihraniš 29,80 €",
+  "hu": "✓ 10 780 Ft megtakarítás"
+ },
+ "t157": {
+  "sk": "7,97 € za kelímok",
+  "sl": "7,97 € za lonček",
+  "hu": "2 897 Ft tégelyenként"
+ },
+ "t158": {
+  "sk": "Bee Venom krém na kĺby s včelím jedom – 3 + 2 zadarmo",
+  "sl": "Bee Venom krema za sklepe s čebeljim strupom – 3 + 2 brezplačno",
+  "hu": "Bee Venom méhmérges ízületi krém – 3 + 2 ajándék"
+ },
+ "t159": {
+  "sk": "5 kelímkov · 300 dávok",
+  "sl": "5 lončkov · 300 odmerkov",
+  "hu": "5 tégely · 300 adag"
+ },
+ "t160": {
+  "sk": "✓ Ušetríš 59,60 €",
+  "sl": "✓ Prihraniš 59,60 €",
+  "hu": "✓ 21 660 Ft megtakarítás"
+ },
+ "t161": {
+  "sk": "5,98 € za kelímok",
+  "sl": "5,98 € za lonček",
+  "hu": "2 158 Ft tégelyenként"
+ },
+ "t162": {
+  "sk": "🔒 Žiadne údaje o karte na stránke",
+  "sl": "🔒 Brez podatkov o kartici na strani",
+  "hu": "🔒 Nem kérünk kártyaadatot"
+ },
+ "t163": {
+  "sk": "💶 Dobierka",
+  "sl": "💶 Plačilo po povzetju",
+  "hu": "💶 Utánvét"
+ },
+ "t164": {
+  "sk": "Čo obsahuje krém?",
+  "sl": "Kaj vsebuje krema?",
+  "hu": "Mit tartalmaz a krém?"
+ },
+ "t165": {
+  "sk": "5 aktívnych zložiek. ",
+  "sl": "5 aktivnih sestavin. ",
+  "hu": "5 hatóanyag. "
+ },
+ "t166": {
+  "sk": "Jedna silná formula.",
+  "sl": "Ena močna formula.",
+  "hu": "Egy erős formula."
+ },
+ "t167": {
+  "sk": "Každá zložka má presnú úlohu a spolu svoj účinok posilňujú. Preto Bee Venom preniká tam, kde bežné krémy končia.",
+  "sl": "Vsaka sestavina ima točno nalogo, skupaj pa okrepijo svoje delovanje. Zato Bee Venom prodre tja, kjer se običajne kreme ustavijo.",
+  "hu": "Minden összetevőnek pontos feladata van, együtt pedig felerősítik egymás hatását. Ezért jut el a Bee Venom oda, ahol a hagyományos krémek megállnak."
+ },
+ "t168": {
+  "sk": "Včela a plást",
+  "sl": "Čebela in satje",
+  "hu": "Méh és lépes méz"
+ },
+ "t169": {
+  "sk": "Hlavná zložka",
+  "sl": "Glavna sestavina",
+  "hu": "Fő összetevő"
+ },
+ "t170": {
+  "sk": "Včelí jed",
+  "sl": "Čebelji strup",
+  "hu": "Méhméreg"
+ },
+ "t171": {
+  "sk": "Srdce formuly – sila včely, ale bez jediného bodnutia. Rozprúdi krvný obeh a prináša hlboké, príjemné teplo presne tam, kde ho potrebuješ.",
+  "sl": "Srce formule – moč čebele, a brez enega samega pika. Poživi krvni obtok in prinese globoko, prijetno toploto točno tja, kjer jo potrebuješ.",
+  "hu": "A formula szíve – a méh ereje, egyetlen csípés nélkül. Élénkíti a vérkeringést, és mély, kellemes meleget ad pontosan ott, ahol szükséged van rá."
+ },
+ "t172": {
+  "sk": "Biele prášky glukozamínu a chondroitínu a zlatá molekula",
+  "sl": "Beli prahovi glukozamina in hondroitina ter zlata molekula",
+  "hu": "Fehér glükózamin- és kondroitinpor és arany molekula"
+ },
+ "t173": {
+  "sk": "Pre kĺby",
+  "sl": "Za sklepe",
+  "hu": "Az ízületekért"
+ },
+ "t174": {
+  "sk": "Glukozamín a chondroitín",
+  "sl": "Glukozamin in hondroitin",
+  "hu": "Glükózamin és kondroitin"
+ },
+ "t175": {
+  "sk": "Klasická dvojica v starostlivosti o kĺby. Prirodzené látky, ktoré si telo samo vytvára – v kréme dopĺňajú starostlivosť o namáhané miesta.",
+  "sl": "Klasični par pri negi sklepov. Naravni snovi, ki ju telo tvori samo – v kremi dopolnjujeta nego obremenjenih mest.",
+  "hu": "Klasszikus páros az ízületek ápolásában. Természetes anyagok, amelyeket a test maga is termel – a krémben kiegészítik a megterhelt területek ápolását."
+ },
+ "t176": {
+  "sk": "Kvety arniky a zlatý extrakt",
+  "sl": "Cvetovi arnike in zlati izvleček",
+  "hu": "Árnikavirágok és arany kivonat"
+ },
+ "t177": {
+  "sk": "Upokojuje",
+  "sl": "Pomirja",
+  "hu": "Nyugtat"
+ },
+ "t178": {
+  "sk": "Arnika",
+  "sl": "Arnika",
+  "hu": "Árnika"
+ },
+ "t179": {
+  "sk": "Žltý horský kvet, známy po stáročia pri pomliaždeninách a unavených svaloch. Upokojuje pokožku nad namáhanými miestami.",
+  "sl": "Rumena gorska cvetlica, znana že stoletja pri udarninah in utrujenih mišicah. Pomirja kožo nad obremenjenimi mesti.",
+  "hu": "Sárga hegyi virág, évszázadok óta ismert zúzódásoknál és fáradt izmoknál. Nyugtatja a bőrt a megterhelt területek felett."
+ },
+ "t180": {
+  "sk": "Zlaté kvapky vitamínu K2",
+  "sl": "Zlate kapljice vitamina K2",
+  "hu": "Arany K2-vitamin cseppek"
+ },
+ "t181": {
+  "sk": "Vyživuje",
+  "sl": "Neguje",
+  "hu": "Táplál"
+ },
+ "t182": {
+  "sk": "Vitamín K2",
+  "sl": "Vitamin K2",
+  "hu": "K2-vitamin"
+ },
+ "t183": {
+  "sk": "Vyživuje pokožku a dopĺňa formulu – pre úplnú starostlivosť každý deň.",
+  "sl": "Neguje kožo in dopolni formulo – za popolno nego vsak dan.",
+  "hu": "Táplálja a bőrt és teljessé teszi a formulát – a mindennapi teljes ápolásért."
+ },
+ "t184": {
+  "sk": "Porovnaj sám",
+  "sl": "Primerjaj sam",
+  "hu": "Hasonlítsd össze"
+ },
+ "t185": {
+  "sk": "Sila je vo ",
+  "sl": "Moč je v ",
+  "hu": "Az erő a "
+ },
+ "t186": {
+  "sk": "formule",
+  "sl": "formuli",
+  "hu": "formulában van"
+ },
+ "t187": {
+  "sk": "Jeden kelímok Bee Venom spája včelí jed s ďalšími 4 aktívnymi zložkami – v silnej formule, z ktorej stačí úplne málo.",
+  "sl": "En lonček Bee Venom združuje čebelji strup s še 4 aktivnimi sestavinami – v močni formuli, ki je je dovolj čisto malo.",
+  "hu": "Egy tégely Bee Venom a méhmérget további 4 hatóanyaggal ötvözi – erős formulában, amelyből egészen kevés is elég."
+ },
+ "t188": {
+  "sk": "krém s včelím jedom",
+  "sl": "krema s čebeljim strupom",
+  "hu": "méhmérges krém"
+ },
+ "t189": {
+  "sk": "Bežný krém",
+  "sl": "Običajna krema",
+  "hu": "Hagyományos krém"
+ },
+ "t190": {
+  "sk": "masážny krém na kĺby",
+  "sl": "masažna krema za sklepe",
+  "hu": "ízületi masszázskrém"
+ },
+ "t191": {
+  "sk": "Koncentrácia",
+  "sl": "Koncentracija",
+  "hu": "Koncentráció"
+ },
+ "t192": {
+  "sk": "Ultra silná formula",
+  "sl": "Ultra močna formula",
+  "hu": "Ultraerős formula"
+ },
+ "t193": {
+  "sk": "stačí malé množstvo",
+  "sl": "dovolj je majhna količina",
+  "hu": "kis mennyiség is elég"
+ },
+ "t194": {
+  "sk": "Bežná koncentrácia",
+  "sl": "Običajna koncentracija",
+  "hu": "Szokásos koncentráció"
+ },
+ "t195": {
+  "sk": "srdce formuly",
+  "sl": "srce formule",
+  "hu": "a formula szíve"
+ },
+ "t196": {
+  "sk": "Zvyčajne bez včelieho jedu",
+  "sl": "Običajno brez čebeljega strupa",
+  "hu": "Általában méhméreg nélkül"
+ },
+ "t197": {
+  "sk": "Dávky",
+  "sl": "Odmerki",
+  "hu": "Adagok"
+ },
+ "t198": {
+  "sk": " dávok v jednom kelímku",
+  "sl": " odmerkov v enem lončku",
+  "hu": " adag egy tégelyben"
+ },
+ "t199": {
+  "sk": "vždy veľkosti hrášku",
+  "sl": "vsakič za grahovo zrno",
+  "hu": "mindig borsónyi"
+ },
+ "t200": {
+  "sk": "Často treba väčšie množstvo",
+  "sl": "Pogosto je potrebna večja količina",
+  "hu": "Gyakran több kell belőle"
+ },
+ "t201": {
+  "sk": "Sú v zložení",
+  "sl": "So v sestavi",
+  "hu": "Benne vannak"
+ },
+ "t202": {
+  "sk": "klasická dvojica pre kĺby",
+  "sl": "klasični par za sklepe",
+  "hu": "klasszikus páros az ízületekért"
+ },
+ "t203": {
+  "sk": "V masážnych krémoch sú zriedka",
+  "sl": "V masažnih kremah so redko",
+  "hu": "A masszázskrémekben ritkán"
+ },
+ "t204": {
+  "sk": "Arnika a vitamín K2",
+  "sl": "Arnika in vitamin K2",
+  "hu": "Árnika és K2-vitamin"
+ },
+ "t205": {
+  "sk": "Starostlivosť aj o pokožku",
+  "sl": "Nega tudi za kožo",
+  "hu": "A bőr ápolása is"
+ },
+ "t206": {
+  "sk": "upokojujú a vyživujú",
+  "sl": "pomirjata in negujeta",
+  "hu": "nyugtat és táplál"
+ },
+ "t207": {
+  "sk": "Často len mentol alebo gáfor",
+  "sl": "Pogosto samo mentol ali kafra",
+  "hu": "Gyakran csak mentol vagy kámfor"
+ },
+ "t208": {
+  "sk": "Účinok",
+  "sl": "Delovanje",
+  "hu": "Hatás"
+ },
+ "t209": {
+  "sk": "Pôsobí do hĺbky",
+  "sl": "Deluje v globino",
+  "hu": "Mélyen hat"
+ },
+ "t210": {
+  "sk": "nezostáva len na povrchu",
+  "sl": "ne ostane samo na površini",
+  "hu": "nem marad a felszínen"
+ },
+ "t211": {
+  "sk": "Často pocit len na povrchu",
+  "sl": "Pogosto občutek samo na površini",
+  "hu": "Gyakran csak felszíni érzet"
+ },
+ "t212": {
+  "sk": "Vyber si svoj balík ",
+  "sl": "Izberi svoj paket ",
+  "hu": "Válaszd ki a csomagod "
+ },
+ "t213": {
+  "sk": "Platíš pri prevzatí · 30 dní na vyskúšanie",
+  "sl": "Plačaš ob prevzemu · 30 dni za preizkus",
+  "hu": "Átvételkor fizetsz · 30 napos kipróbálás"
+ },
+ "t214": {
+  "sk": "Ako sa Bee Venom stará o telo?",
+  "sl": "Kako Bee Venom skrbi za telo?",
+  "hu": "Hogyan gondoskodik a Bee Venom a testről?"
+ },
+ "t215": {
+  "sk": "Jedna minúta denne. ",
+  "sl": "Ena minuta na dan. ",
+  "hu": "Napi egy perc. "
+ },
+ "t216": {
+  "sk": "To je všetko.",
+  "sl": "To je vse.",
+  "hu": "Ennyi az egész."
+ },
+ "t217": {
+  "sk": "4 jednoduché kroky – 2–3-krát denne alebo večer pred spaním.",
+  "sl": "4 preprosti koraki – 2–3-krat na dan ali zvečer pred spanjem.",
+  "hu": "4 egyszerű lépés – naponta 2–3 alkalommal vagy este lefekvés előtt."
+ },
+ "t218": {
+  "sk": "Žena si osušuje koleno mäkkým uterákom",
+  "sl": "Ženska si z mehko brisačo osuši koleno",
+  "hu": "Nő puha törölközővel szárítja a térdét"
+ },
+ "t219": {
+  "sk": "Očisti a osuš pokožku",
+  "sl": "Očisti in osuši kožo",
+  "hu": "Tisztítsd meg és szárítsd meg a bőrt"
+ },
+ "t220": {
+  "sk": "Nanáša sa na čistú a suchú pokožku.",
+  "sl": "Nanaša se na čisto in suho kožo.",
+  "hu": "Tiszta, száraz bőrre kell felvinni."
+ },
+ "t221": {
+  "sk": "Krém veľkosti hrášku na prste, nabratý z kelímka",
+  "sl": "Krema za grahovo zrno na prstu, zajeta iz lončka",
+  "hu": "Borsónyi krém az ujjon, a tégelyből véve"
+ },
+ "t222": {
+  "sk": "Vezmi množstvo veľkosti hrášku",
+  "sl": "Vzemi količino za grahovo zrno",
+  "hu": "Vegyél borsónyi mennyiséget"
+ },
+ "t223": {
+  "sk": "Formula je koncentrovaná – stačí málo.",
+  "sl": "Formula je koncentrirana – dovolj je malo.",
+  "hu": "A formula koncentrált – kevés is elég."
+ },
+ "t224": {
+  "sk": "Žena si nanáša krém na bok kolena",
+  "sl": "Ženska nanaša kremo na stran kolena",
+  "hu": "Nő a térde oldalára viszi fel a krémet"
+ },
+ "t225": {
+  "sk": "Nanes na oblasť",
+  "sl": "Nanesi na področje",
+  "hu": "Vidd fel a területre"
+ },
+ "t226": {
+  "sk": "Koleno, kríže, rameno, krk, lakeť alebo členok.",
+  "sl": "Koleno, križ, ramo, vrat, komolec ali gleženj.",
+  "hu": "Térd, derék, váll, nyak, könyök vagy boka."
+ },
+ "t227": {
+  "sk": "Ruky masírujú koleno krúživými pohybmi",
+  "sl": "Roke masirajo koleno s krožnimi gibi",
+  "hu": "Kezek körkörös mozdulatokkal masszírozzák a térdet"
+ },
+ "t228": {
+  "sk": "Masíruj, kým sa nevstrebe",
+  "sl": "Masiraj, dokler se ne vpije",
+  "hu": "Masszírozd, amíg be nem szívódik"
+ },
+ "t229": {
+  "sk": "Jemnými krúživými pohybmi 30–60 sekúnd.",
+  "sl": "Z nežnimi krožnimi gibi 30–60 sekund.",
+  "hu": "Gyengéd körkörös mozdulatokkal 30–60 másodpercig."
+ },
+ "t230": {
+  "sk": "Po použití si umy ruky. Nenanášaj na poranenú alebo podráždenú pokožku a vyhni sa kontaktu s očami.",
+  "sl": "Po uporabi si umij roke. Ne nanašaj na poškodovano ali razdraženo kožo in se izogibaj stiku z očmi.",
+  "hu": "Használat után moss kezet. Ne vidd fel sérült vagy irritált bőrre, és kerüld a szemmel való érintkezést."
+ },
+ "t231": {
+  "sk": "Ako sa mení každodennosť",
+  "sl": "Kako se spremeni vsakdan",
+  "hu": "Hogyan változik a mindennap"
+ },
+ "t232": {
+  "sk": "Čo pocítiš ",
+  "sl": "Kaj boš občutil ",
+  "hu": "Mit fogsz érezni "
+ },
+ "t233": {
+  "sk": "pri pravidelnom používaní?",
+  "sl": "pri redni uporabi?",
+  "hu": "rendszeres használat mellett?"
+ },
+ "t234": {
+  "sk": "Používaj ho pravidelne – a s každým týždňom je pohyb ľahší.",
+  "sl": "Uporabljaj jo redno – in z vsakim tednom je gibanje lažje.",
+  "hu": "Használd rendszeresen – és minden héttel könnyebb lesz a mozgás."
+ },
+ "t235": {
+  "sk": "1. nanesenie",
+  "sl": "1. nanos",
+  "hu": "1. használat"
+ },
+ "t236": {
+  "sk": "Prvý pocit",
+  "sl": "Prvi občutek",
+  "hu": "Az első érzés"
+ },
+ "t237": {
+  "sk": "Krém sa vstrebe pri jemnej masáži",
+  "sl": "Krema se vpije ob nežni masaži",
+  "hu": "A krém gyengéd masszázzsal felszívódik"
+ },
+ "t238": {
+  "sk": "Viac pohodlia hneď teraz",
+  "sl": "Več udobja že zdaj",
+  "hu": "Több kényelem már most"
+ },
+ "t239": {
+  "sk": "Po 7 dňoch",
+  "sl": "Po 7 dneh",
+  "hu": "7 nap után"
+ },
+ "t240": {
+  "sk": "Ľahší pohyb",
+  "sl": "Lažje gibanje",
+  "hu": "Könnyebb mozgás"
+ },
+ "t241": {
+  "sk": "Pokojnejšie prvé kroky",
+  "sl": "Mirnejši prvi koraki",
+  "hu": "Nyugodtabb első lépések"
+ },
+ "t242": {
+  "sk": "Menej rannej stuhnutosti",
+  "sl": "Manj jutranje otrdelosti",
+  "hu": "Kevesebb reggeli merevség"
+ },
+ "t243": {
+  "sk": "Po 14 dňoch",
+  "sl": "Po 14 dneh",
+  "hu": "14 nap után"
+ },
+ "t244": {
+  "sk": "Viac istoty",
+  "sl": "Več samozavesti",
+  "hu": "Több magabiztosság"
+ },
+ "t245": {
+  "sk": "Pri chôdzi aj na schodoch",
+  "sl": "Pri hoji in na stopnicah",
+  "hu": "Járáskor és a lépcsőn"
+ },
+ "t246": {
+  "sk": "Každodenné úlohy – ľahšie",
+  "sl": "Vsakdanja opravila – lažje",
+  "hu": "A napi teendők – könnyebben"
+ },
+ "t247": {
+  "sk": "Po 30 dňoch",
+  "sl": "Po 30 dneh",
+  "hu": "30 nap után"
+ },
+ "t248": {
+  "sk": "Starostlivosť sa stáva zvykom",
+  "sl": "Nega postane navada",
+  "hu": "Az ápolás szokássá válik"
+ },
+ "t249": {
+  "sk": "Pohodlie pretrváva",
+  "sl": "Udobje se ohranja",
+  "hu": "A kényelem megmarad"
+ },
+ "t250": {
+  "sk": "Viac slobody pre obľúbené veci",
+  "sl": "Več svobode za najljubše stvari",
+  "hu": "Több szabadság a kedvenc dolgaidra"
+ },
+ "t251": {
+  "sk": "Individuálny pocit a výsledky sa môžu líšiť. Produkt je určený na vonkajšie kozmetické použitie a nie je liek.",
+  "sl": "Individualni občutek in rezultati se lahko razlikujejo. Izdelek je namenjen zunanji kozmetični uporabi in ni zdravilo.",
+  "hu": "Az egyéni érzet és eredmények eltérhetnek. A termék külsőleges kozmetikai használatra készült, nem gyógyszer."
+ },
+ "t252": {
+  "sk": "Aktívny starší pár na prechádzke na dedine",
+  "sl": "Aktiven starejši par na sprehodu po vasi",
+  "hu": "Aktív idős pár sétál a faluban"
+ },
+ "t253": {
+  "sk": "Viac pohybu. Viac istoty. ",
+  "sl": "Več gibanja. Več samozavesti. ",
+  "hu": "Több mozgás. Több magabiztosság. "
+ },
+ "t254": {
+  "sk": "Viac času pre milovaných ľudí.",
+  "sl": "Več časa za ljubljene.",
+  "hu": "Több idő a szeretteidre."
+ },
+ "t255": {
+  "sk": "Nečakaj, kým stuhnutosť rozhodne za teba. Nanášaj Bee Venom každý deň – na kolená, kríže, ramená a krk.",
+  "sl": "Ne čakaj, da otrdelost odloči namesto tebe. Nanašaj Bee Venom vsak dan – na kolena, križ, ramena in vrat.",
+  "hu": "Ne várd meg, hogy a merevség döntsön helyetted. Használd a Bee Venomot minden nap – térdre, derékra, vállra és nyakra."
+ },
+ "t256": {
+  "sk": "Pozri špeciálnu ponuku ",
+  "sl": "Oglej si posebno ponudbo ",
+  "hu": "Nézd meg a különleges ajánlatot "
+ },
+ "t257": {
+  "sk": "Ponuky",
+  "sl": "Ponudbe",
+  "hu": "Ajánlatok"
+ },
+ "t258": {
+  "sk": "Množstvá sú obmedzené",
+  "sl": "Količine so omejene",
+  "hu": "Korlátozott mennyiség"
+ },
+ "t259": {
+  "sk": "Vráť ľahkosť do pohybu ",
+  "sl": "Vrni lahkotnost v gibanje ",
+  "hu": "Hozd vissza a mozgás könnyedségét "
+ },
+ "t260": {
+  "sk": "ešte dnes",
+  "sl": "še danes",
+  "hu": "még ma"
+ },
+ "t261": {
+  "sk": "Pýtaj sa pokojne",
+  "sl": "Vprašaj brez skrbi",
+  "hu": "Kérdezz bátran"
+ },
+ "t262": {
+  "sk": "Často kladené otázky",
+  "sl": "Pogosta vprašanja",
+  "hu": "Gyakran ismételt kérdések"
+ },
+ "t263": {
+  "sk": "Zhrnuli sme všetko, na čo sa nás zákazníci pýtajú pred prvou objednávkou – s úprimnými odpoveďami, bez vytáčok.",
+  "sl": "Zbrali smo vse, kar nas kupci vprašajo pred prvim naročilom – z iskrenimi odgovori, brez ovinkarjenja.",
+  "hu": "Összegyűjtöttük mindazt, amit a vásárlók az első rendelés előtt kérdeznek – őszinte válaszokkal, kertelés nélkül."
+ },
+ "t264": {
+  "sk": "O produkte",
+  "sl": "O izdelku",
+  "hu": "A termékről"
+ },
+ "t265": {
+  "sk": "Čo je krém Bee Venom?",
+  "sl": "Kaj je krema Bee Venom?",
+  "hu": "Mi az a Bee Venom krém?"
+ },
+ "t266": {
+  "sk": "Bee Venom krém na kĺby je kozmetický krém na vonkajšie použitie, ktorý spája včelí jed s glukozamínom, chondroitínom, extraktom z arniky a vitamínom K2. Je vytvorený na každodennú starostlivosť v oblasti kĺbov – kolená, kríže, ramená, lakte a krk.",
+  "sl": "Bee Venom krema za sklepe je kozmetična krema za zunanjo uporabo, ki združuje čebelji strup z glukozaminom, hondroitinom, izvlečkom arnike in vitaminom K2. Ustvarjena je za vsakodnevno nego na področju sklepov – kolena, križ, ramena, komolci in vrat.",
+  "hu": "A Bee Venom ízületi krém külsőleg alkalmazható kozmetikai krém, amely a méhmérget glükózaminnal, kondroitinnal, árnikakivonattal és K2-vitaminnal ötvözi. Az ízületek környékének mindennapi ápolására készült – térd, derék, váll, könyök és nyak."
+ },
+ "t267": {
+  "sk": "Nanáša sa jemnou masážou asi minútu – starostlivosť o namáhané miesta sa stáva jednoduchým každodenným rituálom. Jeden kelímok 30 g vystačí asi na 60 nanesení.",
+  "sl": "Nanaša se z nežno masažo približno minuto – nega obremenjenih mest postane preprost vsakodnevni ritual. En lonček 30 g zadošča za približno 60 nanosov.",
+  "hu": "Kb. egy percig tartó gyengéd masszázzsal kell felvinni – a megterhelt területek ápolása egyszerű napi rituálévá válik. Egy 30 g-os tégely kb. 60 használatra elég."
+ },
+ "t268": {
+  "sk": "Čo pocítim a ako rýchlo?",
+  "sl": "Kaj bom občutil in kako hitro?",
+  "hu": "Mit fogok érezni, és milyen gyorsan?"
+ },
+ "t269": {
+  "sk": "Už pri prvom nanesení pocítiš starostlivosť v danej oblasti – včelí jed rozprúdi krvný obeh. Ľahkosť pohybu sa buduje pravidelným používaním – dni a týždne.",
+  "sl": "Že ob prvem nanosu občutiš nego na področju – čebelji strup poživi krvni obtok. Lahkotnost gibanja se gradi z redno uporabo – dneve in tedne.",
+  "hu": "Már az első használatkor érzed az ápolást az adott területen – a méhméreg élénkíti a vérkeringést. A mozgás könnyedsége rendszeres használattal épül fel – napok és hetek alatt."
+ },
+ "t270": {
+  "sk": "Každý organizmus je iný a individuálny pocit sa môže líšiť – preto máš 30 dní na vyskúšanie.",
+  "sl": "Vsak organizem je drugačen in individualni občutek se lahko razlikuje – zato imaš 30 dni za preizkus.",
+  "hu": "Minden szervezet más, és az egyéni érzet eltérhet – ezért van 30 napos kipróbálási időd."
+ },
+ "t271": {
+  "sk": "Je to liek? Môže nahradiť moju liečbu?",
+  "sl": "Je to zdravilo? Lahko nadomesti moje zdravljenje?",
+  "hu": "Gyógyszer? Helyettesítheti a kezelésemet?"
+ },
+ "t272": {
+  "sk": "Nie – a je dôležité byť v tom úprimní. Bee Venom je kozmetický produkt na vonkajšie použitie, nie liečivo. Nie je určený na liečbu ochorení a nenahrádza terapiu predpísanú lekárom.",
+  "sl": "Ne – in pomembno je, da smo pri tem iskreni. Bee Venom je kozmetični izdelek za zunanjo uporabo, ne zdravilo. Ni namenjen zdravljenju bolezni in ne nadomešča terapije, ki jo je predpisal zdravnik.",
+  "hu": "Nem – és fontos, hogy ebben őszinték legyünk. A Bee Venom külsőleg alkalmazható kozmetikai termék, nem gyógyszer. Nem betegségek kezelésére szolgál, és nem helyettesíti az orvos által előírt terápiát."
+ },
+ "t273": {
+  "sk": "Ak máš zdravotný problém, neprerušuj predpísanú liečbu – krém je doplnkom každodennej starostlivosti.",
+  "sl": "Če imaš zdravstveno težavo, ne prekinjaj predpisanega zdravljenja – krema je dopolnilo vsakodnevne nege.",
+  "hu": "Ha egészségügyi problémád van, ne hagyd abba az előírt kezelést – a krém a mindennapi ápolás kiegészítője."
+ },
+ "t274": {
+  "sk": "Koľko krému si mám vziať?",
+  "sl": "Koliko kreme naj vzamem?",
+  "hu": "Mennyi krémet használjak?"
+ },
+ "t275": {
+  "sk": "Množstvo veľkosti hrášku na jednu oblasť – formula je silná a stačí málo. Masíruj jemnými krúživými pohybmi, kým sa nevstrebe.",
+  "sl": "Za grahovo zrno na eno področje – formula je močna in dovolj je malo. Masiraj z nežnimi krožnimi gibi, dokler se ne vpije.",
+  "hu": "Borsónyi mennyiséget egy területre – a formula erős, kevés is elég. Masszírozd gyengéd körkörös mozdulatokkal, amíg be nem szívódik."
+ },
+ "t276": {
+  "sk": "Použitie a bezpečnosť",
+  "sl": "Uporaba in varnost",
+  "hu": "Használat és biztonság"
+ },
+ "t277": {
+  "sk": "Ako ho správne používať?",
+  "sl": "Kako jo pravilno uporabljati?",
+  "hu": "Hogyan kell helyesen használni?"
+ },
+ "t278": {
+  "sk": "Nanes malé množstvo na čistú a suchú pokožku a masíruj jemnými krúživými pohybmi 30–60 sekúnd, kým sa úplne nevstrebe. Používaj 2–3-krát denne alebo ako večerný rituál pred spaním.",
+  "sl": "Nanesi majhno količino na čisto in suho kožo in masiraj z nežnimi krožnimi gibi 30–60 sekund, dokler se popolnoma ne vpije. Uporabljaj 2–3-krat na dan ali kot večerni ritual pred spanjem.",
+  "hu": "Vigyél fel kis mennyiséget tiszta, száraz bőrre, és masszírozd gyengéd körkörös mozdulatokkal 30–60 másodpercig, amíg teljesen be nem szívódik. Használd naponta 2–3 alkalommal vagy esti rituáléként lefekvés előtt."
+ },
+ "t279": {
+  "sk": "Po použití si umy ruky a vyhni sa kontaktu s očami a sliznicami. Nenanášaj na poranenú alebo podráždenú pokožku.",
+  "sl": "Po uporabi si umij roke in se izogibaj stiku z očmi in sluznicami. Ne nanašaj na poškodovano ali razdraženo kožo.",
+  "hu": "Használat után moss kezet, és kerüld a szemmel és a nyálkahártyával való érintkezést. Ne vidd fel sérült vagy irritált bőrre."
+ },
+ "t280": {
+  "sk": "Som alergický na včelie bodnutia – môžem ho používať?",
+  "sl": "Sem alergičen na čebelje pike – ga lahko uporabljam?",
+  "hu": "Allergiás vagyok a méhcsípésre – használhatom?"
+ },
+ "t281": {
+  "sk": "Nie bez rozhovoru s lekárom. Ak máš známu alergiu na včelí jed alebo včelie produkty, nepoužívaj krém, kým sa neporadíš s lekárom alebo alergológom. Bezpečnosť je na prvom mieste.",
+  "sl": "Ne brez posveta z zdravnikom. Če imaš znano alergijo na čebelji strup ali čebelje izdelke, kreme ne uporabljaj, dokler se ne posvetuješ z zdravnikom ali alergologom. Varnost je na prvem mestu.",
+  "hu": "Nem orvosi konzultáció nélkül. Ha ismert allergiád van a méhméregre vagy méhészeti termékekre, ne használd a krémet, amíg nem beszéltél orvosoddal vagy allergológusoddal. A biztonság az első."
+ },
+ "t282": {
+  "sk": "Je vhodný pre citlivú pokožku?",
+  "sl": "Je primerna za občutljivo kožo?",
+  "hu": "Érzékeny bőrre is alkalmas?"
+ },
+ "t283": {
+  "sk": "Pri citlivej pokožke odporúčame najprv test na malej ploche (napríklad na vnútornej strane predlaktia) a počkať 24 hodín. Ak sa neobjaví začervenanie ani nepohodlie – používaj pokojne. Pri podráždení prestaň krém používať.",
+  "sl": "Pri občutljivi koži priporočamo najprej preizkus na majhni površini (na primer na notranji strani podlakti) in počakati 24 ur. Če ni rdečice ali nelagodja – uporabljaj brez skrbi. Pri draženju prenehaj z uporabo.",
+  "hu": "Érzékeny bőrnél javasoljuk, hogy először próbáld ki egy kis felületen (például az alkar belső oldalán), és várj 24 órát. Ha nincs bőrpír vagy kellemetlenség – nyugodtan használd. Irritáció esetén hagyd abba a használatát."
+ },
+ "t284": {
+  "sk": "Môžem ho kombinovať s inými krémami alebo s liekmi?",
+  "sl": "Ali jo lahko kombiniram z drugimi kremami ali zdravili?",
+  "hu": "Kombinálhatom más krémekkel vagy a gyógyszereimmel?"
+ },
+ "t285": {
+  "sk": "Krém je na vonkajšie použitie a neužíva sa ústami. Ak používaš iný produkt na rovnakom mieste, nechaj medzi nanesením oboch odstup.",
+  "sl": "Krema je za zunanjo uporabo in se ne jemlje skozi usta. Če uporabljaš drug izdelek na istem mestu, pusti čas med obema nanosoma.",
+  "hu": "A krém külsőleges használatra készült, nem szedhető szájon át. Ha ugyanarra a területre más terméket is használsz, hagyj időt a két felvitel között."
+ },
+ "t286": {
+  "sk": "Pri liekoch nanášaných na pokožku v rovnakej oblasti alebo pri akejkoľvek pochybnosti – opýtaj sa svojho lekára alebo lekárnika.",
+  "sl": "Pri zdravilih, ki se nanašajo na kožo na istem področju, ali ob kakršnemkoli dvomu – vprašaj svojega zdravnika ali farmacevta.",
+  "hu": "Ha ugyanarra a területre bőrön alkalmazott gyógyszert használsz, vagy bármilyen kétséged van – kérdezd meg orvosodat vagy gyógyszerészedet."
+ },
+ "t287": {
+  "sk": "Je vhodný počas tehotenstva, dojčenia alebo pre deti?",
+  "sl": "Je primerna med nosečnostjo, dojenjem ali za otroke?",
+  "hu": "Alkalmas várandósság, szoptatás alatt vagy gyermekeknek?"
+ },
+ "t288": {
+  "sk": "Produkt je určený pre dospelých. Počas tehotenstva alebo dojčenia sa pred použitím poraď s lekárom. Uchovávaj mimo dosahu detí.",
+  "sl": "Izdelek je namenjen odraslim. Med nosečnostjo ali dojenjem se pred uporabo posvetuj z zdravnikom. Hrani izven dosega otrok.",
+  "hu": "A termék felnőtteknek készült. Várandósság vagy szoptatás alatt használat előtt kérd ki orvosod véleményét. Gyermekektől elzárva tartandó."
+ },
+ "t289": {
+  "sk": "Objednávka, doručenie a záruka",
+  "sl": "Naročilo, dostava in garancija",
+  "hu": "Rendelés, szállítás és garancia"
+ },
+ "t290": {
+  "sk": "Musím niečo platiť vopred?",
+  "sl": "Ali moram kaj plačati vnaprej?",
+  "hu": "Kell előre fizetnem valamit?"
+ },
+ "t291": {
+  "sk": "Nie. Platíš na dobierku – priamo kuriérovi pri prevzatí. Na stránke nezadávaš údaje o karte a nič neposielaš na účet.",
+  "sl": "Ne. Plačaš po povzetju – neposredno kurirju ob prevzemu. Na strani ne vnašaš podatkov o kartici in ničesar ne nakazuješ na račun.",
+  "hu": "Nem. Utánvéttel fizetsz – közvetlenül a futárnak átvételkor. Az oldalon nem adsz meg kártyaadatot, és semmit sem utalsz át."
+ },
+ "t292": {
+  "sk": "Najprv držíš zásielku v rukách, potom platíš.",
+  "sl": "Najprej držiš paket v rokah, nato plačaš.",
+  "hu": "Előbb a kezedben tartod a csomagot, aztán fizetsz."
+ },
+ "t293": {
+  "sk": "Koľko stojí doručenie a kedy príde?",
+  "sl": "Koliko stane dostava in kdaj prispe?",
+  "hu": "Mennyibe kerül a szállítás, és mikor érkezik?"
+ },
+ "t294": {
+  "sk": "Doručujeme kuriérom na adresu. Doprava stojí 4,50 €, pri objednávke nad 39,90 € je zadarmo. Zásielka zvyčajne príde do 3–5 pracovných dní.",
+  "sl": "Paket ti kurir dostavi na naslov. Dostava stane 4,50 €, pri naročilu nad 39,90 € je brezplačna. Rok dostave je odvisen od prevoznika in kraja dostave.",
+  "hu": "Futárral szállítjuk házhoz. A szállítás 1 890 Ft, 14 490 Ft feletti rendelésnél ingyenes. A csomag általában 3–5 munkanapon belül megérkezik."
+ },
+ "t295": {
+  "sk": "A čo ak nebudem spokojný?",
+  "sl": "Kaj pa, če ne bom zadovoljen?",
+  "hu": "És ha nem leszek elégedett?"
+ },
+ "t296": {
+  "sk": "Máš 30 dní na vyskúšanie – ak produkt nie je pre teba, napíš nám na ",
+  "sl": "Imaš 30 dni za preizkus – če izdelek ni zate, nam piši na ",
+  "hu": "30 napos kipróbálási időd van – ha a termék nem neked való, írj nekünk: "
+ },
+ "t297": {
+  "sk": " a vrátime ti peniaze. Okrem toho máš zo zákona 14 dní na odstúpenie od zmluvy bez udania dôvodu.",
+  "sl": " in vrnili ti bomo denar. Poleg tega imaš po zakonu 14 dni za odstop od pogodbe brez navedbe razloga.",
+  "hu": " és visszaadjuk a pénzed. Emellett törvény szerint 14 napon belül indoklás nélkül elállhatsz a vásárlástól."
+ },
+ "t298": {
+  "sk": "Každý prípad riešime rýchlo a ľudsky, bez desaťstranových formulárov.",
+  "sl": "Vsak primer rešimo hitro in človeško, brez desetstranskih obrazcev.",
+  "hu": "Minden esetet gyorsan és emberien intézünk, tízoldalas űrlapok nélkül."
+ },
+ "t299": {
+  "sk": "Na ako dlho vystačí jeden kelímok?",
+  "sl": "Koliko časa zadošča en lonček?",
+  "hu": "Meddig elég egy tégely?"
+ },
+ "t300": {
+  "sk": "Jeden kelímok 30 g obsahuje asi 60 dávok. Pri každodennom používaní na jednu oblasť vystačí asi na 4–6 týždňov. Ak používaš krém na viac miest alebo častejšie, výhodnejšie sú balíky – preto si väčšina zákazníkov objednáva rovno balík.",
+  "sl": "En lonček 30 g vsebuje približno 60 odmerkov. Pri vsakodnevni uporabi na enem področju zadošča za približno 4–6 tednov. Če kremo uporabljaš na več mestih ali pogosteje, so ugodnejši paketi – zato večina kupcev naroči kar paket.",
+  "hu": "Egy 30 g-os tégely kb. 60 adagot tartalmaz. Napi használat mellett egy területre kb. 4–6 hétig elég. Ha több területre vagy gyakrabban használod, a csomagok kedvezőbbek – ezért a legtöbb vásárló rögtön csomagot rendel."
+ },
+ "t301": {
+  "sk": "Bee Venom krém na kĺby s včelím jedom – kelímok a krabička",
+  "sl": "Bee Venom krema za sklepe s čebeljim strupom – lonček in škatla",
+  "hu": "Bee Venom méhmérges ízületi krém – tégely és doboz"
+ },
+ "t302": {
+  "sk": "Zobuď sa ",
+  "sl": "Zbudi se ",
+  "hu": "Ébredj "
+ },
+ "t303": {
+  "sk": "s ľahším pohybom.",
+  "sl": "z lažjim gibanjem.",
+  "hu": "könnyebb mozgással."
+ },
+ "t304": {
+  "sk": " Zaslúžiš si to.",
+  "sl": " Zaslužiš si.",
+  "hu": " Megérdemled."
+ },
+ "t305": {
+  "sk": "Objednaj teraz – platíš až vtedy, keď máš zásielku v rukách.",
+  "sl": "Naroči zdaj – plačaš šele, ko imaš paket v rokah.",
+  "hu": "Rendeld meg most – csak akkor fizetsz, amikor a csomag a kezedben van."
+ },
+ "t306": {
+  "sk": "Pozri ponuky ",
+  "sl": "Oglej si ponudbe ",
+  "hu": "Nézd meg az ajánlatokat "
+ },
+ "t307": {
+  "sk": "Doručenie 3–5 dní",
+  "sl": "Dostava na naslov",
+  "hu": "Házhoz szállítás"
+ },
+ "t308": {
+  "sk": "Bee Venom – krém na kĺby s včelím jedom",
+  "sl": "Bee Venom – krema za sklepe s čebeljim strupom",
+  "hu": "Bee Venom – ízületi krém méhméreggel"
+ },
+ "t309": {
+  "sk": " · Kontakt: ",
+  "sl": " · Kontakt: ",
+  "hu": " · Kapcsolat: "
+ },
+ "t310": {
+  "sk": "Kozmetický produkt na vonkajšie použitie. Nie je liek a nenahrádza liečbu predpísanú lekárom. Individuálne výsledky sa môžu líšiť.",
+  "sl": "Kozmetični izdelek za zunanjo uporabo. Ni zdravilo in ne nadomešča zdravljenja, ki ga je predpisal zdravnik. Individualni rezultati se lahko razlikujejo.",
+  "hu": "Külsőleg alkalmazható kozmetikai termék. Nem gyógyszer, és nem helyettesíti az orvos által előírt kezelést. Az egyéni eredmények eltérhetnek."
+ },
+ "t311": {
+  "sk": "od 5,98 € za kelímok",
+  "sl": "od 5,98 € za lonček",
+  "hu": "tégelyenként 2 158 Ft-tól"
+ },
+ "t312": {
+  "sk": "platíš pri prevzatí",
+  "sl": "plačaš ob prevzemu",
+  "hu": "átvételkor fizetsz"
+ },
+ "t313": {
+  "sk": "    var wd = new Intl.DateTimeFormat('sk-SK', {weekday:'short'}), mo = new Intl.DateTimeFormat('sk-SK', {month:'long'});",
+  "sl": "    var wd = new Intl.DateTimeFormat('sl-SI', {weekday:'short'}), mo = new Intl.DateTimeFormat('sl-SI', {month:'long'});",
+  "hu": "    var wd = new Intl.DateTimeFormat('hu-HU', {weekday:'short'}), mo = new Intl.DateTimeFormat('hu-HU', {month:'long'});"
+ },
+ "t314": {
+  "sk": "    var ms = ['jan.','feb.','mar.','apr.','máj','jún','júl','aug.','sep.','okt.','nov.','dec.'];",
+  "sl": "    var ms = ['jan.','feb.','mar.','apr.','maj','jun.','jul.','avg.','sep.','okt.','nov.','dec.'];",
+  "hu": "    var ms = ['jan.','febr.','márc.','ápr.','máj.','jún.','júl.','aug.','szept.','okt.','nov.','dec.'];"
+ },
+ "t315": {
+  "sk": "    function eur(v){ return v.toFixed(2).replace('.', ',') + ' €'; }",
+  "sl": "    function eur(v){ return v.toFixed(2).replace('.', ',') + ' €'; }",
+  "hu": "    function eur(v){ return String(Math.round(v)).replace(/\\B(?=(\\d{3})+(?!\\d))/g,' ') + ' Ft'; }"
+ }
+}

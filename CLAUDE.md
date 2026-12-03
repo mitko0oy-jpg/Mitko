@@ -70,3 +70,9 @@ EDUBEL_URL=http://localhost:8899 npm test
 - Свой домейн `app.edubel.site` – един DNS запис в SuperHosting.bg.
 - Още пробни матури, литература за 5. и 6. клас, после математика.
 - Преди официалния старт: `TEST_MODE` махнат, юрист за условията, базата в ЕС регион.
+
+## BeeVenom SK, SI, HU – друг бизнес на Митко в същото репо
+
+- Страниците на магазините в ConvertBuilder идват от кода по модела на edubel.bg: във всяка страница стои един ред `<script src="…/landing/bv/load.js" data-bv="<продукт>-<език>">`. Всеки продукт е отделна лендинг страница без линкове към другите продукти.
+- Източник: `beevenom/src/<продукт>/` (`template.html` + `texts.json` с трите езика). Build: `node scripts/build-beevenom.mjs`; нова версия: commit и push → `node scripts/live-beevenom.mjs` → commit и push на `landing/bv/version.txt`. Упътване: `beevenom/README.md`.
+- Поръчките остават в ConvertBuilder (оттам отиват в BigArena и OrderDesk).
