@@ -46,6 +46,7 @@ import {
   saveAutoSettings,
   scanNow,
 } from "../lib/ads-auto.mts";
+import { approveTest, editTest, endTest, lpLight, lpOverview, pausePage, regenMedia, rejectTest, removeBase, requestPlan, resnapPage, runLanding, saveLpSettings } from "../lib/landing.mts";
 
 const ACC = /^act_\d{3,30}$/;
 const ID = /^\d{3,30}$/;
@@ -112,6 +113,7 @@ export default handle(async (req, ctx) => {
       const acc = account(sp.get("account"));
       return json(idPart === "light" ? await autoLight(acc) : await autoOverview(acc));
     }
+    if (what === "lp") return json(idPart === "light" ? await lpLight() : await lpOverview(account(sp.get("account"))));
     if (what === "adset") {
       const id = str(sp.get("id"), 30);
       if (!ID.test(id)) throw bad("adset", "Избери ад сет.");
@@ -280,6 +282,36 @@ export default handle(async (req, ctx) => {
         default:
           throw notFound();
       }
+    // Лендинги (lib/landing.mts): /api/ads/lp/{settings, analyze, tests/:id/<verb>, pages/:id/<verb>}
+    case "lp": {
+      if (idPart === "settings") return json({ settings: await saveLpSettings(b) });
+      // „↻ Провери сега“: the same as the sync's step (numbers, decided tests, finished pictures, a new test).
+      if (idPart === "run") {
+        const r: any = await runLanding(Date.now() + 22_000, { force: true });
+        return json({ ...r, run: r.job ? await kick(ctx) : null });
+      }
+      if (idPart === "analyze") {
+        const r = await requestPlan({ account: account(b.account), shop: str(b.shop, 60), path: str(b.path, 300), url: str(b.url, 600), note: str(b.note, 1000), by });
+        return json({ ...r, run: (r as any).job ? await kick(ctx) : null });
+      }
+      const [, , id, act] = parts;
+      const n = Number(id);
+      if (!Number.isSafeInteger(n)) throw notFound();
+      if (idPart === "tests") {
+        if (act === "approve") return json(await approveTest(n));
+        if (act === "reject") return json(await rejectTest(n));
+        if (act === "stop") return json(await endTest(n, false, by));
+        if (act === "win") return json(await endTest(n, true, by));
+        if (act === "edit") return json(await editTest(n, b));
+        if (act === "regen") return json({ test: await regenMedia(n, Number(b.i), str(b.fix, 500)), run: await kick(ctx) });
+      }
+      if (idPart === "pages") {
+        if (act === "pause") return json(await pausePage(n, b.paused !== false));
+        if (act === "base-remove") return json(await removeBase(n, Number(b.i)));
+        if (act === "resnap") return json(await resnapPage(n));
+      }
+      throw notFound();
+    }
     case "ideas": {
       if (!idPart) return json(await addIdea(account(b.account), b, by));
       const id = Number(idPart);

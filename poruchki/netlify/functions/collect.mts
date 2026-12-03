@@ -5,6 +5,7 @@ import { hit } from "../lib/db.mts";
 import { clientIp } from "../lib/http.mts";
 import { cleanLead, saveLead, shopForOrigin } from "../lib/leads.mts";
 import { cleanPing, savePing } from "../lib/visits.mts";
+import { saveMiss, saveSnap } from "../lib/landing.mts";
 
 const done = (status = 204) => new Response(null, { status, headers: { "cache-control": "no-store" } });
 
@@ -14,7 +15,8 @@ export default async (req: Request, ctx: any) => {
     const shop = await shopForOrigin(req.headers.get("origin"));
     if (!shop) return done(403);
     const text = await req.text();
-    if (text.length > 7000) return done(413);
+    // What is on the page (Лендинги, only when OrderDesk asked for it) is bigger than the rest.
+    if (text.length > (text.startsWith('{"t":"snap"') ? 90000 : 7000)) return done(413);
     let data: any;
     try {
       data = JSON.parse(text);
@@ -26,6 +28,12 @@ export default async (req: Request, ctx: any) => {
       if (!(await hit(`ping:${clientIp(req, ctx)}`, 600, 3600))) return done(429);
       const ping = cleanPing(data);
       if (ping) await savePing(shop, ping, { country: ctx?.geo?.country?.code, city: ctx?.geo?.city });
+      return done(204);
+    }
+    if (data?.t === "snap" || data?.t === "lpm") {
+      if (!(await hit(`lp:${clientIp(req, ctx)}`, 20, 3600))) return done(429);
+      if (data.t === "snap") await saveSnap(shop, data);
+      else await saveMiss(shop, data);
       return done(204);
     }
     if (!(await hit(`collect:${clientIp(req, ctx)}`, 150, 3600))) return done(429);

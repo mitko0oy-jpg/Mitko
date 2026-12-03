@@ -1,4 +1,4 @@
-// kie.ai – банерите на Автопилота (Рекламен мениджър). Един API ключ за много модели за картинки
+// kie.ai – банерите на Автопилота и снимките/клиповете за лендингите (Рекламен мениджър). Един API ключ за много модели за картинки
 // (Nano Banana Pro, GPT Image 2, Seedream…). Документация: docs.kie.ai.
 //  - POST /api/v1/jobs/createTask {model, input} → data.taskId
 //  - GET  /api/v1/jobs/recordInfo?taskId= → data.state (waiting / queuing / generating / success / fail),
@@ -127,6 +127,20 @@ export async function startImage(key: string, a: { model: string; prompt: string
   return id;
 }
 
+/** Video for the landing pages: Kling 2.6 image-to-video (docs.kie.ai/market/kling/image-to-video) – one picture
+ * (the product) moves for 5 s, without sound (63 credits ≈ 0,32 $). */
+export const VIDEO_MODEL = "kling-2.6/image-to-video";
+export async function startVideo(key: string, a: { prompt: string; image: string; seconds?: 5 | 10 }) {
+  if (!/^https:\/\//.test(a.image)) throw new KieError("Клипът има нужда от снимка (https адрес).");
+  const d = await call<any>(key, "POST", "/api/v1/jobs/createTask", {
+    model: VIDEO_MODEL,
+    input: { prompt: a.prompt.slice(0, 2400), image_urls: [a.image], sound: false, duration: String(a.seconds === 10 ? 10 : 5) },
+  });
+  const id = String(d?.taskId || "");
+  if (!id) throw new KieError("kie.ai не върна номер на задачата.");
+  return id;
+}
+
 export type TaskState = { state: "waiting" | "success" | "fail"; urls: string[]; error: string; credits: number | null };
 
 /** Where a picture is: still waiting, done (its addresses) or failed (why). */
@@ -166,8 +180,9 @@ export async function download(url: string, maxBytes = 20_000_000) {
   return { buf, mime: mimeOf(buf) };
 }
 
-/** JPEG / PNG / WebP by the first bytes. */
+/** JPEG / PNG / WebP / MP4 by the first bytes. */
 export function mimeOf(b: Buffer) {
+  if (b.slice(4, 8).toString() === "ftyp") return "video/mp4";
   if (b[0] === 0xff && b[1] === 0xd8) return "image/jpeg";
   if (b[0] === 0x89 && b[1] === 0x50) return "image/png";
   if (b.slice(0, 4).toString() === "RIFF" && b.slice(8, 12).toString() === "WEBP") return "image/webp";

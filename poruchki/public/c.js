@@ -9,13 +9,18 @@
       Без име и телефон. Помни последния клик от реклама 7 дни (без „без проследяване“).
    4) помни откъде е идвал човекът през последните 30 дни (до 8 посещения: кога, откъде, на коя страница е влязъл)
       и кои страници е гледал в това посещение; праща ги само с формата за поръчка – „Път на клиента“.
-   Не чете пароли и данни за плащане. Нищо не променя на страницата.
+   5) Лендинги: ако OrderDesk подобрява тази страница, показва промените – спечелилите на всички, а тестваната на част
+      от хората (винаги една и съща версия за браузъра) и казва в знака коя версия е видял човекът. Промените идват само
+      от платформата (текст, скрит елемент, снимка, блок, бутон към формата) и се правят без чужд код. По молба на
+      платформата чете веднъж какво има на страницата (заглавия, текстове, бутони, снимки) – без написаното във формата.
+   Не чете пароли и данни за плащане. Извън Лендинги нищо не променя на страницата.
    Не помни нищо дълготрайно, ако браузърът иска „без проследяване“ (Global Privacy Control). */
 (function () {
   try {
     var me = document.currentScript;
     if (!me || !window.fetch || !window.JSON) return;
-    var api = new URL(me.src).origin + "/api/collect";
+    var base = new URL(me.src).origin;
+    var api = base + "/api/collect";
     var newId = function () {
       return (Date.now().toString(36) + Math.random().toString(36).slice(2, 12)).slice(0, 30);
     };
@@ -176,9 +181,11 @@
     var seen = function () {
       return seenMs + (seenFrom ? Date.now() - seenFrom : 0);
     };
+    var formHooks = [];
     var setOnScreen = function (yes) {
       if (yes === onScreen) return;
       onScreen = yes;
+      for (var h = 0; h < formHooks.length; h++) formHooks[h](yes);
       if (yes) seenFrom = Date.now();
       else if (seenFrom) {
         seenMs += Date.now() - seenFrom;
@@ -304,12 +311,13 @@
     };
     var activeAt = Date.now();
     var lastPing = 0;
+    var lpx = ""; // Лендинги: the test and the version this visitor sees ("12B")
     var lastStage = "";
     var ping = function (gone) {
       var st = stage();
       lastStage = st;
       lastPing = Date.now();
-      post({ t: "ping", sid: sid, vid: vid, page: location.pathname, stage: st, device: device, source: source, cart: cart().length, value: total(), gone: gone === true, utm: utmOut });
+      post({ t: "ping", sid: sid, vid: vid, page: location.pathname, stage: st, device: device, source: source, cart: cart().length, value: total(), gone: gone === true, utm: utmOut, lpx: lpx || undefined });
     };
     // Something changed (form on screen, started typing): tell at once, but not more than every 5 s.
     var changed = function () {
@@ -326,6 +334,332 @@
     ["scroll", "click", "keydown", "touchstart", "mousemove"].forEach(function (ev) {
       window.addEventListener(ev, moved, { passive: true, capture: true });
     });
+
+    // ---------- Лендинги: промените, които OrderDesk прави на тази страница ----------
+    (function () {
+      var pq = new URLSearchParams(location.search).get("odx") || "";
+      var preview = /^[0-9a-f]{24}$/.test(pq) ? pq : "";
+      var norm = function (s) {
+        return String(s || "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 60);
+      };
+      var mine = function (e) {
+        return !!(e.closest && e.closest("[data-odx]"));
+      };
+      var MEDIA = /^\/m\/[0-9a-f]{20}\.(jpg|png|webp|mp4)$/;
+      var media = function (m) {
+        return typeof m === "string" && MEDIA.test(m) ? base + m : "";
+      };
+      var visible = function (e) {
+        var r = e.getBoundingClientRect();
+        return r.width > 1 && r.height > 1;
+      };
+      // The elements an op is for: the same tag with the same text (the first 60 letters) or picture file; the
+      // innermost ones (a wrapper with the same text is not the place).
+      var findAll = function (op) {
+        var els = document.getElementsByTagName(op.g || "div");
+        var out = [];
+        for (var i = 0; i < els.length; i++) {
+          var e = els[i];
+          if (mine(e)) continue;
+          if (op.s) {
+            var src = (e.getAttribute("src") || "") + " " + (e.getAttribute("data-src") || "") + " " + (e.currentSrc || "");
+            if (src.indexOf(op.s) >= 0) out.push(e);
+          } else if (op.x && norm(String(e.textContent).slice(0, 400)) === op.x) out.push(e);
+        }
+        return out.filter(function (e) {
+          for (var j = 0; j < out.length; j++) if (out[j] !== e && e.contains(out[j])) return false;
+          return true;
+        });
+      };
+      var css = function () {
+        if (document.getElementById("odx-css")) return;
+        var st = document.createElement("style");
+        st.id = "odx-css";
+        st.textContent =
+          ".odx-b{box-sizing:border-box;max-width:640px;margin:16px auto;padding:16px 18px;border-radius:14px;background:rgba(127,127,127,.08);font:inherit;color:inherit;line-height:1.5;text-align:left}" +
+          ".odx-b .odx-t{font-weight:700;font-size:1.15em;margin:0 0 8px}.odx-b ul,.odx-b ol{margin:0;padding:0 0 0 1.3em}.odx-b ul{list-style:none;padding:0}" +
+          ".odx-b ul li{position:relative;padding-left:1.6em;margin:6px 0}.odx-b ul li:before{content:'\\2713';position:absolute;left:0;font-weight:700;color:#1e7d32}" +
+          ".odx-b ol li{margin:6px 0}.odx-b details{border-top:1px solid rgba(127,127,127,.25);padding:10px 0}.odx-b summary{cursor:pointer;font-weight:600}.odx-b p{margin:6px 0 0}" +
+          ".odx-image,.odx-video,.odx-cta{background:none;padding:0}.odx-b img,.odx-b video{display:block;width:100%;height:auto;border-radius:14px}.odx-cta{text-align:center}" +
+          ".odx-btn{display:inline-block;border:0;cursor:pointer;font:inherit;font-weight:700;font-size:1.05em;line-height:1.2;padding:14px 28px;border-radius:999px;min-height:48px;max-width:100%;text-decoration:none}" +
+          ".odx-sticky{position:fixed;left:0;right:0;bottom:0;z-index:2147483000;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);box-shadow:0 -4px 18px rgba(0,0,0,.12);text-align:center;transition:transform .25s}" +
+          ".odx-sticky .odx-btn{width:100%;max-width:480px}.odx-sticky.odx-off{transform:translateY(130%)}@media (prefers-reduced-motion:reduce){.odx-sticky{transition:none}}" +
+          ".odx-pv{position:fixed;top:10px;right:10px;z-index:2147483001;background:#111;color:#fff;font:13px/1.35 system-ui,sans-serif;padding:8px 12px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.3);max-width:280px}.odx-pv a{color:#9cf}";
+        (document.head || document.documentElement).appendChild(st);
+      };
+      var el = function (tag, cls, txt) {
+        var x = document.createElement(tag);
+        if (cls) x.className = cls;
+        if (txt != null) x.textContent = txt;
+        return x;
+      };
+      // The page's own order button: its colours for ours.
+      var look = null;
+      var pageButton = function () {
+        if (look) return look;
+        look = { bg: "#1e7d32", fg: "#fff" };
+        var cands = document.querySelectorAll("button[type=submit], form button, .btn, a.button, button");
+        for (var i = 0; i < cands.length; i++) {
+          if (mine(cands[i]) || !visible(cands[i])) continue;
+          var cs = getComputedStyle(cands[i]);
+          if (cs.backgroundColor && !/rgba?\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor)) {
+            look = { bg: cs.backgroundColor, fg: cs.color || "#fff" };
+            break;
+          }
+        }
+        return look;
+      };
+      var toForm = function () {
+        var f = phoneField();
+        if (f) {
+          f.scrollIntoView({ behavior: "smooth", block: "center" });
+          setTimeout(function () {
+            try {
+              f.focus({ preventScroll: true });
+            } catch (e) {}
+          }, 700);
+          return;
+        }
+        var links = document.querySelectorAll("a[href]");
+        for (var i = 0; i < links.length; i++)
+          if (!mine(links[i]) && /checkout|order|poruch|поръч|kosik|kos[ií]k|rendel|narocil/i.test(links[i].getAttribute("href"))) return void (location.href = links[i].href);
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
+      };
+      var button = function (label) {
+        var b = el("button", "odx-btn", label);
+        b.type = "button";
+        var lk = pageButton();
+        b.style.background = lk.bg;
+        b.style.color = lk.fg;
+        b.addEventListener("click", toForm);
+        return b;
+      };
+      var block = function (op) {
+        var w = el("div", "odx-b odx-" + op.k);
+        w.setAttribute("data-odx", "1");
+        if (op.ti && op.k !== "cta") w.appendChild(el("div", "odx-t", op.ti));
+        var items = op.it || [];
+        if (op.k === "bullets" || op.k === "steps") {
+          var ul = el(op.k === "steps" ? "ol" : "ul");
+          for (var i = 0; i < items.length; i++) ul.appendChild(el("li", "", items[i]));
+          w.appendChild(ul);
+        } else if (op.k === "note") w.appendChild(el("p", "", items[0] || ""));
+        else if (op.k === "faq") {
+          var fq = op.fq || [];
+          for (var j = 0; j < fq.length; j++) {
+            var d = el("details");
+            d.appendChild(el("summary", "", fq[j][0]));
+            d.appendChild(el("p", "", fq[j][1]));
+            w.appendChild(d);
+          }
+        } else if (op.k === "cta") w.appendChild(button(items[0] || op.ti || "OK"));
+        else if (op.k === "image" && media(op.m)) {
+          var im = el("img");
+          im.src = media(op.m);
+          im.alt = op.al || "";
+          im.loading = "lazy";
+          w.appendChild(im);
+        } else if (op.k === "video" && media(op.m)) {
+          var v = el("video");
+          v.muted = true;
+          v.autoplay = true;
+          v.loop = true;
+          v.playsInline = true;
+          v.setAttribute("muted", "");
+          v.setAttribute("playsinline", "");
+          v.setAttribute("preload", "metadata");
+          if (op.al) v.setAttribute("aria-label", op.al);
+          v.src = media(op.m);
+          w.appendChild(v);
+        } else return null;
+        return w;
+      };
+      var stickyBar = null;
+      var sticky = function (op) {
+        if (stickyBar || !document.body) return !!stickyBar;
+        stickyBar = el("div", "odx-sticky");
+        stickyBar.setAttribute("data-odx", "1");
+        stickyBar.appendChild(button(op.tx || "OK"));
+        document.body.appendChild(stickyBar);
+        document.body.style.paddingBottom = Math.max(parseFloat(getComputedStyle(document.body).paddingBottom) || 0, 76) + "px";
+        // Not over the form itself.
+        formHooks.push(function (yes) {
+          stickyBar.className = "odx-sticky" + (yes ? " odx-off" : "");
+        });
+        if (onScreen) stickyBar.className = "odx-sticky odx-off";
+        return true;
+      };
+      var image = function (e, url) {
+        if (!url) return;
+        var pic = e.parentNode && e.parentNode.tagName === "PICTURE" ? e.parentNode : null;
+        if (pic) {
+          var srcs = pic.getElementsByTagName("source");
+          for (var i = srcs.length - 1; i >= 0; i--) pic.removeChild(srcs[i]);
+        }
+        e.removeAttribute("srcset");
+        e.removeAttribute("sizes");
+        if (e.getAttribute("data-src")) e.setAttribute("data-src", url);
+        e.src = url;
+        e.style.objectFit = "cover";
+      };
+      // One op; false = its place is not on the page (yet).
+      var applyOne = function (p) {
+        var op = p.op;
+        if (op.o === "sticky") return sticky(op);
+        var els = findAll(op);
+        if (op.o === "insert")
+          els = els.filter(function (e) {
+            return visible(e);
+          });
+        if (!els.length) return false;
+        for (var i = 0; i < els.length; i++) {
+          var e = els[i];
+          var mark = "odx" + p.k;
+          if (e[mark]) continue;
+          e[mark] = 1;
+          if (op.o === "text") e.textContent = op.tx;
+          else if (op.o === "hide") e.style.setProperty("display", "none", "important");
+          else if (op.o === "image") image(e, media(op.m));
+          else if (op.o === "insert") {
+            var b = block(op);
+            if (b && e.parentNode) e.parentNode.insertBefore(b, op.w === "b" ? e : e.nextSibling);
+            break; // one block, by the first visible place
+          }
+        }
+        return true;
+      };
+      var run = function (cfg) {
+        var list = [];
+        var add = function (ops, k) {
+          for (var i = 0; ops && i < ops.length && i < 12; i++) if (ops[i] && ops[i].o) list.push({ op: ops[i], k: k + i, src: k, i: i });
+        };
+        add(cfg.b, "b");
+        var variant = "";
+        if (cfg.t && cfg.x && cfg.x.length) {
+          if (preview) variant = "B";
+          else {
+            var h = 2166136261;
+            var key = vid + ":" + cfg.t;
+            for (var i = 0; i < key.length; i++) {
+              h ^= key.charCodeAt(i);
+              h = Math.imul(h, 16777619);
+            }
+            variant = (h >>> 0) % 100 < (Number(cfg.s) || 50) ? "B" : "A";
+            lpx = cfg.t + variant;
+            if (lastPing) ping();
+          }
+          if (variant === "B") add(cfg.x, "x");
+        }
+        if (list.length) css();
+        var left = list.filter(function (p) {
+          return !applyOne(p);
+        });
+        if (preview) {
+          var pv = el("div", "odx-pv");
+          pv.setAttribute("data-odx", "1");
+          pv.appendChild(el("b", "", "Преглед: " + (cfg.pv || "тест")));
+          pv.appendChild(el("div", "", "Само ти виждаш тези промени. "));
+          var a = el("a", "", "Виж без тях");
+          a.href = location.pathname;
+          pv.lastChild.appendChild(a);
+          document.body.appendChild(pv);
+        }
+        // Pages that build their content later (a code block, a slider): keep trying for 15 s.
+        if (left.length && window.MutationObserver) {
+          var again = 0;
+          var mo = new MutationObserver(function () {
+            if (again) return;
+            // At most ~3 times a second (busy pages change all the time).
+            again = setTimeout(function () {
+              again = 0;
+              left = left.filter(function (p) {
+                return !applyOne(p);
+              });
+              if (!left.length) mo.disconnect();
+            }, 300);
+          });
+          mo.observe(document.body, { childList: true, subtree: true });
+          setTimeout(function () {
+            mo.disconnect();
+            if (!left.length || preview || store("session", "pr_lpm") === location.pathname) return;
+            store("session", "pr_lpm", location.pathname);
+            var miss = { t: "lpm", page: location.pathname, test: cfg.t || 0, b: [], x: [] };
+            for (var j = 0; j < left.length; j++) miss[left[j].src].push(left[j].i);
+            post(miss);
+          }, 15000);
+        }
+        // OrderDesk wants to read the page (to plan the next improvement): from the version without the test.
+        if (cfg.snap && !preview && variant !== "B") setTimeout(snapshot, 2500);
+      };
+      var snapshot = function () {
+        if (document.visibilityState !== "visible" || !document.body) return;
+        var H = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight) || 1;
+        var phone = phoneField();
+        var formBox = phone ? phone.closest("form") || phone.closest("[data-type]") || phone.parentNode : null;
+        var formY = null;
+        if (phone) formY = Math.round(((phone.getBoundingClientRect().top + scrollY) / H) * 1000) / 1000;
+        var all = document.body.querySelectorAll("h1,h2,h3,h4,h5,h6,p,li,a,button,span,div,strong,b,em,label,blockquote,td,img,video");
+        var INLINE = { SPAN: 1, STRONG: 1, B: 1, EM: 1, A: 1 };
+        var items = [];
+        var inc = [];
+        var inside = function (e) {
+          for (var p = e.parentNode, n = 0; p && n < 5; p = p.parentNode, n++) if (inc.indexOf(p) >= 0) return true;
+          return false;
+        };
+        for (var i = 0; i < all.length && items.length < 200; i++) {
+          var e = all[i];
+          if (mine(e)) continue;
+          var r = e.getBoundingClientRect();
+          if (r.width < 2 || r.height < 2) continue;
+          var cs = getComputedStyle(e);
+          if (cs.visibility === "hidden" || cs.opacity === "0") continue;
+          var tag = e.tagName.toLowerCase();
+          var it = { g: tag, y: Math.round(((r.top + scrollY) / H) * 1000) / 1000 };
+          if (tag === "img" || tag === "video") {
+            if (r.width < 60 || r.height < 60) continue;
+            var srcEl = tag === "video" && !e.getAttribute("src") ? e.querySelector("source") : e;
+            var raw = (srcEl && (srcEl.getAttribute("src") || srcEl.getAttribute("data-src"))) || "";
+            var tail = raw.split("?")[0].split("#")[0].split("/").pop();
+            if (!tail) continue;
+            var abs = e.currentSrc || e.src || "";
+            it.s = tail.slice(0, 200);
+            if (/^https:/.test(abs)) it.u = abs.slice(0, 600);
+            it.al = String(e.getAttribute("alt") || "").slice(0, 160);
+            it.w = Math.round(r.width);
+            it.h = Math.round(r.height);
+          } else {
+            var own = "";
+            for (var c = e.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) own += c.nodeValue;
+            if (own.replace(/\s+/g, "").length < 2) continue;
+            if (INLINE[e.tagName] && inside(e)) continue;
+            var t = text(e);
+            if (t.length < 2) continue;
+            it.t = t.slice(0, 160);
+            it.fs = Math.round(parseFloat(cs.fontSize) || 0);
+            if (tag === "button" || (tag === "a" && /btn|button/i.test(String(e.className) + " " + (e.getAttribute("role") || "")))) it.b = 1;
+            if (formBox && formBox.contains(e)) {
+              // The form's own words (labels, placeholders) are not needed – only that it is the form.
+              it.f = 1;
+              it.t = it.t.slice(0, 40);
+            }
+          }
+          items.push(it);
+          inc.push(e);
+        }
+        var body = JSON.stringify({ t: "snap", page: location.pathname, items: items, h: H, vw: innerWidth, vh: innerHeight, formY: formY, title: document.title.slice(0, 200), lang: document.documentElement.lang || "", device: device });
+        fetch(api, { method: "POST", body: body, mode: "no-cors", credentials: "omit", headers: { "Content-Type": "text/plain" } }).catch(function () {});
+      };
+      fetch(base + "/api/lp?h=" + encodeURIComponent(location.hostname) + "&p=" + encodeURIComponent(location.pathname) + (preview ? "&v=" + preview : ""), { credentials: "omit" })
+        .then(function (r) {
+          return r.ok ? r.json() : null;
+        })
+        .then(function (cfg) {
+          if (!cfg || typeof cfg !== "object") return;
+          if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { run(cfg); });
+          else run(cfg);
+        })
+        .catch(function () {});
+    })();
 
     // Watch the phone field once the page is ready (the form may be lower on the page).
     var watchForm = function () {

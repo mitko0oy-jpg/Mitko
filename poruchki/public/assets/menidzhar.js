@@ -1,8 +1,9 @@
 // Рекламен мениджър: Meta рекламите в OrderDesk – табло с решенията, реклами (банерите като галерия), автопилот
-// (нови реклами от kie.ai по плана на Claude – avtopilot.js), цели и правила, нови реклами, дневник, AI анализ и
+// (нови реклами от kie.ai по плана на Claude – avtopilot.js), лендинги (тестове A/B на страниците – lendingi.js), цели и правила, нови реклами, дневник, AI анализ и
 // връзката с Meta. Данните: /api/ads/* (functions/ads.mts).
 import { api, esc, eur, num, shell, when, ago, qs, setQs } from "./app.js";
 import { viewAvtopilot } from "./avtopilot.js";
+import { viewLendingi } from "./lendingi.js";
 
 const $ = (id) => document.getElementById(id);
 const me = await shell("menidzhar");
@@ -12,6 +13,7 @@ const TABS = [
   ["tablo", "Табло"],
   ["reklami", "Реклами"],
   ["avtopilot", "Автопилот"],
+  ["lendingi", "Лендинги"],
   ["nova", "Нова реклама"],
   ["celi", "Цели и правила"],
   ["dnevnik", "Дневник"],
@@ -214,13 +216,26 @@ function render() {
     $("view").innerHTML = `<section class="card">Токенът не вижда нито един рекламен профил. Провери в Business Manager → System users → Assign assets.</section>`;
     return;
   }
-  ({ tablo: viewTablo, reklami: viewReklami, avtopilot: viewAuto, nova: viewNova, celi: viewCeli, dnevnik: viewLog, analiz: viewAi, vruzka: viewConnect })[st.tab]();
+  ({ tablo: viewTablo, reklami: viewReklami, avtopilot: viewAuto, lendingi: viewLp, nova: viewNova, celi: viewCeli, dnevnik: viewLog, analiz: viewAi, vruzka: viewConnect })[st.tab]();
 }
 
 // ---------- Автопилот (avtopilot.js) ----------
 
 function viewAuto() {
   return viewAvtopilot({ st, admin, toast, busy, dialog, money, f2, pctTxt, acc, lightbox });
+}
+
+// ---------- Лендинги (lendingi.js) ----------
+
+function viewLp() {
+  return viewLendingi({ st, admin, toast, busy, dialog, money, f2, pctTxt, acc });
+}
+/** From the landing cell (Табло → реклама): that page in Лендинги. */
+function openLanding(key) {
+  st.lpFocus = key;
+  st.tab = "lendingi";
+  history.replaceState(null, "", `${location.pathname}${location.search}#lendingi`);
+  render();
 }
 
 // ---------- Табло ----------
@@ -433,7 +448,7 @@ function renderTree() {
         rows.push(`<tr class="am-a"><td><div class="am-name" style="padding-left:36px">${sw(ad)}${ad.thumb ? `<img class="am-thumb" src="${esc(ad.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<div><span>${esc(ad.name)}</span> ${eff(ad)}
           ${ad.verdict && ad.verdict.v !== "off" ? `<div><span class="am-v ${ad.verdict.v}">${esc(ad.verdict.label)}</span> <span class="muted small">${esc(ad.verdict.why)}</span></div>` : ""}</div></div></td>
           <td></td>${cells(ad)}<td class="r">${ad.freq != null ? f2(ad.freq) : "–"}</td>
-          <td class="r small">${lp ? `<span title="${esc(lp.path)} · хора от Meta: ${num(lp.people)}">${lp.conv != null ? pctTxt(lp.conv) : `${num(lp.people)} души`}</span>${lp.scroll != null ? `<div class="muted">скрол ${pctTxt(lp.scroll)}</div>` : ""}${ad.landingWeak ? `<div class="err">слаб лендинг</div>` : ""}` : "–"}</td>
+          <td class="r small">${lp ? `<button type="button" class="am-lp" data-lp="${esc(`${lp.shop}|${lp.path}`)}" title="${esc(lp.path)} · хора от Meta: ${num(lp.people)} · отвори в Лендинги"><span>${lp.conv != null ? pctTxt(lp.conv) : `${num(lp.people)} души`}</span>${lp.scroll != null ? `<span class="muted">скрол ${pctTxt(lp.scroll)}</span>` : ""}${ad.landingWeak ? `<span class="err">слаб лендинг · подобри ›</span>` : ""}</button>` : "–"}</td>
           <td class="r">${menu(ad)}</td><td class="r"><button class="iconbtn" data-view="${esc(ad.id)}" type="button" aria-label="Виж рекламата">👁</button></td></tr>`);
       }
     }
@@ -457,6 +472,7 @@ function renderTree() {
   tree.querySelectorAll("[data-budget]").forEach((b) => (b.onclick = () => budgetDialog(b.dataset.budget, b.dataset.level, Number(b.dataset.cur))));
   tree.querySelectorAll("[data-menu]").forEach((b) => (b.onclick = () => objMenu(b, b.dataset.menu, b.dataset.level)));
   tree.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => viewAd(b.dataset.view)));
+  tree.querySelectorAll("[data-lp]").forEach((b) => (b.onclick = () => openLanding(b.dataset.lp)));
 }
 const EFF = { CAMPAIGN_PAUSED: "кампанията е спряна", ADSET_PAUSED: "ад сетът е спрян", IN_PROCESS: "обработва се", PENDING_REVIEW: "преглед", DISAPPROVED: "отхвърлена", WITH_ISSUES: "проблем", PENDING_BILLING_INFO: "плащане", PREAPPROVED: "одобрена" };
 

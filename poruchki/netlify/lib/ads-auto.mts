@@ -23,6 +23,7 @@ import { journeyReport } from "./journey.mts";
 import { metaToken, uploadImage, MetaError } from "./meta.mts";
 import { DEFAULT_MODEL, FORMATS, KIE_MODELS, KieError, download, imageTask, kieConf, kieKey, modelOf, noteKie, startImage } from "./kie.mts";
 import { LANG_COUNTRY, libConf, marketView, scanMarket } from "./ads-market.mts";
+import { finishLanding, runLpJob } from "./landing.mts";
 
 // ---------- settings ----------
 
@@ -96,7 +97,7 @@ type AutoState = { plan?: Record<string, string>; market?: Record<string, { day:
 const autoState = async () => (await getSetting<AutoState>(cKey("ads_auto_state"))) || {};
 const putAutoState = (s: AutoState) => setSetting(cKey("ads_auto_state"), s);
 
-async function accountInfo(account: string) {
+export async function accountInfo(account: string) {
   const acc = await one<any>("SELECT id, name, currency FROM meta_accounts WHERE company_id = $1 AND id = $2", [companyId(), account]);
   if (!acc) throw new HttpError(404, "not_found", "Няма такъв рекламен профил.");
   const s = await adsSettings();
@@ -115,8 +116,8 @@ export async function madeToday(account: string) {
   return r?.n || 0;
 }
 
-const LANG_EN: Record<string, string> = { bg: "Bulgarian, Cyrillic letters", sk: "Slovak", hu: "Hungarian", sl: "Slovenian", cs: "Czech", ro: "Romanian", en: "English" };
-const LANG_BG: Record<string, string> = { bg: "български", sk: "словашки", hu: "унгарски", sl: "словенски", cs: "чешки", ro: "румънски", en: "английски" };
+export const LANG_EN: Record<string, string> = { bg: "Bulgarian, Cyrillic letters", sk: "Slovak", hu: "Hungarian", sl: "Slovenian", cs: "Czech", ro: "Romanian", en: "English" };
+export const LANG_BG: Record<string, string> = { bg: "български", sk: "словашки", hu: "унгарски", sl: "словенски", cs: "чешки", ro: "румънски", en: "английски" };
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const site = () => (env("URL") || "https://mitko-poruchki.netlify.app").replace(/\/$/, "");
 
@@ -820,6 +821,11 @@ export async function autoStart(account: string, rep?: any) {
 
 async function runJob(job: any) {
   try {
+    if (job.kind === "lp_plan") {
+      const result = await runLpJob(job);
+      await q("UPDATE ads_jobs SET status = 'done', result = $2, finished_at = now() WHERE id = $1", [job.id, JSON.stringify(result)]);
+      return { id: Number(job.id), ...result };
+    }
     if (job.kind !== "plan") throw new Error("непозната задача");
     const p = job.params || {};
     const r = await makePlan(job.account_id, { n: p.n, adsetId: p.adsetId, brief: p.brief, by: job.by });
@@ -848,7 +854,8 @@ async function runJob(job: any) {
 
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
-/** The background function: the plans in the queue, then the banners kie.ai is making – until all are done. */
+/** The background function: the plans in the queue (ads and landing pages), then the banners and the landing
+ * pictures/clips kie.ai is making – until all are done. */
 export async function runAdsJob(deadline: number, pause = 6000) {
   const done: any[] = [];
   for (;;) {
@@ -861,10 +868,15 @@ export async function runAdsJob(deadline: number, pause = 6000) {
       done.push(await withCompany(Number(job.company_id), () => runJob(job)));
       continue;
     }
-    const busy = await q<any>("SELECT DISTINCT company_id FROM ads_ideas WHERE status = 'generating'");
+    // The banners and the landing pictures/clips kie.ai is making.
+    const busy = await q<any>("SELECT company_id FROM ads_ideas WHERE status = 'generating' UNION SELECT company_id FROM lp_tests WHERE status = 'making'");
     if (!busy.length) break;
-    for (const b of busy) done.push(await withCompany(Number(b.company_id), () => finishIdeas(Math.min(deadline, Date.now() + 90_000))).catch((e) => ({ error: e.message })));
-    if (!(await one<any>("SELECT 1 FROM ads_ideas WHERE status = 'generating' LIMIT 1"))) break;
+    for (const b of busy) {
+      const until = Math.min(deadline, Date.now() + 90_000);
+      done.push(await withCompany(Number(b.company_id), () => finishIdeas(until)).catch((e) => ({ error: e.message })));
+      done.push(await withCompany(Number(b.company_id), () => finishLanding(until)).catch((e) => ({ error: e.message })));
+    }
+    if (!(await one<any>("SELECT 1 FROM ads_ideas WHERE status = 'generating' UNION ALL SELECT 1 FROM lp_tests WHERE status = 'making' LIMIT 1"))) break;
     await sleep(pause);
   }
   return done;
