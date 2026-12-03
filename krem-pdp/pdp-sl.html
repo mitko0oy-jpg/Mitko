@@ -1,0 +1,118 @@
+<style>
+#kp,#kp *,.kp-cards,.kp-cards *{box-sizing:border-box}
+#kp{--kp-ink:#15291b;--kp-g:#2f8a16;--kp-g2:#e9f5df;--kp-o:#e8731a;--kp-o1:#f7861f;--kp-o2:#c24e06;--kp-line:#dfe9d6;--kp-mut:#5d6b5f;
+ position:relative;font-family:Manrope,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--kp-ink);
+ background:radial-gradient(1200px 500px at 15% 0%,#eef8e4 0%,rgba(238,248,228,0) 60%),linear-gradient(180deg,#f6fbf1 0%,#fff 100%);padding:28px 0 44px}
+#kp .kp-in{max-width:1180px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:44px;align-items:start}
+#kp .kp-in>*{min-width:0}
+#kp .kp-gal{position:sticky;top:84px}
+#kp .kp-main{position:relative;background:#fff;border-radius:26px;box-shadow:0 18px 50px rgba(21,41,27,.12);overflow:hidden;aspect-ratio:5/4;border:1px solid #eef3ea}
+#kp .kp-main img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s ease}
+#kp .kp-main img.on{opacity:1}
+#kp .kp-main img.kp-fit{object-fit:contain;background:#fff}
+#kp .kp-nav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.92);
+ box-shadow:0 4px 14px rgba(0,0,0,.15);font-size:22px;line-height:42px;color:var(--kp-ink);cursor:pointer;z-index:2;padding:0}
+#kp .kp-prev{left:12px}#kp .kp-next{right:12px}
+#kp .kp-thumbs{display:flex;gap:8px;margin-top:12px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+#kp .kp-thumbs::-webkit-scrollbar{display:none}
+#kp .kp-th{flex:0 0 66px;height:66px;border-radius:12px;overflow:hidden;border:2px solid transparent;background:#fff;cursor:pointer;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+#kp .kp-th img{width:100%;height:100%;object-fit:cover;display:block}
+#kp .kp-th.on{border-color:var(--kp-o)}
+#kp .kp-kick{display:inline-block;background:#fff;border:1px solid var(--kp-line);border-radius:999px;padding:6px 14px;font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--kp-g);margin-bottom:12px}
+#kp .kp-brand{font-weight:800;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--kp-g);margin:0 0 4px}
+#kp h1.kp-h1{font-size:40px;line-height:1.08;font-weight:800;margin:0 0 8px;letter-spacing:-.02em;color:var(--kp-ink)}
+#kp .kp-sub{font-size:20px;font-weight:700;margin:0 0 14px;color:var(--kp-ink)}
+#kp .kp-sub em{font-style:italic;color:var(--kp-g)}
+#kp .kp-price{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 4px}
+#kp .kp-price b{font-size:40px;font-weight:800;color:var(--kp-o);letter-spacing:-.02em;line-height:1}
+#kp .kp-price s{font-size:20px;color:#8a948b;font-weight:600}
+#kp .kp-off{background:#d63b2f;color:#fff;font-weight:800;font-size:14px;padding:4px 9px;border-radius:8px}
+#kp .kp-note{font-size:13px;color:var(--kp-mut);margin:0 0 14px}
+#kp .kp-desc{font-size:16px;line-height:1.55;color:#2c3a2f;margin:0 0 12px}
+#kp .kp-ul{list-style:none;margin:0 0 20px;padding:0}
+#kp .kp-ul li{position:relative;padding-left:28px;margin:7px 0;font-weight:700;font-size:15px}
+#kp .kp-ul li:before{content:"✓";position:absolute;left:0;top:-1px;width:20px;height:20px;border-radius:6px;background:var(--kp-g2);color:var(--kp-g);font-size:13px;text-align:center;line-height:20px;font-weight:800}
+#kp .kp-lbl{font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--kp-mut);margin:0 0 10px}
+#kp .kp-opts{display:grid;gap:12px;margin:0 0 16px}
+#kp .kp-opt{position:relative;display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:12px;align-items:center;background:#fff;border:2px solid var(--kp-line);
+ border-radius:18px;padding:14px 16px;cursor:pointer;transition:border-color .2s,box-shadow .2s,background .2s;margin:0}
+#kp .kp-opt input{position:absolute;opacity:0;pointer-events:none}
+#kp .kp-dot{width:22px;height:22px;border-radius:50%;border:2px solid #b9c6b4;position:relative;background:#fff}
+#kp .kp-opt.on{border-color:var(--kp-o);background:#fffaf4;box-shadow:0 8px 24px rgba(232,115,26,.14)}
+#kp .kp-opt.on .kp-dot{border-color:var(--kp-o)}
+#kp .kp-opt.on .kp-dot:after{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--kp-o)}
+#kp .kp-ot{font-weight:800;font-size:17px;line-height:1.2}
+#kp .kp-os{font-size:13px;color:var(--kp-mut);margin-top:2px}
+#kp .kp-or{text-align:right;white-space:nowrap}
+#kp .kp-or b{display:block;font-size:19px;font-weight:800}
+#kp .kp-or s{font-size:13px;color:#8a948b;margin-right:6px}
+#kp .kp-or i{font-style:normal;background:#d63b2f;color:#fff;font-size:11px;font-weight:800;padding:2px 6px;border-radius:6px}
+#kp .kp-gift{grid-column:2 / 4;display:flex;align-items:center;gap:10px;margin-top:2px;padding-top:10px;border-top:1px dashed var(--kp-line);font-size:13px;font-weight:800;color:var(--kp-g)}
+#kp .kp-gift img{width:34px;height:34px;border-radius:8px;object-fit:cover;flex:0 0 34px}
+#kp .kp-gift span{flex:1}
+#kp .kp-gift em{font-style:normal;color:#8a948b;font-weight:700}
+#kp .kp-rib{position:absolute;top:-11px;right:14px;font-size:11px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:#fff;background:var(--kp-o);padding:3px 10px;border-radius:999px}
+#kp .kp-rib.g{background:var(--kp-g)}
+#kp .kp-cta{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;text-decoration:none;color:#fff!important;font-weight:800;font-size:19px;
+ padding:18px 22px;border-radius:999px;background:linear-gradient(180deg,var(--kp-o1),var(--kp-o2));box-shadow:0 12px 28px rgba(194,78,6,.32);transition:transform .15s}
+#kp .kp-cta:hover{transform:translateY(-1px)}
+#kp .kp-cta small{display:block;font-size:12px;font-weight:700;opacity:.9}
+#kp .kp-ctas{text-align:center;font-size:13px;color:var(--kp-mut);margin:8px 0 14px}
+#kp .kp-trust{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;font-size:13px;font-weight:700;color:#2c3a2f}
+@media (max-width:900px){
+ #kp{padding:12px 0 32px}
+ #kp .kp-in{grid-template-columns:minmax(0,1fr);gap:18px;padding:0 14px}
+ #kp .kp-gal{position:relative;top:0}
+ #kp .kp-main{border-radius:20px}
+ #kp .kp-th{flex-basis:58px;height:58px}
+ #kp h1.kp-h1{font-size:29px}
+ #kp .kp-sub{font-size:17px}
+ #kp .kp-price b{font-size:34px}
+ #kp .kp-opt{padding:13px 12px;gap:10px}
+ #kp .kp-ot{font-size:16px}
+ #kp .kp-or b{font-size:17px}
+ #kp .kp-cta{font-size:17px;padding:16px 18px}
+}
+.kp-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:26px 0 8px;font-family:Manrope,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#15291b}
+.kp-card{position:relative;background:#fff;border:2px solid #dfe9d6;border-radius:24px;overflow:visible;display:flex;flex-direction:column;box-shadow:0 10px 30px rgba(21,41,27,.08)}
+.kp-card.hot{border-color:#e8731a;box-shadow:0 16px 38px rgba(232,115,26,.18)}
+.kp-card .kp-ci{aspect-ratio:5/4;border-radius:22px 22px 0 0;overflow:hidden;background:#f3f8ee}
+.kp-card .kp-ci img,.kp-card .kp-ci video{width:100%;height:100%;object-fit:cover;display:block}
+.kp-card .kp-cb{padding:16px 16px 18px;display:flex;flex-direction:column;gap:6px;flex:1;text-align:center}
+.kp-card h3{margin:0;font-size:22px;font-weight:800;line-height:1.15;color:#15291b}
+.kp-card .kp-cs{font-size:14px;color:#5d6b5f;font-weight:600}
+.kp-card .kp-cg{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:800;color:#2f8a16;margin:4px 0;text-align:left;line-height:1.25}
+.kp-card .kp-cg img{width:30px;height:30px;border-radius:7px;object-fit:cover}
+.kp-card .kp-sv{font-size:14px;font-weight:800;color:#2f8a16}
+.kp-card .kp-cp{margin-top:auto;padding-top:8px}
+.kp-card .kp-cp b{display:block;font-size:32px;font-weight:800;color:#e8731a;line-height:1.05}
+.kp-card .kp-cp s{font-size:15px;color:#8a948b;font-weight:600}
+.kp-card .kp-cu{font-size:13px;color:#5d6b5f;margin-top:2px}
+.kp-card .kp-cbtn{display:block;margin-top:12px;text-decoration:none;color:#fff!important;font-weight:800;font-size:15px;padding:13px 10px;border-radius:999px;background:linear-gradient(180deg,#f7861f,#c24e06);box-shadow:0 8px 20px rgba(194,78,6,.25)}
+.kp-card .kp-rib{position:absolute;top:-13px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;font-weight:800;text-transform:uppercase;color:#fff;background:#e8731a;padding:4px 12px;border-radius:999px;z-index:2}
+.kp-card .kp-rib.g{background:#2f8a16}
+.kp-card .kp-badge{position:absolute;top:12px;right:12px;background:#2f8a16;color:#fff;font-weight:800;font-size:15px;padding:6px 10px;border-radius:999px;z-index:2}
+@media (max-width:1000px){.kp-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px}}
+@media (max-width:560px){.kp-cards{grid-template-columns:1fr;gap:22px}.kp-card h3{font-size:21px}}
+</style>
+<section id="kp" class="kp" aria-label="Bee Venom krema za sklepe s čebeljim strupom"><div class="kp-in"><div class="kp-gal"><div class="kp-main"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@782d0c4dae22e29bd72987c179ecf8da901492eb/krem-lok/bvkrem-sl-04.webp" alt="Bee Venom krema za sklepe s čebeljim strupom" fetchpriority="high" width="960" height="768" class="on"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@782d0c4dae22e29bd72987c179ecf8da901492eb/krem-lok/bvkrem-sl-24.webp" alt="Bee Venom krema za sklepe s čebeljim strupom" loading="lazy" width="960" height="768"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@d2dcc1acb4f64c908c2bc906a644ccf220a0664c/krem-pdp/bvkrem-sl-11.webp" alt="Bee Venom krema za sklepe s čebeljim strupom" loading="lazy" width="960" height="768"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@782d0c4dae22e29bd72987c179ecf8da901492eb/krem-lok/bvkrem-sl-25.webp" alt="Bee Venom krema za sklepe s čebeljim strupom" loading="lazy" width="960" height="768"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@782d0c4dae22e29bd72987c179ecf8da901492eb/krem-lok/bvkrem-sl-26.webp" alt="Bee Venom krema za sklepe s čebeljim strupom" loading="lazy" width="960" height="768"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@782d0c4dae22e29bd72987c179ecf8da901492eb/krem-lok/bvkrem-sl-33.webp" alt="Bee Venom krema za sklepe s čebeljim strupom" loading="lazy" width="960" height="768"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@782d0c4dae22e29bd72987c179ecf8da901492eb/krem-lok/bvkrem-sl-19.webp" alt="Bee Venom krema za sklepe s čebeljim strupom" loading="lazy" width="960" height="768"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@782d0c4dae22e29bd72987c179ecf8da901492eb/krem-lok/bvkrem-sl-37.webp" alt="Bee Venom krema za sklepe s čebeljim strupom" loading="lazy" width="960" height="768" class="kp-fit"><button type="button" class="kp-nav kp-prev" aria-label="‹">‹</button><button type="button" class="kp-nav kp-next" aria-label="›">›</button></div><div class="kp-thumbs"><button type="button" class="kp-th on" aria-label="1"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@782d0c4dae22e29bd72987c179ecf8da901492eb/krem-lok/bvkrem-sl-04.webp" alt="" loading="lazy" width="66" height="66"></button><button type="button" class="kp-th" aria-label="2"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@782d0c4dae22e29bd72987c179ecf8da901492eb/krem-lok/bvkrem-sl-24.webp" alt="" loading="lazy" width="66" height="66"></button><button type="button" class="kp-th" aria-label="3"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@d2dcc1acb4f64c908c2bc906a644ccf220a0664c/krem-pdp/bvkrem-sl-11.webp" alt="" loading="lazy" width="66" height="66"></button><button type="button" class="kp-th" aria-label="4"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@782d0c4dae22e29bd72987c179ecf8da901492eb/krem-lok/bvkrem-sl-25.webp" alt="" loading="lazy" width="66" height="66"></button><button type="button" class="kp-th" aria-label="5"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@782d0c4dae22e29bd72987c179ecf8da901492eb/krem-lok/bvkrem-sl-26.webp" alt="" loading="lazy" width="66" height="66"></button><button type="button" class="kp-th" aria-label="6"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@782d0c4dae22e29bd72987c179ecf8da901492eb/krem-lok/bvkrem-sl-33.webp" alt="" loading="lazy" width="66" height="66"></button><button type="button" class="kp-th" aria-label="7"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@782d0c4dae22e29bd72987c179ecf8da901492eb/krem-lok/bvkrem-sl-19.webp" alt="" loading="lazy" width="66" height="66"></button><button type="button" class="kp-th" aria-label="8"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@782d0c4dae22e29bd72987c179ecf8da901492eb/krem-lok/bvkrem-sl-37.webp" alt="" loading="lazy" width="66" height="66"></button></div></div><div class="kp-info"><span class="kp-kick">🐝 Nova formula, ki prodre v globino</span><p class="kp-brand">Bee Venom</p><h1 class="kp-h1">Krema za sklepe s čebeljim strupom</h1><p class="kp-sub">Razgibaj <em>otrdele</em> sklepe</p><div class="kp-price"><b>23,90 €</b><s>53,70 €</s><span class="kp-off">−55%</span></div><p class="kp-note">Cena za paket 2 + 1 brezplačno · 7,97 € za lonček · plačaš ob prevzemu</p><p class="kp-desc">Čebelji strup, glukozamin, hondroitin, arnika in vitamin K2 – 5 aktivnih sestavin v 30 g za vsakodnevno nego obremenjenih sklepov.</p><ul class="kp-ul"><li>Občuti razliko že po prvem nanosu</li><li>Za kolena, križ, ramena in gležnje</li><li>Dovolj je majhna količina – 1 lonček ≈ 60 nanosov</li><li>Plačaš ob prevzemu, 30 dni za preizkus</li></ul><p class="kp-lbl">Izberi paket</p><div class="kp-opts" role="radiogroup"><label class="kp-opt" data-u="/krem-checkout1" data-p="17,90 €" data-o="" data-d="" data-n="Cena za paket 1 lonček · 17,90 € za lonček · plačaš ob prevzemu" data-s="1"><input type="radio" name="kp-pack"><span class="kp-dot"></span><span><span class="kp-ot">1 lonček</span><span class="kp-os" style="display:block">60 odmerkov · za preizkus · 17,90 € za lonček</span></span><span class="kp-or"><b>17,90 €</b></span></label><label class="kp-opt" data-u="/krem-checkout11" data-p="19,90 €" data-o="35,80 €" data-d="−44%" data-n="Cena za paket 1 + 1 brezplačno · 9,95 € za lonček · plačaš ob prevzemu" data-s="2"><input type="radio" name="kp-pack"><span class="kp-dot"></span><span><span class="kp-ot">1 + 1 brezplačno</span><span class="kp-os" style="display:block">2 lončka · 120 odmerkov · 9,95 € za lonček</span></span><span class="kp-or"><b>19,90 €</b><s>35,80 €</s><i>−44%</i></span><span class="kp-gift"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@d2dcc1acb4f64c908c2bc906a644ccf220a0664c/krem-pdp/gift-naplasti-sl.webp" alt="Obliži za sklepe – 12 kos" loading="lazy" width="34" height="34"><span>+ darilo: obliži za sklepe (12 kos)</span><em>brezplačno</em></span></label><label class="kp-opt on" data-u="/krem-checkout2" data-p="23,90 €" data-o="53,70 €" data-d="−55%" data-n="Cena za paket 2 + 1 brezplačno · 7,97 € za lonček · plačaš ob prevzemu" data-s="3"><input type="radio" name="kp-pack" checked><span class="kp-dot"></span><span class="kp-rib">⭐ Najbolj priljubljen</span><span><span class="kp-ot">2 + 1 brezplačno</span><span class="kp-os" style="display:block">3 lončki · 180 odmerkov · 7,97 € za lonček</span></span><span class="kp-or"><b>23,90 €</b><s>53,70 €</s><i>−55%</i></span><span class="kp-gift"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@d2dcc1acb4f64c908c2bc906a644ccf220a0664c/krem-pdp/gift-naplasti-sl.webp" alt="Obliži za sklepe – 12 kos" loading="lazy" width="34" height="34"><span>+ darilo: obliži za sklepe (12 kos)</span><em>brezplačno</em></span></label><label class="kp-opt" data-u="/krem-checkout3" data-p="29,90 €" data-o="89,50 €" data-d="−67%" data-n="Cena za paket 3 + 2 brezplačno · 5,98 € za lonček · plačaš ob prevzemu" data-s="4"><input type="radio" name="kp-pack"><span class="kp-dot"></span><span class="kp-rib g">💰 Najugodnejši</span><span><span class="kp-ot">3 + 2 brezplačno</span><span class="kp-os" style="display:block">5 lončkov · 300 odmerkov · 5,98 € za lonček</span></span><span class="kp-or"><b>29,90 €</b><s>89,50 €</s><i>−67%</i></span></label></div><a class="kp-cta" href="/krem-checkout2">Naroči zdaj <span aria-hidden="true">→</span></a><p class="kp-ctas">Brez plačila vnaprej – plačaš kurirju</p><div class="kp-trust"><span>💶 Plačaš ob prevzemu</span><span>🚚 Dostava na naslov</span><span>🛡️ 30 dni za preizkus</span></div></div></div></section>
+<script>
+(function(){var r=document.getElementById('kp');if(!r)return;
+var q=location.search||'';
+function go(u){return u+(q?(u.indexOf('?')>-1?'&'+q.slice(1):q):'');}
+var slides=[].slice.call(r.querySelectorAll('.kp-main img')),th=[].slice.call(r.querySelectorAll('.kp-th')),cur=0;
+function show(i){if(!slides.length)return;cur=(i+slides.length)%slides.length;slides.forEach(function(s,k){s.classList.toggle('on',k===cur);});th.forEach(function(t,k){t.classList.toggle('on',k===cur);});
+ var t=th[cur];if(t&&t.parentNode){var p=t.parentNode;p.scrollLeft=t.offsetLeft-p.clientWidth/2+t.clientWidth/2;}}
+th.forEach(function(t,k){t.addEventListener('click',function(){show(k);});});
+var pv=r.querySelector('.kp-prev'),nx=r.querySelector('.kp-next');pv&&pv.addEventListener('click',function(){show(cur-1);});nx&&nx.addEventListener('click',function(){show(cur+1);});
+var sx=null,m=r.querySelector('.kp-main');if(m){m.addEventListener('touchstart',function(e){sx=e.touches[0].clientX;},{passive:true});
+ m.addEventListener('touchend',function(e){if(sx===null)return;var d=e.changedTouches[0].clientX-sx;if(Math.abs(d)>40)show(cur+(d<0?1:-1));sx=null;},{passive:true});}
+var opts=[].slice.call(r.querySelectorAll('.kp-opt')),cta=r.querySelector('.kp-cta'),pb=r.querySelector('.kp-price b'),ps=r.querySelector('.kp-price s'),po=r.querySelector('.kp-price .kp-off'),pn=r.querySelector('.kp-note');
+function pick(o){opts.forEach(function(x){x.classList.toggle('on',x===o);var i=x.querySelector('input');if(i)i.checked=(x===o);});
+ var d=o.dataset;pb.textContent=d.p;if(d.o){ps.textContent=d.o;ps.style.display='';po.textContent=d.d;po.style.display='';}else{ps.style.display='none';po.style.display='none';}
+ pn.textContent=d.n;cta.setAttribute('href',go(d.u));var s=+d.s;if(!isNaN(s))show(s);}
+opts.forEach(function(o){o.addEventListener('click',function(e){e.preventDefault();pick(o);});});
+var on=r.querySelector('.kp-opt.on')||opts[0];if(on)pick(on);
+[].forEach.call(document.querySelectorAll('.kp-cbtn'),function(a){a.setAttribute('href',go(a.getAttribute('href')));});
+})();
+</script>
