@@ -112,17 +112,7 @@ export async function scanMarket(account: string, conf: { keywords?: string; pag
     found += rows.length;
     for (const a of rows) {
       if (!a?.id || ours.has(String(a.page_id))) continue;
-      await q(
-        `INSERT INTO ads_market (company_id, id, account_id, page_id, page_name, found_by, country, bodies, titles, descriptions, captions, snapshot_url, platforms, reach, started_at, stopped_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10::jsonb, $11::jsonb, $12, $13::jsonb, $14, $15, $16)
-         ON CONFLICT (company_id, id) DO UPDATE SET account_id = EXCLUDED.account_id, page_name = EXCLUDED.page_name, bodies = EXCLUDED.bodies, titles = EXCLUDED.titles,
-           descriptions = EXCLUDED.descriptions, captions = EXCLUDED.captions, snapshot_url = EXCLUDED.snapshot_url, platforms = EXCLUDED.platforms,
-           reach = coalesce(EXCLUDED.reach, ads_market.reach), stopped_at = EXCLUDED.stopped_at, seen_at = now()`,
-        [co, String(a.id), account, a.page_id ? String(a.page_id) : null, String(a.page_name || "").slice(0, 200), s.by.slice(0, 100), country,
-          JSON.stringify(arr(a.ad_creative_bodies)), JSON.stringify(arr(a.ad_creative_link_titles)), JSON.stringify(arr(a.ad_creative_link_descriptions)),
-          JSON.stringify(arr(a.ad_creative_link_captions)), libraryLink(String(a.id)), JSON.stringify(arr(a.publisher_platforms)),
-          Number.isFinite(Number(a.eu_total_reach)) ? Number(a.eu_total_reach) : null, a.ad_delivery_start_time || null, a.ad_delivery_stop_time || null],
-      );
+      await saveAd(co, account, a, s.by, country);
       saved++;
     }
   }
@@ -132,20 +122,87 @@ export async function scanMarket(account: string, conf: { keywords?: string; pag
   return { country, searches: searches.length, found, saved, errors };
 }
 
+/** One ad of the library (the API's field names) into the market of a profile. */
+async function saveAd(co: number, account: string, a: any, by: string, country: string) {
+  await q(
+    `INSERT INTO ads_market (company_id, id, account_id, page_id, page_name, found_by, country, bodies, titles, descriptions, captions, snapshot_url, platforms, reach, started_at, stopped_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10::jsonb, $11::jsonb, $12, $13::jsonb, $14, $15, $16)
+     ON CONFLICT (company_id, id) DO UPDATE SET account_id = EXCLUDED.account_id, page_name = EXCLUDED.page_name, found_by = EXCLUDED.found_by, bodies = EXCLUDED.bodies,
+       titles = EXCLUDED.titles, descriptions = EXCLUDED.descriptions, captions = EXCLUDED.captions, snapshot_url = EXCLUDED.snapshot_url, platforms = EXCLUDED.platforms,
+       page_id = coalesce(EXCLUDED.page_id, ads_market.page_id), reach = coalesce(EXCLUDED.reach, ads_market.reach),
+       started_at = coalesce(EXCLUDED.started_at, ads_market.started_at), stopped_at = EXCLUDED.stopped_at, seen_at = now()`,
+    [co, String(a.id), account, a.page_id ? String(a.page_id) : null, String(a.page_name || "").slice(0, 200), String(by || "").slice(0, 100), country,
+      JSON.stringify(arr(a.ad_creative_bodies)), JSON.stringify(arr(a.ad_creative_link_titles)), JSON.stringify(arr(a.ad_creative_link_descriptions)),
+      JSON.stringify(arr(a.ad_creative_link_captions)), libraryLink(String(a.id)), JSON.stringify(arr(a.publisher_platforms)),
+      Number.isFinite(Number(a.eu_total_reach)) && a.eu_total_reach !== null && a.eu_total_reach !== "" ? Number(a.eu_total_reach) : null,
+      a.ad_delivery_start_time || null, a.ad_delivery_stop_time || null],
+  );
+}
+
+/** Where the ads read from the public library in the owner's browser are marked (`found_by`). They count 14 days, not 4. */
+export const BROWSER_MARK = "библиотеката (браузър)";
+const dayOk = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) && !Number.isNaN(Date.parse(String(v))) ? String(v) : null);
+
+/**
+ * The competitors' ads read from the public Ad Library page in the owner's browser (when Meta does not give the
+ * library to our token). Same table and same use in the plans as the API's – only `found_by` says where they came from.
+ * `ads`: [{id, page_name, page_id?, started (ГГГГ-ММ-ДД), body, title?, description?, platforms?[], query?}].
+ */
+export async function importMarket(account: string, ads: any[], country: string) {
+  const co = companyId();
+  const c = /^[A-Z]{2}$/.test(country) ? country : "BG";
+  const ourNames = new Set(
+    (await q<any>("SELECT DISTINCT lower(info->>'page_name') AS n FROM meta_objects WHERE company_id = $1 AND level = 'ad' AND info->>'page_name' IS NOT NULL", [co])).map((r) => String(r.n)),
+  );
+  const ours = new Set(
+    (await q<any>("SELECT DISTINCT info->>'page_id' AS p FROM meta_objects WHERE company_id = $1 AND level = 'ad' AND info->>'page_id' IS NOT NULL", [co])).map((r) => String(r.p)),
+  );
+  let saved = 0;
+  let skipped = 0;
+  for (const x of (Array.isArray(ads) ? ads : []).slice(0, 300)) {
+    const id = String(x?.id || "").trim();
+    const name = String(x?.page_name || "").trim();
+    const bodyText = String(x?.body || "").trim();
+    if (!/^\d{5,30}$/.test(id) || !name || !bodyText || ours.has(String(x?.page_id || "")) || ourNames.has(name.toLowerCase())) {
+      skipped++;
+      continue;
+    }
+    const started = dayOk(x.started);
+    await saveAd(co, account, {
+      id,
+      page_id: /^\d{5,25}$/.test(String(x.page_id || "")) ? String(x.page_id) : null,
+      page_name: name,
+      ad_creative_bodies: [bodyText],
+      ad_creative_link_titles: x.title ? [String(x.title)] : [],
+      ad_creative_link_descriptions: x.description ? [String(x.description)] : [],
+      ad_creative_link_captions: [],
+      publisher_platforms: Array.isArray(x.platforms) ? x.platforms.map(String).slice(0, 6) : [],
+      eu_total_reach: null,
+      ad_delivery_start_time: started ? `${started}T00:00:00Z` : null,
+      ad_delivery_stop_time: null,
+    }, `${BROWSER_MARK}${x.query ? `: ${String(x.query).slice(0, 60)}` : ""}`, c);
+    saved++;
+  }
+  return { saved, skipped };
+}
+
+// Still „on the market“: seen by the API in the last 4 days, or read in the browser in the last 14.
+const FRESH = `seen_at > now() - (CASE WHEN found_by LIKE '${BROWSER_MARK}%' THEN interval '14 days' ELSE interval '4 days' END)`;
+
 /** The market of a profile as seen lately: the longest running ads first (they pay off), and the pages behind them. */
 export async function marketView(account: string, limit = 40) {
   const co = companyId();
   const ads = await q<any>(
     `SELECT id, page_id, page_name, found_by, country, bodies, titles, descriptions, captions, snapshot_url, platforms, reach, started_at, first_seen, seen_at,
             greatest(0, extract(epoch FROM (coalesce(stopped_at, now()) - started_at)) / 86400)::int AS days
-       FROM ads_market WHERE company_id = $1 AND account_id = $2 AND seen_at > now() - interval '4 days'
+       FROM ads_market WHERE company_id = $1 AND account_id = $2 AND ${FRESH}
       ORDER BY started_at ASC NULLS LAST LIMIT $3`,
     [co, account, limit],
   );
   const pages = await q<any>(
-    `SELECT page_id, max(page_name) AS page_name, count(*)::int AS ads,
+    `SELECT max(page_id) AS page_id, max(page_name) AS page_name, count(*)::int AS ads,
             max(greatest(0, extract(epoch FROM (now() - started_at)) / 86400))::int AS longest, sum(coalesce(reach, 0))::bigint AS reach
-       FROM ads_market WHERE company_id = $1 AND account_id = $2 AND seen_at > now() - interval '4 days' GROUP BY page_id ORDER BY ads DESC, longest DESC LIMIT 15`,
+       FROM ads_market WHERE company_id = $1 AND account_id = $2 AND ${FRESH} GROUP BY coalesce(page_id, page_name) ORDER BY ads DESC, longest DESC LIMIT 15`,
     [co, account],
   );
   const last = await one<any>("SELECT max(seen_at) AS at, count(*)::int AS n FROM ads_market WHERE company_id = $1 AND account_id = $2", [co, account]);

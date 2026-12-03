@@ -22,7 +22,7 @@ import { ADS_MODEL, toolAnswer } from "./ads-ai.mts";
 import { journeyReport } from "./journey.mts";
 import { metaToken, uploadImage, MetaError } from "./meta.mts";
 import { DEFAULT_MODEL, FORMATS, KIE_MODELS, KieError, download, imageTask, kieConf, kieKey, modelOf, noteKie, startImage } from "./kie.mts";
-import { LANG_COUNTRY, libConf, marketView, scanMarket } from "./ads-market.mts";
+import { LANG_COUNTRY, importMarket, libConf, marketView, scanMarket } from "./ads-market.mts";
 import { finishLanding, runLpJob } from "./landing.mts";
 
 // ---------- settings ----------
@@ -874,6 +874,18 @@ export async function scanNow(account: string, deadline: number) {
   await putAutoState(st);
   if (r.error) throw new HttpError(400, "market", r.error);
   return r;
+}
+
+/** The competitors' ads read from the public library in the owner's browser (Meta gives the API only to a confirmed person). */
+export async function importMarketNow(account: string, ads: any[]) {
+  const { lang } = await accountInfo(account);
+  const conf = (await autoSettings()).accounts[account] || {};
+  const country = /^[A-Z]{2}$/.test(conf.country || "") ? (conf.country as string) : LANG_COUNTRY[lang] || "BG";
+  const r = await importMarket(account, ads, country);
+  const st = await autoState();
+  st.market = { ...(st.market || {}), [account]: { day: sofiaDay(), at: new Date().toISOString(), saved: r.saved, error: null, browser: true } };
+  await putAutoState(st);
+  return { country, ...r };
 }
 
 /** Start banners from the waiting ideas where the ad sets need them, within the day's limit. */

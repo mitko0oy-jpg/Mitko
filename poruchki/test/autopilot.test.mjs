@@ -289,6 +289,24 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   assert.ok(ov.market.ads[0].days >= 39);
   assert.ok(!ov.market.ads.some((a) => a.page_id === "555"));
 
+  // Read in the owner's browser from the public library (when Meta does not give the API): same list, our page left out.
+  const day60 = new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10);
+  const imp = await api("/api/ads/auto/market-import", {
+    account: "act_111",
+    ads: [
+      { id: "9000000001", page_name: "Браузър Конкурент", started: day60, body: "Карти за НВО – плащате при получаване.", platforms: ["facebook"], query: "НВО" },
+      { id: "9000000002", page_id: "555", page_name: "BeeVenom", started: day60, body: "Нашата реклама" },
+      { id: "abc", page_name: "Без номер", body: "x" },
+    ],
+  });
+  assert.equal(imp.status, 200, JSON.stringify(imp.data));
+  assert.deepEqual([imp.data.saved, imp.data.skipped], [1, 2]);
+  ov = (await api("/api/ads/auto?account=act_111")).data;
+  assert.equal(ov.market.ads.length, 3);
+  assert.equal(ov.market.ads[0].page_name, "Браузър Конкурент", "the longest running first");
+  assert.match(ov.market.ads[0].found_by, /^библиотеката \(браузър\): НВО/);
+  assert.ok(ov.marketState.browser);
+
   // The plan (in the background – here, right away).
   const plan = await api("/api/ads/auto/plan", { account: "act_111", n: 3, brief: "Повече за сутринта." });
   assert.equal(plan.status, 200, JSON.stringify(plan.data));

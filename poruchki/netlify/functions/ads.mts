@@ -47,6 +47,7 @@ import {
   runAutopilot,
   saveAutoSettings,
   scanNow,
+  importMarketNow,
   useIdea,
 } from "../lib/ads-auto.mts";
 import { approveTest, editTest, endTest, lpLight, lpOverview, pausePage, regenMedia, rejectTest, removeBase, requestPlan, resnapPage, runLanding, saveLpSettings } from "../lib/landing.mts";
@@ -289,6 +290,10 @@ export default handle(async (req, ctx) => {
         }
         case "scan":
           return json(await scanNow(account(b.account), Date.now() + 20_000));
+        case "market-import": {
+          if (!Array.isArray(b.ads) || !b.ads.length) throw bad("ads", "Няма реклами за внасяне.");
+          return json(await importMarketNow(account(b.account), b.ads));
+        }
         case "run": {
           const acc = account(b.account);
           const r = await runAutopilot(Date.now() + 20_000, { force: true, only: acc });

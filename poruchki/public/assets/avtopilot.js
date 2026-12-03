@@ -313,6 +313,7 @@ function marketCard() {
     <p class="muted small" style="margin:0">Работещите реклами на другите от библиотеката с реклами на Meta (${esc(ov.country)}). Реклама, която върви от седмици, най-вероятно печели. Проверява се веднъж на ден${kw ? ` по „${esc(kw)}“` : ""}.</p>
     ${!kw ? `<div class="note">Напиши ключови думи или страниците на конкурентите в „Настройки на автопилота“ (за този профил).</div>` : ""}
     ${ms?.error ? `<div class="err small">${esc(ms.error)}</div>` : ""}
+    ${ms?.browser && !ms.error ? `<div class="muted small">Прочетено от библиотеката с реклами в браузъра ${esc(ago(ms.at))} (важи 14 дни). Автоматичната проверка тръгва, когато сложиш „Токен за библиотеката с реклами“ в настройките.</div>` : ""}
     ${
       m.pages.length
         ? `<div class="scroll"><table class="tbl"><thead><tr><th>Страница</th><th class="r">Реклами сега</th><th class="r">Най-дълго</th></tr></thead><tbody>${m.pages
