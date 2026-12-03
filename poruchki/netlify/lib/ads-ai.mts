@@ -16,6 +16,44 @@ export function ai(): Anthropic {
 }
 export const ADS_MODEL = () => env("ADS_MODEL") || "claude-sonnet-5-5";
 
+/**
+ * Claude с един инструмент, чийто вход ни трябва (план, текстове, проверка на снимка). Връща входа на инструмента.
+ * Sonnet 5.5 / Opus 5.5 / Fable не приемат принуден инструмент (tool_choice "tool"/"any" → 400 „tool_choice: type
+ * "tool" and "any" are not supported for this model“, 03.12.2026). Затова: "auto" + изрично в системния текст да
+ * отговори само през инструмента; ако все пак върне текст – питаме още веднъж. Sonnet 5.5 без поле `thinking` мисли
+ * преди отговора и мисленето влиза в max_tokens – "between_tools" го спира (отговорът е бърз, бюджетът стига както
+ * досега); на другите модели оставяме място за мисленето.
+ */
+export async function toolAnswer(params: any, reqOpts: any = {}): Promise<any> {
+  const name = params.tools?.[0]?.name;
+  const model = String(params.model || "");
+  const body: any = {
+    ...params,
+    tool_choice: { type: "auto" },
+    system: `${params.system || ""}\n\nОтговори само като извикаш инструмента „${name}“ веднъж, с всички полета – без текст преди или след него.`.trim(),
+  };
+  if (/sonnet-5-5/.test(model)) body.thinking = { type: "between_tools" };
+  else body.max_tokens = (Number(params.max_tokens) || 4000) + 8000;
+  const pick = (res: any) => (res?.content || []).find((b: any) => b.type === "tool_use" && b.name === name);
+  let res: any = await ai().messages.create(body, reqOpts);
+  let use = pick(res);
+  if (!use && res?.stop_reason !== "max_tokens") {
+    const again = (res?.content || []).length
+      ? [...body.messages, { role: "assistant", content: res.content }, { role: "user", content: `Върни отговора само чрез инструмента „${name}“.` }]
+      : body.messages;
+    res = await ai().messages.create({ ...body, messages: again }, reqOpts);
+    use = pick(res);
+  }
+  if (!use) {
+    throw new HttpError(
+      502,
+      "ai_empty",
+      res?.stop_reason === "max_tokens" ? "Отговорът на AI стана твърде дълъг и се преряза. Опитай пак." : "AI не върна отговора във вида, който трябва. Опитай пак.",
+    );
+  }
+  return use.input || {};
+}
+
 const LANG: Record<string, string> = { bg: "български", sk: "словашки", hu: "унгарски", sl: "словенски", cs: "чешки", ro: "румънски", en: "английски" };
 
 const TEXTS_TOOL = {
@@ -67,16 +105,8 @@ ${s.copyRules || "(няма)"}
   ]
     .filter(Boolean)
     .join("\n\n");
-  const res: any = await ai().messages.create({
-    model: ADS_MODEL(),
-    max_tokens: 4000,
-    system,
-    tools: [TEXTS_TOOL],
-    tool_choice: { type: "tool", name: "ad_texts" },
-    messages: [{ role: "user", content: user }],
-  } as any);
-  const use = (res.content || []).find((b: any) => b.type === "tool_use");
-  const variants = Array.isArray(use?.input?.variants) ? use.input.variants : [];
+  const out = await toolAnswer({ model: ADS_MODEL(), max_tokens: 4000, system, tools: [TEXTS_TOOL], messages: [{ role: "user", content: user }] });
+  const variants = Array.isArray(out?.variants) ? out.variants : [];
   if (!variants.length) throw new HttpError(502, "ai_empty", "AI не върна текстове. Опитай пак.");
   return {
     lang,

@@ -112,7 +112,9 @@ const fake = createServer(async (req, res) => {
   if (u.pathname === "/claude/v1/messages") {
     const b = JSON.parse(raw);
     claude.push(b);
-    const tool = b.tool_choice?.name;
+    // Like Claude Sonnet 5.5: a forced tool is a 400.
+    if (["tool", "any"].includes(b.tool_choice?.type)) return out({ type: "error", error: { type: "invalid_request_error", message: 'tool_choice: type "tool" and "any" are not supported for this model.' } }, 400);
+    const tool = b.tools?.[0]?.name;
     if (tool === "landing_plan") {
       plans++;
       const krem = String(b.messages[0].content).includes("Крем за ръце");
@@ -310,7 +312,7 @@ test("Лендинги: read the page, the plan, a checked picture and a clip, p
   // The background work (here – in the request): the plan → the picture (bad → again) and the clip → waits for approval.
   const kick = await api("/api/ads/auto/kick", {});
   assert.equal(kick.status, 200, JSON.stringify(kick.data));
-  const call = claude.find((c) => c.tool_choice?.name === "landing_plan");
+  const call = claude.find((c) => c.tools?.[0]?.name === "landing_plan");
   assert.ok(call, "Claude was asked for a plan");
   const text = call.messages[0].content;
   assert.match(text, /#0 h1 · 2% · 28px · „Гел с пчелна отрова за стави“/);

@@ -37,6 +37,9 @@ const claude = [];
 const kie = [];
 const library = [];
 let bannerChecks = 0;
+let planAsks = 0;
+const FORCED = ["tool", "any"];
+const FORCED_ERR = { type: "error", error: { type: "invalid_request_error", message: 'tool_choice: type "tool" and "any" are not supported for this model.' } };
 let badScene = ""; // a banner with this in its scene never passes the check („Нова реклама“ test)
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(600, 7), Buffer.from([0xff, 0xd9])]);
 const msg = (content, stop = "tool_use") => ({ id: "m", type: "message", role: "assistant", model: "fake", stop_reason: stop, usage: { input_tokens: 1, output_tokens: 1 }, content });
@@ -79,7 +82,11 @@ const fake = createServer(async (req, res) => {
   if (u.pathname === "/claude/v1/messages") {
     const b = JSON.parse(raw);
     claude.push(b);
-    const tool = b.tool_choice?.name || b.tools?.[0]?.name;
+    // Like Claude Sonnet 5.5: a forced tool is a 400.
+    if (FORCED.includes(b.tool_choice?.type)) return out(FORCED_ERR, 400);
+    const tool = b.tools?.[0]?.name;
+    // The first plan comes back as plain text – OrderDesk has to ask again for the tool.
+    if (tool === "creative_plan" && planAsks++ === 0) return out(msg([{ type: "text", text: "Ето плана: …" }], "end_turn"));
     if (tool === "creative_plan")
       return out(
         msg([
@@ -279,8 +286,16 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   // The plan (in the background – here, right away).
   const plan = await api("/api/ads/auto/plan", { account: "act_111", n: 3, brief: "Повече за сутринта." });
   assert.equal(plan.status, 200, JSON.stringify(plan.data));
-  const call = claude.find((c) => c.tool_choice?.name === "creative_plan");
+  const call = claude.find((c) => c.tools?.[0]?.name === "creative_plan");
   assert.ok(call, "Claude was asked for a plan");
+  // Sonnet 5.5 takes no forced tool: "auto", the tool named in the system text, no thinking up front.
+  assert.equal(call.tool_choice?.type, "auto");
+  assert.equal(call.thinking?.type, "between_tools");
+  assert.match(call.system, /само като извикаш инструмента „creative_plan“/);
+  const again = claude.filter((c) => c.tools?.[0]?.name === "creative_plan")[1];
+  assert.ok(again, "after a plain-text answer Claude is asked once more");
+  assert.equal(again.messages.at(-2).role, "assistant");
+  assert.match(again.messages.at(-1).content, /creative_plan/);
   const data = call.messages[0].content;
   assert.match(data, /Повече за сутринта/);
   assert.match(data, /Конкурент Гел/, "the competitors are in the data");
@@ -314,7 +329,7 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   assert.match(kie[0].input.prompt, /"Сутрин без скованост"/);
   assert.match(kie[1].input.prompt, /fix this from the previous attempt: Spell the words exactly/);
   assert.equal(bannerChecks, 2);
-  const check = claude.find((c) => c.tool_choice?.name === "banner_check");
+  const check = claude.find((c) => c.tools?.[0]?.name === "banner_check");
   assert.equal(check.messages[0].content[0].type, "image");
   assert.equal(check.messages[0].content[0].source.media_type, "image/jpeg");
   ov = (await api("/api/ads/auto?account=act_111")).data;
@@ -400,7 +415,7 @@ test("„Нова реклама“ → banners with AI: built on what worked, i
   // The plan (in the background – here, right away) and the banners right after it.
   const r = await api("/api/ads/nova", { account: "act_111", adset: "2001", n: 3, brief: "Коледа – подарък", link: "https://shop.test/gel", format: "1:1" });
   assert.equal(r.status, 200, JSON.stringify(r.data));
-  const call = claude.filter((c) => c.tool_choice?.name === "creative_plan").at(-1);
+  const call = claude.filter((c) => c.tools?.[0]?.name === "creative_plan").at(-1);
   assert.match(call.system, /СЕГА собственикът прави нова реклама в ад сет 2001 \(„Коляно“\) с линк https:\/\/shop\.test\/gel/);
   assert.match(call.system, /Опирай се на това, което е вървяло/);
   assert.match(call.messages[0].content, /Коледа – подарък/);

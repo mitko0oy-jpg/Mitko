@@ -59,6 +59,8 @@ const meta = createServer(async (req, res) => {
   if (u.pathname === "/claude/v1/messages") {
     const b = JSON.parse(raw);
     claude.push(b);
+    // Like Claude Sonnet 5.5: a forced tool is a 400.
+    if (["tool", "any"].includes(b.tool_choice?.type)) return out({ type: "error", error: { type: "invalid_request_error", message: 'tool_choice: type "tool" and "any" are not supported for this model.' } }, 400);
     if (b.tools?.[0]?.name === "ad_texts")
       return out({ id: "m1", type: "message", role: "assistant", model: "fake", stop_reason: "tool_use", usage: { input_tokens: 1, output_tokens: 1 },
         content: [{ type: "tool_use", id: "t1", name: "ad_texts", input: { variants: [
