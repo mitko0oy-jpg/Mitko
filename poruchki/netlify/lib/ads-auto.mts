@@ -877,8 +877,8 @@ export async function scanNow(account: string, deadline: number) {
 }
 
 /** The competitors' ads read from the public library in the owner's browser (Meta gives the API only to a confirmed person). */
-export async function importMarketNow(account: string, ads: any[], remove: unknown[] = []) {
-  const gone = await removeMarket(account, remove);
+export async function importMarketNow(account: string, ads: any[], remove: unknown[] = [], removePages: unknown[] = []) {
+  const gone = await removeMarket(account, remove, removePages);
   if (!ads.length) return { removed: gone.removed, saved: 0, skipped: 0 };
   const { lang } = await accountInfo(account);
   const conf = (await autoSettings()).accounts[account] || {};

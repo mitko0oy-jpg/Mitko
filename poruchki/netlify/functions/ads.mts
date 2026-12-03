@@ -293,8 +293,9 @@ export default handle(async (req, ctx) => {
         case "market-import": {
           const ads = Array.isArray(b.ads) ? b.ads : [];
           const remove = Array.isArray(b.remove) ? b.remove : [];
-          if (!ads.length && !remove.length) throw bad("ads", "Няма реклами за внасяне.");
-          return json(await importMarketNow(account(b.account), ads, remove));
+          const removePages = Array.isArray(b.remove_pages) ? b.remove_pages : [];
+          if (!ads.length && !remove.length && !removePages.length) throw bad("ads", "Няма реклами за внасяне.");
+          return json(await importMarketNow(account(b.account), ads, remove, removePages));
         }
         case "run": {
           const acc = account(b.account);

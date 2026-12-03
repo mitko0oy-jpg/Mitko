@@ -316,8 +316,13 @@ function marketCard() {
     ${ms?.browser && !ms.error ? `<div class="muted small">Прочетено от библиотеката с реклами в браузъра ${esc(ago(ms.at))} (важи 14 дни). Автоматичната проверка тръгва, когато сложиш „Токен за библиотеката с реклами“ в настройките.</div>` : ""}
     ${
       m.pages.length
-        ? `<div class="scroll"><table class="tbl"><thead><tr><th>Страница</th><th class="r">Реклами сега</th><th class="r">Най-дълго</th></tr></thead><tbody>${m.pages
-            .map((p) => `<tr><td>${esc(p.page_name || p.page_id || "")}</td><td class="r">${num(p.ads)}</td><td class="r">${num(p.longest)} дни</td></tr>`)
+        ? `<div class="scroll"><table class="tbl"><thead><tr><th>Страница</th><th class="r">Реклами сега</th><th class="r">Най-дълго</th>${E.admin && ms?.browser ? "<th></th>" : ""}</tr></thead><tbody>${m.pages
+            .map(
+              (p) =>
+                `<tr><td>${esc(p.page_name || p.page_id || "")}</td><td class="r">${num(p.ads)}</td><td class="r">${num(p.longest)} дни</td>${
+                  E.admin && ms?.browser ? `<td class="r"><button class="btn sm ghost" type="button" data-mkt-del="${esc(p.page_name || "")}" title="Не е конкурент – махни страницата">✕</button></td>` : ""
+                }</tr>`,
+            )
             .join("")}</tbody></table></div>
         <details><summary class="small"><b>Рекламите им</b> <span class="muted">${m.ads.length} · най-дълго вървящите първи</span></summary><div class="stack" style="gap:8px;margin-top:8px">${m.ads
           .map(
@@ -333,6 +338,15 @@ function marketCard() {
 }
 
 function bindMarket() {
+  document.querySelectorAll("[data-mkt-del]").forEach((b) => {
+    b.onclick = (e) =>
+      E.busy(e.currentTarget, async () => {
+        const name = e.currentTarget.dataset.mktDel;
+        const r = await api("/api/ads/auto/market-import", { method: "POST", body: { account: E.st.acc, remove_pages: [name] } });
+        E.toast(`„${name}“ е махната (${num(r.removed)} реклами).`);
+        await viewAvtopilot(E);
+      });
+  });
   if ($("apScan"))
     $("apScan").onclick = (e) =>
       E.busy(e.currentTarget, async () => {

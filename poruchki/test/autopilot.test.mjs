@@ -311,6 +311,10 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   // A wrong one out again (only those read in the browser).
   const rm = await api("/api/ads/auto/market-import", { account: "act_111", remove: ["9000000001", "lib1"] });
   assert.equal(rm.data.removed, 1);
+  const imp2 = await api("/api/ads/auto/market-import", { account: "act_111", ads: [{ id: "9000000003", page_name: "Помагало за шофьори", started: day60, body: "Изпит за книжка" }] });
+  assert.equal(imp2.data.saved, 1);
+  const rm2 = await api("/api/ads/auto/market-import", { account: "act_111", remove_pages: ["Помагало за шофьори", "Конкурент Гел"] });
+  assert.equal(rm2.data.removed, 1, "only the page read in the browser, not the API's");
   ov = (await api("/api/ads/auto?account=act_111")).data;
   assert.equal(ov.market.ads.length, 2);
 

@@ -197,10 +197,14 @@ export async function importMarket(account: string, ads: any[], country: string)
 }
 
 /** Ads read in the browser that should not be there (e.g. a wrong page) – only those, never the API's. */
-export async function removeMarket(account: string, ids: unknown[]) {
+export async function removeMarket(account: string, ids: unknown[], pages: unknown[] = []) {
   const list = (Array.isArray(ids) ? ids : []).map(String).filter((x) => /^\d{5,30}$/.test(x)).slice(0, 300);
-  if (!list.length) return { removed: 0 };
-  const r = await q<any>(`DELETE FROM ads_market WHERE company_id = $1 AND account_id = $2 AND id = ANY($3) AND found_by LIKE '${BROWSER_MARK}%' RETURNING id`, [companyId(), account, list]);
+  const names = (Array.isArray(pages) ? pages : []).map((x) => cut(x, 200).trim()).filter(Boolean).slice(0, 50);
+  if (!list.length && !names.length) return { removed: 0 };
+  const r = await q<any>(
+    `DELETE FROM ads_market WHERE company_id = $1 AND account_id = $2 AND (id = ANY($3) OR page_name = ANY($4)) AND found_by LIKE '${BROWSER_MARK}%' RETURNING id`,
+    [companyId(), account, list, names],
+  );
   return { removed: r.length };
 }
 
