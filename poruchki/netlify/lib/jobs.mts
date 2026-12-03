@@ -11,7 +11,7 @@ export function validJobKey(got: string | null) {
 }
 
 /** true when the background job was accepted. */
-export async function startJob(name: "sync" | "track", siteUrl: string | undefined): Promise<boolean> {
+export async function startJob(name: "sync" | "track" | "ads", siteUrl: string | undefined): Promise<boolean> {
   const base = (siteUrl || env("URL") || "").replace(/\/$/, "");
   if (!base.startsWith("https://")) return false;
   try {

@@ -8,7 +8,7 @@ import { accountReport, adsetDefaults, adsSettings, goalsOf, guessLang, addDay, 
 import { journeyReport } from "./journey.mts";
 
 let client: Anthropic | null = null;
-function ai(): Anthropic {
+export function ai(): Anthropic {
   // На Netlify AI Gateway подава ANTHROPIC_API_KEY и ANTHROPIC_BASE_URL сам.
   if (!env("ANTHROPIC_API_KEY")) throw new HttpError(503, "ai_unavailable", "AI не е достъпен в момента.");
   if (!client) client = new Anthropic({ maxRetries: 1, timeout: 60_000 });

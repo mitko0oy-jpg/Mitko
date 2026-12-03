@@ -210,6 +210,13 @@ test("the engine: verdicts, budgets within the cap, new creatives", async () => 
   assert.equal(r.verdicts.get("f").v, "fatigue");
   const pause = r.actions.filter((a) => a.kind === "pause").map((a) => a.id);
   assert.deepEqual(pause, ["k"]);
+  // The tired ad gets the ready new one in its place (one in, one out); the stopped one does not need it.
+  const swap = r.actions.find((a) => a.kind === "swap");
+  assert.equal(swap.id, "f");
+  assert.equal(swap.draftId, 7);
+  assert.equal(swap.key, "swap:f:7");
+  assert.equal(E.cleanGoals({ allowReplace: false }).allowReplace, false);
+  assert.equal(E.cleanGoals({}).allowReplace, true);
   const s1 = r.actions.find((a) => a.kind === "budget" && a.id === "s1");
   // 20 → 24 wanted, but S2 is cut first (15 → 11.25) – the cap of 40 is respected either way.
   assert.equal(s1.to, 24);

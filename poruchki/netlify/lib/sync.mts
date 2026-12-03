@@ -23,6 +23,7 @@ import { runNekChecks } from "./nekorekten.mts";
 import { upsertOrders } from "./orders.mts";
 import { runAds } from "./ads.mts";
 import { runDailyAi } from "./ads-ai.mts";
+import { runAutopilot } from "./ads-auto.mts";
 import { ensureShops, shopError, type Shop } from "./shops.mts";
 
 const DAY = 86400;
@@ -167,13 +168,16 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
     accountant[company] = await withCompany(company, () => runMonthlyMail()).catch((e) => ({ error: e.message }));
   }
 
-  // 8) Рекламен мениджър: fresh numbers from Meta, then the semi-automatic / automatic accounts whose time has come.
+  // 8) Рекламен мениджър: fresh numbers from Meta, then the semi-automatic / automatic accounts whose time has come,
+  //    the morning AI analysis and the autopilot (new creatives).
   const ads: Record<number, unknown> = {};
   for (const company of opts.onlyShop || opts.job === "sync-manual" ? [] : companies) {
     if (Date.now() > deadline - 4000) break;
     ads[company] = await withCompany(company, async () => ({
       run: await runAds(deadline - 2000).catch((e) => ({ error: e.message })),
       ai: Date.now() < deadline - 20000 ? await runDailyAi(deadline - 2000).catch((e) => ({ error: e.message })) : { skipped: "time" },
+      // The autopilot: finished banners → Meta, new banners where the ad sets need them, a new plan when the ideas run out.
+      autopilot: Date.now() < deadline - 8000 ? await runAutopilot(deadline - 2000).catch((e) => ({ error: e.message })) : { skipped: "time" },
     }));
   }
 

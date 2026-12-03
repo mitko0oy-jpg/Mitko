@@ -29,6 +29,7 @@ export type Goals = {
   allowBudgetUp: boolean;
   allowBudgetDown: boolean;
   allowLaunch: boolean;
+  allowReplace: boolean; // уморена реклама (честота / слаб CTR) → готовата нова от опашката влиза на нейно място
 };
 
 export const DEFAULT_GOALS: Goals = {
@@ -57,6 +58,7 @@ export const DEFAULT_GOALS: Goals = {
   allowBudgetUp: true,
   allowBudgetDown: true,
   allowLaunch: true,
+  allowReplace: true,
 };
 
 // [key, min, max] – the fields that are numbers, with the range a person may set.
@@ -83,7 +85,7 @@ export const GOAL_LIMITS: [keyof Goals, number, number][] = [
   ["hoursFrom", 0, 23],
   ["hoursTo", 1, 24],
 ];
-const FLAGS: (keyof Goals)[] = ["allowPause", "allowBudgetUp", "allowBudgetDown", "allowLaunch"];
+const FLAGS: (keyof Goals)[] = ["allowPause", "allowBudgetUp", "allowBudgetDown", "allowLaunch", "allowReplace"];
 
 /** What a person typed → goals within the limits (missing = the base value). */
 export function cleanGoals(raw: any, base: Goals = DEFAULT_GOALS): Goals {
@@ -154,7 +156,7 @@ export const VERDICTS: Record<Verdict, string> = {
 
 export type Action = {
   key: string; // the same suggestion keeps its key, so it is not proposed twice
-  kind: "pause" | "budget" | "launch_draft" | "need_creatives";
+  kind: "pause" | "budget" | "launch_draft" | "swap" | "need_creatives";
   level: "ad" | "adset" | "campaign";
   id: string;
   name: string;
@@ -320,6 +322,17 @@ export function decide(input: EngineIn) {
         reason: `работят ${Math.max(0, working)} реклами – добави още ${missing} различни (друг формат, сцена или ъгъл)`,
         priority: 5,
       });
+  }
+
+  // 5) Tired ads (high frequency, or a weak CTR not yet worth stopping) with a ready new ad in the same ad set:
+  //    the new one goes in, the tired one out – one for one, so the ad set keeps its number of ads.
+  for (const a of input.ads) {
+    const j = verdicts.get(a.id);
+    if (!a.active || killed.has(a.id) || (j?.v !== "fatigue" && j?.v !== "weak")) continue;
+    const d = input.drafts.find((x) => x.adsetId === a.adsetId && !used.has(x.id));
+    if (!d) continue;
+    used.add(d.id);
+    actions.push({ key: `swap:${a.id}:${d.id}`, kind: "swap", level: "ad", id: a.id, name: a.name, draftId: d.id, reason: `${j.why} – на нейно място влиза новата „${d.name}“`, verdict: j.v, priority: 4 });
   }
 
   actions.sort((a, b) => a.priority - b.priority);

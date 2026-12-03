@@ -1744,6 +1744,30 @@ dialog.am-light::backdrop { background: rgb(0 0 0 / 0.8); }
 .am-lbox img { max-width: 100%; max-height: calc(100vh - 80px); object-fit: contain; cursor: zoom-in; display: block; }
 .am-lbox.real { place-items: start center; }
 .am-lbox.real img { max-width: none; max-height: none; cursor: zoom-out; }
+
+/* Рекламен мениджър → Автопилот (avtopilot.js) */
+.ap-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.ap-stats > div { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); min-width: 0; }
+.ap-stats b { font-size: 16px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-img { aspect-ratio: 4 / 5; }
+.ap-img.sq { aspect-ratio: 1 / 1; }
+.ap-img.tall { aspect-ratio: 9 / 16; }
+.ap-img img { object-fit: cover; }
+.ap-ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; text-align: center; background: linear-gradient(160deg, var(--accent-soft), var(--surface-2)); }
+.ap-ov { font-weight: 800; font-size: 19px; line-height: 1.2; color: var(--text); }
+.ap-ph .muted { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.ap-spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: apspin 0.9s linear infinite; }
+@keyframes apspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ap-spin { animation: none; } }
+.ap-why { line-height: 1.35; }
+.ap-acts { flex-wrap: wrap; }
+.ap-acts .btn { flex: 0 1 auto; }
+.ap-acts .btn.primary { flex: 1 1 auto; }
+.ap-mkt { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: grid; gap: 4px; }
+#apSet > summary { cursor: pointer; list-style: none; }
+#apSet > summary::-webkit-details-marker { display: none; }
+#apSet > summary::after { content: " ▾"; color: var(--muted); }
+#apSet[open] > summary::after { content: " ▴"; }
 .am-swap { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
 .am-swap figure { margin: 0; display: grid; gap: 6px; justify-items: center; }
 .am-swap figure > img, .am-swapbox, .am-swap .am-noimg { width: 220px; height: 220px; border-radius: 10px; background: var(--surface-2); object-fit: contain; }

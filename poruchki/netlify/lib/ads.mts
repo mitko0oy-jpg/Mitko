@@ -838,6 +838,17 @@ export async function doAction(a: DoIn, by: string, opts: { auto?: boolean; prop
       level = "ad";
       name = r.name;
       after = { ad_id: r.adId, draft: Number(a.draftId) };
+    } else if (a.kind === "swap") {
+      // The new ad first – the tired one stops only when the new one runs.
+      const o = await objectOf(a.account, a.id);
+      if (o.level !== "ad") throw new HttpError(400, "level", "Сменя се само реклама.");
+      name = o.name;
+      level = "ad";
+      before = { status: o.status, effective: o.effective_status };
+      const r = await launchDraft(Number(a.draftId), "ACTIVE", by, true);
+      after = { ad_id: r.adId, draft: Number(a.draftId), name: r.name, status: "PAUSED" };
+      await setStatus(token, a.id, "PAUSED");
+      await q(`UPDATE meta_objects SET status = 'PAUSED', effective_status = 'PAUSED' WHERE company_id = $1 AND id = $2`, [companyId(), a.id]);
     } else if (a.kind === "copy") {
       const o = await objectOf(a.account, a.id);
       if (!["ad", "adset", "campaign"].includes(o.level)) throw new HttpError(400, "copy", "Копие се прави на реклама, ад сет или кампания.");
@@ -899,6 +910,10 @@ export async function undo(actionId: number, by: string) {
   else if (a.kind === "activate") r = await doAction({ account: a.account_id, kind: "pause", level: a.level, id: a.object_id, reason: "връщане" }, by);
   else if (a.kind === "budget") r = await doAction({ account: a.account_id, kind: "budget", level: a.level, id: a.object_id, to: Number(a.before?.eur), reason: "връщане" }, by);
   else if (a.kind === "launch_draft") r = await doAction({ account: a.account_id, kind: "pause", level: "ad", id: String(a.after?.ad_id || a.object_id), reason: "връщане" }, by);
+  else if (a.kind === "swap" && a.after?.ad_id) {
+    await doAction({ account: a.account_id, kind: "pause", level: "ad", id: String(a.after.ad_id), reason: "връщане" }, by);
+    r = await doAction({ account: a.account_id, kind: "activate", level: "ad", id: a.object_id, reason: "връщане" }, by);
+  }
   else if (a.kind === "rename" && a.before?.name) r = await doAction({ account: a.account_id, kind: "rename", level: a.level, id: a.object_id, newName: String(a.before.name), reason: "връщане" }, by);
   else throw new HttpError(400, "state", "Това действие не се връща оттук.");
   await q("UPDATE ads_actions SET status = 'undone' WHERE id = $1", [actionId]);
@@ -915,7 +930,9 @@ const actionText = (a: { kind: string; name: string; from?: any; to?: any }) =>
       ? `${Number(a.to) > Number(a.from) ? "⬆" : "⬇"} Бюджет „${a.name}“: ${String(a.from).replace(".", ",")} → ${String(a.to).replace(".", ",")} €`
       : a.kind === "launch_draft"
         ? `▶ Пусни новата реклама „${a.name}“`
-        : `🖼 Нужни са нови криейтиви в „${a.name}“`;
+        : a.kind === "swap"
+          ? `🔄 Смени уморената „${a.name}“ с нова реклама`
+          : `🖼 Нужни са нови криейтиви в „${a.name}“`;
 
 const toDo = (a: Action, account: string): DoIn => ({ account, kind: a.kind, level: a.level, id: a.id, to: a.to ?? undefined, name: a.name, draftId: a.draftId, reason: a.reason, verdict: a.verdict, key: a.key });
 
@@ -954,7 +971,17 @@ export async function evaluateAccount(account: string, opts: { force?: boolean; 
     // Automatic: do what the goals allow, at most 25 changes a run. Old proposals (from the semi mode) are not needed.
     await q("UPDATE ads_actions SET status = 'expired', decided_at = now() WHERE company_id = $1 AND account_id = $2 AND status = 'proposed'", [co, account]);
     const allowed = (a: Action) =>
-      a.kind === "pause" ? g.allowPause : a.kind === "launch_draft" ? g.allowLaunch : a.kind === "budget" ? ((a.to as number) > (a.from as number) ? g.allowBudgetUp : g.allowBudgetDown) : false;
+      a.kind === "pause"
+        ? g.allowPause
+        : a.kind === "launch_draft"
+          ? g.allowLaunch
+          : a.kind === "swap"
+            ? g.allowReplace && g.allowLaunch
+            : a.kind === "budget"
+              ? (a.to as number) > (a.from as number)
+                ? g.allowBudgetUp
+                : g.allowBudgetDown
+              : false;
     let n = 0;
     for (const a of acts) {
       if (a.kind === "need_creatives") {
@@ -1007,7 +1034,8 @@ export async function decideProposal(id: number, approve: boolean, by: string) {
     await q("UPDATE ads_actions SET status = 'rejected', by = $2, decided_at = now() WHERE id = $1", [id, by]);
     return { id, status: "rejected" };
   }
-  const draftId = p.kind === "launch_draft" ? Number(String(p.key || "").split(":")[1]) : undefined;
+  const keyParts = String(p.key || "").split(":");
+  const draftId = p.kind === "launch_draft" ? Number(keyParts[1]) : p.kind === "swap" ? Number(keyParts[2]) : undefined;
   const r = await doAction(
     { account: p.account_id, kind: p.kind, level: p.level, id: p.object_id, to: p.after?.eur ?? undefined, name: p.object_name, draftId, reason: p.reason, verdict: p.verdict, key: p.key },
     by,
@@ -1088,6 +1116,13 @@ export async function launchDraft(id: number, status: "ACTIVE" | "PAUSED", by: s
       status,
     });
     await q("UPDATE ads_drafts SET status = 'launched', ad_id = $2, launched_at = now(), error = NULL WHERE id = $1", [id, r.adId]);
+    // A banner of the autopilot: its idea is launched and the new ad carries the idea's angle (what the plans learn from).
+    const idea = await one<any>("UPDATE ads_ideas SET status = 'launched', ad_id = $3, updated_at = now() WHERE company_id = $1 AND draft_id = $2 RETURNING angle", [co, id, r.adId]);
+    if (idea?.angle)
+      await q(
+        `INSERT INTO ads_angles (company_id, ad_id, account_id, angle, source) VALUES ($1, $2, $3, $4, 'idea') ON CONFLICT (company_id, ad_id) DO UPDATE SET angle = EXCLUDED.angle, source = 'idea', at = now()`,
+        [co, r.adId, d.account_id, idea.angle],
+      );
     await q(
       `INSERT INTO meta_objects (company_id, id, level, account_id, campaign_id, adset_id, name, status, effective_status, info, created_time)
        SELECT $1, $2, 'ad', $3, s.campaign_id, $4, $5, $6, CASE WHEN $6 = 'ACTIVE' THEN 'IN_PROCESS' ELSE 'PAUSED' END, $7::jsonb, now()

@@ -30,6 +30,22 @@ import { analyzeAccount, notes, writeTexts } from "../lib/ads-ai.mts";
 import { DEFAULT_GOALS, GOAL_LIMITS, VERDICTS } from "../lib/ads-engine.mts";
 import { q } from "../lib/db.mts";
 import { startJob } from "../lib/jobs.mts";
+import { KieError, forgetKieKey, kieCredits, kieKey, noteKie, saveKieKey } from "../lib/kie.mts";
+import { checkLibToken, saveLibToken } from "../lib/ads-market.mts";
+import {
+  addIdea,
+  approveIdea,
+  autoLight,
+  autoOverview,
+  editIdea,
+  enqueuePlan,
+  generateIdea,
+  rejectIdea,
+  runAdsJob,
+  runAutopilot,
+  saveAutoSettings,
+  scanNow,
+} from "../lib/ads-auto.mts";
 
 const ACC = /^act_\d{3,30}$/;
 const ID = /^\d{3,30}$/;
@@ -60,6 +76,13 @@ async function overview() {
   };
 }
 
+/** The autopilot's slow work (a plan, the banners): the background function; without one (the local server, the
+ * tests) – right here, for a while. */
+async function kick(ctx: any) {
+  if (await startJob("ads", ctx?.site?.url)) return { background: true };
+  return { inline: await runAdsJob(Date.now() + 25_000, 300) };
+}
+
 export default handle(async (req, ctx) => {
   const u = await requireUser(req);
   const isAdmin = u.role === "admin";
@@ -84,6 +107,10 @@ export default handle(async (req, ctx) => {
       const id = str(sp.get("id"), 30);
       if (!ID.test(id)) throw bad("id", "Невалидна реклама.");
       return json(await previewAd(account(sp.get("account")), id, str(sp.get("format"), 40)));
+    }
+    if (what === "auto") {
+      const acc = account(sp.get("account"));
+      return json(idPart === "light" ? await autoLight(acc) : await autoOverview(acc));
     }
     if (what === "adset") {
       const id = str(sp.get("id"), 30);
@@ -135,12 +162,12 @@ export default handle(async (req, ctx) => {
     }
     case "do": {
       const kind = str(b.kind, 20);
-      if (!["pause", "activate", "budget", "copy", "rename", "replace"].includes(kind)) throw bad("kind", "Непознато действие.");
+      if (!["pause", "activate", "budget", "copy", "rename", "replace", "swap"].includes(kind)) throw bad("kind", "Непознато действие.");
       const id = str(b.id, 30);
       if (!ID.test(id)) throw bad("id", "Невалиден обект.");
       return json(
         await doAction(
-          { account: account(b.account), kind, level: str(b.level, 10), id, to: b.to != null ? Number(b.to) : undefined, newName: str(b.name, 400), hash: str(b.hash, 100), imageUrl: str(b.image_url, 1000), mode: str(b.mode, 10), reason: str(b.reason, 300) || "ръчно" },
+          { account: account(b.account), kind, level: str(b.level, 10), id, to: b.to != null ? Number(b.to) : undefined, newName: str(b.name, 400), hash: str(b.hash, 100), imageUrl: str(b.image_url, 1000), mode: str(b.mode, 10), draftId: Number(b.draftId) || undefined, reason: str(b.reason, 300) || "ръчно" },
           by,
         ),
       );
@@ -194,6 +221,78 @@ export default handle(async (req, ctx) => {
     }
     case "analyze":
       return json(await analyzeAccount(account(b.account)));
+    case "auto":
+      switch (idPart) {
+        case "settings":
+          return json({ settings: await saveAutoSettings(b) });
+        case "kie": {
+          const key = str(b.key, 300).replace(/\s+/g, "");
+          if (key.length < 16) throw bad("key", "Това не прилича на ключ от kie.ai – копирай го целия (kie.ai → API Key).");
+          let credits: number;
+          try {
+            credits = await kieCredits(key);
+          } catch (e: any) {
+            throw bad("key", e instanceof KieError ? e.message : "kie.ai не прие ключа.");
+          }
+          await saveKieKey(key, credits);
+          return json({ ok: true, credits });
+        }
+        case "kie-off":
+          await forgetKieKey();
+          return json({ ok: true });
+        case "kie-credits": {
+          const key = await kieKey();
+          if (!key) throw bad("no_kie", "Свържи kie.ai.");
+          try {
+            const credits = await kieCredits(key);
+            await noteKie({ error: null, credits });
+            return json({ credits });
+          } catch (e: any) {
+            await noteKie({ error: e.message });
+            throw new HttpError(502, "kie", e.message);
+          }
+        }
+        case "lib": {
+          const token = str(b.token, 1000).replace(/\s+/g, "");
+          if (token.length < 50) throw bad("token", "Това не прилича на токен от Meta – копирай го целия.");
+          await checkLibToken(token);
+          await saveLibToken(token);
+          return json({ ok: true });
+        }
+        case "lib-off":
+          await saveLibToken(null);
+          return json({ ok: true });
+        case "plan": {
+          const acc = account(b.account);
+          const adset = str(b.adset, 30);
+          const job = await enqueuePlan(acc, { n: Number(b.n) || 4, adsetId: ID.test(adset) ? adset : undefined, brief: str(b.brief, 2000) || undefined, auto: b.auto === true }, by);
+          return json({ job, run: await kick(ctx) });
+        }
+        case "scan":
+          return json(await scanNow(account(b.account), Date.now() + 20_000));
+        case "run": {
+          const acc = account(b.account);
+          const r = await runAutopilot(Date.now() + 20_000, { force: true, only: acc });
+          return json({ ...r, run: (r as any).job ? { background: true } : await kick(ctx) });
+        }
+        case "kick":
+          return json(await kick(ctx));
+        default:
+          throw notFound();
+      }
+    case "ideas": {
+      if (!idPart) return json(await addIdea(account(b.account), b, by));
+      const id = Number(idPart);
+      if (!Number.isSafeInteger(id)) throw notFound();
+      if (verb === "generate") {
+        const r = await generateIdea(id, { by });
+        return json({ idea: r, run: await kick(ctx) });
+      }
+      if (verb === "approve") return json(await approveIdea(id, b.launch === true, by));
+      if (verb === "reject") return json(await rejectIdea(id));
+      if (verb === "edit") return json(await editIdea(id, b));
+      throw notFound();
+    }
     default:
       throw notFound();
   }
