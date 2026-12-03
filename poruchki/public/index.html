@@ -28,35 +28,41 @@
   <link rel="stylesheet" href="/assets/app.css">
   <script src="/assets/theme.js"></script>
 </head>
-<body>
+<body class="tablo">
   <main class="stack" id="app">
     <div class="row spread">
-      <h1>Табло</h1>
+      <h1 id="title">Табло</h1>
       <div class="row small">
         <span class="muted" id="synced"></span>
         <button class="btn" id="refresh">Обнови сега</button>
       </div>
     </div>
 
-    <div class="seg" id="region" role="group" aria-label="Пазар">
-      <button data-v="" class="on">Всички</button>
-      <button data-v="bg">България</button>
-      <button data-v="abroad">Чужбина</button>
-    </div>
-
-    <section class="tiles" id="tiles" aria-label="Накратко"></section>
-
-    <section class="card stack">
-      <div class="filters">
-        <div class="seg" id="presets" role="group" aria-label="Период"></div>
-        <span class="row small">
-          <input type="date" id="from" aria-label="От"> – <input type="date" id="to" aria-label="До">
-        </span>
-        <select id="shop" aria-label="Магазин"><option value="">Всички магазини</option></select>
-      </div>
-      <div class="muted small" id="rangeText"></div>
-      <div class="heads" id="heads"></div>
+    <!-- Today and the periods at a glance (like the top of the dashboard in Middleware). -->
+    <section class="top2" aria-label="Накратко">
+      <div class="kpi-day" id="dayCard" aria-live="polite"></div>
+      <div class="kpi-orders" id="ordersCard"></div>
     </section>
+
+    <!-- The chosen period: filters, then income / orders / costs. -->
+    <section class="fbar" aria-label="Филтри за периода">
+      <select id="country" aria-label="По държава"><option value="">По държава</option></select>
+      <select id="courier" aria-label="По куриер">
+        <option value="">По куриер</option>
+        <option value="speedy">Спиди</option>
+        <option value="econt">Еконт</option>
+        <option value="other">Други (чужбина и без куриер)</option>
+      </select>
+      <select id="shop" aria-label="Магазин"><option value="">Всички сайтове</option></select>
+      <span class="grow"></span>
+      <select id="preset" aria-label="Период"></select>
+      <span class="dates">
+        <input type="date" id="from" aria-label="От"> <span aria-hidden="true">–</span> <input type="date" id="to" aria-label="До">
+      </span>
+    </section>
+
+    <section class="cards3" id="cards3" aria-label="Периодът"></section>
+    <div class="happened" id="happened" hidden></div>
 
     <section class="card">
       <div class="row spread"><h2>Къде са поръчките</h2><span class="muted small">натисни ред, за да видиш поръчките</span></div>

@@ -174,6 +174,10 @@ export function payKind(o: any): PayKind {
   return c === "econt" ? "cod_econt" : c === "speedy" ? "cod_speedy" : "cod_other";
 }
 
+/** The same as `payKind(o) ∈ {card, bank, other}` in SQL: the customer paid before the parcel (not cash on delivery). */
+export const NOT_COD_SQL = `(lower(o.payment_method) ~ '(card|stripe|карт|paypal|mypos|borica|epay|bank|банк|превод|transfer|iban)'
+  OR (o.payment_method <> '' AND lower(o.payment_method) !~ '(cod|cash|налож|delivery)' AND o.paid))`;
+
 /** One order split into lines with VAT. The sum of the lines is exactly the order total (in EUR). */
 export function splitOrder(o: any, set: AccSettings, shop: ShopRow): SaleOrder {
   const acc = shopAcc(set, shop);

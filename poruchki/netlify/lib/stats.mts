@@ -1,16 +1,52 @@
 // Numbers for the dashboard. All money in EUR, all days in Sofia time.
 // Every order is in exactly one stage, so the stages always add up to the total.
-import { attentionCount } from "./calls.mts";
-import { addDays, sofiaDay } from "./dates.mts";
+import { attentionCount, callsCost, smsCost } from "./calls.mts";
+import { addDays, daysBetween, sofiaDay } from "./dates.mts";
 import { one, q } from "./db.mts";
+import { getRates, rateFor } from "./fx.mts";
 import { companyId } from "./tenant.mts";
 import { STAGES } from "./orders.mts";
 import { countOpenLeads } from "./leads.mts";
 import { printQueue } from "./waybills.mts";
-import { DELIVERED_AT } from "./sales.mts";
+import { accSettings, companyShops, DELIVERED_AT, NOT_COD_SQL, shopAcc } from "./sales.mts";
 
-export type Filter = { from: string; to: string; region?: "bg" | "abroad" | ""; shop?: string };
+/** `region`: "bg" / "abroad" (the market), or a country code („SK“) = the shops of that country. `courier`: speedy / econt / other. */
+export type Filter = { from: string; to: string; region?: string; shop?: string; courier?: string };
 type Cell = { n: number; sum: number };
+
+// What the numbers are limited to: a market, the shops of a country, one shop, a courier.
+type Scope = { region?: string; shop?: string; shops?: string[] | null; courier?: string };
+const COURIERS = ["speedy", "econt", "other"];
+
+/** A country code becomes the list of its shops – the country as in Счетоводство (set there, or BG for the shops in Bulgaria). */
+async function resolveScope(f: { region?: string; shop?: string; courier?: string }): Promise<Scope> {
+  const region = String(f.region || "");
+  const courier = COURIERS.includes(String(f.courier || "")) ? String(f.courier) : "";
+  const shop = String(f.shop || "");
+  if (!/^[A-Z]{2}$/.test(region)) return { region: region === "bg" || region === "abroad" ? region : "", shop, shops: null, courier };
+  const [set, shops] = await Promise.all([accSettings(), companyShops()]);
+  return { region: "", shop, shops: shops.filter((s) => s.active && shopAcc(set, s).country === region).map((s) => s.id), courier };
+}
+
+/** The SQL for a scope (the shop is `s`, the order `o`); its values are added to `params`. */
+function scopeParts(f: Scope, params: unknown[]) {
+  const parts = ["s.active", `s.company_id = ${companyId()}`];
+  const add = (sql: string, v: unknown) => {
+    params.push(v);
+    parts.push(sql.replace("?", `$${params.length}`));
+  };
+  if (f.region === "bg" || f.region === "abroad") add("s.region = ?", f.region);
+  if (f.shops) add("o.shop = ANY(?::text[])", f.shops);
+  if (f.shop) add("o.shop = ?", f.shop);
+  // The same as the courier filter in Поръчки.
+  if (f.courier === "speedy" || f.courier === "econt") add("coalesce(o.courier, o.delivery->>'courier') = ?", f.courier);
+  if (f.courier === "other") parts.push("coalesce(o.courier, o.delivery->>'courier', '') NOT IN ('speedy', 'econt')");
+  return parts;
+}
+
+// Pieces in an order (a line without a clear number is one piece).
+const ITEMS_N = `CROSS JOIN LATERAL (SELECT coalesce(sum(CASE WHEN (it->>'qty') ~ '^[0-9]+([.][0-9]+)?$' THEN (it->>'qty')::numeric ELSE 1 END), 0) AS n
+    FROM jsonb_array_elements(CASE WHEN jsonb_typeof(o.items) = 'array' THEN o.items ELSE '[]'::jsonb END) it) qn`;
 
 /**
  * „Без движение“: an order that still looks open but nothing has happened to it for weeks – new without a waybill
@@ -23,18 +59,10 @@ export const STALE_SQL = `(o.archived_at IS NULL AND (
     OR (o.stage IN ('prepared', 'shipped') AND coalesce(o.parcel_at, o.sent_at, o.ordered_at) < now() - interval '${STALE_DAYS.shipped} days')))`;
 const OPEN_SQL = "o.stage IN ('new', 'prepared', 'shipped', 'at_office')";
 
-function where(f: Filter, firstParam = 1) {
+function where(f: { from: string; to: string } & Scope) {
   const params: unknown[] = [f.from, f.to];
   // Abandoned carts are not orders: never in the numbers.
-  const parts = [`o.day BETWEEN $${firstParam} AND $${firstParam + 1}`, "s.active", `s.company_id = ${companyId()}`, "o.stage NOT IN ('abandoned', 'duplicate')"];
-  if (f.region === "bg" || f.region === "abroad") {
-    params.push(f.region);
-    parts.push(`s.region = $${firstParam + params.length - 1}`);
-  }
-  if (f.shop) {
-    params.push(f.shop);
-    parts.push(`o.shop = $${firstParam + params.length - 1}`);
-  }
+  const parts = ["o.day BETWEEN $1 AND $2", ...scopeParts(f, params), "o.stage NOT IN ('abandoned', 'duplicate')"];
   return { sql: parts.join(" AND "), params };
 }
 
@@ -58,17 +86,9 @@ function totalsOf(stages: Record<string, Cell>) {
 const RETURNED_AT = "coalesce(CASE WHEN o.manual_stage = 'returned' THEN o.manual_stage_at END, o.parcel_at, o.ordered_at)";
 const sofiaDate = (col: string) => `(${col} AT TIME ZONE 'Europe/Sofia')::date`;
 
-async function happened(from: string, to: string, extra: { region?: string; shop?: string }, byDay = false) {
+async function happened(from: string, to: string, extra: Scope, byDay = false) {
   const params: unknown[] = [from, to];
-  const parts = ["s.active", `s.company_id = ${companyId()}`];
-  if (extra.region === "bg" || extra.region === "abroad") {
-    params.push(extra.region);
-    parts.push(`s.region = $${params.length}`);
-  }
-  if (extra.shop) {
-    params.push(extra.shop);
-    parts.push(`o.shop = $${params.length}`);
-  }
+  const parts = scopeParts(extra, params);
   const base = `FROM orders o JOIN shops s ON s.id = o.shop WHERE ${parts.join(" AND ")}`;
   const between = (col: string) => `${sofiaDate(col)} BETWEEN $1::date AND $2::date`;
   const [got, back, sent] = await Promise.all([
@@ -86,10 +106,99 @@ async function happened(from: string, to: string, extra: { region?: string; shop
   return days;
 }
 
-export async function dashboard(f: Filter) {
+const HM = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Sofia", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+/** How much of today (Sofia) has gone: 0…1. */
+function sofiaDayShare() {
+  const [h, m] = HM.format(new Date()).split(":").map(Number);
+  return Math.min(1, Math.max(0, (h * 60 + m) / 1440));
+}
+
+/** Meta spend in EUR for the days (all ad accounts; null = Meta not connected). `lastDayShare` – only that part of the last day. */
+async function metaSpend(from: string, to: string, lastDayShare = 1): Promise<number | null> {
+  const linked = await one<any>("SELECT count(*)::int AS n FROM meta_accounts WHERE company_id = $1", [companyId()]).catch(() => null);
+  if (!linked?.n) return null;
+  const [rows, rates] = await Promise.all([
+    q<any>(
+      `SELECT a.currency, coalesce(sum(st.spend) FILTER (WHERE st.day < $3::date), 0)::float AS full, coalesce(sum(st.spend) FILTER (WHERE st.day = $3::date), 0)::float AS last
+         FROM meta_stats st JOIN meta_accounts a ON a.company_id = st.company_id AND a.id = st.account_id
+        WHERE st.company_id = $1 AND st.day BETWEEN $2::date AND $3::date GROUP BY 1`,
+      [companyId(), from, to],
+    ),
+    getRates(),
+  ]);
+  return round(rows.reduce((a, r) => a + (r.full + r.last * lastDayShare) / rateFor(r.currency, rates), 0));
+}
+
+/** The shops a scope covers (for what is not tied to an order: SMS to carts, calls). null = all. */
+async function shopsOfScope(f: Scope): Promise<string[] | null> {
+  if (f.shop) return [f.shop];
+  if (f.shops) return f.shops;
+  if (f.region) return (await q<any>("SELECT id FROM shops WHERE company_id = $1 AND region = $2", [companyId(), f.region])).map((r) => r.id);
+  return null;
+}
+
+/**
+ * What the orders of the period cost: the courier (its price for the parcels), the goods (the warehouse's cost price, for the taken
+ * and the ones still on the way – not the returned or cancelled), and in the days of the period: Meta ads (only for all shops – an ad
+ * account is not one shop), SMS (EUR) and the AI calls (ElevenLabs credits – not in the sum). `cutoff` – only orders made before it.
+ */
+async function costsFor(f: { from: string; to: string } & Scope, cutoff: string | null, lastDayShare = 1) {
+  const w = where(f);
+  const cut = cutoff ? ` AND o.ordered_at <= ${cutoff}` : "";
+  const base = `FROM orders o JOIN shops s ON s.id = o.shop WHERE ${w.sql}${cut}`;
+  const cParams = [...w.params, companyId()];
+  const smsShops = f.courier ? undefined : await shopsOfScope(f);
+  const [courier, cogs, ads, sms, calls] = await Promise.all([
+    one<any>(
+      `SELECT coalesce(sum(o.courier_cost), 0)::float AS sum, count(*) FILTER (WHERE o.courier_cost IS NOT NULL)::int AS n,
+              count(*) FILTER (WHERE o.courier_cost IS NULL AND o.tracking_no IS NOT NULL AND o.stage NOT IN ('canceled', 'new'))::int AS missing
+         ${base}`,
+      w.params,
+    ),
+    one<any>(
+      `WITH c AS (SELECT lower(btrim(l.product)) AS p, sum(l.units * i.unit_cost)::float AS cost
+                    FROM stock_links l JOIN stock_items i ON i.id = l.item_id WHERE i.company_id = $${cParams.length} GROUP BY 1)
+       SELECT coalesce(sum(x.qty * c.cost) FILTER (WHERE o.stage = 'delivered'), 0)::float AS taken,
+              coalesce(sum(x.qty * c.cost) FILTER (WHERE o.stage <> 'delivered'), 0)::float AS open,
+              count(DISTINCT x.name) FILTER (WHERE c.cost IS NULL AND NOT x.digital)::int AS missing
+         FROM orders o JOIN shops s ON s.id = o.shop
+        CROSS JOIN LATERAL (SELECT lower(btrim(it->>'name')) AS name, coalesce(it->>'digital', '') = 'true' AS digital,
+                                   CASE WHEN (it->>'qty') ~ '^[0-9]+([.][0-9]+)?$' THEN (it->>'qty')::numeric ELSE 1 END AS qty
+                              FROM jsonb_array_elements(CASE WHEN jsonb_typeof(o.items) = 'array' THEN o.items ELSE '[]'::jsonb END) it) x
+         LEFT JOIN c ON c.p = x.name
+        WHERE ${w.sql}${cut} AND o.stage IN ('delivered', 'new', 'prepared', 'shipped', 'at_office') AND o.archived_at IS NULL AND NOT ${STALE_SQL}`,
+      cParams,
+    ),
+    f.region || f.shop || f.shops || f.courier ? Promise.resolve(undefined) : metaSpend(f.from, f.to, lastDayShare),
+    smsShops === undefined ? Promise.resolve(null) : smsCost(f.from, f.to, smsShops).catch(() => null),
+    smsShops === undefined ? Promise.resolve(null) : callsCost(f.from, f.to, smsShops).catch(() => null),
+  ]);
+  const c = {
+    courier: { sum: round(courier?.sum || 0), n: courier?.n || 0, missing: courier?.missing || 0 },
+    // undefined: not for a part of the shops; null: Meta is not connected.
+    ads: ads === undefined ? null : ads,
+    adsScoped: ads === undefined,
+    sms,
+    calls,
+    cogs: { taken: round(cogs?.taken || 0), open: round(cogs?.open || 0), missing: cogs?.missing || 0 },
+    total: 0,
+  };
+  c.total = round(c.courier.sum + (c.ads || 0) + (c.sms?.cost || 0) + c.cogs.taken + c.cogs.open);
+  return c;
+}
+
+export async function dashboard(f0: Filter) {
+  const f = { ...f0, ...(await resolveScope(f0)) };
   const w = where(f);
   const base = `FROM orders o JOIN shops s ON s.id = o.shop WHERE ${w.sql}`;
-  const [byStage, byShop, byDay, products, refused, open] = await Promise.all([
+  // The period before, as long as this one; while this one is not over (it ends today), only up to the same moment.
+  const len = daysBetween(f.from, f.to) + 1;
+  const todayIs = sofiaDay(new Date());
+  const pf = { ...f, from: addDays(f.from, -len), to: addDays(f.to, -len) };
+  const cutoff = f.to >= todayIs ? `now() - interval '${len} days'` : null;
+  const dayShare = cutoff ? sofiaDayShare() : 1;
+  const pw = where(pf);
+  const [byStage, byShop, byDay, products, refused, open, money, costs, prevTotals, prevCosts] = await Promise.all([
     q<any>(`SELECT o.stage, count(*)::int AS n, coalesce(sum(o.total_eur), 0)::float AS sum ${base} GROUP BY o.stage`, w.params),
     q<any>(`SELECT o.shop, o.stage, count(*)::int AS n, coalesce(sum(o.total_eur), 0)::float AS sum ${base} GROUP BY o.shop, o.stage`, w.params),
     q<any>(`SELECT o.day::text AS day, o.stage, count(*)::int AS n, coalesce(sum(o.total_eur), 0)::float AS sum ${base} GROUP BY o.day, o.stage ORDER BY o.day`, w.params),
@@ -109,10 +218,47 @@ export async function dashboard(f: Filter) {
          ${base} AND ${OPEN_SQL}`,
       w.params,
     ),
+    // The money by where it is, cash on delivery apart from paid in advance (card, bank); pieces for the average basket.
+    q<any>(
+      `SELECT o.stage, ${NOT_COD_SQL} AS prepaid, count(*)::int AS n, coalesce(sum(o.total_eur), 0)::float AS sum, coalesce(sum(qn.n), 0)::float AS items
+         FROM orders o JOIN shops s ON s.id = o.shop ${ITEMS_N} WHERE ${w.sql} GROUP BY 1, 2`,
+      w.params,
+    ),
+    costsFor(f, null),
+    one<any>(`SELECT count(*)::int AS n, coalesce(sum(o.total_eur), 0)::float AS sum FROM orders o JOIN shops s ON s.id = o.shop WHERE ${pw.sql}${cutoff ? ` AND o.ordered_at <= ${cutoff}` : ""}`, pw.params),
+    costsFor(pf, cutoff, dayShare),
   ]);
 
   const stages = emptyStages();
   for (const r of byStage) stages[r.stage] = { n: r.n, sum: round(r.sum) };
+
+  // „Общ доход“ line by line – the lines add up to the whole sum. Paid in advance is one line whatever the parcel does
+  // (except cancelled before sending); the rest is cash on delivery by where the parcel is.
+  const cell = () => ({ n: 0, sum: 0 });
+  const lines = { taken: cell(), transit: cell(), prepared: cell(), fresh: cell(), returned: cell(), canceled: cell(), prepaid: cell(), archived: cell() };
+  const KEY: Record<string, keyof typeof lines> = { delivered: "taken", shipped: "transit", at_office: "transit", prepared: "prepared", new: "fresh", returned: "returned", archived: "archived" };
+  let items = 0;
+  let noCod = 0;
+  for (const r of money) {
+    const k = r.stage === "canceled" ? "canceled" : r.prepaid ? "prepaid" : KEY[r.stage] || "archived";
+    lines[k].n += r.n;
+    lines[k].sum = round(lines[k].sum + r.sum);
+    items += r.items;
+    if (r.prepaid) noCod += r.n;
+  }
+
+  // Still open, without the ones nothing has happened to for weeks and the archived ones (as „Още не са приключили“).
+  const openAll = ["new", "prepared", "shipped", "at_office"].reduce((a, k) => ({ n: a.n + stages[k].n, sum: a.sum + stages[k].sum }), { n: 0, sum: 0 });
+  const openNow = { n: openAll.n - (open?.stale_n || 0) - (open?.arch_n || 0), sum: round(openAll.sum - (open?.stale_sum || 0) - (open?.arch_sum || 0)) };
+  const done = stages.delivered.n + stages.returned.n;
+  // If everything still on the way is taken, and – more likely – as many as usually are.
+  const rate = done >= 5 ? stages.delivered.n / done : 0.85;
+  const profit = {
+    all: round(stages.delivered.sum + openNow.sum - costs.total),
+    likely: round(stages.delivered.sum + openNow.sum * rate - (costs.total - costs.cogs.open * (1 - rate))),
+    rate: Math.round(rate * 100),
+    rateGuess: done < 5,
+  };
 
   const shopsMeta = await q<any>("SELECT id, label, region, currency FROM shops WHERE active ORDER BY position, id");
   const shopMap = new Map<string, any>();
@@ -134,10 +280,19 @@ export async function dashboard(f: Filter) {
   const [onDays, period] = await Promise.all([happened(f.from, f.to, f, true) as Promise<Record<string, any>>, happened(f.from, f.to, f)]);
   const days = [...dayMap.entries()].map(([day, st]) => ({ day, stages: st, ...totalsOf(st), happened: onDays[day] || { got: { n: 0, sum: 0 }, back: { n: 0, sum: 0 }, sent: 0 } }));
 
+  const totals = totalsOf(stages);
   return {
-    filter: f,
+    filter: { from: f.from, to: f.to, region: f0.region || "", shop: f.shop || "", courier: f.courier || "", shops: f.shops },
     // In the period itself: taken by the customers, sent back, sent (whenever the orders were made).
     happened: period,
+    lines,
+    items: round(items),
+    cod: { n: totals.orders - noCod, no: noCod },
+    openNow,
+    costs,
+    profit,
+    // The period before, as long (only up to the same moment, if this one ends today): for the arrows.
+    prev: { from: pf.from, to: pf.to, sameMoment: Boolean(cutoff), orders: prevTotals?.n || 0, sum: round(prevTotals?.sum || 0), costs: prevCosts.total },
     stages,
     refused: refused?.n || 0,
     open: {
@@ -152,14 +307,22 @@ export async function dashboard(f: Filter) {
   };
 }
 
-/** Today / yesterday / this week / this month / last month at a glance. */
-export async function summary(region?: string) {
+/**
+ * Today / yesterday / this week / this month / last month at a glance, each against the one before it – while a period is not over,
+ * only up to the same moment (today until now against yesterday until the same hour; this month's first days against the same days
+ * of last month), so a morning is not compared with a whole day. Also: the average order, pieces in an order, cash on delivery or not.
+ */
+export async function summary(opts: { region?: string; shop?: string } = {}) {
+  const scope = await resolveScope(opts);
   const today = sofiaDay(new Date());
   const dow = (new Date(today + "T12:00:00Z").getUTCDay() + 6) % 7; // Monday = 0
   const weekStart = addDays(today, -dow);
   const monthStart = today.slice(0, 8) + "01";
   const lastMonthEnd = addDays(monthStart, -1);
   const lastMonthStart = lastMonthEnd.slice(0, 8) + "01";
+  const beforeEnd = addDays(lastMonthStart, -1);
+  const beforeStart = beforeEnd.slice(0, 8) + "01";
+  const sameDayLastMonth = addDays(lastMonthStart, daysBetween(monthStart, today));
   const periods = {
     today: [today, today],
     yesterday: [addDays(today, -1), addDays(today, -1)],
@@ -167,33 +330,70 @@ export async function summary(region?: string) {
     month: [monthStart, today],
     lastMonth: [lastMonthStart, lastMonthEnd],
   } as Record<string, [string, string]>;
+  // [from, to, only orders made before now minus …]
+  const prevOf: Record<string, [string, string, string | null]> = {
+    today: [addDays(today, -1), addDays(today, -1), "1 day"],
+    yesterday: [addDays(today, -2), addDays(today, -2), null],
+    week: [addDays(weekStart, -7), addDays(today, -7), "7 days"],
+    month: [lastMonthStart, sameDayLastMonth < lastMonthEnd ? sameDayLastMonth : lastMonthEnd, "1 month"],
+    lastMonth: [beforeStart, beforeEnd, null],
+  };
   const params: unknown[] = [];
   const cols: string[] = [];
-  for (const [k, [a, b]] of Object.entries(periods)) {
+  const range = (a: string, b: string) => {
     params.push(a, b);
-    const cond = `o.day BETWEEN $${params.length - 1} AND $${params.length}`;
+    return `o.day BETWEEN $${params.length - 1} AND $${params.length}`;
+  };
+  for (const [k, [a, b]] of Object.entries(periods)) {
+    const cond = range(a, b);
+    const [pa, pb, cut] = prevOf[k];
+    const pc = range(pa, pb) + (cut ? ` AND o.ordered_at <= now() - interval '${cut}'` : "");
     cols.push(
       `count(*) FILTER (WHERE ${cond})::int AS "${k}_n"`,
       `coalesce(sum(o.total_eur) FILTER (WHERE ${cond}), 0)::float AS "${k}_sum"`,
       `count(*) FILTER (WHERE ${cond} AND o.stage = 'delivered')::int AS "${k}_dn"`,
       `coalesce(sum(o.total_eur) FILTER (WHERE ${cond} AND o.stage = 'delivered'), 0)::float AS "${k}_dsum"`,
       `count(*) FILTER (WHERE ${cond} AND o.stage = 'canceled')::int AS "${k}_cn"`,
+      `count(*) FILTER (WHERE ${cond} AND ${NOT_COD_SQL})::int AS "${k}_nocod"`,
+      `coalesce(sum(qn.n) FILTER (WHERE ${cond}), 0)::float AS "${k}_items"`,
+      `count(*) FILTER (WHERE ${pc})::int AS "${k}_pn"`,
+      `coalesce(sum(o.total_eur) FILTER (WHERE ${pc}), 0)::float AS "${k}_psum"`,
     );
   }
-  let regionSql = "";
-  if (region === "bg" || region === "abroad") {
-    params.push(region);
-    regionSql = ` AND s.region = $${params.length}`;
-  }
-  params.push(lastMonthStart);
-  const row = await one<any>(`SELECT ${cols.join(", ")} FROM orders o JOIN shops s ON s.id = o.shop WHERE s.active AND s.company_id = ${companyId()} AND o.stage NOT IN ('abandoned', 'duplicate') AND o.day >= $${params.length}${regionSql}`, params);
+  const parts = scopeParts(scope, params);
+  params.push(beforeStart);
+  const row = await one<any>(
+    `SELECT ${cols.join(", ")} FROM orders o JOIN shops s ON s.id = o.shop ${ITEMS_N}
+      WHERE ${parts.join(" AND ")} AND o.stage NOT IN ('abandoned', 'duplicate') AND o.day >= $${params.length}`,
+    params,
+  );
   const out: Record<string, any> = {};
-  const done = await Promise.all(Object.values(periods).map(([a, b]) => happened(a, b, { region })));
+  const done = await Promise.all(Object.values(periods).map(([a, b]) => happened(a, b, scope)));
   for (const [i, [k, [from, to]]] of Object.entries(periods).entries()) {
-    out[k] = { from, to, orders: row?.[`${k}_n`] || 0, sum: round(row?.[`${k}_sum`] || 0), delivered: row?.[`${k}_dn`] || 0, deliveredSum: round(row?.[`${k}_dsum`] || 0), canceled: row?.[`${k}_cn`] || 0, happened: done[i] };
+    const n = row?.[`${k}_n`] || 0;
+    out[k] = {
+      from, to, orders: n, sum: round(row?.[`${k}_sum`] || 0), delivered: row?.[`${k}_dn`] || 0, deliveredSum: round(row?.[`${k}_dsum`] || 0),
+      canceled: row?.[`${k}_cn`] || 0, happened: done[i],
+      noCod: row?.[`${k}_nocod`] || 0, items: round(row?.[`${k}_items`] || 0),
+      prev: { from: prevOf[k][0], to: prevOf[k][1], sameMoment: Boolean(prevOf[k][2]), orders: row?.[`${k}_pn`] || 0, sum: round(row?.[`${k}_psum`] || 0) },
+    };
   }
-  const sync = await one<any>("SELECT max(synced_at) AS at FROM shops WHERE active AND company_id = $1", [companyId()]);
-  return { today, periods: out, syncedAt: sync?.at || null };
+  // The shops (for the choice) with their country, and which had orders in the last 30 days (= „N сайта“, „N държави“).
+  const [sync, set, shopRows, recent] = await Promise.all([
+    one<any>("SELECT max(synced_at) AS at FROM shops WHERE active AND company_id = $1", [companyId()]),
+    accSettings(),
+    companyShops(),
+    q<any>(
+      `SELECT o.shop, count(*)::int AS n FROM orders o JOIN shops s ON s.id = o.shop
+        WHERE s.company_id = $1 AND o.day >= $2 AND o.stage NOT IN ('abandoned', 'duplicate') GROUP BY 1`,
+      [companyId(), addDays(today, -29)],
+    ),
+  ]);
+  const n30 = new Map(recent.map((r) => [r.shop, r.n]));
+  const shops = shopRows
+    .filter((s) => s.active)
+    .map((s) => ({ id: s.id, label: s.label, region: s.region, country: shopAcc(set, s).country, orders30: n30.get(s.id) || 0 }));
+  return { today, periods: out, syncedAt: sync?.at || null, shops };
 }
 
 /** The bell in the top bar: orders and leads waiting for someone, and labels waiting for the printer.

@@ -382,7 +382,7 @@ export function parseSmsEvent(text: string, info: any) {
   return { to: m ? m[1].trim() : "", text: body, ok: !failed };
 }
 
-async function smsRows(opt: { from?: string; to?: string; phoneKey?: string; type?: string; q?: string; limit?: number; offset?: number }) {
+async function smsRows(opt: { from?: string; to?: string; phoneKey?: string; type?: string; q?: string; limit?: number; offset?: number; shops?: string[] | null }) {
   const params: unknown[] = [companyId()];
   const oWhere = ["s.company_id = $1", "e.kind = 'sms'"];
   const lWhere = ["s.company_id = $1", "m.channel = 'sms'"];
@@ -390,6 +390,11 @@ async function smsRows(opt: { from?: string; to?: string; phoneKey?: string; typ
     params.push(opt.from, opt.to);
     oWhere.push(RANGE_SQL("e.at", params.length - 1, params.length));
     lWhere.push(RANGE_SQL("m.at", params.length - 1, params.length));
+  }
+  if (opt.shops) {
+    params.push(opt.shops);
+    oWhere.push(`o.shop = ANY($${params.length}::text[])`);
+    lWhere.push(`l.shop = ANY($${params.length}::text[])`);
   }
   if (opt.phoneKey) {
     params.push(opt.phoneKey);
@@ -438,6 +443,33 @@ async function smsRows(opt: { from?: string; to?: string; phoneKey?: string; typ
       who: r.who || "",
     };
   });
+}
+
+/** For the dashboard's „Разходи“: the SMS sent in the period (orders and cart reminders) and the AI calls (ElevenLabs credits, not EUR). */
+export async function smsCost(from: string, to: string, shops: string[] | null) {
+  const rows = await smsRows({ from, to, shops, limit: 20000 });
+  let sent = 0;
+  let cost = 0;
+  for (const r of rows) {
+    if (!r.ok) continue;
+    sent++;
+    cost += r.cost;
+  }
+  return { sent, cost: round2(cost) };
+}
+export async function callsCost(from: string, to: string, shops: string[] | null) {
+  const params: unknown[] = [companyId(), from, to];
+  let shopSql = "";
+  if (shops) {
+    params.push(shops);
+    shopSql = ` AND c.shop = ANY($4::text[])`;
+  }
+  const r = await one<any>(
+    `SELECT count(*)::int AS n, count(*) FILTER (WHERE c.talked)::int AS talked, coalesce(sum(c.cost), 0)::float AS credits
+       FROM calls c WHERE c.company_id = $1 AND c.kind <> 'test' AND ${RANGE_SQL("c.started_at", 2, 3)}${shopSql}`,
+    params,
+  );
+  return { n: r?.n || 0, talked: r?.talked || 0, credits: Math.round(r?.credits || 0) };
 }
 
 export async function smsList(p: URLSearchParams) {

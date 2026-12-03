@@ -355,6 +355,44 @@ test("stages add up and returned parcels are not counted as cancelled", async ()
   assert.equal(data.shops[0].label, "Тест BG");
 });
 
+test("dashboard like Middleware: income lines add up, cash on delivery, costs, the period before, country and courier filters", async () => {
+  const from = new Date((now - 5 * 86400) * 1000).toISOString().slice(0, 10);
+  const to = new Date((now + 86400) * 1000).toISOString().slice(0, 10);
+  const { data } = await api(`/api/stats?from=${from}&to=${to}`);
+  const lines = Object.values(data.lines);
+  assert.equal(Math.round(lines.reduce((a, c) => a + c.sum, 0) * 100) / 100, data.sum, "the lines of „Общ доход“ are the whole sum");
+  assert.equal(lines.reduce((a, c) => a + c.n, 0), data.orders);
+  assert.equal(data.lines.taken.n + data.lines.prepaid.n >= data.stages.delivered.n, true);
+  assert.equal(data.cod.n + data.cod.no, data.orders);
+  assert.ok(data.items >= data.orders, "pieces in the orders");
+  assert.equal(typeof data.costs.total, "number");
+  assert.equal(data.costs.ads, null, "Meta not connected");
+  assert.ok(data.prev && data.prev.to < from, "the period before ends before this one");
+  assert.equal(typeof data.profit.all, "number");
+  // A country = its shops; a courier.
+  const bgOnly = (await api(`/api/stats?from=${from}&to=${to}&region=BG`)).data;
+  const bg = (await api(`/api/stats?from=${from}&to=${to}&region=bg`)).data;
+  assert.equal(bgOnly.orders, bg.orders);
+  assert.deepEqual(bgOnly.filter.shops.includes("bg"), true);
+  assert.equal(bgOnly.costs.adsScoped, true);
+  const sp = (await api(`/api/stats?from=${from}&to=${to}&courier=speedy`)).data;
+  const ec = (await api(`/api/stats?from=${from}&to=${to}&courier=econt`)).data;
+  const other = (await api(`/api/stats?from=${from}&to=${to}&courier=other`)).data;
+  assert.equal(sp.orders + ec.orders + other.orders, data.orders, "the couriers split the orders");
+  // The top: each period against the one before (today until now against yesterday until the same hour), shops with their country.
+  const s = (await api("/api/stats/summary")).data;
+  for (const k of ["today", "yesterday", "week", "month", "lastMonth"]) {
+    const p = s.periods[k];
+    assert.ok(p.prev && p.prev.to < p.from, `${k}: the period before`);
+    assert.ok(p.noCod <= p.orders && p.items >= 0);
+  }
+  assert.equal(s.periods.today.prev.sameMoment, true);
+  assert.equal(s.periods.yesterday.prev.sameMoment, false);
+  assert.ok(s.shops.find((x) => x.id === "bg" && x.country === "BG"));
+  const one = (await api("/api/stats/summary?shop=bg")).data;
+  assert.ok(one.periods.lastMonth.orders <= s.periods.lastMonth.orders);
+});
+
 test("orders list: search and filters", async () => {
   const all = await api("/api/orders?stage=returned");
   assert.equal(all.data.total, 1);
