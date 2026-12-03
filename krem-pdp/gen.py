@@ -152,6 +152,14 @@ CSS = r"""
 .kp-card.hot{border-color:#e8731a;box-shadow:0 16px 38px rgba(232,115,26,.18)}
 .kp-card .kp-ci{aspect-ratio:5/4;border-radius:22px 22px 0 0;overflow:hidden;background:#f3f8ee}
 .kp-card .kp-ci img,.kp-card .kp-ci video{width:100%;height:100%;object-fit:cover;display:block}
+.kp-card .kp-ci{position:relative}
+.kp-card .kp-ci img{animation:kpKen 9s ease-in-out infinite alternate;transform-origin:50% 60%;will-change:transform}
+.kp-card:nth-child(2) .kp-ci img{animation-delay:-2.2s}.kp-card:nth-child(3) .kp-ci img{animation-delay:-4.4s}.kp-card:nth-child(4) .kp-ci img{animation-delay:-6.6s}
+.kp-card .kp-ci::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,0) 38%,rgba(255,255,255,.5) 50%,rgba(255,255,255,0) 62%) 0 0/260% 100% no-repeat;animation:kpShine 6s ease-in-out infinite}
+.kp-card:nth-child(2) .kp-ci::after{animation-delay:1.5s}.kp-card:nth-child(3) .kp-ci::after{animation-delay:3s}.kp-card:nth-child(4) .kp-ci::after{animation-delay:4.5s}
+@keyframes kpKen{0%{transform:scale(1) translate(0,0)}100%{transform:scale(1.09) translate(-1.5%,-1.2%)}}
+@keyframes kpShine{0%,55%{background-position:160% 0}100%{background-position:-60% 0}}
+@media (prefers-reduced-motion:reduce){.kp-card .kp-ci img,.kp-card .kp-ci::after{animation:none}}
 .kp-card .kp-cb{padding:16px 16px 18px;display:flex;flex-direction:column;gap:6px;flex:1;text-align:center}
 .kp-card h3{margin:0;font-size:22px;font-weight:800;line-height:1.15;color:#15291b}
 .kp-card .kp-cs{font-size:14px;color:#5d6b5f;font-weight:600}

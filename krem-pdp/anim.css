@@ -1,0 +1,8 @@
+.kp-card .kp-ci{position:relative}
+.kp-card .kp-ci img{animation:kpKen 9s ease-in-out infinite alternate;transform-origin:50% 60%;will-change:transform}
+.kp-card:nth-child(2) .kp-ci img{animation-delay:-2.2s}.kp-card:nth-child(3) .kp-ci img{animation-delay:-4.4s}.kp-card:nth-child(4) .kp-ci img{animation-delay:-6.6s}
+.kp-card .kp-ci::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,0) 38%,rgba(255,255,255,.5) 50%,rgba(255,255,255,0) 62%) 0 0/260% 100% no-repeat;animation:kpShine 6s ease-in-out infinite}
+.kp-card:nth-child(2) .kp-ci::after{animation-delay:1.5s}.kp-card:nth-child(3) .kp-ci::after{animation-delay:3s}.kp-card:nth-child(4) .kp-ci::after{animation-delay:4.5s}
+@keyframes kpKen{0%{transform:scale(1) translate(0,0)}100%{transform:scale(1.09) translate(-1.5%,-1.2%)}}
+@keyframes kpShine{0%,55%{background-position:160% 0}100%{background-position:-60% 0}}
+@media (prefers-reduced-motion:reduce){.kp-card .kp-ci img,.kp-card .kp-ci::after{animation:none}}
