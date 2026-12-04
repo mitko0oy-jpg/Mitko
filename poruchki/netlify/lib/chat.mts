@@ -6,8 +6,9 @@ import Anthropic from "@anthropic-ai/sdk";
 import { getSetting, hit, one, q, setSetting } from "./db.mts";
 import { env } from "./http.mts";
 import { SHOP_DEFAULTS } from "./chat-knowledge.mts";
+import { shopLangOf } from "./countries.mts";
 
-export const LANGS = ["sk", "hu", "sl", "bg"] as const;
+export const LANGS = ["sk", "hu", "sl", "bg", "cs", "pl", "ro", "el", "hr"] as const;
 export type Lang = (typeof LANGS)[number];
 
 export type ChatSettings = {
@@ -32,11 +33,12 @@ export const MAX_USER_MESSAGES = 30;
 const MAX_TEXT = 1000;
 
 
-export function defaults(shop: string): ChatSettings {
+/** `lang` – the language of the shop's country (a new shop without its own defaults: BeeVenom CZ → cs). */
+export function defaults(shop: string, lang?: string): ChatSettings {
   const k = SHOP_DEFAULTS[shop];
   return {
     enabled: false,
-    lang: k?.lang || "sk",
+    lang: k?.lang || ((LANGS as readonly string[]).includes(lang || "") ? (lang as Lang) : "sk"),
     title: k?.title || "BeeVenom",
     greeting: "",
     email: k?.email || "",
@@ -67,7 +69,11 @@ export function cleanSettings(shop: string, input: any): ChatSettings {
 
 export async function chatSettings(shop: string): Promise<ChatSettings> {
   const s = await getSetting<Partial<ChatSettings>>(`chat:${shop}`);
-  return s ? { ...defaults(shop), ...s } : defaults(shop);
+  if (s?.lang) return { ...defaults(shop), ...s };
+  // No language chosen yet: the shop's country decides (a new shop abroad – its language, not Slovak).
+  const row = SHOP_DEFAULTS[shop] ? null : await one<any>("SELECT id, label, domain, currency FROM shops WHERE id = $1", [shop]).catch(() => null);
+  const d = defaults(shop, row ? shopLangOf(row) : undefined);
+  return s ? { ...d, ...s } : d;
 }
 export const saveChatSettings = (shop: string, s: ChatSettings) => setSetting(`chat:${shop}`, s);
 
@@ -129,8 +135,81 @@ const UI: Record<Lang, Record<string, string>> = {
     busy: "В момента не мога да отговоря. Моля, пишете ни на имейл{email} и ще се свържем с вас.",
     handed: "Предадохме случая на колега, ще се свърже с вас.",
   },
+  // From 04.12.2026: Czechia, Poland, Romania, Greece, Croatia.
+  cs: {
+    greeting: "Dobrý den! Jsem automatický asistent obchodu. Rád odpovím na otázky o produktu, objednávce nebo doručení. S čím vám mohu pomoci?",
+    note: "Odpovídá automatický asistent (AI). Složitější případy předá kolegovi.",
+    placeholder: "Napište zprávu…",
+    send: "Odeslat",
+    open: "Máte dotaz?",
+    close: "Zavřít",
+    human: "Kolega z týmu",
+    bot: "Automatický asistent",
+    error: "Zprávu se nepodařilo odeslat. Zkuste to prosím za chvíli znovu.",
+    limit: "Děkujeme za trpělivost. Další dotazy nám prosím napište e-mailem{email}.",
+    busy: "Momentálně nemohu odpovědět. Napište nám prosím e-mailem{email} a ozveme se.",
+    handed: "Váš případ jsme předali kolegovi, ozve se vám.",
+  },
+  pl: {
+    greeting: "Dzień dobry! Jestem automatycznym asystentem sklepu. Chętnie odpowiem na pytania o produkt, zamówienie lub dostawę. W czym mogę pomóc?",
+    note: "Odpowiada automatyczny asystent (AI). Bardziej złożone sprawy przekazuje współpracownikowi.",
+    placeholder: "Wpisz wiadomość…",
+    send: "Wyślij",
+    open: "Masz pytanie?",
+    close: "Zamknij",
+    human: "Konsultant",
+    bot: "Automatyczny asystent",
+    error: "Nie udało się wysłać wiadomości. Prosimy spróbować ponownie za chwilę.",
+    limit: "Dziękujemy za cierpliwość. Kolejne pytania prosimy przesłać e-mailem{email}.",
+    busy: "W tej chwili nie mogę odpowiedzieć. Prosimy napisać do nas e-mailem{email}, odpowiemy.",
+    handed: "Przekazaliśmy sprawę współpracownikowi, który się z Państwem skontaktuje.",
+  },
+  ro: {
+    greeting: "Bună ziua! Sunt asistentul automat al magazinului. Vă răspund cu plăcere la întrebări despre produs, comandă sau livrare. Cu ce vă pot ajuta?",
+    note: "Răspunde un asistent automat (AI). Cazurile mai complicate le transmite unui coleg.",
+    placeholder: "Scrieți un mesaj…",
+    send: "Trimite",
+    open: "Aveți o întrebare?",
+    close: "Închide",
+    human: "Coleg din echipă",
+    bot: "Asistent automat",
+    error: "Mesajul nu a putut fi trimis. Vă rugăm să încercați din nou peste puțin timp.",
+    limit: "Vă mulțumim pentru răbdare. Pentru alte întrebări, vă rugăm să ne scrieți pe e-mail{email}.",
+    busy: "Momentan nu pot răspunde. Vă rugăm să ne scrieți pe e-mail{email} și revenim.",
+    handed: "Am transmis cazul dumneavoastră unui coleg, care vă va contacta.",
+  },
+  el: {
+    greeting: "Γεια σας! Είμαι ο αυτόματος βοηθός του καταστήματος. Απαντώ με χαρά σε ερωτήσεις για το προϊόν, την παραγγελία ή την αποστολή. Πώς μπορώ να βοηθήσω;",
+    note: "Απαντά αυτόματος βοηθός (AI). Τις πιο σύνθετες περιπτώσεις τις παραδίδει σε συνάδελφο.",
+    placeholder: "Γράψτε ένα μήνυμα…",
+    send: "Αποστολή",
+    open: "Έχετε ερώτηση;",
+    close: "Κλείσιμο",
+    human: "Συνάδελφος",
+    bot: "Αυτόματος βοηθός",
+    error: "Το μήνυμα δεν στάλθηκε. Δοκιμάστε ξανά σε λίγο.",
+    limit: "Ευχαριστούμε για την υπομονή σας. Για άλλες ερωτήσεις, γράψτε μας με e-mail{email}.",
+    busy: "Αυτή τη στιγμή δεν μπορώ να απαντήσω. Γράψτε μας με e-mail{email} και θα επικοινωνήσουμε μαζί σας.",
+    handed: "Παραδώσαμε την υπόθεσή σας σε συνάδελφο, ο οποίος θα επικοινωνήσει μαζί σας.",
+  },
+  hr: {
+    greeting: "Dobar dan! Ja sam automatski asistent trgovine. Rado ću odgovoriti na pitanja o proizvodu, narudžbi ili dostavi. Kako vam mogu pomoći?",
+    note: "Odgovara automatski asistent (AI). Složenije slučajeve predaje kolegi.",
+    placeholder: "Napišite poruku…",
+    send: "Pošalji",
+    open: "Imate pitanje?",
+    close: "Zatvori",
+    human: "Kolega iz tima",
+    bot: "Automatski asistent",
+    error: "Poruka nije poslana. Pokušajte ponovno za trenutak.",
+    limit: "Hvala na strpljenju. Daljnja pitanja pošaljite nam e-mailom{email}.",
+    busy: "Trenutačno ne mogu odgovoriti. Pišite nam e-mailom{email} i javit ćemo se.",
+    handed: "Vaš smo slučaj predali kolegi, koji će vam se javiti.",
+  },
 };
-const LANG_NAME: Record<Lang, string> = { sk: "словашки", hu: "унгарски", sl: "словенски", bg: "български" };
+const LANG_NAME: Record<Lang, string> = {
+  sk: "словашки", hu: "унгарски", sl: "словенски", bg: "български", cs: "чешки", pl: "полски", ro: "румънски", el: "гръцки", hr: "хърватски",
+};
 const withEmail = (t: string, email: string) => t.replace("{email}", email ? ` (${email})` : "");
 
 /** Това вижда скриптът на сайта (нищо тайно). */
@@ -187,6 +266,11 @@ const STAGE_TEXT: Record<Lang, Record<string, string>> = {
   hu: { new: "beérkezett, feladásra készül", duplicate: "beérkezett, ellenőrzés alatt", shipped: "feladva, úton van", at_office: "átvételi ponton várakozik", delivered: "kézbesítve", returned: "visszaküldve", canceled: "törölve", archived: "lezárva" },
   sl: { new: "prejeto, pripravlja se za odpošiljanje", duplicate: "prejeto, v preverjanju", shipped: "odposlano, na poti", at_office: "čaka na prevzemnem mestu", delivered: "dostavljeno", returned: "vrnjeno pošiljatelju", canceled: "preklicano", archived: "zaključeno" },
   bg: { new: "приета, подготвя се за изпращане", duplicate: "приета, проверява се", shipped: "изпратена, на път е", at_office: "чака в офис/автомат", delivered: "доставена", returned: "върната", canceled: "отказана", archived: "приключена" },
+  cs: { new: "přijata, připravuje se k odeslání", duplicate: "přijata, kontroluje se", shipped: "odeslána, je na cestě", at_office: "čeká na výdejním místě", delivered: "doručena", returned: "vrácena odesílateli", canceled: "zrušena", archived: "uzavřena" },
+  pl: { new: "przyjęte, przygotowywane do wysyłki", duplicate: "przyjęte, w trakcie sprawdzania", shipped: "wysłane, w drodze", at_office: "czeka w punkcie odbioru", delivered: "doręczone", returned: "zwrócone do nadawcy", canceled: "anulowane", archived: "zamknięte" },
+  ro: { new: "primită, se pregătește pentru expediere", duplicate: "primită, în verificare", shipped: "expediată, pe drum", at_office: "așteaptă la punctul de ridicare", delivered: "livrată", returned: "returnată expeditorului", canceled: "anulată", archived: "închisă" },
+  el: { new: "παραλήφθηκε, ετοιμάζεται για αποστολή", duplicate: "παραλήφθηκε, ελέγχεται", shipped: "στάλθηκε, είναι καθ' οδόν", at_office: "περιμένει στο σημείο παραλαβής", delivered: "παραδόθηκε", returned: "επιστράφηκε στον αποστολέα", canceled: "ακυρώθηκε", archived: "ολοκληρώθηκε" },
+  hr: { new: "zaprimljena, priprema se za slanje", duplicate: "zaprimljena, provjerava se", shipped: "poslana, na putu je", at_office: "čeka na mjestu preuzimanja", delivered: "dostavljena", returned: "vraćena pošiljatelju", canceled: "otkazana", archived: "zatvorena" },
 };
 
 const fold = (s: string) =>

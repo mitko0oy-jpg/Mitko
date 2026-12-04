@@ -8,11 +8,12 @@ import { env, HttpError } from "./http.mts";
 import { MATCH, ORDERED } from "./leads.mts";
 import { gsmSafe, sendSms, shopName, smsSettings, toLatin } from "./sms.mts";
 import { cKey, companyId, inCompany } from "./tenant.mts";
+import { shopLangOf } from "./countries.mts";
 
 const fail = (m: string) => new HttpError(400, "remind", m);
 export const WINDOW_H = 72; // a cart older than this is gone
 
-export type Lang = "bg" | "sk" | "sl" | "hu";
+export type Lang = "bg" | "sk" | "sl" | "hu" | "cs" | "pl" | "ro" | "el" | "hr";
 export type ForeignLang = Exclude<Lang, "bg">;
 export type Texts = { sms: string; emailSubject: string; emailText: string };
 export type ReminderSettings = {
@@ -27,8 +28,10 @@ export type ReminderSettings = {
   // Per shop: may it get the SMS / the e-mail? A shop that is not here gets both.
   shops: Record<string, { sms: boolean; email: boolean }>;
 };
-export const LANGS: Lang[] = ["bg", "sk", "sl", "hu"];
-export const LANG_NAMES: Record<Lang, string> = { bg: "български", sk: "словашки", sl: "словенски", hu: "унгарски" };
+export const LANGS: Lang[] = ["bg", "sk", "sl", "hu", "cs", "pl", "ro", "el", "hr"];
+export const LANG_NAMES: Record<Lang, string> = {
+  bg: "български", sk: "словашки", sl: "словенски", hu: "унгарски", cs: "чешки", pl: "полски", ro: "румънски", el: "гръцки", hr: "хърватски",
+};
 // Ready texts in the language of each shop abroad. Hungarian names often start with the family name,
 // so the Hungarian texts greet without {име}.
 export const LANG_TEXTS: Record<ForeignLang, Texts> = {
@@ -50,17 +53,56 @@ export const LANG_TEXTS: Record<ForeignLang, Texts> = {
     emailText:
       "Jó napot!\n\nÉszrevettük, hogy a(z) {магазин} oldalon megkezdett rendelése nem fejeződött be:\n{количка}\nÖsszesen: {сума}\n\nItt befejezheti: {линк}\n\nHa kérdése van, egyszerűen válaszoljon erre az e-mailre.",
   },
+  // From 04.12.2026: Czechia, Poland, Romania, Greece, Croatia.
+  cs: {
+    sms: "Dobrý den, {име}! Vaše objednávka v obchodě {магазин} není dokončená. Dokončit ji můžete zde: {линк}",
+    emailSubject: "{име}, vaše objednávka v obchodě {магазин} není dokončená",
+    emailText:
+      "Dobrý den, {име}!\n\nVšimli jsme si, že jste nedokončili objednávku v obchodě {магазин}:\n{количка}\nCelkem: {сума}\n\nDokončit ji můžete zde: {линк}\n\nPokud máte dotaz, stačí odpovědět na tento e-mail.",
+  },
+  pl: {
+    sms: "Dzień dobry, {име}! Zamówienie w sklepie {магазин} nie zostało dokończone. Można je dokończyć tutaj: {линк}",
+    emailSubject: "{име}, zamówienie w sklepie {магазин} nie zostało dokończone",
+    emailText:
+      "Dzień dobry, {име}!\n\nZauważyliśmy, że zamówienie w sklepie {магазин} nie zostało dokończone:\n{количка}\nRazem: {сума}\n\nMożna je dokończyć tutaj: {линк}\n\nW razie pytań wystarczy odpowiedzieć na tę wiadomość.",
+  },
+  ro: {
+    sms: "Bună ziua, {име}! Comanda dumneavoastră din magazinul {магазин} nu este finalizată. O puteți finaliza aici: {линк}",
+    emailSubject: "{име}, comanda dumneavoastră din magazinul {магазин} nu este finalizată",
+    emailText:
+      "Bună ziua, {име}!\n\nAm observat că nu ați finalizat comanda din magazinul {магазин}:\n{количка}\nTotal: {сума}\n\nO puteți finaliza aici: {линк}\n\nDacă aveți întrebări, răspundeți simplu la acest e-mail.",
+  },
+  el: {
+    sms: "Γεια σας, {име}! Η παραγγελία σας στο κατάστημα {магазин} δεν ολοκληρώθηκε. Μπορείτε να την ολοκληρώσετε εδώ: {линк}",
+    emailSubject: "{име}, η παραγγελία σας στο κατάστημα {магазин} δεν ολοκληρώθηκε",
+    emailText:
+      "Γεια σας, {име}!\n\nΠαρατηρήσαμε ότι δεν ολοκληρώσατε την παραγγελία σας στο κατάστημα {магазин}:\n{количка}\nΣύνολο: {сума}\n\nΜπορείτε να την ολοκληρώσετε εδώ: {линк}\n\nΑν έχετε κάποια ερώτηση, απλώς απαντήστε σε αυτό το e-mail.",
+  },
+  hr: {
+    sms: "Dobar dan, {име}! Vaša narudžba u trgovini {магазин} nije dovršena. Možete je dovršiti ovdje: {линк}",
+    emailSubject: "{име}, vaša narudžba u trgovini {магазин} nije dovršena",
+    emailText:
+      "Dobar dan, {име}!\n\nPrimijetili smo da niste dovršili narudžbu u trgovini {магазин}:\n{количка}\nUkupno: {сума}\n\nNarudžbu možete dovršiti ovdje: {линк}\n\nAko imate pitanje, samo odgovorite na ovaj e-mail.",
+  },
+};
+/** The opt-out line under every reminder e-mail, in the customer's language. */
+export const UNSUB_LINE: Record<Lang, string> = {
+  bg: "Не искате напомняния? Отпишете се:",
+  sk: "Nechcete dostávať pripomienky? Odhláste sa:",
+  sl: "Ne želite opomnikov? Odjavite se:",
+  hu: "Nem kér több emlékeztetőt? Itt leiratkozhat:",
+  cs: "Nechcete dostávat připomínky? Odhlaste se:",
+  pl: "Nie chcesz otrzymywać przypomnień? Wypisz się:",
+  ro: "Nu mai doriți mementouri? Dezabonați-vă:",
+  el: "Δεν θέλετε υπενθυμίσεις; Διαγραφείτε εδώ:",
+  hr: "Ne želite podsjetnike? Odjavite se:",
 };
 
-/** The language of a shop's customers: by the end of its name („Vcelijed SK“, „BeeVenom SI“), its domain or its id. */
-export function shopLang(s: { id?: string; label?: string; domain?: string }): Lang {
-  const label = String(s.label || "").trim();
-  const dom = String(s.domain || "").toLowerCase().replace(/:\d+$/, "");
-  const id = String(s.id || "").toLowerCase();
-  if (/\bSK$/i.test(label) || dom.endsWith(".sk") || id === "sk") return "sk";
-  if (/\bSI$/i.test(label) || dom.endsWith(".si") || id === "sl" || id === "si") return "sl";
-  if (/\bHU$/i.test(label) || dom.endsWith(".hu") || id === "hu") return "hu";
-  return "bg";
+/** The language of a shop's customers: by its market in the name („Vcelijed SK“, „BeeVenom CZ“), its address
+ *  (….hu, beevenom-pl.convertbuilder.com), its id or its currency (countries.mts); otherwise Bulgarian. */
+export function shopLang(s: { id?: string; label?: string; domain?: string; currency?: string }): Lang {
+  const l = shopLangOf(s);
+  return (LANGS as string[]).includes(l) ? (l as Lang) : "bg";
 }
 export const textsFor = (cfg: ReminderSettings, lang: Lang): Texts =>
   lang === "bg" ? { sms: cfg.sms, emailSubject: cfg.emailSubject, emailText: cfg.emailText } : cfg.langs[lang];
@@ -95,7 +137,7 @@ export async function reminderSettings(): Promise<ReminderSettings> {
 
 /** The company's active shops with the language their reminders go in. */
 export async function reminderShops() {
-  const rows = await q<any>(`SELECT id, label, domain FROM shops WHERE ${inCompany("id")} AND active ORDER BY position, label`);
+  const rows = await q<any>(`SELECT id, label, domain, currency FROM shops WHERE ${inCompany("id")} AND active ORDER BY position, label`);
   return rows.map((r) => ({ id: r.id, label: r.label, lang: shopLang(r) }));
 }
 
@@ -234,7 +276,7 @@ export async function optedOut(contact: string) {
 
 async function loadLead(id: number) {
   const l = await one<any>(
-    `SELECT l.*, s.label AS shop_label, s.domain AS shop_domain FROM leads l JOIN shops s ON s.id = l.shop
+    `SELECT l.*, s.label AS shop_label, s.domain AS shop_domain, s.currency AS shop_currency FROM leads l JOIN shops s ON s.id = l.shop
       WHERE l.id = $1 AND s.company_id = $2`,
     [id, companyId()],
   );
@@ -246,8 +288,8 @@ async function loadLead(id: number) {
 export async function remind(id: number, channel: "sms" | "email", input: { text?: string; subject?: string }, step: "manual" | "auto1" | "auto2", userId: number | null) {
   const l = await loadLead(id);
   const cfg = await reminderSettings();
-  // The texts in the language of the shop (Slovak for Vcelijed SK, Slovenian for BeeVenom SI…).
-  const lang = shopLang({ id: l.shop, label: l.shop_label, domain: l.shop_domain });
+  // The texts in the language of the shop (Slovak for Vcelijed SK, Czech for BeeVenom CZ…).
+  const lang = shopLang({ id: l.shop, label: l.shop_label, domain: l.shop_domain, currency: l.shop_currency });
   const t = textsFor(cfg, lang);
   const to = channel === "sms" ? l.phone : l.email;
   if (!to) throw fail(channel === "sms" ? "Няма телефон." : "Няма имейл – клиентът не го е написал.");
@@ -263,7 +305,7 @@ export async function remind(id: number, channel: "sms" | "email", input: { text
       await sendSms(to, text);
     } else {
       const subject = fillLead(typeof input.subject === "string" && input.subject.trim() ? input.subject.trim() : t.emailSubject, l);
-      await sendEmail({ to, name: l.name, subject, text, footer: `Не искате напомняния? Отпишете се: ${unsubLink(to)}` });
+      await sendEmail({ to, name: l.name, subject, text, footer: `${UNSUB_LINE[lang] || UNSUB_LINE.bg} ${unsubLink(to)}` });
     }
     await q("INSERT INTO lead_messages (lead_id, channel, step, text, ok, user_id) VALUES ($1, $2, $3, $4, true, $5)", [id, channel, step, text, userId]);
     return { ok: true, channel, text };

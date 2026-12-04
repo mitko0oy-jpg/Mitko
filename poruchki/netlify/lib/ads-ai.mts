@@ -6,6 +6,7 @@ import { env, HttpError } from "./http.mts";
 import { companyId } from "./tenant.mts";
 import { accountReport, adsetDefaults, adsSettings, goalsOf, guessLang, addDay, sofiaDay, getState, putState } from "./ads.mts";
 import { journeyReport } from "./journey.mts";
+import { LANG_NAMES, adsetLang } from "./countries.mts";
 
 let client: Anthropic | null = null;
 export function ai(): Anthropic {
@@ -93,7 +94,7 @@ function missingFields(input: any, schema: any): string[] {
   });
 }
 
-const LANG: Record<string, string> = { bg: "български", sk: "словашки", hu: "унгарски", sl: "словенски", cs: "чешки", ro: "румънски", en: "английски" };
+const LANG: Record<string, string> = LANG_NAMES;
 
 const TEXTS_TOOL = {
   name: "ad_texts",
@@ -124,8 +125,10 @@ export async function writeTexts(account: string, adsetId: string, input: { brie
   const s = await adsSettings();
   const acc = await one<any>("SELECT name FROM meta_accounts WHERE company_id = $1 AND id = $2", [companyId(), account]);
   if (!acc) throw new HttpError(404, "not_found", "Няма такъв рекламен профил.");
-  const lang = s.accounts[account]?.lang || guessLang(acc.name, s.accounts[account]?.shop || "");
+  const accLang = s.accounts[account]?.lang || guessLang(acc.name, s.accounts[account]?.shop || "");
   const d = adsetId ? await adsetDefaults(account, adsetId) : null;
+  // One account can sell in several countries (Словакия: SK, CZ, PL, RO, GR, HR): the ad set's page decides the language.
+  const lang = adsetLang(accLang, { link: input.link || d?.link, name: d?.adset?.name, campaign: d?.adset?.campaign_name });
   const n = Math.min(5, Math.max(1, Number(input.n) || 3));
   const system = `Ти си опитен копирайтър на Meta реклами за онлайн магазин с наложен платеж. Пишеш на ${LANG[lang] || "български"} език, естествено, като човек от страната.
 Правила на фирмата (задължителни):

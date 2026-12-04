@@ -135,7 +135,7 @@ async function list(u: URLSearchParams) {
   const order = SORTS[String(u.get("sort"))] || (u.get("soon") === "1" ? SORTS.office : SORTS.new);
   const [rows, count, facets, products, sent, abandoned, soon, stale] = await Promise.all([
     q<any>(
-      `SELECT o.id, o.shop, s.label AS shop_label, s.region, o.order_no, o.ordered_at, o.customer_name, o.phone, o.city,
+      `SELECT o.id, o.shop, s.label AS shop_label, s.domain AS shop_domain, s.region, o.order_no, o.ordered_at, o.customer_name, o.phone, o.city,
               o.total, o.sub_total, o.shipping, o.discount, o.raw->>'discountCode' AS discount_code, o.currency, o.total_eur::float AS total_eur, o.paid,
               o.stage, o.cb_status, o.parcel_status, o.parcel_text, o.parcel_at, o.office_since, o.courier, o.tracking_no, o.tracking_source,
               o.canceled_at, o.cancel_reason, o.cb_shipped, o.manual_stage, o.manual_stage_at,

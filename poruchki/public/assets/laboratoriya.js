@@ -280,7 +280,8 @@ function openGenerate() {
       </div>
       <label>Тема<input type="text" name="theme" list="themes" value="книги с рецепти" placeholder="напр. книги с рецепти"></label>
       <fieldset class="lab-checks"><legend class="small">Пазари</legend>${Object.entries(data.countries)
-        .map(([cc, c]) => `<label><input type="checkbox" name="c" value="${cc}" checked> ${esc(c.name)}</label>`)
+        // Отметнати: пазарите, в които вече продаваме (новите се отмятат на ръка).
+        .map(([cc, c]) => `<label><input type="checkbox" name="c" value="${cc}" ${data.facts?.[cc]?.orders || (!Object.keys(data.facts || {}).length && ["BG", "SK", "SI", "HU"].includes(cc)) ? "checked" : ""}> ${esc(c.name)}</label>`)
         .join("")}</fieldset>
       <label>Бележка (по желание)<textarea name="note" rows="3" placeholder="напр. само постни ястия; без месо; за начинаещи"></textarea></label>
       <p class="muted small" style="margin:0">Claude гледа сезона напред, нашите продажби по държави и рекламите на конкурентите, събрани в Рекламния мениджър. Всяка идея получава оценка и сметка. Отнема 1–2 минути.</p>`,

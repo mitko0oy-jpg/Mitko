@@ -6,6 +6,7 @@ import { openOrderForm } from "./order-form.js";
 import { panelHtml } from "./order-panel.js";
 import { openStageMenu } from "./stage-menu.js";
 import { openInvoice } from "./faktura.js";
+import { COUNTRY_NAMES, shopCountry } from "./countries.js";
 
 const $ = (id) => document.getElementById(id);
 const FIELDS = ["q", "shop", "region", "courier", "from", "to", "confirmed", "sort", "product"];
@@ -164,12 +165,11 @@ function clientCell(o) {
 }
 
 
-// Country of the shop, for the little flag on the status (like Middleware).
-const COUNTRY = { bg: "bg", max4: "bg", bioshop: "bg", edubel: "bg", edubelbg: "bg", sk: "sk", vcelijed: "sk", sl: "si", si: "si", hu: "hu" };
-const COUNTRY_NAME = { bg: "България", sk: "Словакия", si: "Словения", hu: "Унгария" };
+// Country of the shop, for the little flag on the status (like Middleware): by the shop's name, id or
+// currency (countries.js – „BeeVenom CZ“, vcelijed, HUF), a shop in Bulgaria without a mark – BG.
 function flag(o) {
-  const c = COUNTRY[o.shop] || (o.currency === "HUF" ? "hu" : o.region === "bg" ? "bg" : "");
-  return c ? `<span class="flag ${c}" title="${COUNTRY_NAME[c]}"></span>` : "";
+  const cc = shopCountry({ id: o.shop, label: o.shop_label, domain: o.shop_domain, currency: o.currency }) || (o.region === "bg" ? "BG" : "");
+  return cc && COUNTRY_NAMES[cc] ? `<span class="flag ${cc.toLowerCase()}" title="${COUNTRY_NAMES[cc]}"></span>` : "";
 }
 
 /** The four small signs next to the number: payment, on its way, how many items, packed (has a waybill). */

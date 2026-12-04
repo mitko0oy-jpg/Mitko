@@ -1,5 +1,6 @@
 // Незавършени: the cart stream (0–72 h), SMS / e-mail to a cart, and the reminder settings.
 import { api, esc, num } from "./app.js";
+import { LANG_SHORT } from "./countries.js";
 
 const $ = (id) => document.getElementById(id);
 const ZONES = [
@@ -360,7 +361,7 @@ const first = (n) => String(n || "").trim().split(/\s+/)[0] || "";
 function shopName(label, domain) {
   const d = String(domain || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[/?#].*$/, "");
   if (/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) && !/(^|\.)convertbuilder\.com$/.test(d)) return d;
-  return String(label || "").replace(/\s+(BG|SK|SI|HU)$/i, "");
+  return String(label || "").replace(/\s+(BG|SK|SI|SL|HU|CZ|PL|RO|GR|EL|HR)$/i, "");
 }
 function fill(text, l) {
   const v = {
@@ -431,11 +432,23 @@ export async function openMessage(channel, l) {
 }
 
 // ---- the reminder settings (owner) ----
-const LANGS = ["bg", "sk", "sl", "hu"];
-const LANG_SHORT = { bg: "БГ", sk: "SK", sl: "SI", hu: "HU" };
-// The same as gsmSafe() on the server: letters with marks that SMS does not have lose them.
-const GSM_KEEP = new Set([..."@£$¥èéùìòÇØøÅåΔ_ÆæßÉ¤¡ÄÖÑÜ§¿äöñüà€"]);
-const gsm = (t) => t.replace(/[^\x00-\x7f]/g, (ch) => (GSM_KEEP.has(ch) ? ch : ch.normalize("NFD").replace(/\p{M}/gu, "")));
+// The languages of the reminders (the server sends the ones it knows – `langs` in the settings).
+const LANGS = ["bg", "sk", "sl", "hu", "cs", "pl", "ro", "el", "hr"];
+// The same as gsmSafe() on the server: letters with marks that SMS does not have lose them (ł → l, đ → dj),
+// Greek letters become capitals without accents (Α = A…).
+const GSM_KEEP = new Set([..."@£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ¤¡ÄÖÑÜ§¿äöñüà€"]);
+const PLAIN = { ł: "l", Ł: "L", đ: "dj", Đ: "Dj", ı: "i", ħ: "h", Ħ: "H" };
+const GREEK_AS_LATIN = { Α: "A", Β: "B", Ε: "E", Ζ: "Z", Η: "H", Ι: "I", Κ: "K", Μ: "M", Ν: "N", Ο: "O", Ρ: "P", Τ: "T", Υ: "Y", Χ: "X" };
+const gsm = (t) =>
+  t.replace(/[^\x00-\x7f]/g, (ch) => {
+    if (GSM_KEEP.has(ch)) return ch;
+    if (PLAIN[ch]) return PLAIN[ch];
+    if (/[\u0370-\u03ff\u1f00-\u1fff]/.test(ch)) {
+      const up = ch.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase().replace("ς", "Σ");
+      return GREEK_AS_LATIN[up] ?? up;
+    }
+    return ch.normalize("NFD").replace(/\p{M}/gu, "");
+  });
 export async function openReminderSettings(isAdmin) {
   const r = await reminderInfo(true);
   const s = r.settings;

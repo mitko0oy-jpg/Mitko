@@ -9,6 +9,7 @@ import { getSetting, one, q, setSetting } from "./db.mts";
 import { HttpError, env } from "./http.mts";
 import { getRates, rateFor } from "./fx.mts";
 import { companyId, cKey } from "./tenant.mts";
+import { LANG_NAMES } from "./countries.mts";
 import { clarityPages, pathOf } from "./clarity.mts";
 import { notifyTeam } from "./chat.mts";
 import {
@@ -101,7 +102,7 @@ export async function saveAdsSettings(raw: any) {
     };
     const mode = a.mode === "" ? undefined : MODES.includes(a.mode) ? a.mode : prev.mode;
     if (mode) next.mode = mode;
-    const lang = typeof a.lang === "string" && /^(bg|sk|hu|sl|cs|ro|en|)$/.test(a.lang) ? a.lang : prev.lang;
+    const lang = typeof a.lang === "string" && (a.lang === "" || LANG_NAMES[a.lang]) ? a.lang : prev.lang;
     if (lang) next.lang = lang;
     const goals = a.goals ? goalOverrides(cleanGoals(a.goals, defaults), defaults) : prev.goals;
     if (goals && Object.keys(goals).length) next.goals = goals;
@@ -138,6 +139,11 @@ export function guessLang(name: string, shop = "") {
   if (/словак|slovak|\bsk\b|vcel|slovensk/.test(s)) return "sk";
   if (/унгар|hungar|\bhu\b|magyar/.test(s)) return "hu";
   if (/словен|sloven|\bsi\b|\bsl\b/.test(s)) return "sl";
+  if (/чехи|czech|\bcz\b|česk/.test(s)) return "cs";
+  if (/полша|polsk|poland|\bpl\b/.test(s)) return "pl";
+  if (/румън|romania|\bro\b/.test(s)) return "ro";
+  if (/гърци|greece|\bgr\b|ελλ/.test(s)) return "el";
+  if (/хърват|croatia|hrvat|\bhr\b/.test(s)) return "hr";
   return "bg";
 }
 

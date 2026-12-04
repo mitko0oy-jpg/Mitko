@@ -609,6 +609,11 @@ body.focus main { padding-top: 8px; }
 .flag.hu { background: linear-gradient(#cd2a3e 0 33.3%, #fff 33.3% 66.6%, #436f4d 66.6%); }
 .flag.sk { background: linear-gradient(#fff 0 33.3%, #0b4ea2 33.3% 66.6%, #ee1c25 66.6%); }
 .flag.si { background: linear-gradient(#fff 0 33.3%, #005da4 33.3% 66.6%, #ed1c24 66.6%); }
+.flag.cz { background: linear-gradient(to top right, #11457e 50%, transparent 50%) left bottom / 50% 50% no-repeat, linear-gradient(to bottom right, #11457e 50%, transparent 50%) left top / 50% 50% no-repeat, linear-gradient(#fff 50%, #d7141a 50%); }
+.flag.pl { background: linear-gradient(#fff 50%, #dc143c 50%); }
+.flag.ro { background: linear-gradient(90deg, #002b7f 0 33.3%, #fcd116 33.3% 66.6%, #ce1126 66.6%); }
+.flag.hr { background: linear-gradient(#ff0000 0 33.3%, #fff 33.3% 66.6%, #171796 66.6%); }
+.flag.gr { background: linear-gradient(#fff, #fff) 3.8px 0 / 1.9px 9.4px no-repeat, linear-gradient(#fff, #fff) 0 3.8px / 9.4px 1.9px no-repeat, linear-gradient(#0d5eaf, #0d5eaf) 0 0 / 9.4px 9.4px no-repeat, repeating-linear-gradient(#0d5eaf 0 1.89px, #fff 1.89px 3.78px); }
 .tgl .badge { width: 104px; padding: 4px 4px; }
 .otbl .st .badge { white-space: nowrap; max-width: none; line-height: 1.25; }
 /* number with the 2×2 signs */

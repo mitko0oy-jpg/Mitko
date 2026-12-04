@@ -25,6 +25,7 @@ import { DEFAULT_MODEL, FORMATS, KIE_MODELS, KieError, download, imageTask, kieC
 import { LANG_COUNTRY, cut, importMarket, libConf, marketView, removeMarket, scanMarket } from "./ads-market.mts";
 import { finishLanding, runLpJob } from "./landing.mts";
 import { runLabJob } from "./lab.mts";
+import { LANG_EN as LANG_EN_ALL, LANG_NAMES, adsetLang } from "./countries.mts";
 
 // ---------- settings ----------
 
@@ -107,6 +108,14 @@ export async function accountInfo(account: string) {
   return { acc, s, conf, lang, mode: modeOf(s, account) };
 }
 
+/** The language of an idea's banner: its ad set's (the page it leads to – beevenom-cz… → cs), else the account's. */
+async function ideaLang(d: any) {
+  const { lang } = await accountInfo(d.account_id);
+  if (!d.adset_id) return lang;
+  const def = await adsetDefaults(d.account_id, d.adset_id).catch(() => null);
+  return adsetLang(lang, { link: def?.link, name: def?.adset?.name });
+}
+
 /** Banners started today (Sofia) in an account – the autopilot's daily limit. */
 export async function madeToday(account: string) {
   const r = await one<any>(
@@ -117,8 +126,9 @@ export async function madeToday(account: string) {
   return r?.n || 0;
 }
 
-export const LANG_EN: Record<string, string> = { bg: "Bulgarian, Cyrillic letters", sk: "Slovak", hu: "Hungarian", sl: "Slovenian", cs: "Czech", ro: "Romanian", en: "English" };
-export const LANG_BG: Record<string, string> = { bg: "български", sk: "словашки", hu: "унгарски", sl: "словенски", cs: "чешки", ro: "румънски", en: "английски" };
+// From the common list (countries.mts): also Polish, Greek, Croatian from 04.12.2026.
+export const LANG_EN: Record<string, string> = LANG_EN_ALL;
+export const LANG_BG: Record<string, string> = LANG_NAMES;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const site = () => (env("URL") || "https://mitko-poruchki.netlify.app").replace(/\/$/, "");
 
@@ -248,6 +258,11 @@ export async function planContext(account: string) {
   const refs = await referencePictures(rep, shops, products);
   const keyed = refs.map((r, i) => ({ ...r, key: `${r.k === "ad" ? "r" : "p"}${i + 1}` }));
   const j: any = journey;
+  // One account can sell in several countries (Словакия: SK, CZ, PL, RO, GR, HR) – each ad set in the language of its page.
+  const setLang = new Map<string, string>();
+  for (const c of rep.tree || [])
+    for (const x of c.adsets || []) setLang.set(x.id, adsetLang(lang, { link: (x.ads || []).find((a: any) => a.link)?.link, name: x.name, campaign: c.name }));
+  const langOfSet = (id: string) => LANG_BG[setLang.get(id) || lang] || setLang.get(id) || lang;
   const data = {
     account: { name: acc.name, currency: acc.currency, language: LANG_BG[lang] || lang, country: aconf.country || LANG_COUNTRY[lang] || "BG", mode },
     goals: { target_cpa_eur: g.targetCpa, max_cpa_eur: g.maxCpa, target_roas: g.targetRoas || null, daily_cap_eur: g.dailyCap, target_orders_day: g.targetOrdersDay || null },
@@ -256,8 +271,8 @@ export async function planContext(account: string) {
     collect_rate_pct: rep.collect,
     avg_order_eur: rep.avgOrder,
     by_day: rep.daily,
-    ad_sets: activeSets(rep).map((x: any) => ({ id: x.id, name: x.name, campaign: x.campaign_name, budget: x.budget, active_ads: x.activeAds, spend: x.spend, orders: x.conv, cpa: x.cpa, learning: x.learning || undefined })),
-    ad_sets_needing_new_ads: need.sets.filter((x: any) => x.need > 0).map((x: any) => ({ adset_id: x.id, name: x.name, new_ads_needed: x.need, tired_ads: x.tired })),
+    ad_sets: activeSets(rep).map((x: any) => ({ id: x.id, name: x.name, campaign: x.campaign_name, language: langOfSet(x.id), budget: x.budget, active_ads: x.activeAds, spend: x.spend, orders: x.conv, cpa: x.cpa, learning: x.learning || undefined })),
+    ad_sets_needing_new_ads: need.sets.filter((x: any) => x.need > 0).map((x: any) => ({ adset_id: x.id, name: x.name, language: langOfSet(x.id), new_ads_needed: x.need, tired_ads: x.tired })),
     ads: ads.map((a: any) => ({
       ad_id: a.id,
       adset_id: a.adset_id,
@@ -312,7 +327,7 @@ export async function planContext(account: string) {
     known_angles: [...new Set(angleRows.map((r) => r.angle))].slice(0, 40),
     reference_pictures: keyed.map((r) => ({ key: r.key, what: r.what })),
   };
-  return { data, refs: keyed, lang, accName: acc.name, adsetIds: new Set(activeSets(rep).map((x: any) => x.id)), adIds: new Set(flatAds(rep).map((a: any) => a.id)), need, rep, auto, aconf, rules: s.copyRules };
+  return { data, refs: keyed, lang, setLang, accName: acc.name, adsetIds: new Set(activeSets(rep).map((x: any) => x.id)), adIds: new Set(flatAds(rep).map((a: any) => a.id)), need, rep, auto, aconf, rules: s.copyRules };
 }
 
 // ---------- the plan ----------
@@ -365,9 +380,12 @@ export async function makePlan(
 ) {
   const ctx = await planContext(account);
   const n = clampInt(opts.n, 1, 8, 4);
-  const lang = LANG_BG[ctx.lang] || "български";
   const format = (FORMATS as readonly string[]).includes(String(opts.format)) ? String(opts.format) : ctx.auto.format;
   const fixedSet = opts.adsetId && (ctx.adsetIds.has(opts.adsetId) || opts.nova) ? opts.adsetId : null;
+  // The language: of the chosen ad set (its page – beevenom-cz… → Czech), otherwise each idea in its ad set's language.
+  const oneLang = fixedSet ? adsetLang(ctx.setLang.get(fixedSet) || ctx.lang, { link: opts.link, name: opts.adsetName }) : null;
+  const manyLangs = !oneLang && new Set([...ctx.setLang.values()]).size > 1;
+  const lang = LANG_BG[oneLang || ctx.lang] || "български";
   const mix = opts.nova
     ? `СЕГА собственикът прави нова реклама в ад сет ${opts.adsetId}${opts.adsetName ? ` („${opts.adsetName}“)` : ""}${opts.link ? ` с линк ${opts.link}` : ""} и иска ${n} банера с текст за нея. Опирай се на това, което е вървяло – рекламите с поръчки на добра цена (първо в този ад сет, после в профила): техните ъгли, сцени, думи на банера и формат. Повечето идеи – „iterate“ (печелившият ъгъл с нова сцена, персона или кука – не копие), поне една „new“ от данните; всяка да е наистина различна концепция. Ако банер на печеливша реклама е в reference_pictures (r…), сложи го в refs заедно със снимката на продукта. Анализът – кратко, до 8 реда: кое е вървяло и какво правиш сега.`
     : `Микс на ${n}-те идеи: поне една „iterate“ (нов вариант на най-добрия ъгъл, ако има печеливш), поне една „new“ и, ако има данни за конкуренцията, една „gap“. Сложи ги в ад сетовете от „ad_sets_needing_new_ads“ (иначе в най-добрия работещ ад сет).${opts.adsetId ? ` Всички идеи са за ад сет ${opts.adsetId}.` : ""}`;
@@ -383,8 +401,8 @@ export async function makePlan(
 - Andromeda (Meta 2025+): в ад сет трябват 3–5 наистина различни концепции (различна сцена, персона, формат, кука), не 5 варианта на един банер.
 ${mix}
 
-Текстовете на рекламите са на ${lang} език, естествено, като от човек от страната. Основен текст 300–700 знака: кука → ситуация/проблем → какво е и защо работи → офертата → призив. Заглавие до 40 знака, описание до 30.
-Думите на банера (overlay): до 6 думи, на ${lang}, силни и четливи; празно, ако картината е по-силна без текст.
+${manyLangs ? `Профилът продава в няколко държави: текстовете и думите на банера на всяка идея са на езика на ад сета ѝ (полето language в ad_sets), естествено, като от човек от тази страна; хората в image_prompt – от тази страна.` : `Текстовете на рекламите са на ${lang} език, естествено, като от човек от страната.`} Основен текст 300–700 знака: кука → ситуация/проблем → какво е и защо работи → офертата → призив. Заглавие до 40 знака, описание до 30.
+Думите на банера (overlay): до 6 думи, на ${manyLangs ? "езика на ад сета" : lang}, силни и четливи; празно, ако картината е по-силна без текст.
 image_prompt: на английски, конкретна сцена за модел за картинки (продуктът в ръка/на маса/в употреба, хора от страната, домашна обстановка, светлина, ъгъл на камерата, композиция за ${format}). Ако има снимка на продукта в reference_pictures – сложи ключа ѝ в refs и опиши продукта като „the product from the reference image“.
 Правила на фирмата (задължителни и за текста, и за банера):
 ${ctx.rules || "(няма)"}
@@ -485,7 +503,7 @@ export async function generateIdea(id: number, opts: { by: string; auto?: boolea
   if (!key) throw new HttpError(400, "no_kie", "Свържи kie.ai (Автопилот → Настройки), за да се правят банерите.");
   const auto = await autoSettings();
   if (opts.auto && !opts.retry && (await madeToday(d.account_id)) >= auto.perDay) throw new HttpError(400, "limit", `Днешните ${auto.perDay} банера за профила са направени.`);
-  const { lang } = await accountInfo(d.account_id);
+  const lang = await ideaLang(d);
   const refs = opts.noRefs ? [] : await refUrls(d.refs);
   const model = modelOf(auto.model);
   const format = d.format || auto.format;
@@ -662,7 +680,7 @@ export async function finishIdeas(deadline: number) {
     const claim = await one<any>("UPDATE ads_ideas SET status = 'finishing', image_url = $2, updated_at = now() WHERE id = $1 AND status = 'generating' RETURNING *", [r.id, t.urls[0]]);
     if (!claim) continue;
     try {
-      const { lang } = await accountInfo(claim.account_id);
+      const lang = await ideaLang(claim);
       const { buf, mime } = await download(t.urls[0]);
       let qa: any = null;
       if (auto.qa && env("ANTHROPIC_API_KEY")) qa = await checkBanner(claim, buf, mime, lang, s.copyRules).catch((e) => ({ skipped: `проверката не стана: ${e.message}`, verdict: "ok" }));

@@ -8,8 +8,9 @@ import { HttpError } from "./http.mts";
 import { seal, unseal } from "./secret.mts";
 import { cKey, companyId } from "./tenant.mts";
 import { MetaError, graph, metaToken } from "./meta.mts";
+import { LANG_COUNTRY as LANG_COUNTRY_ALL } from "./countries.mts";
 
-export const LANG_COUNTRY: Record<string, string> = { bg: "BG", sk: "SK", hu: "HU", sl: "SI", cs: "CZ", ro: "RO", en: "GB" };
+export const LANG_COUNTRY: Record<string, string> = LANG_COUNTRY_ALL;
 
 const FIELDS = [
   "id",

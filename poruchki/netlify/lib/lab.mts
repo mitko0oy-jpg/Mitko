@@ -7,17 +7,16 @@ import { getSetting, hit, one, q, setSetting } from "./db.mts";
 import { HttpError, env } from "./http.mts";
 import { cKey, companyId, inCompany } from "./tenant.mts";
 import { countryCode } from "./sales.mts";
+import { MARKETS, shopCountry } from "./countries.mts";
 import { ADS_MODEL, toolAnswer } from "./ads-ai.mts";
 
 // ---------- constants ----------
 
 /** Пазарите за тестовете. ДДС: стандартна и намалена ставка за книги (провери със счетоводителя преди старта). */
-export const COUNTRIES: Record<string, { name: string; lang: string; langName: string; vat: number; vatBook: number }> = {
-  BG: { name: "България", lang: "bg", langName: "български", vat: 20, vatBook: 9 },
-  SK: { name: "Словакия", lang: "sk", langName: "словашки", vat: 23, vatBook: 5 },
-  SI: { name: "Словения", lang: "sl", langName: "словенски", vat: 22, vatBook: 5 },
-  HU: { name: "Унгария", lang: "hu", langName: "унгарски", vat: 27, vatBook: 5 },
-};
+// От общия списък (countries.mts): BG, SK, SI, HU и от 04.12.2026 CZ, PL, RO, GR, HR.
+export const COUNTRIES: Record<string, { name: string; lang: string; langName: string; vat: number; vatBook: number }> = Object.fromEntries(
+  Object.entries(MARKETS).map(([cc, m]) => [cc, { name: m.name, lang: m.lang, langName: m.langName, vat: m.vat, vatBook: m.vatBook }]),
+);
 export const KINDS: Record<string, string> = { book: "Книга", product: "Продукт", digital: "Дигитален продукт" };
 export const STATUSES = ["idea", "testing", "won", "lost", "production", "launched", "archived"] as const;
 type Status = (typeof STATUSES)[number];
@@ -28,7 +27,7 @@ const AI_PARTS = ["demand", "competition", "fit", "season", "risk"] as const;
 
 /** Без данни за държавата: колко % от пратките се вземат и колко струва доставката на пратка (€). */
 const COLLECT_FALLBACK = 0.85;
-const SHIP_FALLBACK: Record<string, number> = { BG: 3.5, SK: 6, SI: 6, HU: 6 };
+const SHIP_FALLBACK: Record<string, number> = { BG: 3.5, SK: 6, SI: 6, HU: 6, CZ: 6, PL: 6, RO: 6, GR: 6, HR: 6 };
 
 // ---------- settings ----------
 
@@ -133,15 +132,15 @@ export async function marketFacts(): Promise<Facts> {
         WHERE ${inCompany()} AND day > current_date - 120 AND ${live} AND coalesce(it->>'name', '') <> ''
         GROUP BY 1, 2, 3 ORDER BY qty DESC LIMIT 200`,
     ),
-    q<any>("SELECT id, domain, region FROM shops WHERE company_id = $1", [companyId()]),
+    q<any>("SELECT id, label, domain, region, currency FROM shops WHERE company_id = $1", [companyId()]),
     getSetting<any>(cKey("acc")),
   ]);
-  // Поръчка без държава: държавата на магазина (от Счетоводството, после от домейна .bg/.sk/.si/.hu).
+  // Поръчка без държава: държавата на магазина (от Счетоводството, после от името/адреса/валутата – „BeeVenom CZ“, .hu, beevenom-pl…).
   const shopCc: Record<string, string> = {};
   for (const sh of shops) {
-    const tld = String(sh.domain || "").toLowerCase().match(/\.([a-z]{2})(?:[:/]|$)/)?.[1]?.toUpperCase() || "";
+    const guess = shopCountry(sh);
     const set = String(acc?.shops?.[sh.id]?.country || "").toUpperCase();
-    shopCc[sh.id] = COUNTRIES[set] ? set : COUNTRIES[tld] ? tld : sh.region === "bg" ? "BG" : "";
+    shopCc[sh.id] = COUNTRIES[set] ? set : COUNTRIES[guess] ? guess : sh.region === "bg" ? "BG" : "";
   }
   const out: Facts = {};
   const ccOf = (raw: unknown, shop: string) => {
@@ -189,7 +188,7 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 const utc = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d));
 const plusDays = (d: Date, n: number) => new Date(d.getTime() + n * 86400e3);
 
-/** Великден (католически – SK, SI, HU). */
+/** Великден (католически – SK, SI, HU, CZ, PL, HR). */
 export function westernEaster(y: number) {
   const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
   const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
@@ -197,7 +196,7 @@ export function westernEaster(y: number) {
   const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
   return utc(y, month, day);
 }
-/** Великден (православен – BG): по юлианския календар + 13 дни (вярно за 1900–2099). */
+/** Великден (православен – BG, RO, GR): по юлианския календар + 13 дни (вярно за 1900–2099). */
 export function orthodoxEaster(y: number) {
   const a = y % 4, b = y % 7, c = y % 19, d = (19 * c + 15) % 30, e = (2 * a + 4 * b - d + 34) % 7;
   const month = Math.floor((d + e + 114) / 31), day = ((d + e + 114) % 31) + 1;
@@ -212,7 +211,9 @@ const nthSunday = (y: number, m: number, n: number) => {
 export function seasonAhead(today: string, days = 150, only: string[] = Object.keys(COUNTRIES)) {
   const start = new Date(today + "T00:00:00Z");
   const end = plusDays(start, days);
-  const all = ["BG", "SK", "SI", "HU"];
+  const all = Object.keys(COUNTRIES);
+  const orth = all.filter((c) => MARKETS[c]?.church === "orthodox");
+  const cath = all.filter((c) => MARKETS[c]?.church === "catholic");
   const out: { from: string; to?: string; name: string; countries: string[] }[] = [];
   for (const y of [start.getUTCFullYear(), start.getUTCFullYear() + 1]) {
     const we = westernEaster(y), oe = orthodoxEaster(y);
@@ -221,16 +222,17 @@ export function seasonAhead(today: string, days = 150, only: string[] = Object.k
       [utc(y, 2, 14), "Свети Валентин", all],
       [utc(y, 3, 8), "8 март – Ден на жената", all],
       [utc(y, 3, 25), "Ден на майката (SI)", ["SI"]],
-      [plusDays(oe, -48), "Велики пости (православни) – постни рецепти", ["BG"], plusDays(oe, -1)],
-      [plusDays(we, -46), "Великите пости (католически)", ["SK", "SI", "HU"], plusDays(we, -1)],
-      [oe, "Великден (BG) – козунаци, агнешко, яйца", ["BG"]],
-      [we, "Великден (SK, SI, HU) – великденски сладкиши и трапеза", ["SK", "SI", "HU"]],
-      [nthSunday(y, 5, 1), "Ден на майката (HU)", ["HU"]],
-      [nthSunday(y, 5, 2), "Ден на майката (SK)", ["SK"]],
+      [plusDays(oe, -48), "Велики пости (православни) – постни рецепти", orth, plusDays(oe, -1)],
+      [plusDays(we, -46), "Великите пости (католически)", cath, plusDays(we, -1)],
+      [oe, `Великден (${orth.join(", ")}) – козунаци, агнешко, яйца`, orth],
+      [we, `Великден (${cath.join(", ")}) – великденски сладкиши и трапеза`, cath],
+      [nthSunday(y, 5, 1), "Ден на майката (HU, RO)", ["HU", "RO"]],
+      [nthSunday(y, 5, 2), "Ден на майката (SK, CZ, HR, GR)", ["SK", "CZ", "HR", "GR"]],
+      [utc(y, 5, 26), "Ден на майката (PL)", ["PL"]],
       [utc(y, 6, 1), "Лято: скара, салати, бързи ястия, пътувания", all, utc(y, 8, 31)],
       [utc(y, 8, 1), "Зимнина и консервиране – буркани, туршии, сладка", all, utc(y, 10, 15)],
       [utc(y, 9, 1), "Първи учебен ден (BG – 15.09) – кутии за обяд, детски менюта", all],
-      [utc(y, 11, 15), "Коледни пости (BG) – постни рецепти до Бъдни вечер", ["BG"], utc(y, 12, 24)],
+      [utc(y, 11, 15), "Коледни пости (BG, RO, GR) – постни рецепти до Бъдни вечер", orth, utc(y, 12, 24)],
       [plusDays(utc(y, 11, 1), ((5 - utc(y, 11, 1).getUTCDay() + 7) % 7) + 21), "Черен петък", all],
       [utc(y, 12, 24), "Коледа – подаръци и празнична трапеза (пратките трябва да стигнат до ~20.12)", all],
     ];
@@ -487,7 +489,7 @@ async function marketAds(countries: string[]) {
   });
 }
 
-const SYSTEM = `Ти си продуктов стратег на малък издател и онлайн търговец от България. Продаваме с наложен платеж през реклами във Facebook и Instagram в България, Словакия, Словения и Унгария. Търсим нови книги и продукти, които да тестваме евтино: лендинг и до 50 € реклама за 5–7 дни; ако тестът мине – правим ги.
+const SYSTEM = `Ти си продуктов стратег на малък издател и онлайн търговец от България. Продаваме с наложен платеж през реклами във Facebook и Instagram в България, Словакия, Словения, Унгария, а от декември 2026 и в Чехия, Полша, Румъния, Гърция и Хърватия. Търсим нови книги и продукти, които да тестваме евтино: лендинг и до 50 € реклама за 5–7 дни; ако тестът мине – правим ги.
 
 Правила:
 - Книгите ги пишем ние (оригинален текст и рецепти, проверени от носител на езика) и ги печатаме в малък тираж 50–100 бр. Не копираме чужди книги, не ползваме имена на известни готвачи, автори или марки в заглавието.

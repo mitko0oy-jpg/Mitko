@@ -4,7 +4,7 @@ import { api, esc, shell, when } from "./app.js";
 const $ = (id) => document.getElementById(id);
 const me = await shell("chat");
 const state = { tab: new URLSearchParams(location.search).get("tab") || "human", shop: "", shops: [] };
-const LANGS = { sk: "словашки", hu: "унгарски", sl: "словенски", bg: "български" };
+const LANGS = { sk: "словашки", hu: "унгарски", sl: "словенски", cs: "чешки", pl: "полски", ro: "румънски", el: "гръцки", hr: "хърватски", bg: "български" };
 const STATUS = { bot: ["асистентът", "new"], human: ["чака човек", "returned"], done: ["приключен", "delivered"] };
 
 function since(iso) {
