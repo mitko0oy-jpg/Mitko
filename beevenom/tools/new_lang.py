@@ -13,6 +13,9 @@ Usage:
     currency     eur | pln | ron   (prices below)
   python3 beevenom/tools/new_lang.py --source <out.json>
     writes the keys and Czech texts a translator needs
+  python3 beevenom/tools/new_lang.py --media <lang> <commit>
+    once landing/beevenom-<lang>/media/ holds photos with the labels in that language (same file names as
+    landing/beevenom-cs/media/) and is pushed in <commit>: the column takes them instead of the Slovak ones
 """
 import json
 import re
@@ -97,6 +100,37 @@ def slovak_photos(text, cs, sk):
     return text
 
 
+def own_photos(t, lang, commit):
+    """Point the column at landing/beevenom-<lang>/media/<file> wherever the Czech column has that file."""
+    folder = ROOT / f"landing/beevenom-{lang}/media"
+    base = f"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@{commit}/landing/beevenom-{lang}/media/"
+    url = re.compile(r"https://[^\"'\s)]+")
+    used = set()
+    for k, v in t.items():
+        cs, mine = v["cs"], v[lang]
+        cs_urls = url.findall(cs)
+        if not any(CS_MEDIA.fullmatch(u) for u in cs_urls):
+            continue
+        if len(cs_urls) != len(url.findall(mine)):
+            raise SystemExit(f"{lang}: {k} has other links than the Czech column")
+        it = iter(cs_urls)
+
+        def sub(m):
+            a = next(it)
+            if not CS_MEDIA.fullmatch(a):
+                return m.group(0)
+            rel = a.split("/landing/beevenom-cs/media/", 1)[1]
+            if not (folder / rel).is_file():
+                return m.group(0)  # not made for this language (e.g. the add-ons): stays as it is
+            used.add(rel)
+            return base + rel
+        v[lang] = url.sub(sub, mine)
+    missing = sorted(p.name for p in folder.iterdir() if p.name not in used)
+    if missing:
+        raise SystemExit(f"{lang}: files the page does not use: {missing}")
+    return len(used)
+
+
 def source_keys(t):
     return [k for k in t if k not in FROM_SK | FROM_CS | PRICE_KEYS | SPECIAL]
 
@@ -149,6 +183,12 @@ def main():
     if sys.argv[1] == "--source":
         Path(sys.argv[2]).write_text(json.dumps({k: t[k]["cs"] for k in source_keys(t)}, ensure_ascii=False, indent=1),
                                      encoding="utf-8")
+        return
+    if sys.argv[1] == "--media":
+        lang, commit = sys.argv[2:4]
+        n = own_photos(t, lang, commit)
+        TEXTS.write_text(json.dumps(t, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(f"{lang}: {n} photos and clips from landing/beevenom-{lang}/media")
         return
     lang, tr_file, cur = sys.argv[1:4]
     tr = json.loads(Path(tr_file).read_text(encoding="utf-8"))
