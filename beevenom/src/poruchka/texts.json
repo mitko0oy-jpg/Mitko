@@ -1,0 +1,128 @@
+{
+ "t001": {
+  "cs": "📞 Po odeslání objednávky vám zavoláme, abychom ji potvrdili.",
+  "hr": "📞 Nakon slanja narudžbe nazvat ćemo vas kako bismo je potvrdili.",
+  "pl": "📞 Po złożeniu zamówienia zadzwonimy do Ciebie, aby je potwierdzić.",
+  "ro": "📞 După trimiterea comenzii vă vom suna pentru a o confirma.",
+  "el": "📞 Μετά την αποστολή της παραγγελίας θα σας τηλεφωνήσουμε για να την επιβεβαιώσουμε."
+ },
+ "t002": {
+  "cs": "Máte problém s dokončením objednávky?",
+  "hr": "Imate problem sa završetkom narudžbe?",
+  "pl": "Masz problem z dokończeniem zamówienia?",
+  "ro": "Aveți probleme la finalizarea comenzii?",
+  "el": "Έχετε πρόβλημα με την ολοκλήρωση της παραγγελίας;"
+ },
+ "t003": {
+  "cs": "Klikněte sem a zobrazte si návod.",
+  "hr": "Kliknite ovdje i pogledajte upute.",
+  "pl": "Kliknij tutaj, aby zobaczyć instrukcję.",
+  "ro": "Faceți clic aici pentru a vedea instrucțiunile.",
+  "el": "Πατήστε εδώ για να δείτε τις οδηγίες."
+ },
+ "t004": {
+  "cs": "Jak dokončit objednávku:",
+  "hr": "Kako završiti narudžbu:",
+  "pl": "Jak dokończyć zamówienie:",
+  "ro": "Cum finalizați comanda:",
+  "el": "Πώς ολοκληρώνετε την παραγγελία:"
+ },
+ "t005": {
+  "cs": "Vyplňte jméno, příjmení, telefonní číslo a e-mail.",
+  "hr": "Upišite ime, prezime, broj telefona i e-mail.",
+  "pl": "Wpisz imię, nazwisko, numer telefonu i e-mail.",
+  "ro": "Completați numele, prenumele, numărul de telefon și adresa de e-mail.",
+  "el": "Συμπληρώστε όνομα, επώνυμο, αριθμό τηλεφώνου και e-mail."
+ },
+ "t006": {
+  "cs": "Zadejte své město nebo obec a správné poštovní směrovací číslo (PSČ).",
+  "hr": "Upišite svoj grad ili mjesto i točan poštanski broj.",
+  "pl": "Wpisz swoje miasto lub miejscowość i poprawny kod pocztowy.",
+  "ro": "Introduceți orașul sau localitatea și codul poștal corect.",
+  "el": "Συμπληρώστε την πόλη ή το χωριό σας και τον σωστό ταχυδρομικό κώδικα (Τ.Κ.)."
+ },
+ "t007": {
+  "cs": "Zadejte ulici a číslo domu.",
+  "hr": "Upišite ulicu i kućni broj.",
+  "pl": "Wpisz ulicę i numer domu.",
+  "ro": "Introduceți strada și numărul.",
+  "el": "Συμπληρώστε την οδό και τον αριθμό."
+ },
+ "t008": {
+  "cs": "Posuňte se úplně na konec stránky a klikněte na oranžové tlačítko „Objednat s povinností platby“. Teprve tímto krokem objednávku odešlete.",
+  "hr": "Pomaknite se sasvim do dna stranice i kliknite narančasti gumb „Naruči uz obvezu plaćanja“. Tek tim korakom šaljete narudžbu.",
+  "pl": "Przewiń na sam dół strony i kliknij pomarańczowy przycisk „Zamawiam z obowiązkiem zapłaty”. Dopiero tym krokiem wysyłasz zamówienie.",
+  "ro": "Derulați până la capătul paginii și apăsați butonul portocaliu „Comandă cu obligație de plată”. Abia prin acest pas comanda este trimisă.",
+  "el": "Μετακινηθείτε μέχρι το τέλος της σελίδας και πατήστε το πορτοκαλί κουμπί «Παραγγελία με υποχρέωση πληρωμής». Μόνο με αυτό το βήμα στέλνεται η παραγγελία."
+ },
+ "t009": {
+  "cs": "Takto vypadá tlačítko, které najdete na konci stránky:",
+  "hr": "Ovako izgleda gumb koji ćete naći na dnu stranice:",
+  "pl": "Tak wygląda przycisk, który znajdziesz na dole strony:",
+  "ro": "Așa arată butonul pe care îl găsiți la capătul paginii:",
+  "el": "Έτσι είναι το κουμπί που θα βρείτε στο τέλος της σελίδας:"
+ },
+ "t010": {
+  "cs": "Objednat s povinností platby",
+  "hr": "Naruči uz obvezu plaćanja",
+  "pl": "Zamawiam z obowiązkiem zapłaty",
+  "ro": "Comandă cu obligație de plată",
+  "el": "Παραγγελία με υποχρέωση πληρωμής"
+ },
+ "t011": {
+  "cs": "Doplňkové produkty jsou volitelné.",
+  "hr": "Dodatni proizvodi nisu obavezni.",
+  "pl": "Produkty dodatkowe są opcjonalne.",
+  "ro": "Produsele suplimentare sunt opționale.",
+  "el": "Τα επιπλέον προϊόντα είναι προαιρετικά."
+ },
+ "t012": {
+  "cs": "Platíte až při převzetí zásilky.",
+  "hr": "Plaćate tek pri preuzimanju paketa.",
+  "pl": "Płacisz dopiero przy odbiorze paczki.",
+  "ro": "Plătiți abia la primirea coletului.",
+  "el": "Πληρώνετε μόνο κατά την παραλαβή του δέματος."
+ },
+ "t013": {
+  "cs": "Nedaří se vám dokončit objednávku? Pomůžeme vám.",
+  "hr": "Ne uspijevate završiti narudžbu? Pomoći ćemo vam.",
+  "pl": "Nie udaje się dokończyć zamówienia? Pomożemy Ci.",
+  "ro": "Nu reușiți să finalizați comanda? Vă ajutăm noi.",
+  "el": "Δεν καταφέρνετε να ολοκληρώσετε την παραγγελία; Θα σας βοηθήσουμε."
+ },
+ "t014": {
+  "cs": "Napište nám na",
+  "hr": "Pišite nam na",
+  "pl": "Napisz do nas na adres",
+  "ro": "Scrieți-ne la",
+  "el": "Γράψτε μας στο"
+ },
+ "t015": {
+  "cs": "Uveďte své jméno a příjmení, telefon, město nebo obec, ulici, číslo domu a balíček, který si chcete objednat.",
+  "hr": "Navedite ime i prezime, telefon, grad ili mjesto, ulicu, kućni broj i paket koji želite naručiti.",
+  "pl": "Podaj imię i nazwisko, telefon, miasto lub miejscowość, ulicę, numer domu i pakiet, który chcesz zamówić.",
+  "ro": "Indicați numele și prenumele, telefonul, orașul sau localitatea, strada, numărul și pachetul pe care doriți să-l comandați.",
+  "el": "Αναφέρετε ονοματεπώνυμο, τηλέφωνο, πόλη ή χωριό, οδό, αριθμό και το πακέτο που θέλετε να παραγγείλετε."
+ },
+ "t016": {
+  "cs": "Objednávku vytvoříme za vás.",
+  "hr": "Narudžbu ćemo napraviti umjesto vas.",
+  "pl": "Złożymy zamówienie za Ciebie.",
+  "ro": "Vom plasa comanda în locul dumneavoastră.",
+  "el": "Θα καταχωρίσουμε εμείς την παραγγελία για εσάς."
+ },
+ "t017": {
+  "cs": "majstervcelar@gmail.com",
+  "hr": "majstervcelar@gmail.com",
+  "pl": "majstervcelar@gmail.com",
+  "ro": "majstervcelar@gmail.com",
+  "el": "majstervcelar@gmail.com"
+ },
+ "t018": {
+  "cs": "Máte dotaz nebo problém s objednávkou? Napište nám na",
+  "hr": "Imate pitanje ili problem s narudžbom? Pišite nam na",
+  "pl": "Masz pytanie lub problem z zamówieniem? Napisz do nas na adres",
+  "ro": "Aveți o întrebare sau o problemă cu comanda? Scrieți-ne la",
+  "el": "Έχετε ερώτηση ή πρόβλημα με την παραγγελία; Γράψτε μας στο"
+ }
+}

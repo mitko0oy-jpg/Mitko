@@ -1,0 +1,72 @@
+{
+ "t001": {
+  "cs": "Děkujeme za objednávku!",
+  "hr": "Hvala na narudžbi!",
+  "pl": "Dziękujemy za zamówienie!",
+  "ro": "Vă mulțumim pentru comandă!",
+  "el": "Σας ευχαριστούμε για την παραγγελία!"
+ },
+ "t002": {
+  "cs": "📞 Brzy vám zavoláme, abychom objednávku potvrdili. Mějte prosím telefon u sebe.",
+  "hr": "📞 Uskoro ćemo vas nazvati kako bismo potvrdili narudžbu. Molimo vas da imate telefon pri ruci.",
+  "pl": "📞 Wkrótce do Ciebie zadzwonimy, aby potwierdzić zamówienie. Miej, proszę, telefon przy sobie.",
+  "ro": "📞 Vă vom suna în curând pentru a confirma comanda. Vă rugăm să aveți telefonul la îndemână.",
+  "el": "📞 Σύντομα θα σας τηλεφωνήσουμε για να επιβεβαιώσουμε την παραγγελία. Παρακαλούμε να έχετε το τηλέφωνό σας κοντά σας."
+ },
+ "t003": {
+  "cs": "Co bude dál:",
+  "hr": "Što slijedi:",
+  "pl": "Co dalej:",
+  "ro": "Ce urmează:",
+  "el": "Τι ακολουθεί:"
+ },
+ "t004": {
+  "cs": "Zavoláme vám a objednávku potvrdíme.",
+  "hr": "Nazvat ćemo vas i potvrditi narudžbu.",
+  "pl": "Zadzwonimy i potwierdzimy zamówienie.",
+  "ro": "Vă sunăm și confirmăm comanda.",
+  "el": "Σας τηλεφωνούμε και επιβεβαιώνουμε την παραγγελία."
+ },
+ "t005": {
+  "cs": "Balíček odešleme kurýrem na vaši adresu.",
+  "hr": "Paket šaljemo kurirom na vašu adresu.",
+  "pl": "Wyślemy paczkę kurierem na Twój adres.",
+  "ro": "Trimitem coletul prin curier la adresa dumneavoastră.",
+  "el": "Στέλνουμε το δέμα με courier στη διεύθυνσή σας."
+ },
+ "t006": {
+  "cs": "Platíte až při převzetí zásilky.",
+  "hr": "Plaćate tek pri preuzimanju paketa.",
+  "pl": "Płacisz dopiero przy odbiorze paczki.",
+  "ro": "Plătiți abia la primirea coletului.",
+  "el": "Πληρώνετε μόνο κατά την παραλαβή του δέματος."
+ },
+ "t007": {
+  "cs": "Upozornění:",
+  "hr": "Napomena:",
+  "pl": "Uwaga:",
+  "ro": "Atenție:",
+  "el": "Σημείωση:"
+ },
+ "t008": {
+  "cs": "v prosinci může dojít ke zpoždění doručení, pokud budou kurýři přetížení. Prosíme o pochopení.",
+  "hr": "u prosincu je moguće kašnjenje dostave ako su kurirske službe preopterećene. Hvala na razumijevanju.",
+  "pl": "w grudniu dostawa może się opóźnić, jeśli kurierzy będą przeciążeni. Dziękujemy za wyrozumiałość.",
+  "ro": "în decembrie livrarea poate întârzia dacă firmele de curierat sunt supraîncărcate. Vă mulțumim pentru înțelegere.",
+  "el": "τον Δεκέμβριο η παράδοση μπορεί να καθυστερήσει, αν οι εταιρείες courier έχουν μεγάλο φόρτο. Σας ευχαριστούμε για την κατανόηση."
+ },
+ "t009": {
+  "cs": "Máte dotaz? Napište nám na",
+  "hr": "Imate pitanje? Pišite nam na",
+  "pl": "Masz pytanie? Napisz do nas na adres",
+  "ro": "Aveți o întrebare? Scrieți-ne la",
+  "el": "Έχετε ερώτηση; Γράψτε μας στο"
+ },
+ "t010": {
+  "cs": "majstervcelar@gmail.com",
+  "hr": "majstervcelar@gmail.com",
+  "pl": "majstervcelar@gmail.com",
+  "ro": "majstervcelar@gmail.com",
+  "el": "majstervcelar@gmail.com"
+ }
+}

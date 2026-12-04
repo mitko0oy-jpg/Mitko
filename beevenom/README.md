@@ -21,10 +21,10 @@
 | Гел за стави | SI | beevenom-sl.convertbuilder.com/ (началната страница) | `gel-sl` |
 | Гел за стави | HU | beevenom-hu.convertbuilder.com/ (началната страница) | `gel-hu` |
 | Гел за стави | CZ | beevenom-cz.convertbuilder.com (фуния „BeeVenom CZ“, копие на vcelijed.eu) | `gel-cs` |
-| Гел за стави | HR | beevenom-hr.convertbuilder.com (предстои) – ред от Netlify | `gel-hr.js` |
-| Гел за стави | PL | beevenom-pl.convertbuilder.com (предстои) – ред от Netlify | `gel-pl.js` |
-| Гел за стави | RO | beevenom-ro.convertbuilder.com (предстои) – ред от Netlify | `gel-ro.js` |
-| Гел за стави | GR | beevenom-gr.convertbuilder.com (предстои) – ред от Netlify (гръцки = `el`) | `gel-el.js` |
+| Гел за стави | HR | beevenom-hr.convertbuilder.com (настройка: `beevenom/convertbuilder/hr.md`) – ред от Netlify | `gel-hr.js` |
+| Гел за стави | PL | beevenom-pl.convertbuilder.com (настройка: `beevenom/convertbuilder/pl.md`) – ред от Netlify | `gel-pl.js` |
+| Гел за стави | RO | beevenom-ro.convertbuilder.com (настройка: `beevenom/convertbuilder/ro.md`) – ред от Netlify | `gel-ro.js` |
+| Гел за стави | GR | beevenom-gr.convertbuilder.com (настройка: `beevenom/convertbuilder/el.md`) – ред от Netlify (гръцки = `el`) | `gel-el.js` |
 
 **Кремът** е сменен на трите сайта (3 декември 2026): в krem-na-klby, krema-za-sklepe и izuleti-krem стои
 само редът с `load.js`. Старият код (цялата страница, вмъкната на ръка) е запазен в страница `krem-staro`
@@ -91,6 +91,16 @@
 Новите езици са направени от чешкия текст (`cs` – без отделни цени за Black Friday и с адреси без домейн за
 поръчката) с `python3 beevenom/tools/new_lang.py <език> <превод.json> <валута>`: преводът пази цените в крони,
 а скриптът ги сменя с местните, попълва числата в кода и взима словашките снимки (чешките са с чешки надписи).
+
+Страниците за поръчка и благодарността в новите държави (и в CZ) също взимат своята част от Netlify:
+`poruchka-<език>.js` е карето над формата (обаждането, упътването с образец на бутона, имейлът) и скриптът, който
+отмята добавките, избрани на главната страница (`?add=herbal,tibet,venom,spray` – разпознава ги по текста им на всеки
+език); `blagodarim-<език>.js` е благодарността след поръчката (бележката за забавяне изчезва сама след 7 януари 2027).
+Източник: `beevenom/src/poruchka/` и `beevenom/src/blagodarim/` (езици cs, hr, pl, ro, el). Какво точно се настройва в
+ConvertBuilder за всяка държава (език, държава, доставка, плащане, продукти и цени, страници, текстовете на 4-те
+добавки, проверка) е в `beevenom/convertbuilder/<език>.md`; поправките за Чехия – в `beevenom/convertbuilder/cz.md`.
+Бутонът на формата е с текст „… със задължение за плащане“ на езика на държавата (правилото на ЕС за бутона за поръчка).
+Ъпсел и даунсел в новите държави – по-късно (снимките им са със словашки надписи).
 
 Снимките с тубата на езика на страницата (PL, HR, RO, GR) са в `landing/beevenom-<език>/media/` със същите имена
 като в `landing/beevenom-cs/media/` (герой, туба, пакетите, „как действа“, стъпка 2 и клиповете към тях). След

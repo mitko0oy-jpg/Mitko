@@ -1,0 +1,69 @@
+<!-- BeeVenom · blagodarim · el. Направен от scripts/build-beevenom.mjs – промените се правят в beevenom/src/blagodarim/ и после се генерира наново. -->
+<!-- BeeVenom – страницата след поръчката („Благодарим“): какво следва, бележка за забавяне по празниците (сама
+     изчезва след датата в data-until) и имейл. Заменя старите словашки картинки на тези страници. -->
+<style>
+  .bvt, .bvt * { box-sizing: border-box; }
+  .bvt {
+    max-width: 760px; margin: 24px auto 32px; padding: 0 14px; color: #2b2118;
+    font-family: Arial, Helvetica, sans-serif; font-size: 18px; line-height: 1.55; text-align: center;
+  }
+  .bvt__card {
+    padding: 34px 26px 28px; border: 1px solid #f0dcb6; border-radius: 22px;
+    background: linear-gradient(180deg, #fff8ea 0%, #ffffff 70%); box-shadow: 0 10px 30px rgba(120, 72, 20, .08);
+  }
+  .bvt__ok {
+    display: inline-grid; place-items: center; width: 74px; height: 74px; margin-bottom: 14px; border-radius: 50%;
+    background: #1f9d55; color: #fff; font-size: 40px; font-weight: 700; line-height: 1; box-shadow: 0 6px 16px rgba(31, 157, 85, .3);
+  }
+  .bvt h1 { margin: 0 0 12px; color: #3b2314; font-size: 32px; line-height: 1.2; font-weight: 800; }
+  .bvt__lead {
+    margin: 0 auto 22px; max-width: 560px; padding: 12px 16px; border-radius: 12px;
+    background: #fff1d6; border: 1px solid #f3d9a4; font-weight: 700;
+  }
+  .bvt h2 { margin: 0 0 12px; color: #3b2314; font-size: 21px; line-height: 1.3; }
+  .bvt__steps { display: grid; gap: 10px; max-width: 520px; margin: 0 auto; padding: 0; list-style: none; counter-reset: bvt; text-align: left; }
+  .bvt__steps li {
+    display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: 12px; margin: 0; padding: 10px 12px;
+    border-radius: 12px; background: #fff; border: 1px solid #efe3cf; counter-increment: bvt;
+  }
+  .bvt__steps li::before {
+    content: counter(bvt); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+    background: #f6a21a; color: #fff; font-weight: 800; font-size: 17px;
+  }
+  .bvt__note {
+    max-width: 560px; margin: 20px auto 0; padding: 12px 16px; border-radius: 12px;
+    background: #fff8e1; border: 1px solid #e8d9a8; color: #3b2f12; font-size: 16px;
+  }
+  .bvt__mail { margin: 20px 0 0; font-size: 17px; }
+  .bvt a { color: #2f6b2f; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  @media (max-width: 480px) {
+    .bvt__card { padding: 26px 14px 22px; border-radius: 16px; }
+    .bvt h1 { font-size: 26px; }
+    .bvt { font-size: 17px; }
+  }
+</style>
+
+<div class="bvt" lang="el">
+  <div class="bvt__card">
+    <div class="bvt__ok" aria-hidden="true">✓</div>
+    <h1>Σας ευχαριστούμε για την παραγγελία!</h1>
+    <p class="bvt__lead">📞 Σύντομα θα σας τηλεφωνήσουμε για να επιβεβαιώσουμε την παραγγελία. Παρακαλούμε να έχετε το τηλέφωνό σας κοντά σας.</p>
+    <h2>Τι ακολουθεί:</h2>
+    <ol class="bvt__steps" role="list">
+      <li>Σας τηλεφωνούμε και επιβεβαιώνουμε την παραγγελία.</li>
+      <li>Στέλνουμε το δέμα με courier στη διεύθυνσή σας.</li>
+      <li>Πληρώνετε μόνο κατά την παραλαβή του δέματος.</li>
+    </ol>
+    <p class="bvt__note" data-until="2027-01-07"><strong>Σημείωση:</strong> τον Δεκέμβριο η παράδοση μπορεί να καθυστερήσει, αν οι εταιρείες courier έχουν μεγάλο φόρτο. Σας ευχαριστούμε για την κατανόηση.</p>
+    <p class="bvt__mail">Έχετε ερώτηση; Γράψτε μας στο <a href="mailto:majstervcelar@gmail.com">majstervcelar@gmail.com</a>.</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  var n = document.querySelectorAll('.bvt__note[data-until]');
+  for (var i = 0; i < n.length; i++) {
+    if (Date.now() > Date.parse(n[i].getAttribute('data-until') + 'T00:00:00')) n[i].style.display = 'none';
+  }
+})();
+</script>
