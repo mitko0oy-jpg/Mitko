@@ -567,23 +567,23 @@ export async function checkBanner(d: any, buf: Buffer, mime: string, lang: strin
 }
 
 /** The banner into the ad account's picture library (hash + Meta's lasting address). */
-async function uploadBanner(d: any, buf: Buffer | null) {
+async function uploadBanner(d: any, buf: Buffer | null, prefix = "") {
   const token = await metaToken();
   if (!token) throw new HttpError(400, "not_connected", "Първо свържи OrderDesk с Meta.");
   const bytes = buf || (await download(String(d.image_url || ""))).buf;
   try {
-    return await uploadImage(token, d.account_id, bytes.toString("base64"), `${d.nova ? "nova" : "autopilot"}-${d.id}.jpg`);
+    return await uploadImage(token, d.account_id, bytes.toString("base64"), `${prefix || (d.nova ? "nova" : "autopilot")}-${d.id}.jpg`);
   } catch (e: any) {
     throw new HttpError(502, "meta", e instanceof MetaError ? e.message : e?.message || String(e));
   }
 }
 
 /** The banner into the ad account and a draft in its ad set. `queue` = ready for the automatic mode. */
-async function toMeta(d: any, buf: Buffer | null, queue: boolean) {
-  if (!d.adset_id) throw new HttpError(400, "adset", "Избери ад сет за тази реклама.");
+async function toMeta(d: any, buf: Buffer | null, queue: boolean, prefix = "") {
+  if (!d.adset_id) throw new HttpError(400, "adset", "Избери ад сет за тази реклама (✎ Промени).");
   const def = await adsetDefaults(d.account_id, d.adset_id);
   if (!def.link || !def.page_id) throw new HttpError(400, "incomplete", "В този ад сет няма реклама с линк и страница – избери друг ад сет.");
-  const up = await uploadBanner(d, buf);
+  const up = await uploadBanner(d, buf, prefix);
   const t = d.texts || {};
   const draft = await saveDraft({
     account: d.account_id,
@@ -754,14 +754,39 @@ function promptAfter(d: any, visual: string, rawPrompt: unknown) {
 export async function againIdea(id: number, raw: any, by: string) {
   const d = await ideaOf(id);
   if (d.status !== "launched") throw new HttpError(400, "state", "Тази идея още не е пусната – „Генерирай нов банер“ сменя банера ѝ направо.");
+  return generateIdea(await copyIdea(d, raw, by), { by, fix: text(raw?.fix, 1200).trim() || undefined });
+}
+
+/** A copy of a (launched) idea: the angle, the texts, the ad set, the reference pictures, the plan; the words and the
+ * scene as changed. Returns the new id. */
+async function copyIdea(d: any, raw: any, by: string) {
   const visual = text(raw?.visual, 600, d.visual);
   const copy = await one<any>(
     `INSERT INTO ads_ideas (company_id, account_id, adset_id, plan_id, kind, angle, why, test, texts, overlay, visual, prompt, refs, format, priority, by)
      SELECT company_id, account_id, adset_id, plan_id, kind, angle, why, test, texts, $3, $4, $5, refs, format, 1, $6
        FROM ads_ideas WHERE id = $1 AND company_id = $2 RETURNING id`,
-    [id, companyId(), text(raw?.overlay, 120, d.overlay), visual, promptAfter(d, visual, undefined), by],
+    [d.id, companyId(), text(raw?.overlay, 120, d.overlay), visual, promptAfter(d, visual, undefined), by],
   );
-  return generateIdea(Number(copy.id), { by, fix: text(raw?.fix, 1200).trim() || undefined });
+  return Number(copy.id);
+}
+
+/** „⬆ Качи банер“: the owner's own picture for an idea (no kie.ai, no check) → the account's picture library and a
+ * draft in the idea's ad set, waiting for review („▶ Пусни сега“ / „В опашката“). The old draft goes. A launched idea
+ * is not touched – a copy of it gets the picture. */
+export async function ownBanner(id: number, base64: string, by: string) {
+  let d = await ideaOf(id);
+  if (["generating", "finishing"].includes(d.status)) throw new HttpError(400, "state", "Банерът се прави в момента – изчакай минута и пак качи своя.");
+  if (d.status === "launched") d = await ideaOf(await copyIdea(d, {}, by));
+  const buf = Buffer.from(base64, "base64");
+  if (buf.length < 200 || buf.length > 5_000_000) throw new HttpError(400, "image", "Снимката трябва да е до 5 MB.");
+  const oldDraft = d.draft_id;
+  await toMeta(d, buf, false, "own");
+  if (oldDraft) await q("DELETE FROM ads_drafts WHERE id = $1 AND company_id = $2 AND status <> 'launched'", [oldDraft, companyId()]);
+  return one<any>(
+    `UPDATE ads_ideas SET image_url = NULL, task_id = NULL, qa = $3::jsonb, error = NULL, by = CASE WHEN plan_id IS NULL THEN $4 ELSE by END, updated_at = now()
+      WHERE id = $1 AND company_id = $2 RETURNING *`,
+    [d.id, companyId(), JSON.stringify({ own: true, verdict: "ok", problems: [], at: new Date().toISOString() }), by],
+  );
 }
 
 /** Change the texts, the words on the banner, the scene or the ad set of an idea (and of its draft). */

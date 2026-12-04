@@ -180,18 +180,20 @@ function ideaCard(i) {
   if (E.admin) {
     const regen = btn("regen", "🎨 Генерирай нов банер", "ap-regen", "Нова картинка по тази идея – можеш да кажеш какво да е различно");
     const edit = btn("edit", "✎ Промени", "", "Текстът на рекламата, думите на банера, сцената, ад сетът");
-    if (i.status === "idea") acts = btn("gen", "🎨 Направи банер", "primary") + edit + btn("rej", "✕", "", "Откажи идеята");
+    const upload = btn("upload", "⬆ Качи банер", "", "Своя снимка от компютъра или телефона вместо банера от AI");
+    if (i.status === "idea") acts = btn("gen", "🎨 Направи банер", "primary") + upload + edit + btn("rej", "✕", "", "Откажи идеята");
     else if (i.status === "review" || (i.status === "ready" && i.draft_status === "draft"))
-      acts = btn("launch", "▶ Пусни сега", "primary") + btn("queue", "В опашката", "", "Влиза, когато ад сетът има нужда (автоматичен режим) или с предложение (полуавтоматичен)") + regen + edit + btn("rej", "✕", "", "Откажи");
-    else if (i.status === "ready") acts = btn("launch", "▶ Пусни сега", "primary") + regen + edit + btn("rej", "✕", "", "Махни от опашката");
-    else if (i.status === "failed") acts = regen + edit + btn("rej", "✕", "", "Откажи");
-    else if (i.status === "launched") acts = btn("regen", "🎨 Генерирай нов банер", "ap-regen", "Нова реклама по същата идея с нов банер – тази продължава да върви");
+      acts = btn("launch", "▶ Пусни сега", "primary") + btn("queue", "В опашката", "", "Влиза, когато ад сетът има нужда (автоматичен режим) или с предложение (полуавтоматичен)") + regen + upload + edit + btn("rej", "✕", "", "Откажи");
+    else if (i.status === "ready") acts = btn("launch", "▶ Пусни сега", "primary") + regen + upload + edit + btn("rej", "✕", "", "Махни от опашката");
+    else if (i.status === "failed") acts = regen + upload + edit + btn("rej", "✕", "", "Откажи");
+    else if (i.status === "launched")
+      acts = btn("regen", "🎨 Генерирай нов банер", "ap-regen", "Нова реклама по същата идея с нов банер – тази продължава да върви") + btn("upload", "⬆ Качи банер", "", "Нова реклама по същата идея със своя снимка – тази продължава да върви");
     else if (i.status === "rejected") acts = btn("gen", "🎨 Все пак направи банер");
   }
   return `<article class="am-card ap-card" data-idea="${i.id}">
     <div class="am-cimg ap-img${i.format === "9:16" ? " tall" : i.format === "1:1" ? " sq" : ""}">
       ${img ? `<button class="am-cimgbtn" type="button" data-ap="full" data-id="${i.id}" aria-label="Банерът в цял размер"><img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>` : `<div class="ap-ph">${making ? `<span class="ap-spin" aria-hidden="true"></span><span>${esc(STATUS[i.status])}</span>` : `<span class="ap-ov">${esc(i.overlay || i.angle)}</span><span class="muted small">${esc(i.visual || "")}</span>`}</div>`}
-      <span class="am-ckind">${esc(STATUS[i.status] || i.status)}${qa?.score ? ` · ${qa.score}/10` : ""}</span>
+      <span class="am-ckind">${esc(STATUS[i.status] || i.status)}${qa?.own ? " · твой банер" : qa?.score ? ` · ${qa.score}/10` : ""}</span>
     </div>
     <div class="am-cbody">
       <div class="am-ctop"><b class="am-cname" title="${esc(i.angle)}">${esc(i.angle || "Идея")}</b></div>
@@ -232,11 +234,54 @@ function bindIdeas(box) {
       if (k === "full") return fullImage(idea());
       if (k === "edit") return ideaDialog(idea());
       if (k === "regen") return regenDialog(idea());
+      if (k === "upload") return pickBanner(b, idea());
       if (k === "gen") return run(() => api(`/api/ads/ideas/${id}/generate`, { method: "POST", body: {} }), "Правя банера – 20 секунди до 2 минути. Страницата ще се обнови сама.");
       if (k === "launch") return run(() => api(`/api/ads/ideas/${id}/approve`, { method: "POST", body: { launch: true } }), "Рекламата е пусната.");
       if (k === "queue") return run(() => api(`/api/ads/ideas/${id}/approve`, { method: "POST", body: { launch: false } }), "В опашката е.");
       if (k === "rej") return run(() => api(`/api/ads/ideas/${id}/reject`, { method: "POST", body: {} }));
     };
+  });
+}
+
+// „⬆ Качи банер“: a picture from the computer or the phone → JPEG ≤ 1440 px → the account's picture library and a draft
+// for review. A launched idea stays as it is – its copy gets the picture (`/api/ads/ideas/:id/banner`).
+function pickBanner(b, i) {
+  if (!i) return;
+  const inp = document.createElement("input");
+  inp.type = "file";
+  inp.accept = "image/jpeg,image/png,image/webp";
+  inp.onchange = () => {
+    const f = inp.files?.[0];
+    if (!f) return;
+    E.busy(b, async () => {
+      if (!/^image\//.test(f.type)) throw new Error("Избери снимка (JPG, PNG или WebP).");
+      const data = await shrink(f);
+      await api(`/api/ads/ideas/${i.id}/banner`, { method: "POST", body: { data } });
+      E.toast(i.status === "launched" ? "Новата реклама с твоя банер чака в „Чакат твоя преглед“ – пусни я оттам." : "Банерът е качен – провери го и натисни „▶ Пусни сега“ или „В опашката“.");
+      await viewAvtopilot(E);
+    });
+  };
+  inp.click();
+}
+
+/** A picture → JPEG, at most 1440 px on the long side (as in „Нова реклама“; Meta shows 1080). */
+function shrink(file) {
+  return new Promise((ok, fail) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1440 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k);
+      c.height = Math.round(img.height * k);
+      const x = c.getContext("2d");
+      x.fillStyle = "#fff";
+      x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      ok(c.toDataURL("image/jpeg", 0.92));
+    };
+    img.onerror = () => fail(new Error("Това не е снимка."));
+    img.src = URL.createObjectURL(file);
   });
 }
 

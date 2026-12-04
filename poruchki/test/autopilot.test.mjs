@@ -456,6 +456,30 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   assert.equal(ed3.data.prompt, "");
   const ed4 = await api(`/api/ads/ideas/${price.id}/edit`, { visual: "Гелът на нощното шкафче", prompt: "The gel on a bedside table at night" });
   assert.equal(ed4.data.prompt, "The gel on a bedside table at night");
+
+  // „⬆ Качи банер“: the owner's own picture – no kie.ai, into the picture library, a new draft for review, the old one goes.
+  const oldDraft = ov.ideas.find((i) => i.id === price.id).draft_id;
+  const kieN = kie.length;
+  const own = await api(`/api/ads/ideas/${price.id}/banner`, { data: "data:image/jpeg;base64," + JPEG.toString("base64") });
+  assert.equal(own.status, 200, JSON.stringify(own.data));
+  assert.equal(kie.length, kieN, "no kie.ai");
+  assert.equal(own.data.idea.qa.own, true);
+  assert.ok(writes.some((w) => w.path === "act_111/adimages" && w.params.name === `own-${price.id}.jpg`));
+  ov = (await api("/api/ads/auto?account=act_111")).data;
+  const mine = ov.ideas.find((i) => i.id === price.id);
+  assert.equal(mine.status, "ready");
+  assert.equal(mine.draft_status, "draft", "waits for review");
+  assert.notEqual(mine.draft_id, oldDraft);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM ads_drafts WHERE id = $1", [oldDraft])).rows[0].n, 0, "the old draft is gone");
+  // On the launched idea: a copy gets the picture, the running ad stays.
+  const own2 = await api(`/api/ads/ideas/${morning.id}/banner`, { data: JPEG.toString("base64") });
+  assert.equal(own2.status, 200, JSON.stringify(own2.data));
+  assert.notEqual(own2.data.idea.id, morning.id);
+  assert.equal(own2.data.idea.angle, "Сутрешна скованост");
+  ov = (await api("/api/ads/auto?account=act_111")).data;
+  assert.equal(ov.ideas.find((i) => i.id === morning.id).status, "launched");
+  assert.equal(ov.ideas.find((i) => i.id === own2.data.idea.id).draft_status, "draft");
+  assert.equal((await api(`/api/ads/ideas/${price.id}/banner`, { data: "not a picture" })).status, 400);
   await db.end();
 });
 
