@@ -1,0 +1,17 @@
+# BeeVenom pages on Netlify (project beevenom-strani). Only the scripts that put a page into
+# ConvertBuilder live here: beevenom/site/<product>-<lang>.js, made by scripts/build-beevenom.mjs.
+# Deployed from this folder (not from the repository root, which is the Еду БЕЛ app).
+[build]
+  publish = "."
+
+[[headers]]
+  for = "/*.js"
+  [headers.values]
+    Content-Type = "text/javascript; charset=utf-8"
+    Cache-Control = "public, max-age=0, must-revalidate"
+    X-Content-Type-Options = "nosniff"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"

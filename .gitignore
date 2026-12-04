@@ -9,3 +9,6 @@ private/
 content/
 *.pdf
 *.docx
+
+# Made by scripts/build-beevenom.mjs (deployed to Netlify, not kept in git)
+beevenom/site/*.js
