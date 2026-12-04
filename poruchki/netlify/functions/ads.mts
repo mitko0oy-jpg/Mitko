@@ -34,6 +34,7 @@ import { KieError, forgetKieKey, kieCredits, kieKey, noteKie, saveKieKey } from 
 import { checkLibToken, saveLibToken } from "../lib/ads-market.mts";
 import {
   addIdea,
+  againIdea,
   approveIdea,
   autoLight,
   autoOverview,
@@ -342,9 +343,10 @@ export default handle(async (req, ctx) => {
       const id = Number(idPart);
       if (!Number.isSafeInteger(id)) throw notFound();
       if (verb === "generate") {
-        const r = await generateIdea(id, { by, fix: str(b.fix, 500) || undefined });
+        const r = await generateIdea(id, { by, fix: str(b.fix, 1200) || undefined });
         return json({ idea: r, run: await kick(ctx) });
       }
+      if (verb === "again") return json({ idea: await againIdea(id, b, by), run: await kick(ctx) });
       if (verb === "approve") return json(await approveIdea(id, b.launch === true, by));
       if (verb === "reject") return json(await rejectIdea(id));
       if (verb === "edit") return json(await editIdea(id, b));

@@ -428,6 +428,34 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   assert.equal(ov.today.made, 3);
   assert.equal((await api("/api/ads/auto/run", { account: "act_111" })).data.act_111.start.started, 0, "the day's limit");
   assert.ok(kie.some((k) => k.input.prompt.includes('"Под 1 € на ден"')), "the edited words on the banner");
+
+  // „🎨 Генерирай нов банер“ on the launched idea: the ad is not touched – a copy gets the new banner, the words and the note.
+  assert.equal((await api(`/api/ads/ideas/${morning.id}/generate`, {})).status, 400, "a launched idea is not redrawn in place");
+  const kieBefore = kie.length;
+  const regen = await api(`/api/ads/ideas/${morning.id}/again`, { overlay: "Сутрин без болка", visual: morning.visual, fix: "по-голям надпис" });
+  assert.equal(regen.status, 200, JSON.stringify(regen.data));
+  const copyId = regen.data.idea.id;
+  assert.notEqual(copyId, morning.id);
+  const drawn = kie.slice(kieBefore).map((k) => k.input.prompt);
+  assert.ok(drawn.some((p) => p.includes('"Сутрин без болка"') && p.includes("fix this from the previous attempt: по-голям надпис")), JSON.stringify(drawn));
+  ov = (await api("/api/ads/auto?account=act_111")).data;
+  const copy = ov.ideas.find((i) => i.id === copyId);
+  assert.equal(copy.status, "ready", JSON.stringify(copy));
+  assert.equal(copy.angle, "Сутрешна скованост");
+  assert.equal(copy.adset_id, "2001");
+  assert.equal(copy.texts.primary, morning.texts.primary, "the same text");
+  assert.deepEqual(copy.refs, morning.refs, "the same product pictures");
+  const orig = ov.ideas.find((i) => i.id === morning.id);
+  assert.equal(orig.status, "launched");
+  assert.equal(orig.ad_id, idea.ad_id, "the running ad stays");
+  assert.equal((await api(`/api/ads/ideas/${copyId}/again`, {})).status, 400, "only a launched idea is copied");
+
+  // A new scene by hand: the plan's English prompt would draw the old one – it goes; a prompt written by hand stays.
+  assert.ok(ov.ideas.find((i) => i.id === price.id).prompt, "the plan gave a prompt");
+  const ed3 = await api(`/api/ads/ideas/${price.id}/edit`, { visual: "Чаша кафе и гелът на масата до прозореца" });
+  assert.equal(ed3.data.prompt, "");
+  const ed4 = await api(`/api/ads/ideas/${price.id}/edit`, { visual: "Гелът на нощното шкафче", prompt: "The gel on a bedside table at night" });
+  assert.equal(ed4.data.prompt, "The gel on a bedside table at night");
   await db.end();
 });
 

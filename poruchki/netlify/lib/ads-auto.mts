@@ -740,6 +740,30 @@ export async function rejectIdea(id: number) {
   return one<any>("UPDATE ads_ideas SET status = 'rejected', draft_id = NULL, updated_at = now() WHERE id = $1 AND company_id = $2 RETURNING *", [id, companyId()]);
 }
 
+/** The English prompt for the picture wins over the scene (`imagePrompt`). When the owner changes the scene but leaves
+ * the prompt as it was, the old prompt would draw the old scene – so it goes and the new scene is drawn. */
+function promptAfter(d: any, visual: string, rawPrompt: unknown) {
+  const prompt = text(rawPrompt, 4000, d.prompt);
+  const sceneChanged = visual.trim() !== String(d.visual || "").trim();
+  return sceneChanged && prompt.trim() === String(d.prompt || "").trim() ? "" : prompt;
+}
+
+/** „🎨 Генерирай нов банер“ on an idea that already runs as an ad: the ad is not touched – a copy of the idea (the
+ * angle, the texts, the ad set, the reference pictures; the words and the scene as changed) gets the new banner and
+ * waits for review like any other. */
+export async function againIdea(id: number, raw: any, by: string) {
+  const d = await ideaOf(id);
+  if (d.status !== "launched") throw new HttpError(400, "state", "Тази идея още не е пусната – „Генерирай нов банер“ сменя банера ѝ направо.");
+  const visual = text(raw?.visual, 600, d.visual);
+  const copy = await one<any>(
+    `INSERT INTO ads_ideas (company_id, account_id, adset_id, plan_id, kind, angle, why, test, texts, overlay, visual, prompt, refs, format, priority, by)
+     SELECT company_id, account_id, adset_id, plan_id, kind, angle, why, test, texts, $3, $4, $5, refs, format, 1, $6
+       FROM ads_ideas WHERE id = $1 AND company_id = $2 RETURNING id`,
+    [id, companyId(), text(raw?.overlay, 120, d.overlay), visual, promptAfter(d, visual, undefined), by],
+  );
+  return generateIdea(Number(copy.id), { by, fix: text(raw?.fix, 1200).trim() || undefined });
+}
+
 /** Change the texts, the words on the banner, the scene or the ad set of an idea (and of its draft). */
 export async function editIdea(id: number, raw: any) {
   const d = await ideaOf(id);
@@ -752,9 +776,10 @@ export async function editIdea(id: number, raw: any) {
     if (!s) throw new HttpError(400, "adset", "Няма такъв ад сет.");
     adset = s.id;
   }
+  const visual = text(raw?.visual, 600, d.visual);
   const row = await one<any>(
     `UPDATE ads_ideas SET texts = $3::jsonb, overlay = $4, visual = $5, prompt = $6, angle = $7, adset_id = $8, format = $9, updated_at = now() WHERE id = $1 AND company_id = $2 RETURNING *`,
-    [id, companyId(), JSON.stringify(t), text(raw?.overlay, 120, d.overlay), text(raw?.visual, 600, d.visual), text(raw?.prompt, 4000, d.prompt), text(raw?.angle, 60, d.angle).trim() || d.angle, adset,
+    [id, companyId(), JSON.stringify(t), text(raw?.overlay, 120, d.overlay), visual, promptAfter(d, visual, raw?.prompt), text(raw?.angle, 60, d.angle).trim() || d.angle, adset,
       (FORMATS as readonly string[]).includes(raw?.format) ? raw.format : d.format],
   );
   if (d.draft_id) {
