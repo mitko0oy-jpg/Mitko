@@ -1,4 +1,4 @@
-import { api, COURIER, esc, eur, isPartner, money, officeBadge, ONE, qs, shell, when } from "./app.js";
+import { api, COURIER, esc, eur, isPartner, money, officeBadge, ONE, orderMoney, qs, shell, when } from "./app.js";
 import { cancelWaybill, openLabels, openRedirect, openWaybill, quickWaybill } from "./waybill.js";
 import { openNotePop } from "./note-pop.js";
 import { mountProducts, renderHistory } from "./order-edit.js";
@@ -51,7 +51,7 @@ function dupBox(o) {
   const items = (Array.isArray(d.items) ? d.items : []).map((it) => `${esc(it.name)} × ${Number(it.qty) || 1}`).join(", ");
   return `<div class="dupbox stack" style="gap:8px">
     <div><b>Дублирана поръчка – задържана за преглед.</b> Същият клиент вече поръча
-      <a href="/poruchka/?id=${d.id}">№ ${esc(d.order_no)}</a> (${esc(d.shop_label)}, ${when(d.ordered_at)}, ${esc(ONE[d.stage] || d.stage)}, ${money(d.total, d.currency)})${items ? `: ${items}` : ""}.</div>
+      <a href="/poruchka/?id=${d.id}">№ ${esc(d.order_no)}</a> (${esc(d.shop_label)}, ${when(d.ordered_at)}, ${esc(ONE[d.stage] || d.stage)}, ${orderMoney(d, d.total)})${items ? `: ${items}` : ""}.</div>
     <div class="muted small">Докато е задържана, няма товарителница и AI обаждане. Ако е истинска втора поръчка – „Не е дубликат“ (или „Потвърди“); ако е същата – „Архивирай“.</div>
     <div class="row"><button class="btn primary" id="notDupBtn">✓ Не е дубликат</button></div>
   </div>`;

@@ -1,4 +1,4 @@
-import { api, CMARK, COURIER, esc, eur, isPartner, money, num, officeBadge, officeDay, ONE, qs, setQs, shell, STAGE_ORDER, STAGES } from "./app.js";
+import { api, CMARK, COURIER, esc, eur, inEuro, isPartner, money, num, officeBadge, officeDay, ONE, orderMoney, qs, setQs, shell, STAGE_ORDER, STAGES } from "./app.js";
 import { bulkCreate, cancelWaybill, openLabels, openLabelsFor, openRedirect, openWaybill, quickWaybill } from "./waybill.js";
 import { openNotePop } from "./note-pop.js";
 import { openSms } from "./sms.js";
@@ -60,7 +60,7 @@ function discountMark(o) {
   if (!(o.discount > 0)) return "";
   const p = o.sub_total > 0 ? (o.discount / o.sub_total) * 100 : 0;
   const pctText = p > 0 && Math.abs(p - Math.round(p)) < 0.1 ? `, −${Math.round(p)}%` : "";
-  const text = `Отстъпка${o.discount_code ? ` с код ${o.discount_code}` : ""}: −${money(o.discount, o.currency)}${pctText}`;
+  const text = `Отстъпка${o.discount_code ? ` с код ${o.discount_code}` : ""}: −${orderMoney(o, o.discount)}${pctText}`;
   return `<span class="dmark" title="${esc(text)}" aria-label="${esc(text)}" role="img">${ICON.tag}</span>`;
 }
 
@@ -400,7 +400,7 @@ function renderTable(d) {
         <td class="c-client">${clientCell(o)}</td>
         <td class="c-cour">${courierCell(o)}</td>
         <td class="c-cstat">${parcelCell(o)}</td>
-        <td class="money">${o.edit ? `<span title="Коригирана в платформата">✎ </span>` : ""}${money(o.total, o.currency)}${discountMark(o)}<div class="sub">${o.currency !== "EUR" ? eur(o.total_eur) : money(o.sub_total, o.currency)}</div></td>
+        <td class="money">${o.edit ? `<span title="Коригирана в платформата">✎ </span>` : ""}${inEuro(o) ? eur(o.total_eur, true) : money(o.total, o.currency)}${discountMark(o)}<div class="sub">${inEuro(o) ? `<span title="Клиентът плаща в ${esc(o.currency)}">${money(o.total, o.currency)}</span>` : o.currency !== "EUR" ? eur(o.total_eur) : money(o.sub_total, o.currency)}</div></td>
         <td class="c-when">${since(o.ordered_at)}<div class="sub">${fullDate(o.ordered_at)}</div></td>
         <td class="c-note"><button class="notebtn${o.note ? " clamp" : ""}" data-act="note" data-id="${o.id}" title="${o.note ? esc(o.note) : "Бележка"}">${o.note ? esc(o.note) : `<span class="muted">${ICON.note}</span>`}</button></td>
         <td class="acts"><div class="actsin">${actions(o)}</div></td>

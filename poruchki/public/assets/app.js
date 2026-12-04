@@ -33,6 +33,25 @@ export const money = (n, cur) => {
   if (!cur || cur === "EUR") return money2.format(Number(n) || 0);
   return new Intl.NumberFormat("bg-BG", { style: "currency", currency: cur, maximumFractionDigits: cur === "HUF" ? 0 : 2 }).format(Number(n) || 0);
 };
+
+// The new countries (Чехия, Полша, Румъния – CZK, PLN, RON): OrderDesk shows their orders in euro, by the rate of the
+// order's day (Митко, 04.12.2026). The customer still pays in the shop's currency – the courier, the SMS and the chat
+// keep it. Hungary (HUF) stays as it was.
+export const EURO_SHOWN = new Set(["CZK", "PLN", "RON"]);
+/** Units of the order's currency for 1 € (its `fx`, else total / total_eur); null when not known. */
+function fxOf(o) {
+  const f = Number(o?.fx);
+  if (f > 0) return f;
+  const t = Number(o?.total);
+  const e = Number(o?.total_eur);
+  return t > 0 && e > 0 ? t / e : null;
+}
+/** Shown in euro instead of the order's own currency? */
+export const inEuro = (o) => EURO_SHOWN.has(o?.currency) && fxOf(o) !== null;
+/** An amount of an order as OrderDesk shows it: in euro for the new countries, otherwise in the order's currency. */
+export function orderMoney(o, n) {
+  return inEuro(o) ? money2.format((Number(n) || 0) / fxOf(o)) : money(n, o?.currency || "EUR");
+}
 export const num = (n) => new Intl.NumberFormat("bg-BG").format(Number(n) || 0);
 
 // Sets „по избор“ (e.g. „Комплект 3 кутии лепенки по избор“ on zdravets.eu): the set line carries the
