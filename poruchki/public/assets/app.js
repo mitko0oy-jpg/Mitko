@@ -196,6 +196,7 @@ export const ICONS = {
   wallet: I('<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="3" y="7.5" width="18" height="12" rx="2.5"/><path d="M16 13.5h2"/>'),
   building: I('<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M10.5 21v-3h3v3"/>'),
   chevron: I('<path d="M6.5 9.5l5.5 5.5 5.5-5.5"/>', 'class="chev"'),
+  flask: I('<path d="M9 3h6M10 3v6l-5.6 9.4A1.7 1.7 0 0 0 5.9 21h12.2a1.7 1.7 0 0 0 1.5-2.6L14 9V3"/><path d="M7.2 15h9.6"/>'),
   more: I('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>'),
   logo: `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="odg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#odg)"/><path d="M15 23.5l16-8 16 8v18.5l-16 8-16-8z" fill="none" stroke="#fff" stroke-width="3.8" stroke-linejoin="round"/><path d="M15 23.5l16 8 16-8M31 31.5v18.5" fill="none" stroke="#fff" stroke-width="3.8" stroke-linejoin="round" opacity=".6"/><circle cx="46" cy="45" r="10" fill="#fff"/><path d="M41.5 45.2l3.2 3.2 6-6.6" fill="none" stroke="#6d28d9" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 };
@@ -269,6 +270,7 @@ function menuGroups(u) {
         ["/zhivo/", "На живо", "zhivo", ICONS.live, "Кой е в сайтовете сега"],
         ["/reklami/", "Реклами", "reklami", ICONS.chart, "Поръчки по реклама и страница"],
         ["/pat/", "Път на клиента", "pat", ICONS.route, "Откъде идват поръчките"],
+        ["/laboratoriya/", "Лаборатория", "laboratoriya", ICONS.flask, "Идеи за нови книги и продукти"],
       ],
     },
     {

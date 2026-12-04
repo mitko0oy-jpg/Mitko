@@ -24,6 +24,7 @@ import { metaToken, uploadImage, MetaError } from "./meta.mts";
 import { DEFAULT_MODEL, FORMATS, KIE_MODELS, KieError, download, imageTask, kieConf, kieKey, modelOf, noteKie, startImage } from "./kie.mts";
 import { LANG_COUNTRY, cut, importMarket, libConf, marketView, removeMarket, scanMarket } from "./ads-market.mts";
 import { finishLanding, runLpJob } from "./landing.mts";
+import { runLabJob } from "./lab.mts";
 
 // ---------- settings ----------
 
@@ -946,6 +947,12 @@ export async function autoStart(account: string, rep?: any) {
 
 async function runJob(job: any) {
   try {
+    // Лаборатория: нови идеи за продукти и книги (account_id = 'lab').
+    if (job.kind === "lab_ideas") {
+      const result = await runLabJob(job);
+      await q("UPDATE ads_jobs SET status = 'done', result = $2, finished_at = now() WHERE id = $1", [job.id, JSON.stringify(result)]);
+      return { id: Number(job.id), ...result };
+    }
     if (job.kind === "lp_plan") {
       const result = await runLpJob(job);
       await q("UPDATE ads_jobs SET status = 'done', result = $2, finished_at = now() WHERE id = $1", [job.id, JSON.stringify(result)]);
