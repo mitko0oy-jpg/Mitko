@@ -1766,8 +1766,9 @@ dialog.am-light::backdrop { background: rgb(0 0 0 / 0.8); }
 .ap-acts .btn.ap-regen { flex: 1 1 100%; }
 .ap-rg { display: flex; gap: 12px; align-items: flex-start; }
 .ap-rg img { width: 96px; flex: 0 0 96px; border-radius: 8px; border: 1px solid var(--line); object-fit: cover; aspect-ratio: 4 / 5; }
-.ap-rgqa { align-items: flex-start; gap: 8px; line-height: 1.35; }
+.modal label.ap-rgqa { display: flex; align-items: flex-start; gap: 8px; line-height: 1.35; color: var(--text); }
 .ap-rgqa input { margin-top: 3px; flex: 0 0 auto; }
+.ap-rgqa .muted { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .ap-mkt { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: grid; gap: 4px; }
 #apSet > summary { cursor: pointer; list-style: none; }
 #apSet > summary::-webkit-details-marker { display: none; }
