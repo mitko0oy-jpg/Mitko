@@ -24,12 +24,13 @@ export class KieError extends Error {
 
 /** The models offered on the page. `refs` = how many reference pictures (the product) it takes; 0 = none. */
 export const KIE_MODELS = [
-  { id: "nano-banana-pro", label: "Nano Banana Pro (Google) – най-добър с текст и със снимката на продукта", refs: 8 },
+  { id: "gpt-image-2-6/flare", label: "GPT Image 2.6 Flare (OpenAI) – най-точен текст, със снимката на продукта", refs: 8 },
+  { id: "nano-banana-pro", label: "Nano Banana Pro (Google) – със снимката на продукта", refs: 8 },
   { id: "google/nano-banana", label: "Nano Banana (Google) – по-евтин, със снимката на продукта", refs: 10 },
   { id: "gpt-image-2-text-to-image", label: "GPT Image 2 (OpenAI) – без снимка на продукта", refs: 0 },
   { id: "seedream/4.5-text-to-image", label: "Seedream 4.5 – без снимка на продукта", refs: 0 },
 ] as const;
-export const DEFAULT_MODEL = "nano-banana-pro";
+export const DEFAULT_MODEL = "gpt-image-2-6/flare";
 export const FORMATS = ["4:5", "1:1", "9:16"] as const;
 export const modelOf = (id: string) => KIE_MODELS.find((m) => m.id === id) || KIE_MODELS[0];
 
@@ -38,6 +39,14 @@ export function taskBody(model: string, prompt: string, refs: string[], format: 
   const m = modelOf(model);
   const aspect = (FORMATS as readonly string[]).includes(format) ? format : "4:5";
   const urls = refs.filter((u) => /^https:\/\//.test(u)).slice(0, m.refs);
+  // GPT Image 2.6 Flare (from 04.12.2026, Митко's choice): two models on kie.ai – with the reference pictures
+  // (`input_urls`, not `image_urls` – those are ignored) and without. 4:5 is there at every size; quality „high“ for
+  // the words on the banner (billed by tokens).
+  if (m.id === "gpt-image-2-6/flare")
+    return {
+      model: urls.length ? "gpt-image-2-6/flare-image-to-image" : "gpt-image-2-6/flare-text-to-image",
+      input: { prompt, ...(urls.length ? { input_urls: urls } : {}), aspect_ratio: aspect, resolution: resolution === "1K" ? "1K" : "2K", quality: "high", output_format: "jpeg" },
+    };
   if (m.id === "nano-banana-pro")
     return { model: m.id, input: { prompt, ...(urls.length ? { image_input: urls } : {}), aspect_ratio: aspect, resolution: resolution === "1K" ? "1K" : "2K", output_format: "jpg" } };
   if (m.id === "google/nano-banana")

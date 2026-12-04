@@ -331,8 +331,8 @@ test("Лендинги: read the page, the plan, a checked picture and a clip, p
   // kie.ai: the picture with the product as the model, the clip from the product photo (Kling), and the picture again.
   assert.equal(kie.length, 3, JSON.stringify(kie.map((k) => k.model)));
   const [pic1, clip, pic2] = kie;
-  assert.equal(pic1.model, "nano-banana-pro");
-  assert.deepEqual(pic1.input.image_input, ["https://shop.test/p/gel.jpg"]);
+  assert.equal(pic1.model, "gpt-image-2-6/flare-image-to-image");
+  assert.deepEqual(pic1.input.input_urls, ["https://shop.test/p/gel.jpg"]);
   assert.equal(pic1.input.resolution, "1K");
   assert.match(pic1.input.prompt, /No text, letters, numbers/);
   assert.equal(clip.model, "kling-2.6/image-to-video");

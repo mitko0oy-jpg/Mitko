@@ -41,6 +41,7 @@ import {
   editIdea,
   enqueuePlan,
   generateIdea,
+  ownBanner,
   novaStart,
   novaView,
   rejectIdea,
@@ -129,8 +130,8 @@ export default handle(async (req, ctx) => {
   }
 
   owner();
-  // Upload: the picture is up to ~6 MB as text.
-  const b: any = await body(req, what === "upload" ? 7_000_000 : 200_000);
+  // Upload: the picture is up to ~6 MB as text (also „⬆ Качи банер“ on an idea).
+  const b: any = await body(req, what === "upload" || (what === "ideas" && verb === "banner") ? 7_000_000 : 200_000);
 
   switch (what) {
     case "connect": {
@@ -347,6 +348,11 @@ export default handle(async (req, ctx) => {
         return json({ idea: r, run: await kick(ctx) });
       }
       if (verb === "again") return json({ idea: await againIdea(id, b, by), run: await kick(ctx) });
+      if (verb === "banner") {
+        const data = String(b.data || "").replace(/^data:image\/[a-z+]+;base64,/i, "");
+        if (data.length < 100 || !/^[A-Za-z0-9+/=]+$/.test(data)) throw bad("image", "Невалидна снимка.");
+        return json({ idea: await ownBanner(id, data, by) });
+      }
       if (verb === "approve") return json(await approveIdea(id, b.launch === true, by));
       if (verb === "reject") return json(await rejectIdea(id));
       if (verb === "edit") return json(await editIdea(id, b));

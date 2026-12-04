@@ -1761,7 +1761,7 @@ dialog.am-light::backdrop { background: rgb(0 0 0 / 0.8); }
 @media (prefers-reduced-motion: reduce) { .ap-spin { animation: none; } }
 .ap-why { line-height: 1.35; }
 .ap-acts { flex-wrap: wrap; }
-.ap-acts .btn { flex: 0 1 auto; }
+.ap-acts .btn { flex: 0 1 auto; padding: 4px 5px; }
 .ap-acts .btn.primary { flex: 1 1 auto; }
 .ap-acts .btn.ap-regen { flex: 1 1 100%; }
 .ap-rg { display: flex; gap: 12px; align-items: flex-start; }

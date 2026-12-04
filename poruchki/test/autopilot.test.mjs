@@ -257,7 +257,8 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   let ov = (await api("/api/ads/auto?account=act_111")).data;
   assert.equal(ov.kie.connected, false);
   assert.equal(ov.settings.enabled, false);
-  assert.ok(ov.models.some((m) => m.id === "nano-banana-pro"));
+  assert.ok(ov.models.some((m) => m.id === "gpt-image-2-6/flare"));
+  assert.equal(ov.settings.model, "gpt-image-2-6/flare", "GPT Image 2.6 Flare by default");
 
   // The kie.ai key: a wrong one is refused; the right one is checked by the credits and never comes back.
   const badKey = await api("/api/ads/auto/kie", { key: "kie-wrong-key-0000000000" });
@@ -274,7 +275,7 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   // Settings: on, 3 banners a day, a reserve of 1, the competitors' keywords.
   const st = await api("/api/ads/auto/settings", { enabled: true, perDay: 3, reserve: 1, model: "nope", brand: "Гел с пчелна отрова, 2 + 1 подарък.", accounts: { act_111: { keywords: "пчелна отрова, гел за стави", country: "bg" }, act_999: { keywords: "x" } } });
   assert.equal(st.status, 200, JSON.stringify(st.data));
-  assert.equal(st.data.settings.model, "nano-banana-pro", "an unknown model keeps the old one");
+  assert.equal(st.data.settings.model, "gpt-image-2-6/flare", "an unknown model keeps the old one");
   assert.equal(st.data.settings.accounts.act_111.country, "BG");
   assert.equal(st.data.settings.accounts.act_999, undefined, "only the company's own profiles");
 
@@ -358,9 +359,10 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   const gen = await api(`/api/ads/ideas/${morning.id}/generate`, {});
   assert.equal(gen.status, 200, JSON.stringify(gen.data));
   assert.equal(kie.length, 2, "the first picture and the fixed one");
-  assert.equal(kie[0].model, "nano-banana-pro");
+  assert.equal(kie[0].model, "gpt-image-2-6/flare-image-to-image");
   assert.equal(kie[0].input.aspect_ratio, "4:5");
-  assert.deepEqual(kie[0].input.image_input.sort(), ["https://img.test/big-1.jpg", "https://shop.test/p/gel.jpg"]);
+  assert.equal(kie[0].input.output_format, "jpeg");
+  assert.deepEqual(kie[0].input.input_urls.sort(), ["https://img.test/big-1.jpg", "https://shop.test/p/gel.jpg"]);
   assert.match(kie[0].input.prompt, /"Сутрин без скованост"/);
   assert.match(kie[1].input.prompt, /fix this from the previous attempt: Spell the words exactly/);
   assert.equal(bannerChecks, 2);
@@ -456,6 +458,30 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   assert.equal(ed3.data.prompt, "");
   const ed4 = await api(`/api/ads/ideas/${price.id}/edit`, { visual: "Гелът на нощното шкафче", prompt: "The gel on a bedside table at night" });
   assert.equal(ed4.data.prompt, "The gel on a bedside table at night");
+
+  // „⬆ Качи банер“: the owner's own picture – no kie.ai, into the picture library, a new draft for review, the old one goes.
+  const oldDraft = ov.ideas.find((i) => i.id === price.id).draft_id;
+  const kieN = kie.length;
+  const own = await api(`/api/ads/ideas/${price.id}/banner`, { data: "data:image/jpeg;base64," + JPEG.toString("base64") });
+  assert.equal(own.status, 200, JSON.stringify(own.data));
+  assert.equal(kie.length, kieN, "no kie.ai");
+  assert.equal(own.data.idea.qa.own, true);
+  assert.ok(writes.some((w) => w.path === "act_111/adimages" && w.params.name === `own-${price.id}.jpg`));
+  ov = (await api("/api/ads/auto?account=act_111")).data;
+  const mine = ov.ideas.find((i) => i.id === price.id);
+  assert.equal(mine.status, "ready");
+  assert.equal(mine.draft_status, "draft", "waits for review");
+  assert.notEqual(mine.draft_id, oldDraft);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM ads_drafts WHERE id = $1", [oldDraft])).rows[0].n, 0, "the old draft is gone");
+  // On the launched idea: a copy gets the picture, the running ad stays.
+  const own2 = await api(`/api/ads/ideas/${morning.id}/banner`, { data: JPEG.toString("base64") });
+  assert.equal(own2.status, 200, JSON.stringify(own2.data));
+  assert.notEqual(own2.data.idea.id, morning.id);
+  assert.equal(own2.data.idea.angle, "Сутрешна скованост");
+  ov = (await api("/api/ads/auto?account=act_111")).data;
+  assert.equal(ov.ideas.find((i) => i.id === morning.id).status, "launched");
+  assert.equal(ov.ideas.find((i) => i.id === own2.data.idea.id).draft_status, "draft");
+  assert.equal((await api(`/api/ads/ideas/${price.id}/banner`, { data: "not a picture" })).status, 400);
   await db.end();
 });
 
@@ -551,6 +577,13 @@ test("the prompt for the picture: the words, no words, the fix, the product", as
   const out = path.join(root, "tmp/kie-test.mjs");
   await build({ entryPoints: [path.join(root, "netlify/lib/kie.mts")], bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "warning", packages: "external" });
   const K = await import(pathToFileURL(out).href + `?t=${Date.now()}`);
+  assert.deepEqual(K.taskBody("gpt-image-2-6/flare", "p", ["https://a/1.jpg", "http://not-https/2.jpg"], "4:5", "2K"), {
+    model: "gpt-image-2-6/flare-image-to-image",
+    input: { prompt: "p", input_urls: ["https://a/1.jpg"], aspect_ratio: "4:5", resolution: "2K", quality: "high", output_format: "jpeg" },
+  });
+  assert.equal(K.taskBody("gpt-image-2-6/flare", "p", [], "9:16", "1K").model, "gpt-image-2-6/flare-text-to-image");
+  assert.equal(K.taskBody("gpt-image-2-6/flare", "p", [], "9:16", "1K").input.input_urls, undefined);
+  assert.equal(K.modelOf("nope").id, "gpt-image-2-6/flare");
   const pro = K.taskBody("nano-banana-pro", "p", ["https://a/1.jpg", "http://not-https/2.jpg"], "4:5", "2K");
   assert.deepEqual(pro, { model: "nano-banana-pro", input: { prompt: "p", image_input: ["https://a/1.jpg"], aspect_ratio: "4:5", resolution: "2K", output_format: "jpg" } });
   assert.equal(K.taskBody("google/nano-banana", "p", ["https://a/1.jpg"], "1:1", "2K").model, "google/nano-banana-edit");
