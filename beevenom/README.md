@@ -21,6 +21,10 @@
 | Гел за стави | SI | beevenom-sl.convertbuilder.com/ (началната страница) | `gel-sl` |
 | Гел за стави | HU | beevenom-hu.convertbuilder.com/ (началната страница) | `gel-hu` |
 | Гел за стави | CZ | beevenom-cz.convertbuilder.com (фуния „BeeVenom CZ“, копие на vcelijed.eu) | `gel-cs` |
+| Гел за стави | HR | beevenom-hr.convertbuilder.com (предстои) – ред от Netlify | `gel-hr.js` |
+| Гел за стави | PL | beevenom-pl.convertbuilder.com (предстои) – ред от Netlify | `gel-pl.js` |
+| Гел за стави | RO | beevenom-ro.convertbuilder.com (предстои) – ред от Netlify | `gel-ro.js` |
+| Гел за стави | GR | beevenom-gr.convertbuilder.com (предстои) – ред от Netlify (гръцки = `el`) | `gel-el.js` |
 
 **Кремът** е сменен на трите сайта (3 декември 2026): в krem-na-klby, krema-za-sklepe и izuleti-krem стои
 само редът с `load.js`. Старият код (цялата страница, вмъкната на ръка) е запазен в страница `krem-staro`
@@ -70,8 +74,8 @@
 ## Netlify – новите държави (HR, PL, RO, GR)
 
 Новите страници не минават през `load.js`, `version.txt` и jsDelivr, а идват направо от Netlify (проект
-`beevenom-strani`, site id `4bb65be6-2c57-4f6e-a26c-5e57ad74cc79`) – една заявка вместо три, около 0,3 с
-по-бързо. В елемента „Код“ на страницата в ConvertBuilder стои само:
+`beevenom-strani`, site id `4bb65be6-2c57-4f6e-a26c-5e57ad74cc79`) – една заявка вместо три (мерено на 4G: 0,54 с
+срещу 0,80 с до заглавието). В елемента „Код“ на страницата в ConvertBuilder стои само:
 
 ```
 <script src="https://beevenom-strani.netlify.app/gel-pl.js"></script>
