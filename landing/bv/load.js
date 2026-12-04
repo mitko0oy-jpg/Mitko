@@ -1,4 +1,4 @@
-/* BeeVenom (SK, SI, HU) · зарежда една страница в ConvertBuilder.
+/* BeeVenom (SK, SI, HU, CZ) · зарежда една страница в ConvertBuilder.
    В елемента „Код“ на страницата стои само един ред (името на блока е в data-bv):
      <script src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@<commit>/landing/bv/load.js" data-bv="krem-sk"></script>
    Блокът (landing/bv/<име>.html) се взима от jsDelivr за commit-а, записан в version.txt на клона
@@ -57,7 +57,8 @@
   var MSG = {
     sk: ["Stránka sa nenačítala celá.", "Skúste to znova"],
     sl: ["Stran se ni v celoti naložila.", "Poskusite znova"],
-    hu: ["Az oldal nem töltődött be teljesen.", "Próbálja újra"]
+    hu: ["Az oldal nem töltődött be teljesen.", "Próbálja újra"],
+    cs: ["Stránka se nenačetla celá.", "Zkuste to znovu"]
   };
 
   function fail() {
