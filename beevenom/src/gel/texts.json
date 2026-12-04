@@ -519,7 +519,7 @@
   "sk": "https://vcelijed.eu/checkout-sk1",
   "sl": "/checkout-sk1",
   "hu": "/checkout1",
-  "cs": "/checkout-cz1"
+  "cs": "/checkout-sk1"
  },
  "t088": {
   "sk": "17.90",
@@ -567,7 +567,7 @@
   "sk": "https://vcelijed.eu/checkout-sk11",
   "sl": "/checkout-sl11",
   "hu": "/checkout11",
-  "cs": "/checkout-cz11"
+  "cs": "/checkout-sk11"
  },
  "t096": {
   "sk": "19.90",
@@ -615,7 +615,7 @@
   "sk": "https://vcelijed.eu/checkout-sk2",
   "sl": "/checkout-sl2",
   "hu": "/checkout2",
-  "cs": "/checkout-cz2"
+  "cs": "/checkout-sk2"
  },
  "t104": {
   "sk": "23.90",
@@ -723,7 +723,7 @@
   "sk": "https://vcelijed.eu/checkout-sk3",
   "sl": "/checkout-sl-3",
   "hu": "/checkout3",
-  "cs": "/checkout-cz3"
+  "cs": "/checkout-sk3"
  },
  "t122": {
   "sk": "29.90",
@@ -1005,7 +1005,7 @@
   "sk": "      <a class=\"bv-btn bv-btn--xl bv-btn-block bv-pulse\" data-bv-buybtn href=\"https://vcelijed.eu/checkout-sk2\">Objednaj teraz – platíš pri prevzatí</a>",
   "sl": "      <a class=\"bv-btn bv-btn--xl bv-btn-block bv-pulse\" data-bv-buybtn=\"\" href=\"/checkout-sl2\">Naroči zdaj – plačaš ob prevzemu</a>",
   "hu": "      <a class=\"bv-btn bv-btn--xl bv-btn-block bv-pulse\" data-bv-buybtn=\"\" href=\"/checkout2\">Megrendelem – fizetés átvételkor</a>",
-  "cs": "      <a class=\"bv-btn bv-btn--xl bv-btn-block bv-pulse\" data-bv-buybtn href=\"/checkout-cz2\">Objednat – platíte až při převzetí</a>"
+  "cs": "      <a class=\"bv-btn bv-btn--xl bv-btn-block bv-pulse\" data-bv-buybtn href=\"/checkout-sk2\">Objednat – platíte až při převzetí</a>"
  },
  "t169": {
   "sk": "Objednaj dnes – kuriér ti balík doručí priamo na adresu",
@@ -1056,10 +1056,10 @@
   "cs": "Doprava, platba a záruka"
  },
  "t177": {
-  "sk": "Kuriér na adresu kdekoľvek na Slovensku – 4,50&nbsp;€, pri balíku 3 zdarma. Platíš na dobierku, až keď máš zásielku v rukách. Máš 30-dňovú skúšobnú lehotu: ak ti produkt nevyhovuje, napíš nám a vrátime ti peniaze.",
-  "sl": "Kurir na naslov kjerkoli v Sloveniji – 4,50 €, pri paketu 3 brezplačno. Plačaš po povzetju, šele ko imaš pošiljko v rokah. Imaš 30-dnevno preizkusno obdobje: če ti izdelek ne ustreza, nam piši in vrnili ti bomo denar.",
-  "hu": "Kiszállítás Magyarország egész területén – házhoz 1&nbsp;890&nbsp;Ft, a 3. csomagnál ingyenes. Utánvéttel fizetsz, csak amikor már a kezedben a csomag. 30 napos kipróbálási időd van: ha a termék nem felel meg, írj nekünk, és visszaadjuk a pénzed.",
-  "cs": "Kurýr na adresu kdekoli v Česku – 119&nbsp;Kč, u balíčku 3 zdarma. Platíte na dobírku, až když máte zásilku v rukou. Máte 30denní zkušební lhůtu: pokud vám produkt nevyhovuje, napište nám a vrátíme vám peníze."
+  "sk": "Kuriér na adresu kdekoľvek na Slovensku – 4,50&nbsp;€. Platíš na dobierku, až keď máš zásielku v rukách. Máš 30-dňovú skúšobnú lehotu: ak ti produkt nevyhovuje, napíš nám a vrátime ti peniaze.",
+  "sl": "Kurir na naslov kjerkoli v Sloveniji – 4,50 €. Plačaš po povzetju, šele ko imaš pošiljko v rokah. Imaš 30-dnevno preizkusno obdobje: če ti izdelek ne ustreza, nam piši in vrnili ti bomo denar.",
+  "hu": "Kiszállítás Magyarország egész területén – házhoz 1&nbsp;890&nbsp;Ft. Utánvéttel fizetsz, csak amikor már a kezedben a csomag. 30 napos kipróbálási időd van: ha a termék nem felel meg, írj nekünk, és visszaadjuk a pénzed.",
+  "cs": "Kurýr na adresu kdekoli v Česku – 119&nbsp;Kč. Platíte na dobírku, až když máte zásilku v rukou. Máte 30denní zkušební lhůtu: pokud vám produkt nevyhovuje, napište nám a vrátíme vám peníze."
  },
  "t178": {
   "sk": "Platíš pri prevzatí",
@@ -2676,10 +2676,10 @@
   "cs": "Kolik stojí doprava a kdy zásilka dorazí?"
  },
  "t447": {
-  "sk": "Doručujeme kuriérom na zadanú adresu na Slovensku. Doprava stojí 4,50&nbsp;€, pri balíku 3 je zdarma. Termín doručenia závisí od dopravcu a miesta doručenia.",
-  "sl": "Dostavljamo s kurirjem na navedeni naslov v Sloveniji. Dostava stane 4,50 €, pri paketu 3 je brezplačna. Rok dostave je odvisen od prevoznika in kraja dostave.",
-  "hu": "Futárral szállítunk házhoz Magyarországon. A szállítás házhoz 1&nbsp;890&nbsp;Ft, a 3. csomagnál ingyenes. A kézbesítés ideje a futárszolgálattól és a címtől függ.",
-  "cs": "Doručujeme kurýrem na zadanou adresu v Česku. Doprava stojí 119&nbsp;Kč, u balíčku 3 je zdarma. Termín doručení závisí na dopravci a místě doručení."
+  "sk": "Doručujeme kuriérom na zadanú adresu na Slovensku. Doprava stojí 4,50&nbsp;€. Termín doručenia závisí od dopravcu a miesta doručenia.",
+  "sl": "Dostavljamo s kurirjem na navedeni naslov v Sloveniji. Dostava stane 4,50 €. Rok dostave je odvisen od prevoznika in kraja dostave.",
+  "hu": "Futárral szállítunk házhoz Magyarországon. A szállítás házhoz 1&nbsp;890&nbsp;Ft. A kézbesítés ideje a futárszolgálattól és a címtől függ.",
+  "cs": "Doručujeme kurýrem na zadanou adresu v Česku. Doprava stojí 119&nbsp;Kč. Termín doručení závisí na dopravci a místě doručení."
  },
  "t448": {
   "sk": "Čo ak mi gél nebude vyhovovať?",
