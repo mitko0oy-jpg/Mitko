@@ -988,9 +988,11 @@ function renderLanding(p) {
   root.removeAttribute('style'); delete root.dataset.shape; delete root.dataset.dark;
   if (theme) { const v = themeVars(theme); Object.keys(v).forEach(k => root.style.setProperty(k, v[k])); root.dataset.shape = theme.shape; if (theme.dark) root.dataset.dark = '1'; }
   const trustHtml = hero.slice(hero.indexOf('<div class="bv-trust">'));
-  const top = gelIntro(p, d) + productTop(p, d, { theme, packs, reviewsOn: !!(shots.length || reviews.length) });
+  const ctxTop = { theme, packs, reviewsOn: !!(shots.length || reviews.length) };
+  // гелът: горната част е като чуждите страници на BeeVenom (без отделния заглавен блок над нея)
+  const top = p.id === 'gel' ? pdpTop(p, d, ctxTop) : productTop(p, d, ctxTop);
   const cmpHtml = typeof PATCH_COMPARE === 'object' && PATCH_COMPARE.some(x => x.id === p.id) ? `<div class="bv-wrap">${patchCompareHtml(p.id)}</div>` : '';
-  root.innerHTML = GRAD + top + trustHtml + sitsHtml + eta + formula + why + cmpHtml + offers(offersId, packs ? `Избери своя комплект <em class="bv-accent">на изгодна цена</em>` : wellN ? `Колко месеца <em class="bv-accent">искаш да опиташ?</em>` : `${esc(p.shortName)} <em class="bv-accent">с доставка до 2 дни</em>`)
+  root.innerHTML = GRAD + top + (p.id === 'gel' ? '' : trustHtml) + sitsHtml + eta + formula + why + cmpHtml + offers(offersId, packs ? `Избери своя комплект <em class="bv-accent">на изгодна цена</em>` : wellN ? `Колко месеца <em class="bv-accent">искаш да опиташ?</em>` : `${esc(p.shortName)} <em class="bv-accent">с доставка до 2 дни</em>`)
     + ingsHtml + (d.ingBanner ? `<section class="bv-situ"><div class="bv-wrap"><figure class="bv-banner"><img src="${d.ingBanner}" alt="Активните съставки" loading="lazy" decoding="async"></figure></div></section>` : '') + usesHtml + layersHtml + vs + howHtml + tlHtml + revHtml
     + (packs ? offers('bv-offers-2', `Вземи своя комплект <em class="bv-accent">още днес</em>`) : '')
     + faq + final;
@@ -1012,6 +1014,7 @@ function renderLanding(p) {
   }));
   bindAddButtons($('#related', root) || root);
   bvEffects(root);
+  if (p.id === 'gel') bvMotion(root);
 }
 
 /* ---------- ефектите (по beeevenom.eu) ---------- */
@@ -1119,6 +1122,369 @@ function bvEffects(root) {
   $$('.bv-rv', root).forEach(el => rv.observe(el));
 }
 
+/* ---------- Движението от чуждите страници на BeeVenom (vcelijed.eu): 3D пчелни пити (WebGL2, без
+   външни библиотеки), летящи пчели, заглавия дума по дума, магнитни бутони, светлина в тъмния блок
+   и стена с отзивите. Само на страницата на гела (renderLanding). ---------- */
+function bvMotion(root) {
+  if (!root || !('IntersectionObserver' in window)) return;
+  const mm = q => !!(window.matchMedia && matchMedia(q).matches);
+  const reduce = mm('(prefers-reduced-motion: reduce)'), fine = mm('(hover: hover) and (pointer: fine)'), mob = mm('(max-width: 719px)');
+
+  // един общ кадър за всички анимации; работят само видимите блокове
+  const tasks = [];
+  let running = false, last = 0;
+  const loop = now => {
+    if (!tasks.length) { running = false; return; }
+    const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
+    for (let i = 0; i < tasks.length; i++) tasks[i](dt, now / 1000);
+    requestAnimationFrame(loop);
+  };
+  const on = f => { if (tasks.indexOf(f) < 0) tasks.push(f); if (!running) { running = true; last = performance.now(); requestAnimationFrame(loop); } };
+  const off = f => { const i = tasks.indexOf(f); if (i >= 0) tasks.splice(i, 1); };
+  const whenVisible = (el, f, margin) => new IntersectionObserver(es => { if (es[es.length - 1].isIntersecting) on(f); else off(f); }, { rootMargin: margin || '120px 0px' }).observe(el);
+
+  /* ===== 3D пчелни пити ===== */
+  const CELL_VS = `#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN;
+layout(location=2) in vec4 aI; layout(location=3) in vec4 aR; layout(location=4) in vec2 aM;
+uniform mat4 uProj, uView; uniform float uTime, uScroll;
+out vec3 vN; out vec3 vP; out float vD;
+mat3 rot(vec3 a, float t){ float c = cos(t), s = sin(t), k = 1. - c;
+ return mat3(c + a.x*a.x*k, a.y*a.x*k + a.z*s, a.z*a.x*k - a.y*s,
+ a.x*a.y*k - a.z*s, c + a.y*a.y*k, a.z*a.y*k + a.x*s,
+ a.x*a.z*k + a.y*s, a.y*a.z*k - a.x*s, c + a.z*a.z*k); }
+void main(){
+ mat3 R = rot(aR.xyz, aM.x + uTime*aR.w);
+ vec3 w = aI.xyz + R*(aP*aI.w);
+ w.y += sin(uTime*.35 + aM.x*3.)*.28 - uScroll*(1. + (4. - aI.z)*.17);
+ vec4 v = uView*vec4(w, 1.);
+ vP = v.xyz; vD = -v.z; vN = mat3(uView)*(R*aN);
+ gl_Position = uProj*v;
+}`;
+  const CELL_FS = `#version 300 es
+precision highp float;
+in vec3 vN; in vec3 vP; in float vD;
+uniform vec3 uLight, uBase, uDeep, uSpec, uRim; uniform float uAlpha, uKind; uniform vec2 uFog;
+out vec4 o;
+void main(){
+ vec3 n = normalize(vN), v = normalize(-vP), l = normalize(uLight);
+ if (dot(n, v) < 0.) n = -n;
+ float dif = max(dot(n, l), 0.);
+ float sp = pow(max(dot(n, normalize(l + v)), 0.), 40.);
+ float fr = pow(1. - max(dot(n, v), 0.), 3.);
+ vec3 c; float a = uAlpha;
+ if (uKind < .5) { c = mix(uDeep, uBase, .2 + .8*dif) + uSpec*sp + uRim*fr*.6; }
+ else { c = mix(vec3(.62, .27, .02), vec3(1., .74, .26), .25 + .75*dif) + uSpec*sp*1.3 + uRim*fr; a *= .62 + .38*fr; }
+ float f = clamp((vD - uFog.x)/(uFog.y - uFog.x), 0., 1.);
+ a *= 1. - f*.82;
+ o = vec4(c*a, a);
+}`;
+  const PT_VS = `#version 300 es
+layout(location=0) in vec4 aP;
+uniform mat4 uProj, uView; uniform float uTime, uScroll, uSize;
+out float vA;
+void main(){
+ vec3 p = aP.xyz; float s = aP.w;
+ p.y = mod(p.y + 7. + uTime*(.25 + fract(s*7.)*.45), 14.) - 7. - uScroll*(1.2 + (4. - p.z)*.15);
+ p.x += sin(uTime*.4 + s*40.)*.35;
+ vec4 v = uView*vec4(p, 1.);
+ gl_Position = uProj*v;
+ gl_PointSize = uSize*(.6 + fract(s*13.)*1.4)*(14./max(-v.z, 1.));
+ vA = (.35 + .65*fract(s*31.))*(.55 + .45*sin(uTime*1.7 + s*60.));
+}`;
+  const PT_FS = `#version 300 es
+precision mediump float;
+in float vA; uniform vec3 uCol; uniform float uAlpha; out vec4 o;
+void main(){ vec2 c = gl_PointCoord*2. - 1.; float d = dot(c, c); if (d > 1.) discard; float a = 1. - d; a = a*a*vA*uAlpha; o = vec4(uCol*a, a); }`;
+  const compile = (gl, type, src) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); return gl.getShaderParameter(sh, gl.COMPILE_STATUS) ? sh : null; };
+  const program = (gl, vs, fs) => {
+    const a = compile(gl, gl.VERTEX_SHADER, vs), b = compile(gl, gl.FRAGMENT_SHADER, fs);
+    if (!a || !b) return null;
+    const pr = gl.createProgram(); gl.attachShader(pr, a); gl.attachShader(pr, b); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
+    const u = {}, n = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(pr, i); u[info.name] = gl.getUniformLocation(pr, info.name); }
+    return { p: pr, u };
+  };
+  // шестоъгълна клетка – рамка с дебелина (като стена на пчелна пита)
+  const hexRing = (R, r, d) => {
+    const out = [], z1 = d / 2, z0 = -d / 2;
+    const Pt = (rad, k, z) => { const an = Math.PI / 3 * k + Math.PI / 6; return [Math.cos(an) * rad, Math.sin(an) * rad, z]; };
+    const quad = (q, nn) => [q[0], q[1], q[2], q[0], q[2], q[3]].forEach(v => out.push(v[0], v[1], v[2], nn[0], nn[1], nn[2]));
+    for (let k = 0; k < 6; k++) {
+      const am = Math.PI / 3 * (k + 1), nx = Math.cos(am), ny = Math.sin(am);
+      quad([Pt(R, k, z0), Pt(R, k + 1, z0), Pt(R, k + 1, z1), Pt(R, k, z1)], [nx, ny, 0]);
+      quad([Pt(r, k, z1), Pt(r, k + 1, z1), Pt(r, k + 1, z0), Pt(r, k, z0)], [-nx, -ny, 0]);
+      quad([Pt(R, k, z1), Pt(R, k + 1, z1), Pt(r, k + 1, z1), Pt(r, k, z1)], [0, 0, 1]);
+      quad([Pt(r, k, z0), Pt(r, k + 1, z0), Pt(R, k + 1, z0), Pt(R, k, z0)], [0, 0, -1]);
+    }
+    return new Float32Array(out);
+  };
+  // плътна клетка – „мед“ в рамката
+  const hexSlab = (r, d) => {
+    const out = [], z1 = d / 2, z0 = -d / 2;
+    const Pt = (k, z) => { const an = Math.PI / 3 * k + Math.PI / 6; return [Math.cos(an) * r, Math.sin(an) * r, z]; };
+    const tri = (t, nn) => t.forEach(v => out.push(v[0], v[1], v[2], nn[0], nn[1], nn[2]));
+    for (let k = 0; k < 6; k++) {
+      const am = Math.PI / 3 * (k + 1), nx = Math.cos(am), ny = Math.sin(am);
+      tri([[0, 0, z1], Pt(k, z1), Pt(k + 1, z1)], [0, 0, 1]);
+      tri([[0, 0, z0], Pt(k + 1, z0), Pt(k, z0)], [0, 0, -1]);
+      tri([Pt(k, z0), Pt(k + 1, z0), Pt(k + 1, z1)], [nx, ny, 0]);
+      tri([Pt(k, z0), Pt(k + 1, z1), Pt(k, z1)], [nx, ny, 0]);
+    }
+    return new Float32Array(out);
+  };
+  const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const persp = (fy, asp, n, f) => { const t = 1 / Math.tan(fy / 2), nf = 1 / (n - f); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) * nf, -1, 0, 0, 2 * f * n * nf, 0]); };
+  const lookAt = (e, c, up) => {
+    let zx = e[0] - c[0], zy = e[1] - c[1], zz = e[2] - c[2], l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l;
+    let xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx; l = Math.hypot(xx, xy, xz); xx /= l; xy /= l; xz /= l;
+    const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    return new Float32Array([xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0, -(xx * e[0] + xy * e[1] + xz * e[2]), -(yx * e[0] + yy * e[1] + yz * e[2]), -(zx * e[0] + zy * e[1] + zz * e[2]), 1]);
+  };
+  const PAL = {
+    light: { base: [.96, .71, .24], deep: [.62, .33, .03], spec: [1, .96, .84], rim: [1, .86, .56], alpha: .92, pt: [1, .86, .52], ptA: .9 },
+    dark: { base: [1, .78, .3], deep: [.42, .2, .02], spec: [1, .95, .8], rim: [1, .72, .28], alpha: .9, pt: [1, .8, .42], ptA: 1 }
+  };
+  const honey3D = (sec, o) => {
+    if (!sec || !window.WebGL2RenderingContext) return false;
+    const cv = document.createElement('canvas');
+    cv.className = 'bv-gl ' + o.cls; cv.setAttribute('aria-hidden', 'true');
+    const gl = cv.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, depth: true, powerPreference: 'low-power' });
+    if (!gl) return false;
+    const P1 = program(gl, CELL_VS, CELL_FS), P2 = program(gl, PT_VS, PT_FS);
+    if (!P1 || !P2) return false;
+    if (o.after && o.after.parentNode === sec) o.after.insertAdjacentElement('afterend', cv); else sec.insertBefore(cv, sec.firstChild);
+    sec.classList.add('bv-has3d');
+    const pal = PAL[o.pal], FOV = 38 * Math.PI / 180, CAMZ = 14;
+    const ringG = hexRing(1, .78, .34), slabG = hexSlab(.74, .2);
+    const buf = data => { const bb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bb); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return bb; };
+    const gRing = buf(ringG), gSlab = buf(slabG), iRing = gl.createBuffer(), iSlab = gl.createBuffer(), bPts = gl.createBuffer();
+    const cellVAO = (g, inst) => {
+      const v = gl.createVertexArray(); gl.bindVertexArray(v);
+      gl.bindBuffer(gl.ARRAY_BUFFER, g);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+      gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+      [[2, 4, 0], [3, 4, 16], [4, 2, 32]].forEach(a => { gl.enableVertexAttribArray(a[0]); gl.vertexAttribPointer(a[0], a[1], gl.FLOAT, false, 40, a[2]); gl.vertexAttribDivisor(a[0], 1); });
+      gl.bindVertexArray(null); return v;
+    };
+    const vRing = cellVAO(gRing, iRing), vSlab = cellVAO(gSlab, iSlab);
+    const vPts = gl.createVertexArray(); gl.bindVertexArray(vPts);
+    gl.bindBuffer(gl.ARRAY_BUFFER, bPts); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
+    gl.bindVertexArray(null);
+    let nR = 0, nS = 0, nP = 0, asp = 1, W = 0, H = 0, dpr = 1, t = o.t0 || 4, px = 0, py = 0, tx = 0, ty = 0, dead = false;
+    const layout = () => {
+      const R = rng(o.seed), tanH = Math.tan(FOV / 2), rings = [], cnt = mob ? o.n[1] : o.n[0];
+      for (let i = 0; i < cnt; i++) {
+        const z = -14 + 18 * R(), hh = tanH * (CAMZ - z), hw = hh * asp;
+        const nx = o.bias ? o.bias(R()) : R() * 2.2 - 1.1, ny = R() * 2.2 - 1.1;
+        const ax = R() * 2 - 1, ay = R() * 2 - 1, az = R() * 2 - 1, al = Math.hypot(ax, ay, az) || 1;
+        rings.push([nx * hw, ny * hh, z, .32 + R() * .55, ax / al, ay / al, az / al, (.12 + R() * .33) * (R() < .5 ? -1 : 1), R() * 6.283, 0]);
+      }
+      rings.sort((a, b) => a[2] - b[2]);
+      const slabs = rings.filter((r, i) => i % 3 === 1);
+      nR = rings.length; nS = slabs.length;
+      gl.bindBuffer(gl.ARRAY_BUFFER, iRing); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([].concat(...rings)), gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, iSlab); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([].concat(...slabs)), gl.STATIC_DRAW);
+      const pts = [], np = mob ? o.p[1] : o.p[0];
+      for (let j = 0; j < np; j++) { const pz = -14 + 20 * R(), ph = tanH * (CAMZ - pz); pts.push((R() * 2.4 - 1.2) * ph * asp, R() * 14 - 7, pz, R()); }
+      nP = np;
+      gl.bindBuffer(gl.ARRAY_BUFFER, bPts); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pts), gl.STATIC_DRAW);
+    };
+    const resize = () => {
+      const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return false;
+      dpr = Math.min(mob ? 1.25 : 1.6, window.devicePixelRatio || 1);
+      const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+      if (bw !== cv.width || bh !== cv.height || w !== W || h !== H) { W = w; H = h; cv.width = bw; cv.height = bh; asp = w / h; layout(); }
+      return true;
+    };
+    const draw = () => {
+      if (dead || !resize()) return;
+      const r = sec.getBoundingClientRect(), vh = window.innerHeight || 800;
+      const scr = Math.max(-1.2, Math.min(1.2, (vh / 2 - (r.top + r.height / 2)) / vh));
+      const ex = px * 2.4, ey = -py * 1.6;
+      const view = lookAt([ex, ey, CAMZ], [ex * .25, ey * .25, 0], [0, 1, 0]), proj = persp(FOV, asp, .5, 60);
+      let L = [.45, .7, .55]; const ll = Math.hypot(L[0], L[1], L[2]); L = [L[0] / ll, L[1] / ll, L[2] / ll];
+      const lv = [view[0] * L[0] + view[4] * L[1] + view[8] * L[2], view[1] * L[0] + view[5] * L[1] + view[9] * L[2], view[2] * L[0] + view[6] * L[1] + view[10] * L[2]];
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      let u = P1.u; gl.useProgram(P1.p);
+      gl.uniformMatrix4fv(u.uProj, false, proj); gl.uniformMatrix4fv(u.uView, false, view);
+      gl.uniform1f(u.uTime, t); gl.uniform1f(u.uScroll, scr); gl.uniform3fv(u.uLight, lv);
+      gl.uniform3fv(u.uBase, pal.base); gl.uniform3fv(u.uDeep, pal.deep); gl.uniform3fv(u.uSpec, pal.spec); gl.uniform3fv(u.uRim, pal.rim);
+      gl.uniform1f(u.uAlpha, pal.alpha); gl.uniform2f(u.uFog, 11, 31);
+      gl.depthMask(true); gl.uniform1f(u.uKind, 0); gl.bindVertexArray(vRing); gl.drawArraysInstanced(gl.TRIANGLES, 0, ringG.length / 6, nR);
+      gl.depthMask(false); gl.uniform1f(u.uKind, 1); gl.bindVertexArray(vSlab); gl.drawArraysInstanced(gl.TRIANGLES, 0, slabG.length / 6, nS);
+      u = P2.u; gl.useProgram(P2.p); gl.blendFunc(gl.ONE, gl.ONE);
+      gl.uniformMatrix4fv(u.uProj, false, proj); gl.uniformMatrix4fv(u.uView, false, view);
+      gl.uniform1f(u.uTime, t); gl.uniform1f(u.uScroll, scr); gl.uniform1f(u.uSize, 3.2 * dpr);
+      gl.uniform3fv(u.uCol, pal.pt); gl.uniform1f(u.uAlpha, pal.ptA);
+      gl.bindVertexArray(vPts); gl.drawArrays(gl.POINTS, 0, nP);
+      gl.bindVertexArray(null);
+    };
+    if (fine && !reduce) {
+      sec.addEventListener('pointermove', e => { const r = sec.getBoundingClientRect(); tx = (e.clientX - r.left) / r.width - .5; ty = (e.clientY - r.top) / r.height - .5; });
+      sec.addEventListener('pointerleave', () => { tx = 0; ty = 0; });
+    }
+    const tick = dt => {
+      t += dt;
+      if (!fine) { tx = Math.sin(t * .17) * .16; ty = Math.cos(t * .13) * .1; }
+      px += (tx - px) * Math.min(1, dt * 2.5); py += (ty - py) * Math.min(1, dt * 2.5);
+      draw();
+    };
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); dead = true; off(tick); if (cv.parentNode) cv.parentNode.removeChild(cv); sec.classList.remove('bv-has3d'); });
+    if (reduce) { draw(); window.addEventListener('resize', draw); } else whenVisible(sec, tick);
+    return true;
+  };
+  const toRight = r => -1.05 + 2.2 * Math.pow(r, .62);
+  const heroSec = root.querySelector('.bv-pdp');
+  try {
+    honey3D(heroSec, { cls: 'bv-gl--hero', pal: 'light', seed: 11, n: [34, 15], p: [150, 60], bias: toRight, after: heroSec && heroSec.querySelector('.bv-dust') });
+    honey3D(root.querySelector('.bv-formula'), { cls: 'bv-gl--dark', pal: 'dark', seed: 29, n: [26, 12], p: [170, 70], bias: toRight });
+    honey3D(root.querySelector('.bv-final'), { cls: 'bv-gl--final', pal: 'light', seed: 47, n: [24, 10], p: [90, 40] });
+  } catch (e) { if (window.console) console.warn('BeeVenom 3D:', e); }
+
+  /* ===== пчели на заден фон ===== */
+  const BEES = [BVM(BV.extra, 'bee-side.webp'), BVM(BV.extra, 'hero-bee.webp'), BVM(BV.extra, 'bee-top.webp')];
+  const swarm = (sec, n, glow) => {
+    if (!sec) return;
+    if (mob) n = Math.max(1, Math.round(n * .6));
+    const box = document.createElement('div');
+    box.className = 'bv-bees' + (glow ? ' bv-bees--glow' : ''); box.setAttribute('aria-hidden', 'true');
+    const gl3 = sec.querySelector(':scope > .bv-gl');
+    if (gl3) gl3.insertAdjacentElement('afterend', box); else sec.insertBefore(box, sec.firstChild);
+    let W = sec.clientWidth, H = sec.clientHeight, mx = -1e4, my = -1e4;
+    const bees = [];
+    const pick = b => {
+      const side = Math.max(0, (W - 1160) / 2);
+      let x;
+      if (side > 90 && Math.random() < .7) x = Math.random() < .5 ? Math.random() * (side + 40) : W - Math.random() * (side + 40);
+      else x = Math.random() * W;
+      b.tx = x; b.ty = 30 + Math.random() * Math.max(60, H - 60);
+    };
+    for (let i = 0; i < n; i++) {
+      const d = .3 + .7 * ((i + Math.random()) / n), size = Math.round((mob ? 22 : 28) + (mob ? 26 : 42) * d);
+      const el = document.createElement('span'); el.className = 'bv-bee';
+      const img = document.createElement('img'); img.src = BEES[i % BEES.length]; img.alt = ''; img.decoding = 'async';
+      el.style.width = el.style.height = size + 'px';
+      if (d < .55) el.style.filter = 'blur(' + ((.55 - d) * 5).toFixed(1) + 'px)';
+      el.style.opacity = (.5 + .5 * d).toFixed(2);
+      el.appendChild(img); box.appendChild(el);
+      const bee = { el, d, s: size, x: Math.random() * W, y: Math.random() * H, vx: 0, vy: 0, a: 0, f: 1, hold: 0, ph: Math.random() * 99 };
+      pick(bee); bees.push(bee);
+    }
+    if (fine) {
+      sec.addEventListener('pointermove', e => { const r = sec.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; });
+      sec.addEventListener('pointerleave', () => { mx = my = -1e4; });
+    }
+    const tick = (dt, now) => {
+      W = sec.clientWidth; H = sec.clientHeight;
+      for (let i = 0; i < bees.length; i++) {
+        const b = bees[i], dx = b.tx - b.x, dy = b.ty - b.y, dist = Math.hypot(dx, dy) || 1;
+        let ax, ay;
+        if (b.hold > 0) { b.hold -= dt; ax = -b.vx * 4; ay = -b.vy * 4 + Math.sin(now * 3 + b.ph) * 30; }
+        else {
+          if (dist < 40) { b.hold = Math.random() < .55 ? .5 + Math.random() * 1.6 : 0; pick(b); }
+          const sp = 60 + 110 * b.d;
+          ax = (dx / dist * sp - b.vx) * 1.8; ay = (dy / dist * sp - b.vy) * 1.8;
+        }
+        ax += Math.sin(now * 2.3 + b.ph) * 55; ay += Math.cos(now * 1.9 + b.ph * 1.7) * 55;
+        const ex = b.x - mx, ey = b.y - my, ed = Math.hypot(ex, ey);
+        if (ed < 160 && ed > 0) { const f = (1 - ed / 160) * 1400; ax += ex / ed * f; ay += ey / ed * f; b.hold = 0; }
+        b.vx += ax * dt; b.vy += ay * dt;
+        const v = Math.hypot(b.vx, b.vy), vm = 140 + 160 * b.d;
+        if (v > vm) { b.vx *= vm / v; b.vy *= vm / v; }
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        if (b.x < -80 || b.x > W + 80 || b.y < -80 || b.y > H + 80) { b.x = Math.max(-60, Math.min(W + 60, b.x)); b.y = Math.max(-60, Math.min(H + 60, b.y)); pick(b); }
+        if (b.vx > 14) b.f = 1; else if (b.vx < -14) b.f = -1;
+        const ta = Math.max(-.55, Math.min(.55, Math.atan2(b.vy, Math.abs(b.vx) + 1) * .7));
+        b.a += (ta - b.a) * Math.min(1, dt * 6);
+        const buzz = Math.sin(now * 46 + b.ph) * .9;
+        b.el.style.transform = 'translate3d(' + (b.x - b.s / 2).toFixed(1) + 'px,' + (b.y - b.s / 2 + buzz).toFixed(1) + 'px,0) scaleX(' + b.f + ') rotate(' + b.a.toFixed(3) + 'rad)';
+      }
+    };
+    whenVisible(sec, tick, '0px');
+  };
+  if (!reduce) {
+    swarm(root.querySelector('.bv-situ'), 3);
+    swarm(root.querySelector('.bv-formula'), 3, true);
+    swarm(root.querySelector('.bv-why'), 3);
+    swarm(root.querySelector('#bv-offers'), 2);
+    swarm(root.querySelector('#bv-sastav'), 2);
+    swarm(root.querySelector('.bv-final'), 3);
+  }
+
+  /* ===== още движение ===== */
+  // лентите се ускоряват, докато човек превърта
+  const tapes = root.querySelector('.bv-tapes');
+  if (tapes && !reduce && tapes.querySelector('.bv-tape__track') && tapes.querySelector('.bv-tape__track').getAnimations) {
+    let ly = window.scrollY, vel = 0;
+    const anims = [];
+    tapes.querySelectorAll('.bv-tape__track').forEach(tr => { const an = tr.getAnimations()[0]; if (an) anims.push(an); });
+    whenVisible(tapes, dt => {
+      const y = window.scrollY; let d = Math.abs(y - ly); ly = y; if (d > 3000) d = 0;
+      vel += (d / Math.max(dt, .008) - vel) * Math.min(1, dt * 5);
+      const rate = 1 + Math.min(5, vel / 450);
+      anims.forEach(an => { an.playbackRate = rate; });
+    });
+  }
+  // заглавията се появяват дума по дума
+  if (!reduce) {
+    const wio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('bv-in'); wio.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
+    root.querySelectorAll('section h2').forEach(h => {
+      let k = 0;
+      (function walk(node) {
+        [...node.childNodes].forEach(c => {
+          if (c.nodeType === 3) {
+            const fr = document.createDocumentFragment();
+            c.textContent.split(/([ \t\n\r]+)/).forEach(w => {
+              if (!w) return;
+              if (/^[ \t\n\r]+$/.test(w)) { fr.appendChild(document.createTextNode(w)); return; }
+              const sp = document.createElement('span'); sp.className = 'bv-w'; sp.style.setProperty('--wi', k++); sp.textContent = w; fr.appendChild(sp);
+            });
+            node.replaceChild(fr, c);
+          } else if (c.nodeType === 1) walk(c);
+        });
+      })(h);
+      h.classList.add('bv-split'); wio.observe(h);
+    });
+  }
+  if (fine && !reduce) {
+    // бутоните леко „притеглят“ мишката
+    root.querySelectorAll('.bv-btn').forEach(btn => {
+      btn.addEventListener('pointermove', e => { const r = btn.getBoundingClientRect(); btn.style.translate = ((e.clientX - r.left - r.width / 2) * .16).toFixed(1) + 'px ' + ((e.clientY - r.top - r.height / 2) * .3).toFixed(1) + 'px'; });
+      btn.addEventListener('pointerleave', () => { btn.style.translate = ''; });
+    });
+    // светлина след мишката в тъмния блок
+    const fo = root.querySelector('.bv-formula');
+    if (fo) {
+      const spot = document.createElement('span'); spot.className = 'bv-spot'; spot.setAttribute('aria-hidden', 'true'); fo.appendChild(spot);
+      fo.addEventListener('pointermove', e => { const r = fo.getBoundingClientRect(); fo.style.setProperty('--sx', (e.clientX - r.left) + 'px'); fo.style.setProperty('--sy', (e.clientY - r.top) + 'px'); fo.classList.add('bv-spot-on'); });
+      fo.addEventListener('pointerleave', () => fo.classList.remove('bv-spot-on'));
+    }
+  }
+  // отзивите – движеща се стена на компютър
+  const shots = root.querySelector('.bv-shots');
+  if (shots && !reduce && mm('(min-width: 960px)') && shots.children.length > 3) {
+    const figs = [...shots.children], wall = document.createElement('div');
+    wall.className = 'bv-wall';
+    [0, 1].forEach(ci => {
+      const col = document.createElement('div'); col.className = 'bv-wall__col' + (ci ? ' bv-wall__col--down' : '');
+      const tr = document.createElement('div'); tr.className = 'bv-wall__track';
+      const set = document.createElement('div'); set.className = 'bv-wall__set';
+      figs.forEach((f, i) => { if (i % 2 === ci) { f.classList.remove('bv-rv'); f.classList.add('bv-in'); set.appendChild(f); } });
+      const clone = set.cloneNode(true); clone.setAttribute('aria-hidden', 'true');
+      tr.appendChild(set); tr.appendChild(clone); col.appendChild(tr); wall.appendChild(col);
+    });
+    shots.parentNode.replaceChild(wall, shots);
+    // снимките в стената се зареждат малко преди нея, за да не се появяват празни карти
+    const lio = new IntersectionObserver(es => { if (es[0].isIntersecting) { lio.disconnect(); wall.querySelectorAll('img').forEach(im => { im.loading = 'eager'; }); } }, { rootMargin: '900px 0px' });
+    lio.observe(wall);
+  }
+}
+
 /* =========================================================================
    Горната част на продукта в стил Shopify: снимки и видео вляво, вдясно
    цена, избор на пакет/брой/комплект, „Добави в количката“ и „Купи сега“.
@@ -1153,47 +1519,31 @@ function galleryItems(p, d) {
   if (st && st.length >= 4) list.push({ thumb: st[0][2].poster, alt: 'Как се използва', html: `<div class="sp-gc"><b class="sp-gc__h">Как се използва</b><div class="sp-gc__grid">${st.slice(0, 4).map((x, i) => tile(x[2].poster, x[0], i + 1)).join('')}</div></div>` });
   return list;
 }
-/* Началото на страницата на гела – по образеца от стария лендинг на Митко: заглавие, тубата с лентата
-   „50 ужилвания“, едно изречение и четирите съставки. Без думи за болка и лечение (козметичен продукт). */
-function gelIntro(p, d) {
-  if (p.id !== 'gel') return '';
-  const ing = ((d.ings && d.ings.items) || []).filter(x => x[3] && x[3].poster).slice(0, 4);
-  const tone = ['#B97C06', '#C2571A', '#3D7136', '#B97C06'];
-  return `
-  <section class="gi"><div class="bv-wrap gi__in">
-    <span class="gi__pill">Нова висококонцентрирана формула, проникваща в дълбочина</span>
-    <p class="gi__h">Лекота <em>за ставите</em><span>Усети разликата</span><em>още след първото нанасяне</em></p>
-    <p class="gi__name">${esc(p.shortName)}</p>
-    <div class="gi__row">
-      <img class="gi__tube" src="${BVM(BV.hero, 'vs-tuba.webp')}" alt="${esc(p.name)}" width="212" height="360" fetchpriority="high">
-      <div class="gi__badge"><img src="${BVM(BV.hero, 'hero-bee.webp')}" alt="" width="120" height="120"><div><b>Висококонцентрирана формула</b><span>равняваща се на <strong>50 ужилвания</strong> <i>в 20 г</i></span></div></div>
-    </div>
-    <p class="gi__line"><b>Малко количество</b> е достатъчно, за да проникне там, откъдето идва <b>сковаността</b>.</p>
-    ${ing.length ? `<div class="gi__ings">${ing.map((x, i) => `<figure><img src="${x[3].poster}" alt="" loading="lazy" width="400" height="400"><figcaption><b style="color:${tone[i]}">${esc(x[0])}</b><span style="background:${tone[i]}">${esc(x[1])}</span></figcaption></figure>`).join('')}</div>` : ''}
-    <a class="bv-btn bv-btn--xl gi__cta" href="#sp-top">Избери комплект <span class="bv-arr">↓</span></a>
-  </div></section>`;
-}
 /* „Добави и друг продукт“ – падащо меню с останалите продукти (по раздели); може няколко продукта, всеки
    избран стои в списък над менюто. Кремовете със специална цена (ADDON в data.js) са най-горе и всеки следващ е
    по-евтин – цените в менюто и в списъка се смятат с кремовете, които вече са в количката. Добавят се с пакета. */
-function addonSelect(p) {
+// o.only: кремовете със специална цена са над менюто като отметки (pdpTop) – в менюто остават другите продукти
+function addonSelect(p, o = {}) {
   const special = Object.keys(typeof ADDON === 'object' ? ADDON : {}).filter(id => id !== p.id && addonOn(id)).map(P);
   const opt = x => `<option value="${special.includes(x) ? ADDON[x.id].stores[0] : x.store}">${esc(x.shortName)} – ${fmt(special.includes(x) ? ADDON[x.id].prices[0] : x.price)}${special.includes(x) ? ` (вместо ${fmt(x.price)})` : ''}</option>`;
-  const top = special.length ? `<optgroup label="Специална цена – всеки следващ крем е по-евтин">${special.map(opt).join('')}</optgroup>` : '';
+  const top = special.length && !o.only ? `<optgroup label="Специална цена – всеки следващ крем е по-евтин">${special.map(opt).join('')}</optgroup>` : '';
   const groups = CATEGORIES.map(c => {
     const list = PRODUCTS.filter(x => x.cat === c.id && x.id !== p.id && !special.includes(x));
     return list.length ? `<optgroup label="${esc(c.name)}">${list.map(opt).join('')}</optgroup>` : '';
   }).join('');
-  return `<div class="sp-addon"><label class="sp-lbl" for="sp-addon-${esc(p.id)}">Добави и други продукти към поръчката</label>
+  return `<div class="sp-addon"><label class="sp-lbl" for="sp-addon-${esc(p.id)}">${o.only ? 'Още продукти от магазина' : 'Добави и други продукти към поръчката'}</label>
     <ul class="sp-addon-list" data-addon-list hidden></ul>
     <select id="sp-addon-${esc(p.id)}" data-addon aria-label="Добави и друг продукт"><option value="">– не, благодаря –</option>${top}${groups}</select></div>`;
 }
 // менюто „Добави и друг продукт“ на страницата на продукта: връща () => номерата в магазина за количката
-function bindAddons(top) {
+// onChange(сумата на добавките) – за „Общо при получаване“ в pdpTop; кремовете с отметка ([data-addon-cb]) са в същия списък
+function bindAddons(top, onChange) {
   const sel = $('[data-addon]', top), list = $('[data-addon-list]', top);
   const chosen = []; // номерата от менюто, по реда на избора
   let inCart = [];   // кремовете със специална цена, които вече са в количката (id), и номерата на останалите
-  if (!sel) return { stores: () => [], done: () => {} };
+  let sum = 0;
+  if (!sel) return { stores: () => [], done: () => {}, sum: () => 0 };
+  const cbs = $$('[data-addon-cb]', top), cbIds = cbs.map(l => l.dataset.addonCb);
   const plain = s => PRODUCTS.find(x => x.store === s);
   const draw = () => {
     const order = inCart.filter(x => typeof x === 'string');
@@ -1202,8 +1552,19 @@ function bindAddons(top) {
       const id = addonIdOf(s);
       if (id) { if (!order.includes(id)) order.push(id); price[s] = addonTier(id, order.indexOf(id)).price; } else price[s] = (plain(s) || {}).price || 0;
     });
-    list.hidden = !chosen.length;
-    list.innerHTML = chosen.map(s => {
+    sum = chosen.reduce((t, s) => t + (price[s] || 0), 0);
+    // отметките: цената е за мястото, на което кремът ще влезе (всеки следващ е по-евтин)
+    cbs.forEach(l => {
+      const id = l.dataset.addonCb, x = P(id), inp = $('input', l), there = inCart.includes(id);
+      const s = chosen.find(c => addonIdOf(c) === id), t = s ? { price: price[s] } : addonTier(id, order.length);
+      inp.checked = !!s; inp.disabled = there;
+      l.classList.toggle('on', !!s); l.classList.toggle('is-off', there);
+      $('[data-addon-p]', l).textContent = there ? 'вече е в количката' : `+ ${fmt(t.price)}`;
+      $('[data-addon-off]', l).textContent = `−${Math.round((1 - t.price / x.price) * 100)}%`;
+    });
+    const shown = chosen.filter(s => !cbIds.includes(addonIdOf(s)));
+    list.hidden = !shown.length;
+    list.innerHTML = shown.map(s => {
       const x = addonIdOf(s) ? P(addonIdOf(s)) : plain(s);
       return `<li><img src="${productLook(x).img}" alt="" width="44" height="44" loading="lazy"><span class="sp-addon-list__n">${esc(x.shortName)}</span>
         <span class="sp-addon-list__p">${addonIdOf(s) ? `<s>${fmt(x.price)}</s> ` : ''}<b>${fmt(price[s])}</b></span>
@@ -1217,7 +1578,14 @@ function bindAddons(top) {
       op.disabled = chosen.includes(s) || there;
       if (id) { const x = P(id); op.textContent = `${x.shortName} – ${fmt(addonTier(id, order.length).price)} (вместо ${fmt(x.price)})${there ? ' · вече е в количката' : ''}`; }
     });
+    if (onChange) onChange(sum);
   };
+  cbs.forEach(l => $('input', l).addEventListener('change', e => {
+    const id = l.dataset.addonCb;
+    if (e.target.checked) { if (!chosen.some(c => addonIdOf(c) === id)) chosen.push(+e.target.value); }
+    else for (let k = chosen.length - 1; k >= 0; k--) if (addonIdOf(chosen[k]) === id) chosen.splice(k, 1);
+    draw();
+  }));
   const refresh = () => Cart.get().then(o => {
     inCart = [];
     (o.items || []).forEach(i => { const id = addonIdOf(i.productId); if (id && !inCart.includes(id)) inCart.push(id); });
@@ -1227,7 +1595,7 @@ function bindAddons(top) {
   }, () => {});
   sel.addEventListener('change', () => { const s = +sel.value; if (s && !chosen.includes(s)) chosen.push(s); sel.value = ''; draw(); });
   refresh();
-  return { stores: () => chosen.slice(), done: refresh };
+  return { stores: () => chosen.slice(), done: refresh, sum: () => sum };
 }
 /* Уелнес пластирите: 2 кутии и 3 кутии (+ подарък по време на Черния петък) – еднакви или различни, по избор.
    Като при конкурентите: „за N месеца“ и цена на кутия. */
@@ -1343,6 +1711,132 @@ function productTop(p, d, ctx) {
   </div></div>
   <script type="application/json" class="sp-opts-data">${JSON.stringify({ opts, sel }).replace(/</g, '\\u003c')}<\/script>`;
 }
+/* ---------- Горната част на гела – като чуждите страници на BeeVenom (vcelijed.eu и др.) ----------
+   Снимките вляво (първата е сцената с тубата, печата и пчелата), под тях четирите съставки; вдясно заглавие,
+   цена, комплектите, кремовете със специална цена с отметки, подаръкът, „Общо при получаване“ и червеният бутон.
+   Връзките за bindTop са същите като в productTop (#sp-top, .sp-slide, .sp-opt, data-sp-…).            */
+// „3 гела (2+1)“ → „2 + 1 безплатно“ и „3 гела · 8,30 € за гел“
+function pdpName(k) {
+  const m = /^(\d+) гела \((\d+)\+(\d+)\)/.exec(k.label || '');
+  return m ? { name: `${m[2]} + ${m[3]} безплатно`, n: +m[1] } : { name: k.label, n: 0 };
+}
+function pdpTop(p, d, ctx) {
+  const { packs, reviewsOn } = ctx;
+  const g = galleryItems(p, d);
+  const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const st = d.stage || {};
+  const sealArgs = st.seal || ['50', 'УЖИЛВАНИЯ', '50 УЖИЛВАНИЯ В 20 Г • ПЧЕЛНА ОТРОВА •'];
+  const stage = `<div class="bv-stage"><div class="bv-stage__inner"${st.ratio ? ` style="aspect-ratio:${st.ratio}"` : ''}>
+      <div class="bv-stage__glow" aria-hidden="true"></div>
+      <img class="bv-stage__img" src="${st.img || productLook(p).big}"${st.small ? ` srcset="${st.small} 700w, ${st.img} 1200w" sizes="(min-width:900px) 520px, 84vw"` : ''} alt="${esc(p.name)}" fetchpriority="high" decoding="async">
+      ${st.glint ? `<span class="bv-stage__glint" aria-hidden="true" style="-webkit-mask-image:url('${st.small}');mask-image:url('${st.small}')"></span>` : ''}
+      ${st.drop ? '<span class="bv-honeydrop" aria-hidden="true"></span>' : ''}
+      ${seal(sealArgs[0], sealArgs[1], sealArgs[2], 'bvs-pdp-' + p.id)}
+      <span class="bv-stage__bee" aria-hidden="true"><img src="${BVM(BV.hero, 'hero-bee.webp')}" alt="" width="320" height="320" decoding="async"></span>
+    </div></div>`;
+  const media = (m, i) => m.html ? `<div class="sp-slide is-card${i ? '' : ' on'}" data-slide="${i}">${m.html}</div>`
+    : m.gel ? `<div class="sp-slide bv-gal__slide--stage${i ? '' : ' on'}" data-slide="${i}">${stage}</div>`
+    : m.video ? `<div class="sp-slide${i ? '' : ' on'}" data-slide="${i}"><video ${i || still ? '' : 'autoplay '}muted loop playsinline preload="${i ? 'none' : 'auto'}" poster="${m.video.poster}" aria-label="${esc(m.alt)}"><source ${i ? 'data-src' : 'src'}="${m.video.video}" type="video/mp4"></video></div>`
+    : `<div class="sp-slide${i ? '' : ' on'}${m.photo ? ' is-photo' : ''}" data-slide="${i}"><img src="${m.img}" alt="${esc(m.alt)}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async"></div>`;
+  const legend = d.legend || [];
+  const legendHtml = legend.length ? `<ul class="bv-inglegend bv-glass" aria-label="Съставки">${legend.map(([ic, b, s]) =>
+    `<li>${/^https?:/.test(ic) ? `<img src="${ic}" alt="" width="40" height="40">` : `<span class="bv-legico" aria-hidden="true">${ic}</span>`}<span><b>${esc(b)}</b><small>${esc(s || '')}</small></span></li>`).join('')}</ul>` : '';
+
+  const opts = (packs || []).map(k => {
+    const c = packCalc(p, k), nm = pdpName(k);
+    return { kind: 'pack', multi: true, key: k.key, label: k.label, name: nm.name,
+      sub: nm.n ? `${nm.n} гела · ${fmt(k.price / nm.n)} за гел` : String(k.sub || '').replace(/ · най-(избиран|изгодно)$/, ''),
+      price: k.price, was: c.off ? c.regular : 0, off: c.off, per: c.qty > 1 ? k.price / c.qty : 0, store: k.store,
+      tag: k.featured ? 'Най-изгодно' : /най-избиран/.test(k.sub || '') ? 'Най-избиран' : '', gold: !!k.featured,
+      flag: k.flag || '', prev: bfOn() ? k.prev || 0 : 0, bf: !!(k.bundle && B(k.bundle).bf !== false), units: unitsOf(k.store) };
+  });
+  if (!opts.length) opts.push({ kind: 'qty', key: 'one', label: '1 брой', name: '1 брой', sub: p.size, price: p.price });
+  const sel = (opts.find(o => o.gold) || opts[0]).key;
+  const giftHtml = o => hasGift(o.store) ? `<span class="bv-opt__gift"><span class="bv-opt__gimg"><img src="${GIFT_IMG}" alt="" width="36" height="36" loading="lazy"></span><span class="bv-opt__gtxt">+ подарък: ${giftLabel(giftPacksFor(o.store))}</span>${giftWas(giftPacksFor(o.store))}</span>` : '';
+
+  // кремовете със специална цена (ADDON в data.js) – като добавките с отметка в чуждите страници
+  const bumps = Object.keys(typeof ADDON === 'object' ? ADDON : {}).filter(id => id !== p.id && addonOn(id)).map(P);
+  const bumpsHtml = bumps.length ? `<div class="bv-bumps">
+      <p class="bv-blockh">Добави към поръчката с отстъпка</p>
+      ${bumps.map(x => { const t = addonTier(x.id, 0), off = Math.round((1 - t.price / x.price) * 100); return `
+      <label class="bv-bump" data-addon-cb="${x.id}"><input type="checkbox" value="${t.store}" aria-label="Добави ${esc(x.shortName)}">
+        <span class="bv-bump__img"><img src="${productLook(x).img}" alt="" width="52" height="52" loading="lazy"></span>
+        <span class="bv-bump__main"><b>${esc(x.shortName)}</b><small data-addon-note>${esc(x.short || x.size || '')}</small></span>
+        <span class="bv-bump__price"><span><b data-addon-p>+ ${fmt(t.price)}</b><span class="bv-opt__row"><s>${fmt(x.price)}</s><em class="bv-pct" data-addon-off>−${off}%</em></span></span></span>
+      </label>`; }).join('')}
+      <p class="bv-bumps__note">Всеки следващ крем е още по-евтин. Идват в същата пратка.</p>
+    </div>` : '';
+  const ship = CONFIG.shipping.find(m => m.office) || CONFIG.shipping[0];
+
+  return `
+  <section class="bv-pdp" id="sp-top">
+    <canvas class="bv-dust" aria-hidden="true"></canvas>
+    <div class="bv-wrap bv-pdp__grid">
+      <div class="bv-pdp__media">
+        <div class="bv-gal">
+          <div class="bv-gal__main sp-gallery__main">${g.map(media).join('')}
+            ${g.length > 1 ? `<button class="bv-gal__nav bv-gal__nav--prev sp-prev" type="button" aria-label="Предишна снимка">‹</button><button class="bv-gal__nav bv-gal__nav--next sp-next" type="button" aria-label="Следваща снимка">›</button>
+            <div class="bv-gal__dots" aria-hidden="true">${g.map((m, i) => `<span${i ? '' : ' class="on"'}></span>`).join('')}</div>` : ''}
+            ${giftOn() ? `<span class="bv-gal__bf">★ ${esc(PROMO)}</span>` : ''}
+          </div>
+          ${g.length > 1 ? `<div class="bv-gal__thumbs sp-gallery__thumbs">${g.map((m, i) => `<button type="button" class="bv-gal__thumb${i ? '' : ' on'}${m.video ? ' is-video' : ''}${m.gel || m.photo ? ' bv-gal__thumb--fit' : ''}" data-go="${i}" aria-label="Снимка ${i + 1}"><img src="${m.video ? m.video.poster : m.thumb}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+        </div>
+        ${legendHtml}
+      </div>
+      <div class="bv-buy">
+        <h1 class="bv-title">${/^BeeVenom /.test(p.name) ? `BeeVenom<span>${esc(p.name.replace(/^BeeVenom /, ''))}</span>` : esc(p.name)}</h1>
+        ${d.h1 ? `<p class="bv-tagline">${esc(d.h1[0])}<em>${esc(d.h1[1])}</em>${esc(d.h1[2] || '')}</p>` : ''}
+        <a class="bv-rating" href="${reviewsOn ? '#bv-otzivi' : '#bv-offers'}"><span class="bv-stars" aria-hidden="true">★★★★★</span><strong>3 500+ изпратени поръчки</strong></a>
+        <div class="bv-pricebox">
+          <div class="bv-pricebox__row"><span class="bv-x" data-sp-prev hidden></span><b data-sp-price></b><s data-sp-was></s><em class="bv-pct" data-sp-off></em></div>
+          <p class="bv-pricebox__note"><span data-sp-per></span>плащаш при получаване</p>
+        </div>
+        <p class="bv-desc">${esc(p.short)}</p>
+        <ul class="bv-checks">${p.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>
+        ${opts.length > 1 ? `<div class="bv-bundles">
+          <p class="bv-blockh">Избери комплект</p>
+          <div role="radiogroup" aria-label="Избери комплект">${opts.map(o => `
+          <label class="bv-opt sp-opt${o.key === sel ? ' on' : ''}">
+            ${o.tag ? `<span class="bv-opt__tag${o.gold ? ' bv-opt__tag--gold' : ''}">${esc(o.tag)}</span>` : ''}
+            <input type="radio" name="sp-opt" value="${o.key}"${o.key === sel ? ' checked' : ''}>
+            <span class="bv-opt__main"><b class="bv-opt__name">${esc(o.name)}</b><small class="bv-opt__sub">${esc(o.sub)}</small>${o.flag ? `<span class="bv-opt__ship">🚚 ${esc(o.flag)}</span>` : ''}</span>
+            <span class="bv-opt__price"><span>${o.prev ? `<span class="bv-opt__row">${BF_BLINK}<span class="bv-x">${fmt(o.prev)}</span></span>` : ''}<b>${fmt(o.price)}</b>${o.off ? `<span class="bv-opt__row"><s>${fmt(o.was)}</s><em class="bv-pct">−${o.off}%</em></span>` : ''}</span></span>
+            ${giftHtml(o)}
+          </label>`).join('')}</div>
+        </div>` : ''}
+        ${packs ? bfTimer() : ''}
+        ${bumpsHtml}
+        ${addonSelect(p, { only: !!bumps.length })}
+        ${bfOn() || giftOn() ? `<div class="bv-giftbox" data-gift-yes hidden><span class="bv-giftbox__img"><img src="${GIFT_IMG}" alt="" width="52" height="52" loading="lazy"></span><span class="bv-giftbox__t"><b data-gift-what>+ 12 пластира за стави и мускули подарък</b><span>към тази поръчка<span data-gift-was>${giftWas()}</span></span></span></div>
+        <div class="bv-giftbox bv-giftbox--no" data-gift-no hidden><span class="bv-giftbox__img"><img src="${GIFT_IMG}" alt="" width="52" height="52" loading="lazy"></span><span class="bv-giftbox__t"><b>Подарък: 12 пластира за стави</b><span>към 3 и 4 гела, а към 5 и 7 гела – 24 пластира</span></span></div>` : ''}
+        <div class="bv-total" data-bv-total>
+          <p class="bv-total__row"><span>Общо при получаване</span><b data-bv-sum></b></p>
+          <p class="bv-total__det" data-bv-sum-det></p>
+          <p class="bv-total__hint" data-bv-sum-hint hidden></p>
+        </div>
+        <div class="sp-ctas bv-ctas">
+          <button class="bv-btn bv-btn--xl bv-btn-block bv-pulse sp-buynow" type="button" data-sp-buy>Поръчай сега – плащаш при получаване</button>
+          <button class="bv-addcart" type="button" data-sp-add>${ICON.bag} или добави в количката</button>
+        </div>
+        <p class="bv-shipline"><span aria-hidden="true">🚚</span><span>Поръчай днес – пратката пристига <b class="bv-eta-long">до 2 работни дни</b></span></p>
+        <div class="bv-chips"><span>💶 Наложен платеж</span><span>🛡️ ${CONFIG.guaranteeDays} дни гаранция</span><a href="tel:${CONFIG.phoneHref}">📞 ${CONFIG.phone}</a></div>
+        <div class="bv-acc">
+          <details><summary>Как се използва?</summary><div><p>${esc(p.usage)}</p><p class="sp-muted">Само за външна употреба. Не нанасяй върху наранена кожа и избягвай контакт с очите.${isBee(p) ? ' Не използвай при алергия към пчелни продукти.' : ''}</p></div></details>
+          <details><summary>Състав</summary><div>${(p.ingredients || []).length ? `<p>${p.ingredients.map(([n]) => esc(n)).join(', ')}.</p>` : ''}<p class="sp-muted">Пълният състав е отпечатан върху опаковката. ${esc(p.size)}.</p></div></details>
+          <details><summary>Доставка, плащане и гаранция</summary><div><p>${CONFIG.shipping.map(m => `${esc(m.label)} – ${fmt(m.price)}`).join(' · ')}.${FREE_FROM ? ` От ${fmt(FREE_FROM)} доставката до офис е безплатна.` : ''} Плащаш на куриера при получаване, пратката пристига за 1–2 работни дни.</p><p>${CONFIG.guaranteeDays} дни гаранция – ако не си доволен, обади се и ти връщаме парите. По закон имаш и 14 дни право на отказ.</p></div></details>
+        </div>
+        <div class="sp-qtyrow" hidden></div>
+      </div>
+    </div>
+    <input type="hidden" data-bv-ship="${ship ? ship.price : 0}">
+  </section>
+  <div class="sp-sticky" aria-hidden="true"><div class="bv-wrap sp-sticky__in">
+    <img src="${productLook(p).img}" alt="" width="52" height="52"><div class="sp-sticky__txt"><b>${esc(p.shortName)}</b><span data-sp-sticky-lbl></span></div>
+    <b class="sp-sticky__price" data-sp-sticky-price></b>
+    <button class="bv-btn sp-sticky__btn" type="button" data-sp-buy>Поръчай сега</button>
+  </div></div>
+  <script type="application/json" class="sp-opts-data">${JSON.stringify({ opts, sel }).replace(/</g, '\\u003c')}<\/script>`;
+}
 function bindTop(root, p) {
   const top = $('#sp-top', root);
   if (!top) return;
@@ -1361,6 +1855,7 @@ function bindTop(root, p) {
       if (k === cur) { $$('source[data-src]', v).forEach(x => { x.src = x.dataset.src; x.removeAttribute('data-src'); v.load(); }); const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); } else v.pause();
     });
     thumbs.forEach((t, k) => t.classList.toggle('on', k === cur));
+    $$('.bv-gal__dots span', top).forEach((t, k) => t.classList.toggle('on', k === cur));
   };
   thumbs.forEach(t => t.addEventListener('click', () => go(+t.dataset.go)));
   const prev = $('.sp-prev', top), next = $('.sp-next', top);
@@ -1373,6 +1868,19 @@ function bindTop(root, p) {
   // изборът
   const combo = $('.sp-combo', top);
   const o = () => opts.find(x => x.key === sel);
+  let addons = null;
+  // „Общо при получаване“ (само в pdpTop): комплектът + кремовете с отметка/от менюто + доставката до офис
+  const totalBox = $('[data-bv-total]', top), shipEl = $('[data-bv-ship]', top);
+  const drawTotal = () => {
+    if (!totalBox) return;
+    const x = o(), pack = x.kind === 'qty' ? x.price * qty : x.price, add = addons ? addons.sum() : 0, sub = pack + add;
+    const ship = shipEl ? +shipEl.dataset.bvShip || 0 : 0, free = FREE_FROM > 0 && sub >= FREE_FROM - .001;
+    $('[data-bv-sum]', top).textContent = fmt(sub + (free ? 0 : ship));
+    $('[data-bv-sum-det]', top).textContent = `комплект ${fmt(pack)}${add ? ` + добавки ${fmt(add)}` : ''} + доставка до офис ${free ? '0,00 € (безплатна)' : fmt(ship)}`;
+    const hint = $('[data-bv-sum-hint]', top);
+    hint.hidden = !FREE_FROM;
+    hint.textContent = free ? '🚚 Доставката до офис е безплатна' : `🚚 Добави още за ${fmt(FREE_FROM - sub)} и доставката до офис е безплатна`;
+  };
   const draw = () => {
     const x = o();
     const price = x.kind === 'qty' ? x.price * qty : x.price;
@@ -1407,6 +1915,7 @@ function bindTop(root, p) {
     }
     $('[data-sp-sticky-lbl]', root).textContent = x.kind === 'qty' ? `${qty} ${p.wellness ? (qty === 1 ? 'кутия' : 'кутии') : 'бр.'}` : x.label;
     $('[data-sp-sticky-price]', root).textContent = fmt(price);
+    drawTotal();
   };
   $$('.sp-opt input', top).forEach(r => r.addEventListener('change', () => { sel = r.value; draw(); }));
   $$('[data-q]', top).forEach(b => b.addEventListener('click', () => { qty = Math.max(1, Math.min(20, qty + +b.dataset.q)); $('[data-qty]', top).textContent = qty; draw(); }));
@@ -1421,7 +1930,7 @@ function bindTop(root, p) {
     $$('[data-ghalf]', top).forEach(x => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
     if (on) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }
   }));
-  const addons = bindAddons(top);
+  addons = bindAddons(top, drawTotal);
   const act = (goNow, btn) => {
     const x = o();
     const extra = addons.stores();
