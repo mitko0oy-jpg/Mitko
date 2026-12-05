@@ -985,7 +985,6 @@ function renderLanding(p) {
 
   const root = $('#product');
   root.classList.add('bvp');
-  root.classList.toggle('bvp--gel', p.id === 'gel'); // на телефон: по-малки карти на офертите (landing.css)
   root.removeAttribute('style'); delete root.dataset.shape; delete root.dataset.dark;
   if (theme) { const v = themeVars(theme); Object.keys(v).forEach(k => root.style.setProperty(k, v[k])); root.dataset.shape = theme.shape; if (theme.dark) root.dataset.dark = '1'; }
   const trustHtml = hero.slice(hero.indexOf('<div class="bv-trust">'));

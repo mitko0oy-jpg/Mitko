@@ -1594,8 +1594,9 @@
   .bvp .bv-buy{animation:none!important}
 }
 
-/* ---------- Гелът на телефон: по-малки блокове с офертите, като в Shopify ----------
-   Горе – изборът на комплект на по-тесни редове; долу – картите на офертите с малка снимка вляво. */
+/* ---------- Всички продукти на телефон: по-малки блокове с офертите, като в Shopify ----------
+   Горе – изборът на комплект на по-тесни редове (гелът: .bv-opt, останалите: .sp-opt);
+   долу – картите на офертите с малка снимка вляво. */
 @media(max-width:719px){
   .bvp .bv-bundles .bv-opt{column-gap:10px;padding:9px 12px;border-radius:14px}
   .bvp .bv-bundles .bv-opt+.bv-opt{margin-top:8px}
@@ -1616,29 +1617,41 @@
   .bvp .bv-bump{padding:9px 12px;border-radius:14px}
   .bvp .bv-bump+.bv-bump{margin-top:8px}
   .bvp .bv-bump__img{width:40px;height:40px}
+  .bvp:not(.sm) .sp-opts{gap:8px}
+  .bvp:not(.sm) .sp-opt{gap:10px;padding:10px 12px;border-radius:14px}
+  .bvp:not(.sm) .sp-opt input{width:20px;height:20px}
+  .bvp:not(.sm) .sp-opt__txt b{font-size:calc(var(--fs) * .9167);line-height:1.3}
+  .bvp:not(.sm) .sp-opt__txt small{font-size:calc(var(--fs) * .7222);line-height:1.3}
+  .bvp:not(.sm) .sp-opt__price b{font-size:calc(var(--fs) * 1.0278)}
+  .bvp:not(.sm) .sp-opt__price s{font-size:calc(var(--fs) * .6944);margin-right:4px}
+  .bvp:not(.sm) .sp-opt__price em{font-size:calc(var(--fs) * .6389);padding:1px 5px}
+  .bvp:not(.sm) .sp-opt__ship{margin-top:3px;padding:1px 8px;font-size:calc(var(--fs) * .6389);white-space:nowrap}
+  .bvp:not(.sm) .sp-opt__gift{margin-top:4px;gap:6px;font-size:calc(var(--fs) * .6944);line-height:1.3}
+  .bvp:not(.sm) .sp-opt__gift img{width:24px;height:24px;border-radius:6px;border-width:1px}
+  .bvp:not(.sm) .sp-opt__flag{top:-10px;right:10px;padding:1px 8px;font-size:calc(var(--fs) * .5833)}
 
-  .bvp.bvp--gel .bv-packs{gap:14px;margin-top:24px}
-  .bvp.bvp--gel .bv-pack{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;border-radius:18px}
-  .bvp.bvp--gel .bv-pack--hot::before{border-radius:18px}
-  .bvp.bvp--gel .bv-pack::after{border-radius:16px}
-  .bvp.bvp--gel .bv-pack__media{width:104px;aspect-ratio:1/1;margin:12px 0 12px 12px;border-radius:14px}
-  .bvp.bvp--gel .bv-pack__body{padding:12px 12px 12px 12px}
-  .bvp.bvp--gel .bv-pack h3{margin:0;font-size:calc(var(--fs) * 1);text-align:left}
-  .bvp.bvp--gel .bv-pack__sub{margin:0 0 6px;font-size:calc(var(--fs) * .7222);text-align:left}
-  .bvp.bvp--gel .bv-pack ul{gap:4px;margin:0 0 8px;font-size:calc(var(--fs) * .7222)}
-  .bvp.bvp--gel .bv-pack li:not(.bv-gift):not(.bv-save):not(.bv-calc){display:none}
-  .bvp.bvp--gel .bv-pack li{gap:6px;line-height:1.3}
-  .bvp.bvp--gel .bv-pack li.bv-calc{font-size:.9em}
-  .bvp.bvp--gel .bv-pack li.bv-gift{padding:6px 8px;border-radius:10px}
-  .bvp.bvp--gel .bv-pack li.bv-gift.bv-gift--pic img{width:30px;height:30px;border-radius:7px}
-  .bvp.bvp--gel .bv-pack li.bv-gift b{text-transform:none;letter-spacing:0}
-  .bvp.bvp--gel .bv-price{justify-content:flex-start;gap:8px;margin-top:0}
-  .bvp.bvp--gel .bv-price b{font-size:calc(var(--fs) * 1.5)}
-  .bvp.bvp--gel .bv-price s{font-size:calc(var(--fs) * .8333)}
-  .bvp.bvp--gel .bv-unit{justify-content:flex-start;margin:2px 0 8px;font-size:calc(var(--fs) * .7222);text-align:left}
-  .bvp.bvp--gel .bv-pack .bv-btn{min-height:46px;padding:10px 14px;font-size:calc(var(--fs) * .8611)}
-  .bvp.bvp--gel .bv-pack__note{display:none}
-  .bvp.bvp--gel .bv-ribbon{top:-11px;left:auto;right:12px;transform:none;padding:3px 10px;font-size:calc(var(--fs) * .6389)}
-  .bvp.bvp--gel .bv-off{top:6px;left:6px;right:auto;padding:3px 7px;font-size:calc(var(--fs) * .6389)}
-  .bvp.bvp--gel .bv-pack--hot{translate:0 0}
+  .bvp .bv-packs{gap:14px;margin-top:24px}
+  .bvp .bv-pack{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;border-radius:18px}
+  .bvp .bv-pack--hot::before{border-radius:18px}
+  .bvp .bv-pack::after{border-radius:16px}
+  .bvp .bv-pack__media{width:104px;aspect-ratio:1/1;margin:12px 0 12px 12px;border-radius:14px}
+  .bvp .bv-pack__body{padding:12px 12px 12px 12px}
+  .bvp .bv-pack h3{margin:0;font-size:calc(var(--fs) * 1);text-align:left}
+  .bvp .bv-pack__sub{margin:0 0 6px;font-size:calc(var(--fs) * .7222);text-align:left}
+  .bvp .bv-pack ul{gap:4px;margin:0 0 8px;font-size:calc(var(--fs) * .7222)}
+  .bvp .bv-pack li:not(.bv-gift):not(.bv-save):not(.bv-calc){display:none}
+  .bvp .bv-pack li{gap:6px;line-height:1.3}
+  .bvp .bv-pack li.bv-calc{font-size:.9em}
+  .bvp .bv-pack li.bv-gift{padding:6px 8px;border-radius:10px}
+  .bvp .bv-pack li.bv-gift.bv-gift--pic img{width:30px;height:30px;border-radius:7px}
+  .bvp .bv-pack li.bv-gift b{text-transform:none;letter-spacing:0}
+  .bvp .bv-price{justify-content:flex-start;gap:8px;margin-top:0}
+  .bvp .bv-price b{font-size:calc(var(--fs) * 1.5)}
+  .bvp .bv-price s{font-size:calc(var(--fs) * .8333)}
+  .bvp .bv-unit{justify-content:flex-start;margin:2px 0 8px;font-size:calc(var(--fs) * .7222);text-align:left}
+  .bvp .bv-pack .bv-btn{min-height:46px;padding:10px 14px;font-size:calc(var(--fs) * .8611)}
+  .bvp .bv-pack__note{display:none}
+  .bvp .bv-ribbon{top:-11px;left:auto;right:12px;transform:none;padding:3px 10px;font-size:calc(var(--fs) * .6389)}
+  .bvp .bv-off{top:6px;left:6px;right:auto;padding:3px 7px;font-size:calc(var(--fs) * .6389)}
+  .bvp .bv-pack--hot{translate:0 0}
 }
