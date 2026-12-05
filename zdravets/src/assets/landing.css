@@ -1377,7 +1377,7 @@
 .sm .sm-strip__row figure img{width:100%;display:block}
 .sm .sm-strip__row figure .bv-pp{display:block}
 .sm .sm-strip__row figcaption{padding:10px 14px;font-weight:800;text-align:center}
-.sm .sm-strip__row .sm-strip__mf img{aspect-ratio:4/3;object-fit:cover;object-position:top}
+.sm .sm-strip__row .sm-strip__mf img{aspect-ratio:4/3;object-fit:cover;object-position:center 25%}
 .sm .sm-vs__t thead .sm-us img{display:block;width:54px;height:54px;object-fit:cover;border-radius:12px;margin:0 auto 6px;border:2px solid #fff}
 .sm .sm-stats__grid--n1{grid-template-columns:1fr}
 .sm .sm-final{padding-top:20px}
