@@ -453,7 +453,7 @@ function renderSmile(p, s) {
     <h2 class="sm-h2">${esc(mech.h2)}</h2>
     <p class="sm-lead">${esc(mech.lead)}</p>
     <div class="sm-mech__grid${mechImg ? '' : ' sm-mech__grid--solo'}">
-      ${mechImg ? `<figure class="sm-mech__ph"><img src="${smShop(mechImg)}" alt="Как действа пластирът" width="900" height="900" loading="lazy" decoding="async"><figcaption>${esc(mech.note)}</figcaption></figure>` : ''}
+      ${mechImg ? `<figure class="sm-mech__ph"><img src="${smShop(mechImg)}" alt="Как действа пластирът" width="900" height="900" loading="lazy" decoding="async"></figure>` : ''}
       <ol class="sm-mech__steps">${mech.steps.map(([ic, h, t], i) => `<li><span class="sm-mech__n">${i + 1}</span><span class="sm-mech__ic" aria-hidden="true">${ic}</span><div><b>${esc(h)}</b><p>${esc(t)}</p></div></li>`).join('')}</ol>
     </div>
     <div class="sm-layers">
