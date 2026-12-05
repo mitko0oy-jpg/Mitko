@@ -2079,3 +2079,12 @@ dialog.modal.lab-wide { width: min(760px, calc(100vw - 24px)); }
   .lab-part .w { display: none; }
   .lab-scoreset { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Рекламен мениджър → „Сигнал“ (signal.js) */
+.am-sig-evs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.am-sig-ev { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; line-height: 1.4; }
+.am-sig-ev input { margin-top: 3px; }
+.am-sig-ev code, .am-sig code { font-size: 12px; }
+.am-sig-tbl td { vertical-align: top; }
+.am-sig-tbl td:first-child { min-width: 130px; }
+.am-sig-px { width: 150px; }

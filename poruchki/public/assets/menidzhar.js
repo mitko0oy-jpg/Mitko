@@ -5,6 +5,7 @@ import { api, esc, eur, num, shell, when, ago, qs, setQs } from "./app.js";
 import { viewAvtopilot } from "./avtopilot.js";
 import { viewLendingi } from "./lendingi.js";
 import { viewPechalba } from "./pechalba.js";
+import { viewSignal } from "./signal.js";
 
 const $ = (id) => document.getElementById(id);
 const me = await shell("menidzhar");
@@ -18,6 +19,7 @@ const TABS = [
   ["lendingi", "Лендинги"],
   ["nova", "Нова реклама"],
   ["celi", "Цели и правила"],
+  ["signal", "Сигнал"],
   ["dnevnik", "Дневник"],
   ["analiz", "AI анализ"],
   ["vruzka", "Връзка с Meta"],
@@ -221,7 +223,7 @@ function render() {
     $("view").innerHTML = `<section class="card">Токенът не вижда нито един рекламен профил. Провери в Business Manager → System users → Assign assets.</section>`;
     return;
   }
-  ({ tablo: viewTablo, pechalba: viewPf, reklami: viewReklami, avtopilot: viewAuto, lendingi: viewLp, nova: viewNova, celi: viewCeli, dnevnik: viewLog, analiz: viewAi, vruzka: viewConnect })[st.tab]();
+  ({ tablo: viewTablo, pechalba: viewPf, reklami: viewReklami, avtopilot: viewAuto, lendingi: viewLp, nova: viewNova, celi: viewCeli, signal: viewSg, dnevnik: viewLog, analiz: viewAi, vruzka: viewConnect })[st.tab]();
 }
 
 // ---------- Автопилот (avtopilot.js) ----------
@@ -240,6 +242,12 @@ async function saveGoals(patch) {
   const p = typeof patch === "function" ? patch() : patch;
   st.ov = await api("/api/ads/settings", { method: "POST", body: { accounts: { [st.acc]: { goals: { ...acc().goals, ...p } } } } });
   st.rep = null;
+}
+
+// ---------- Сигнал към Meta (signal.js) ----------
+
+function viewSg() {
+  return viewSignal({ st, admin, toast, busy, acc });
 }
 
 // ---------- Лендинги (lendingi.js) ----------

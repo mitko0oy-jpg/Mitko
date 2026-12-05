@@ -87,12 +87,13 @@ export async function attributeOrders(deadline: number) {
   for (const o of orders) {
     if (Date.now() > deadline) break;
     let src: Record<string, unknown> | null = null;
+    let mk: unknown = null; // Сигнал към Meta: the click keys of the order form (capi.mts)
     if (o.source === "phone") {
       src = { channel: "calls" };
       done.phone++;
     } else if (o.source === "shop") {
       const [lead] = await q<any>(
-        `SELECT l.page, l.utm, l.trail, l.path, v.source AS vsource, v.utm AS vutm, v.landing
+        `SELECT l.page, l.utm, l.trail, l.path, l.mk, v.source AS vsource, v.utm AS vutm, v.landing
            FROM leads l LEFT JOIN visits v ON v.shop = l.shop AND v.sid = l.sid
           WHERE ${inCompany("l.shop")}
             AND ((l.phone <> '' AND $1 <> '' AND ${P9("l.phone")} = ${P9("$1")}) OR (l.email <> '' AND lower($2) = l.email))
@@ -102,6 +103,7 @@ export async function attributeOrders(deadline: number) {
       );
       if (lead) {
         src = srcOf(lead, o.ordered_at);
+        mk = lead.mk || null;
         done.tied++;
       } else if (Date.parse(o.ordered_at) < Date.now() - 2 * 3600e3) {
         // The order form never reached us (no c.js on that page, or typed too fast): not known, and not asked again.
@@ -111,16 +113,17 @@ export async function attributeOrders(deadline: number) {
     } else if (o.source === "abandoned" && o.lead_id) {
       // An abandoned cart confirmed into an order: its own cart knows where it came from.
       const [lead] = await q<any>(
-        `SELECT l.page, l.utm, l.trail, l.path, v.source AS vsource, v.utm AS vutm, v.landing
+        `SELECT l.page, l.utm, l.trail, l.path, l.mk, v.source AS vsource, v.utm AS vutm, v.landing
            FROM leads l LEFT JOIN visits v ON v.shop = l.shop AND v.sid = l.sid WHERE l.id = $1 AND ${inCompany("l.shop")}`,
         [o.lead_id],
       );
       src = lead ? { ...srcOf(lead, o.ordered_at), recovered: true } : { channel: "unknown", recovered: true };
+      mk = lead?.mk || null;
       if (lead) done.tied++;
     } else {
       src = { channel: "manual" };
     }
-    if (src) await q("UPDATE orders SET src = $2::jsonb WHERE id = $1 AND src IS NULL", [o.id, JSON.stringify(src)]);
+    if (src) await q("UPDATE orders SET src = $2::jsonb, mk = coalesce(mk, $3::jsonb) WHERE id = $1 AND src IS NULL", [o.id, JSON.stringify(src), mk ? JSON.stringify(mk) : null]);
   }
   return done;
 }

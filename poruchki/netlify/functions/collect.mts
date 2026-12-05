@@ -38,7 +38,7 @@ export default async (req: Request, ctx: any) => {
     }
     if (!(await hit(`collect:${clientIp(req, ctx)}`, 150, 3600))) return done(429);
     const lead = cleanLead(data);
-    if (lead) await saveLead(shop, lead);
+    if (lead) await saveLead(shop, lead, { ip: clientIp(req, ctx), ua: req.headers.get("user-agent") || "" });
     return done(204);
   } catch (e) {
     console.error("collect failed", e);

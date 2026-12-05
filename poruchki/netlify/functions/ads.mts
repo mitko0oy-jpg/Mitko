@@ -32,6 +32,8 @@ import { q } from "../lib/db.mts";
 import { startJob } from "../lib/jobs.mts";
 import { KieError, forgetKieKey, kieCredits, kieKey, noteKie, saveKieKey } from "../lib/kie.mts";
 import { checkLibToken, saveLibToken } from "../lib/ads-market.mts";
+import { capiCheck, capiSetup, capiView, findPixels, runCapi, saveCapiSettings } from "../lib/capi.mts";
+import { attributeOrders } from "../lib/attribution.mts";
 import {
   addIdea,
   againIdea,
@@ -138,6 +140,7 @@ export default handle(async (req, ctx) => {
     if (what === "lp") return json(idPart === "light" ? await lpLight() : await lpOverview(account(sp.get("account"))));
     if (what === "nova") return json(await novaView(account(sp.get("account"))));
     if (what === "profit") return json(await profitTab(account(sp.get("account"))));
+    if (what === "capi") return json(await capiView());
     if (what === "adset") {
       const id = str(sp.get("id"), 30);
       if (!ID.test(id)) throw bad("adset", "Избери ад сет.");
@@ -151,6 +154,42 @@ export default handle(async (req, ctx) => {
   const b: any = await body(req, what === "upload" || (what === "ideas" && verb === "banner") ? 7_000_000 : 200_000);
 
   switch (what) {
+    case "capi": {
+      // Сигнал към Meta: the switches and pixels; find the pixels on the shops' pages; send what is waiting now.
+      if (idPart === "settings") {
+        try {
+          await saveCapiSettings(b);
+        } catch (e: any) {
+          if (e?.status === 400) throw bad("capi", e.message);
+          throw e;
+        }
+        return json(await capiView());
+      }
+      if (idPart === "find") {
+        await findPixels(true);
+        return json(await capiView());
+      }
+      if (idPart === "run") {
+        // The newest orders tied to their order form first – so they carry the keys of the click.
+        await attributeOrders(Date.now() + 6_000).catch(() => null);
+        const sent = await runCapi(Date.now() + 20_000);
+        return json({ ...(await capiView()), sent });
+      }
+      if (idPart === "setup") {
+        try {
+          const r = await capiSetup(str(b.pixel, 30), account(b.account));
+          return json({ ...(await capiView()), done: r });
+        } catch (e: any) {
+          if (e?.status === 400) throw bad("capi", e.message);
+          throw e;
+        }
+      }
+      if (idPart === "check") {
+        await capiCheck(true);
+        return json(await capiView());
+      }
+      throw notFound();
+    }
     case "profit": {
       if (idPart !== "settings") throw notFound();
       return json({ settings: await saveProfitSettings(b) });

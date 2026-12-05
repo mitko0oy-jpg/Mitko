@@ -25,6 +25,7 @@ import { runAds } from "./ads.mts";
 import { runDailyAi } from "./ads-ai.mts";
 import { runAutopilot } from "./ads-auto.mts";
 import { runLanding } from "./landing.mts";
+import { capiCheck, runCapi } from "./capi.mts";
 import { runLabTests } from "./lab-test.mts";
 import { ensureShops, shopError, type Shop } from "./shops.mts";
 
@@ -150,6 +151,9 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
     abandoned[company] = await withCompany(company, () => syncAbandoned()).catch((e) => ({ error: e.message }));
     sources[company] = await withCompany(company, async () => ({
       orders: await attributeOrders(deadline - 1200).catch((e) => ({ error: e.message })),
+      // Сигнал към Meta: the confirmed, delivered and returned orders to the shops' pixels (Conversions API).
+      capi: Date.now() < deadline - 3000 ? await runCapi(deadline - 1500).catch((e) => ({ error: e.message })) : { skipped: "time" },
+      capiCheck: Date.now() < deadline - 2500 ? await capiCheck(false).catch((e) => ({ error: e.message })) : { skipped: "time" },
       pages: await rollupVisits().catch((e) => ({ error: e.message })),
       // Microsoft Clarity: once a day per connected shop (Път на клиента).
       clarity: Date.now() < deadline - 2500 ? await runClarity(deadline - 2000).catch((e) => ({ error: e.message })) : { skipped: "time" },

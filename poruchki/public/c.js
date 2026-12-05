@@ -13,6 +13,9 @@
       от хората (винаги една и съща версия за браузъра) и казва в знака коя версия е видял човекът. Промените идват само
       от платформата (текст, скрит елемент, снимка, блок, бутон към формата) и се правят без чужд код. По молба на
       платформата чете веднъж какво има на страницата (заглавия, текстове, бутони, снимки) – без написаното във формата.
+   6) Сигнал към Meta: с формата за поръчка праща и ключовете на клика от реклама – бисквитките на пиксела на Meta на
+      този сайт (_fbp, _fbc) или последния fbclid (90 дни), за да каже OrderDesk на Meta коя потвърдена или доставена
+      поръчка от кой клик е. С „без проследяване“ – нищо.
    Не чете пароли и данни за плащане. Извън Лендинги нищо не променя на страницата.
    Не помни нищо дълготрайно, ако браузърът иска „без проследяване“ (Global Privacy Control). */
 (function () {
@@ -69,6 +72,8 @@
         any = true;
       }
       var ck = uq.get("fbclid") ? "fbclid" : uq.get("gclid") ? "gclid" : uq.get("ttclid") ? "ttclid" : "";
+      // Meta's click id, kept as Meta keeps it (fb.1.<time>.<fbclid>) for when the pixel's own _fbc cookie is missing.
+      if (uq.get("fbclid") && !noTrack) store("local", "pr_fbc", "fb.1." + Date.now() + "." + String(uq.get("fbclid")).slice(0, 500));
       if (ck) {
         u.ck = ck;
         any = true;
@@ -195,6 +200,31 @@
     };
     var typed = false;
 
+    // Сигнал към Meta: the keys of the ad click (the pixel's cookies on this site), sent only with the order form, so
+    // OrderDesk can tell Meta which click a confirmed or delivered order came from. Nothing with „без проследяване“.
+    var cookie = function (n) {
+      try {
+        var m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)"));
+        return m ? decodeURIComponent(m[1]) : "";
+      } catch (e) {
+        return "";
+      }
+    };
+    var clickKeys = function () {
+      if (noTrack) return undefined;
+      var k = {};
+      var fbp = cookie("_fbp");
+      if (/^fb\.\d\.\d+\.\d+$/.test(fbp)) k.fbp = fbp.slice(0, 80);
+      var fbc = cookie("_fbc");
+      if (!/^fb\.\d\.\d+\./.test(fbc)) {
+        fbc = store("local", "pr_fbc");
+        var when = Number((fbc.split(".")[2] || "0"));
+        if (!(when && Date.now() - when < 90 * 86400000)) fbc = "";
+      }
+      if (/^fb\.\d\.\d+\.[\w.-]+$/.test(fbc)) k.fbc = fbc.slice(0, 600);
+      return k;
+    };
+
     var lastLead = "";
     var timer = 0;
     var sendLead = function () {
@@ -202,13 +232,13 @@
       var email = val(FIELDS.email);
       var data;
       if (phone.replace(/\D/g, "").length >= 9 || EMAIL.test(email)) {
-        data = { sid: sid, name: val(FIELDS.name), phone: phone, email: EMAIL.test(email) ? email : "", city: val(FIELDS.city), address: val(FIELDS.address), cart: cart(), total: total(), page: location.pathname, utm: utmOut, trail: trail, path: path };
+        data = { sid: sid, name: val(FIELDS.name), phone: phone, email: EMAIL.test(email) ? email : "", city: val(FIELDS.city), address: val(FIELDS.address), cart: cart(), total: total(), page: location.pathname, utm: utmOut, trail: trail, path: path, mk: clickKeys() };
         remember(data);
       } else {
         // Nothing typed this time: the visitor we know, if they stayed at the form a few seconds.
         var m = remembered();
         if (!m || seen() < 4000) return;
-        data = { sid: sid, name: m.n || "", phone: m.p || "", email: m.e || "", city: m.c || "", address: m.a || "", cart: cart(), total: total(), page: location.pathname, known: true, utm: utmOut, trail: trail, path: path };
+        data = { sid: sid, name: m.n || "", phone: m.p || "", email: m.e || "", city: m.c || "", address: m.a || "", cart: cart(), total: total(), page: location.pathname, known: true, utm: utmOut, trail: trail, path: path, mk: clickKeys() };
       }
       var body = JSON.stringify(data);
       if (body === lastLead) return;

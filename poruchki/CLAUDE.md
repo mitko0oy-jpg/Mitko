@@ -258,6 +258,22 @@
 - `GET /api/ads/profit?account=` → `{account: {profit, goals, manual, totals, ads}, …profitView}`.
 - Тест: „profit: …“ в `test/ads.test.mjs`.
 
+### Сигнал към Meta (таб `#signal`, `lib/capi.mts`, от 05.12.2026)
+
+Етап 2 от плана за рекламите: OrderDesk праща сам в Meta (Conversions API) кои поръчки са **потвърдени, доставени и върнати**, за да учи рекламата от хората, които взимат пратката, а не от всяко „Поръчай“.
+- **Събития** (свои имена, за да не се броят два пъти с „Purchase“ от ConvertBuilder): `OrderConfirmed` (потвърдена от AI агента или човек – `confirmed_at`), `OrderDelivered` (взета – `coalesce(delivered_at, parcel_at, manual_stage_at)`), `OrderReturned` (върната/отказана на място; без стойност). `event_id` = `od-<c|d|r>-<поръчка>`, `custom_data`: order_id, value + currency, contents, num_items. Само поръчки от магазина и възстановени колички (`source` shop/abandoned), до 45 дни назад, а Meta приема събития до 7 дни назад – затова времето на събитието е най-много 6 дни и 20 ч назад (`WINDOW`).
+- **Кой е купувачът** (`userData`, SHA-256): телефонът в E.164 с кода на държавата (`e164`: 0888… → 359888…; унгарското 06), `external_id` = sha(„ph:“ + E.164), имейл (без `@no.email`), име/фамилия, град (без „гр./с.“), пощенски код, държава; нехеширани – `fbp`, `fbc`, IP и браузър. `action_source` = `website` само ако знаем браузъра (Meta иска тогава `client_user_agent` и `event_source_url`), иначе `system_generated`.
+- **Ключовете на клика** (`ClickKeys`, миграция `20261210120000_capi`: `leads.mk`, `orders.mk`, `orders.capi`): `c.js` (точка 6) праща с формата `_fbp`/`_fbc` от бисквитките на сайта или `fb.1.<време>.<fbclid>` от последния клик (localStorage `pr_fbc`, 90 дни); при GPC – нищо. `/api/collect` добавя IP и браузъра (`saveLead(shop, lead, {ip, ua})`, `cleanClickKeys`), `attributeOrders` ги копира в поръчката.
+- **Пикселите** (`findPixels`): търсят се сами в HTML-а на магазина (`fbq('init','<id>')`, веднъж на 20 ч; `CAPI_PAGE_BASE` – за тестовете); собственикът може да напише свой или да изключи магазин. Токенът е този от „Връзка с Meta“ (System User); ако Meta каже „няма достъп до пиксела“ – или Tablo App получава „Пълен контрол“ над пиксела в Business Manager, или се поставя токен от Events Manager за пиксела (криптиран, никога не се връща).
+- **Изпращане** (`runCapi`, синхронизацията 6c след `attributeOrders`, и „Изпрати сега“): по пиксел, по 500 в заявка; грешка в токена/правата (190, 10, 200) спира пиксела; иначе при отказ – едно по едно (до 40), лошото получава `capi.e`/`capi.n` и до 3 опита (`MAX_TRIES`). Пратеното: `orders.capi = {c|d|r: време, p: пиксел}` – никога два пъти.
+- Настройки `capi@<фирма>` (`saveCapiSettings`; **по подразбиране изключено**): `on`, `events {c,d,r}`, `shops {<магазин>: {pixel, off}}`, `test` (код от Events Manager → „Тестови събития“), `tokens {<пиксел>: криптиран}`. Състояние `capi_state@<фирма>`: намерените пиксели, последно пращане, грешки, `setup`, `alarm`, `emq`.
+- **Аларма** (`capiCheck`, веднъж на ден след 9 ч по софийско или „Провери“): грешка на пиксел в последните 26 ч, потвърдени поръчки, неизпратени след 2 ч, поръчки с 3 неуспешни опита, пиксел, мълчащ над 24 ч при ≥ 3 поръчки за денонощие (`last_fired_time`), и Meta срещу базата – покупките в `meta_stats` спрямо нашите поръчки от Meta (3 дни срещу 14-те преди: под 0,45× или над 2,2×, или 0 покупки при ≥ 6 поръчки). Нови редове → Telegram (`notifyTeam`) с линк `/menidzhar/#signal`.
+- **Разпознаване** (`readEmq`): `dataset_quality` → оценката на Meta 1–10 (Event Match Quality) за нашите събития и за Purchase, с покритието на ключовете.
+- **В Meta** (`capiSetup`, бутон „Провери / създай липсващите“, само след първото пратено `OrderConfirmed` за пиксела): персонализирана конверсия „Потвърдена поръчка (OrderDesk)“ (категория Покупка, правило `event = OrderConfirmed`) и аудитории „Доставили – 180 дни (OrderDesk)“ и „Върнали пратка – 180 дни (OrderDesk)“; съществуващите (по име) не се правят пак.
+- **Ръчно от Митко** (инструкцията е в таба): Meta не дава да се смени целта на публикуван ад сет – дублира се работещ ад сет и **преди публикуване** се избира конверсия „Потвърдена поръчка (OrderDesk)“; 7–10 дни заедно с оригинала, сравнение в „Печалба“; под ~10 потвърдени на седмица на ад сет – остава Purchase; „Върнали пратка“ – изключена аудитория. В политиката за поверителност на магазините – изречение за Conversions API (текстът е в таба).
+- API (`functions/ads.mts`, само собственикът): `GET /api/ads/capi`, `POST /api/ads/capi/settings|find|run|setup {pixel, account}|check`.
+- Тест: `test/capi.test.mjs` (фалшив Meta: `/events` отказва поръчка „BAD-1“, `dataset_quality`, конверсии, аудитории; фалшива страница с пиксела).
+
 ### Автопилот за нови реклами (таб `#avtopilot`, от 03.12.2026)
 
 `lib/ads-auto.mts` (мозъкът), `lib/kie.mts` (банерите), `lib/ads-market.mts` (конкуренцията), миграция `20261203120000_ads_autopilot`, страница `public/assets/avtopilot.js` (вика се от `menidzhar.js` с `viewAvtopilot({st, admin, toast, busy, dialog, money, f2, pctTxt, acc, lightbox})`).
@@ -415,7 +431,7 @@
 
 ```
 cd poruchki && npm install
-npm test                                  # 115 теста (c.js се пробва отделно в браузър с Playwright), сами пускат локален сървър с фалшив магазин, куриери и SMSAPI
+npm test                                  # 116 теста (c.js се пробва отделно в браузър с Playwright), сами пускат локален сървър с фалшив магазин, куриери и SMSAPI
 DEMO=1 node scripts/dev-server.mjs 8898   # измислени данни, вход demo@local / demo-demo-demo
 ```
 
