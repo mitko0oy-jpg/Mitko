@@ -1,11 +1,13 @@
 // Рекламен мениджър: Meta рекламите в OrderDesk – табло с решенията, реклами (банерите като галерия), автопилот
-// (нови реклами от kie.ai по плана на Claude – avtopilot.js), печалба (колко може да струва поръчка – pechalba.js), лендинги (тестове A/B на страниците – lendingi.js), цели и правила, нови реклами, дневник, AI анализ и
+// (нови реклами от kie.ai по плана на Claude – avtopilot.js), печалба (колко може да струва поръчка – pechalba.js), лендинги (тестове A/B на страниците – lendingi.js), цели и правила, нови реклами,
+// сигнал към Meta (signal.js), структура (подредбата на кампаниите и нови кампании на пауза – struktura.js), дневник, AI анализ и
 // връзката с Meta. Данните: /api/ads/* (functions/ads.mts).
 import { api, esc, eur, num, shell, when, ago, qs, setQs } from "./app.js";
 import { viewAvtopilot } from "./avtopilot.js";
 import { viewLendingi } from "./lendingi.js";
 import { viewPechalba } from "./pechalba.js";
 import { viewSignal } from "./signal.js";
+import { viewStruktura } from "./struktura.js";
 
 const $ = (id) => document.getElementById(id);
 const me = await shell("menidzhar");
@@ -20,6 +22,7 @@ const TABS = [
   ["nova", "Нова реклама"],
   ["celi", "Цели и правила"],
   ["signal", "Сигнал"],
+  ["struktura", "Структура"],
   ["dnevnik", "Дневник"],
   ["analiz", "AI анализ"],
   ["vruzka", "Връзка с Meta"],
@@ -36,7 +39,7 @@ const MODE = {
   semi: { t: "Полуавтоматичен", d: "Подготвя действията на всеки няколко часа – ти ги одобряваш с един клик. Известие в Telegram." },
   auto: { t: "Автоматичен", d: "Сам спира, пуска и сменя бюджетите няколко пъти на ден, за да стигне целите – в границите, които си задал. Всичко е в Дневника и може да се върне." },
 };
-const KIND = { pause: "Спри", activate: "Пусни", budget: "Бюджет", launch_draft: "Нова реклама", swap: "Смяна на уморена", need_creatives: "Нужни криейтиви", copy: "Копие", rename: "Ново име", replace: "Нов банер" };
+const KIND = { pause: "Спри", activate: "Пусни", budget: "Бюджет", launch_draft: "Нова реклама", swap: "Смяна на уморена", need_creatives: "Нужни криейтиви", copy: "Копие", rename: "Ново име", replace: "Нов банер", exclude: "Изключена аудитория", plan: "Нова структура" };
 // Tabs that show the numbers of the report (the period buttons are shown for them).
 const WITH_REPORT = ["tablo", "reklami"];
 const CTA = [
@@ -223,7 +226,7 @@ function render() {
     $("view").innerHTML = `<section class="card">Токенът не вижда нито един рекламен профил. Провери в Business Manager → System users → Assign assets.</section>`;
     return;
   }
-  ({ tablo: viewTablo, pechalba: viewPf, reklami: viewReklami, avtopilot: viewAuto, lendingi: viewLp, nova: viewNova, celi: viewCeli, signal: viewSg, dnevnik: viewLog, analiz: viewAi, vruzka: viewConnect })[st.tab]();
+  ({ tablo: viewTablo, pechalba: viewPf, reklami: viewReklami, avtopilot: viewAuto, lendingi: viewLp, nova: viewNova, celi: viewCeli, signal: viewSg, struktura: viewSt, dnevnik: viewLog, analiz: viewAi, vruzka: viewConnect })[st.tab]();
 }
 
 // ---------- Автопилот (avtopilot.js) ----------
@@ -248,6 +251,12 @@ async function saveGoals(patch) {
 
 function viewSg() {
   return viewSignal({ st, admin, toast, busy, acc });
+}
+
+// ---------- Структура (struktura.js) ----------
+
+function viewSt() {
+  return viewStruktura({ st, admin, toast, busy, dialog, money, acc });
 }
 
 // ---------- Лендинги (lendingi.js) ----------
@@ -1621,14 +1630,14 @@ async function viewLog() {
   const BY = (b) => (b === "auto" ? "🤖 Автоматичен" : b.startsWith("user:") ? "Ръчно" : "Одобрено");
   const ST = { done: ["направено", "delivered"], failed: ["неуспешно", "returned"], rejected: ["отказано", "canceled"], expired: ["остаряло", "canceled"], undone: ["върнато", "at_office"], noted: ["бележка", ""] };
   const ch = (x) =>
-    x.kind === "budget" ? `${money(x.before?.eur)} → <b>${money(x.after?.eur)}</b>` : x.kind === "pause" ? "⏸ спряна" : x.kind === "activate" ? "▶ пусната" : x.kind === "launch_draft" ? "▶ нова реклама" : x.kind === "swap" ? `🔄 смяна: новата „${esc(x.after?.name || "")}“ пусната, тази спряна` : x.kind === "copy" ? "копие" : x.kind === "rename" ? `✎ ново име: <b>${esc(x.after?.name || "")}</b>` : x.kind === "replace" ? `🖼 нов банер${x.after?.mode === "same" ? "" : " (нова реклама, старата спряна)"}` : esc(KIND[x.kind] || x.kind);
+    x.kind === "budget" ? `${money(x.before?.eur)} → <b>${money(x.after?.eur)}</b>` : x.kind === "pause" ? "⏸ спряна" : x.kind === "activate" ? "▶ пусната" : x.kind === "launch_draft" ? "▶ нова реклама" : x.kind === "swap" ? `🔄 смяна: новата „${esc(x.after?.name || "")}“ пусната, тази спряна` : x.kind === "copy" ? "копие" : x.kind === "rename" ? `✎ ново име: <b>${esc(x.after?.name || "")}</b>` : x.kind === "replace" ? `🖼 нов банер${x.after?.mode === "same" ? "" : " (нова реклама, старата спряна)"}` : x.kind === "exclude" ? (x.after?.audience ? "🚫 изключени върналите пратка" : "↩ старата аудитория") : esc(KIND[x.kind] || x.kind);
   v.innerHTML = `<section class="card stack"><h2>Дневник</h2>${
     log.length
       ? `<div class="scroll"><table class="tbl"><thead><tr><th>Кога</th><th>Кой</th><th>Какво</th><th>Обект</th><th>Причина</th><th>Статус</th><th></th></tr></thead><tbody>${log
           .map(
             (x) => `<tr><td class="small" title="${esc(when(x.created_at))}">${esc(ago(x.created_at))}</td><td class="small">${BY(x.by)}</td><td>${ch(x)}</td><td class="small">${esc(x.object_name)}</td>
             <td class="small">${esc(x.reason)}${x.error ? `<div class="err">${esc(x.error)}</div>` : ""}</td><td><span class="pill ${ST[x.status]?.[1] || ""}">${ST[x.status]?.[0] || x.status}</span></td>
-            <td class="r">${admin && x.status === "done" && ["pause", "activate", "budget", "launch_draft", "swap", "rename"].includes(x.kind) ? `<button class="btn sm" data-undo="${x.id}" type="button">Върни</button>` : ""}</td></tr>`,
+            <td class="r">${admin && x.status === "done" && ["pause", "activate", "budget", "launch_draft", "swap", "rename", "exclude"].includes(x.kind) ? `<button class="btn sm" data-undo="${x.id}" type="button">Върни</button>` : ""}</td></tr>`,
           )
           .join("")}</tbody></table></div>`
       : `<div class="muted">Още няма действия.</div>`

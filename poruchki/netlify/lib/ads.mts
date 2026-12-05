@@ -37,10 +37,12 @@ import {
   creativeInfo,
   fromMinor,
   getAd,
+  graph,
   isTokenError,
   listAdAccounts,
   listAds,
   listAdsets,
+  adsetShape,
   listCampaigns,
   metaEvents,
   metaToken,
@@ -165,7 +167,7 @@ export async function syncAccounts(token: string) {
   return list.length;
 }
 
-async function upsertObjects(rows: any[][]) {
+export async function upsertObjects(rows: any[][]) {
   for (let i = 0; i < rows.length; i += 150) {
     const part = rows.slice(i, i + 150);
     const params: unknown[] = [];
@@ -197,10 +199,10 @@ export async function syncAccount(token: string, acc: { id: string; currency: st
   const rows: any[][] = [];
   for (const c of camps)
     rows.push([co, String(c.id), "campaign", acc.id, String(c.id), null, String(c.name || "").slice(0, 400), c.status, c.effective_status, fromMinor(c.daily_budget, cur), fromMinor(c.lifetime_budget, cur),
-      JSON.stringify({ objective: c.objective || "", bid: c.bid_strategy || "", created: c.created_time || null })]);
+      JSON.stringify({ objective: c.objective || "", bid: c.bid_strategy || "", smart: c.smart_promotion_type || "", created: c.created_time || null })]);
   for (const s of sets)
     rows.push([co, String(s.id), "adset", acc.id, String(s.campaign_id), String(s.id), String(s.name || "").slice(0, 400), s.status, s.effective_status, fromMinor(s.daily_budget, cur), fromMinor(s.lifetime_budget, cur),
-      JSON.stringify({ goal: s.optimization_goal || "", bid: s.bid_strategy || "", learning: s.learning_stage_info?.status || null, created: s.created_time || null })]);
+      JSON.stringify({ goal: s.optimization_goal || "", bid: s.bid_strategy || "", learning: s.learning_stage_info?.status || null, created: s.created_time || null, ...adsetShape(s, cur) })]);
   for (const a of ads)
     rows.push([co, String(a.id), "ad", acc.id, String(a.campaign_id), String(a.adset_id), String(a.name || "").slice(0, 400), a.status, a.effective_status, null, null,
       JSON.stringify({ ...creativeInfo(a.creative), created: a.created_time || null })]);
@@ -788,7 +790,7 @@ export async function accountReport(account: string, days: number, now = new Dat
 
 // ---------- doing things ----------
 
-export type DoIn = { account: string; kind: string; level: string; id: string; to?: number; name?: string; newName?: string; hash?: string; imageUrl?: string; mode?: string; draftId?: number; reason?: string; verdict?: string; key?: string };
+export type DoIn = { account: string; kind: string; level: string; id: string; to?: number; name?: string; newName?: string; hash?: string; imageUrl?: string; mode?: string; draftId?: number; reason?: string; verdict?: string; key?: string; audience?: string; targeting?: any };
 
 async function accountOf(account: string) {
   const acc = await one<any>("SELECT * FROM meta_accounts WHERE company_id = $1 AND id = $2", [companyId(), account]);
@@ -796,14 +798,14 @@ async function accountOf(account: string) {
   return acc;
 }
 
-async function objectOf(account: string, id: string) {
+export async function objectOf(account: string, id: string) {
   const o = await one<any>("SELECT * FROM meta_objects WHERE company_id = $1 AND account_id = $2 AND id = $3", [companyId(), account, id]);
   if (!o) throw new HttpError(404, "not_found", "Няма такава кампания, ад сет или реклама в този профил.");
   return o;
 }
 
 /** One ad read from Meta into meta_objects (e.g. a copy just made). */
-async function saveAd(token: string, account: string, id: string) {
+export async function saveAd(token: string, account: string, id: string) {
   const a = await getAd(token, id);
   if (!a?.id) return;
   await upsertObjects([[companyId(), String(a.id), "ad", account, String(a.campaign_id), String(a.adset_id), String(a.name || "").slice(0, 400), a.status, a.effective_status, null, null,
@@ -939,9 +941,30 @@ export async function doAction(a: DoIn, by: string, opts: { auto?: boolean; prop
       await rename(token, a.id, to);
       after = { name: to };
       await q("UPDATE meta_objects SET name = $3 WHERE company_id = $1 AND id = $2", [companyId(), a.id, to]);
+    } else if (a.kind === "exclude") {
+      // „Структура“: an audience (e.g. who returned a parcel) out of an ad set; the undo puts the old targeting back.
+      const o = await objectOf(a.account, a.id);
+      if (o.level !== "adset") throw new HttpError(400, "level", "Аудитория се изключва в ад сет.");
+      name = o.name;
+      level = "adset";
+      const cur: any = await graph(token, "GET", a.id, { fields: "targeting" });
+      const t = cur?.targeting || {};
+      before = { targeting: t };
+      let next: any;
+      if (a.targeting && typeof a.targeting === "object") next = a.targeting;
+      else {
+        const aud = String(a.audience || "");
+        if (!/^\d{6,25}$/.test(aud)) throw new HttpError(400, "audience", "Няма такава аудитория.");
+        const was = Array.isArray(t.excluded_custom_audiences) ? t.excluded_custom_audiences : [];
+        next = { ...t, excluded_custom_audiences: [...was.filter((x: any) => String(x?.id) !== aud).map((x: any) => ({ id: String(x.id) })), { id: aud }] };
+      }
+      await graph(token, "POST", a.id, { targeting: next });
+      after = { targeting: next, audience: a.audience || null };
+      const xaud = (Array.isArray(next.excluded_custom_audiences) ? next.excluded_custom_audiences : []).map((x: any) => String(x?.id || "")).filter(Boolean);
+      await q("UPDATE meta_objects SET info = info || jsonb_build_object('xaud', $3::jsonb) WHERE company_id = $1 AND id = $2", [companyId(), a.id, JSON.stringify(xaud)]);
     } else throw new HttpError(400, "kind", "Непознато действие.");
   } catch (e: any) {
-    if (e instanceof HttpError && ["limit", "cap", "budget", "kind", "copy", "name", "level", "image", "no_budget", "not_found"].includes(e.code)) throw e;
+    if (e instanceof HttpError && ["limit", "cap", "budget", "kind", "copy", "name", "level", "image", "no_budget", "not_found", "audience"].includes(e.code)) throw e;
     if (isTokenError(e)) await noteTokenState(e.message);
     const msg = e instanceof MetaError ? e.message : e?.message || String(e);
     const logId = await logAction({ ...a, id, level, name, before, after, status: "failed", by, error: msg });
@@ -971,6 +994,7 @@ export async function undo(actionId: number, by: string) {
     r = await doAction({ account: a.account_id, kind: "activate", level: "ad", id: a.object_id, reason: "връщане" }, by);
   }
   else if (a.kind === "rename" && a.before?.name) r = await doAction({ account: a.account_id, kind: "rename", level: a.level, id: a.object_id, newName: String(a.before.name), reason: "връщане" }, by);
+  else if (a.kind === "exclude" && a.before?.targeting) r = await doAction({ account: a.account_id, kind: "exclude", level: "adset", id: a.object_id, targeting: a.before.targeting, reason: "връщане" }, by);
   else throw new HttpError(400, "state", "Това действие не се връща оттук.");
   await q("UPDATE ads_actions SET status = 'undone' WHERE id = $1", [actionId]);
   await q("UPDATE ads_actions SET undo_of = $2 WHERE id = $1", [r.id, actionId]);

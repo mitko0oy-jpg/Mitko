@@ -93,6 +93,18 @@ export async function saveCapiSettings(raw: any) {
 const state = async () => ((await getSetting<CapiState>(cKey("capi_state"))) || {}) as CapiState;
 const saveState = (s: CapiState) => setSetting(cKey("capi_state"), s);
 
+/** What capiSetup made in Meta per pixel (the custom conversion „Потвърдена поръчка“ and the two audiences). */
+export const capiSetups = async (): Promise<Record<string, any>> => (await state()).setup || {};
+/** Confirmed orders already sent to Meta per pixel in the last 7 days (enough for the new goal?). */
+export async function confirmedSent(days = 7): Promise<Record<string, number>> {
+  const rows = await q<any>(
+    `SELECT o.capi->>'p' AS p, count(*)::int AS n FROM orders o JOIN shops sh ON sh.id = o.shop
+      WHERE sh.company_id = $1 AND o.capi->>'c' IS NOT NULL AND o.capi->>'p' IS NOT NULL AND (o.capi->>'c')::timestamptz >= now() - ($2 || ' days')::interval GROUP BY 1`,
+    [companyId(), String(days)],
+  ).catch(() => []);
+  return Object.fromEntries(rows.map((r: any) => [String(r.p), Number(r.n)]));
+}
+
 // ---------- the pixel of a shop ----------
 
 const pageUrl = (domain: string) => {

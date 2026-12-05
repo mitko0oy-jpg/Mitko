@@ -141,23 +141,52 @@ export async function listAdAccounts(token: string) {
 
 const NOT_GONE = [{ field: "effective_status", operator: "NOT_IN", value: ["DELETED", "ARCHIVED"] }];
 
+/** The fields wanted, then fewer when Meta does not know one of them (code 100) – the rest still works. */
+async function withFallback(token: string, path: string, tries: string[]) {
+  for (let i = 0; i < tries.length; i++) {
+    try {
+      return await graphAll<any>(token, path, { fields: tries[i], filtering: NOT_GONE, limit: 200 });
+    } catch (e: any) {
+      if (!(e instanceof MetaError && e.code === 100) || i === tries.length - 1) throw e;
+    }
+  }
+  return [];
+}
+
 export async function listCampaigns(token: string, account: string) {
-  return graphAll<any>(token, `${account}/campaigns`, {
-    fields: "id,name,status,effective_status,daily_budget,lifetime_budget,objective,bid_strategy,created_time",
-    filtering: NOT_GONE,
-    limit: 200,
-  });
+  const fields = "id,name,status,effective_status,daily_budget,lifetime_budget,objective,bid_strategy,created_time";
+  // smart_promotion_type: the old Advantage+ shopping campaigns (they cannot be made or changed any more).
+  return withFallback(token, `${account}/campaigns`, [`${fields},smart_promotion_type`, fields]);
 }
 
 export async function listAdsets(token: string, account: string) {
   const fields = "id,name,campaign_id,status,effective_status,daily_budget,lifetime_budget,optimization_goal,bid_strategy,created_time";
-  try {
-    return await graphAll<any>(token, `${account}/adsets`, { fields: `${fields},learning_stage_info`, filtering: NOT_GONE, limit: 200 });
-  } catch (e: any) {
-    // An older API or a missing permission for the learning phase: the rest still works.
-    if (e instanceof MetaError && e.code === 100) return graphAll<any>(token, `${account}/adsets`, { fields, filtering: NOT_GONE, limit: 200 });
-    throw e;
-  }
+  // For „Структура“: the countries, age, audiences and Advantage+ (targeting), what it optimises for and its spend cap.
+  return withFallback(token, `${account}/adsets`, [
+    `${fields},learning_stage_info,targeting,promoted_object,daily_spend_cap`,
+    `${fields},learning_stage_info,targeting,promoted_object`,
+    `${fields},learning_stage_info`,
+    fields,
+  ]);
+}
+
+/** What „Структура“ keeps of an ad set's targeting and goal (short, in meta_objects.info). */
+export function adsetShape(s: any, currency: string) {
+  const t = s?.targeting || {};
+  const ids = (list: any) => (Array.isArray(list) ? list.map((a: any) => String(a?.id || "")).filter(Boolean).slice(0, 20) : []);
+  const po = s?.promoted_object || {};
+  return {
+    geo: Array.isArray(t.geo_locations?.countries) ? t.geo_locations.countries.map((c: any) => String(c).toUpperCase()).slice(0, 30) : [],
+    regions: Array.isArray(t.geo_locations?.regions) ? t.geo_locations.regions.length : 0,
+    age: t.age_min || t.age_max ? [Number(t.age_min) || null, Number(t.age_max) || null] : null,
+    aud: ids(t.custom_audiences),
+    xaud: ids(t.excluded_custom_audiences),
+    adv: t.targeting_automation?.advantage_audience != null ? Number(t.targeting_automation.advantage_audience) === 1 : null,
+    po: po.pixel_id || po.custom_conversion_id || po.custom_event_type
+      ? { pixel: po.pixel_id ? String(po.pixel_id) : "", event: String(po.custom_event_type || ""), cc: po.custom_conversion_id ? String(po.custom_conversion_id) : "" }
+      : null,
+    cap: s?.daily_spend_cap != null && s.daily_spend_cap !== "" ? fromMinor(s.daily_spend_cap, currency) : null,
+  };
 }
 
 const AD_FIELDS =

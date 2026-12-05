@@ -757,7 +757,7 @@ export async function finishLabTests(deadline: number) {
 // ---------- 3) Meta: pixel, campaign, ad set, ads – paused ----------
 
 /** Who the ads are for and who pays (EU Digital Services Act): the account's defaults, else an ad set's, else the company. */
-async function dsaFor(token: string, account: string, fallback: string) {
+export async function dsaFor(token: string, account: string, fallback: string) {
   try {
     const a: any = await graph(token, "GET", account, { fields: "default_dsa_payor,default_dsa_beneficiary" });
     if (a?.default_dsa_payor && a?.default_dsa_beneficiary) return { payor: String(a.default_dsa_payor), beneficiary: String(a.default_dsa_beneficiary), from: "профила" };

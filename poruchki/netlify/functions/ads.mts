@@ -55,6 +55,8 @@ import {
   useIdea,
 } from "../lib/ads-auto.mts";
 import { profitView, saveProfitSettings } from "../lib/profit.mts";
+import { refusalRegions, structureView } from "../lib/structure.mts";
+import { buildPlan, checkPlan, createPlan, deletePlan, editPlan, launchPlan, listPlans, planChoices } from "../lib/plans.mts";
 import { approveTest, editTest, endTest, lpLight, lpOverview, pausePage, regenMedia, rejectTest, removeBase, requestPlan, resnapPage, runLanding, saveLpSettings } from "../lib/landing.mts";
 
 const ACC = /^act_\d{3,30}$/;
@@ -141,6 +143,13 @@ export default handle(async (req, ctx) => {
     if (what === "nova") return json(await novaView(account(sp.get("account"))));
     if (what === "profit") return json(await profitTab(account(sp.get("account"))));
     if (what === "capi") return json(await capiView());
+    if (what === "structure") {
+      if (idPart === "regions") return json(await refusalRegions());
+      const acc = account(sp.get("account"));
+      if (idPart === "choices") return json(await planChoices(acc));
+      const [view, plans] = await Promise.all([structureView(acc), listPlans(acc)]);
+      return json({ ...view, plans });
+    }
     if (what === "adset") {
       const id = str(sp.get("id"), 30);
       if (!ID.test(id)) throw bad("adset", "Избери ад сет.");
@@ -254,6 +263,26 @@ export default handle(async (req, ctx) => {
       const id = Number(idPart);
       if (!Number.isSafeInteger(id) || !["approve", "reject"].includes(verb)) throw notFound();
       return json(await decideProposal(id, verb === "approve", by));
+    }
+    case "structure": {
+      // Структура: изключи аудитория (върналите пратка) от ад сет – в Дневника, с „Върни“.
+      if (idPart !== "exclude") throw notFound();
+      const id = str(b.adset, 30);
+      const aud = str(b.audience, 30);
+      if (!ID.test(id) || !ID.test(aud)) throw bad("adset", "Избери ад сет и аудитория.");
+      return json(await doAction({ account: account(b.account), kind: "exclude", level: "adset", id, audience: aud, reason: str(b.reason, 300) || "Структура: без върналите пратка" }, by));
+    }
+    case "plans": {
+      // Структура: нова кампания / ад сет – проверка, направа на пауза, пускане след одобрение, триене.
+      if (!idPart) return json(await createPlan(account(b.account), b.spec || {}, by));
+      const id = Number(idPart);
+      if (!Number.isSafeInteger(id)) throw notFound();
+      if (verb === "check") return json(await checkPlan(id));
+      if (verb === "edit") return json(await editPlan(id, b.spec || {}));
+      if (verb === "build") return json(await buildPlan(id, by));
+      if (verb === "launch") return json(await launchPlan(id, by));
+      if (verb === "delete") return json(await deletePlan(id));
+      throw notFound();
     }
     case "undo": {
       const id = Number(idPart);
