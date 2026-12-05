@@ -376,7 +376,7 @@ function smileTop(p, s) {
     <div class="sp-gallery">
       <div class="sp-gallery__main">${g.map(media).join('')}
         ${g.length > 1 ? `<button class="sp-gallery__nav sp-prev" type="button" aria-label="Предишна снимка">‹</button><button class="sp-gallery__nav sp-next" type="button" aria-label="Следваща снимка">›</button>` : ''}
-        <div class="sm-over" aria-hidden="true"><p>${s.over.h.map(esc).join('<br>')}</p><ul>${s.over.chips.map(([ic, t]) => `<li><span>${ic}</span>${esc(t)}</li>`).join('')}</ul></div>
+        <div class="sm-over" aria-hidden="true">${s.over.h.length ? `<p>${s.over.h.map(esc).join('<br>')}</p>` : '<span></span>'}<ul>${s.over.chips.map(([ic, t]) => `<li><span>${ic}</span>${esc(t)}</li>`).join('')}</ul></div>
       </div>
       ${g.length > 1 ? `<div class="sp-gallery__thumbs">${g.map((m, i) => `<button type="button" class="${i ? '' : 'on'}${m.video ? ' is-video' : ''}" data-go="${i}" aria-label="Снимка ${i + 1}"><img src="${m.video ? m.video.poster : m.thumb}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
     </div>
@@ -474,7 +474,7 @@ function renderSmile(p, s) {
   const deepOk = deep.length > 1 && deep.every(x => x.img);
   const trust = [['💶', 'Плащаш при получаване', 'Без предплащане и без карта – плащаш на куриера, когато пратката е в ръцете ти.'],
     ['🚚', 'Пристига за 1–2 работни дни', 'С Еконт или Спиди – до офис или до адрес.'],
-    ['🛡️', `${days} дни гаранция`, 'Ако не си доволен – обади се и ти връщаме парите. Без излишни въпроси.'],
+    ['🛡️', `${days} дни гаранция`, 'Ако не си доволен – обади се и ти връщаме парите.'],
     ['📞', 'Поръчка и по телефона', `${CONFIG.phone} – ${String(CONFIG.hours).toLowerCase()}.`],
     ['📦', `${s.orders} изпратени поръчки`, 'До цяла България – от София до най-малкото село.'],
     ['🇧🇬', 'Български магазин', 'Обслужване на български – по телефона и по имейл.']];

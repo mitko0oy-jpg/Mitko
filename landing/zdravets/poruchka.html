@@ -1769,11 +1769,10 @@ const SM_JOINT = (id, o) => Object.assign({}, SM_BASE, {
     foot: 'Ако се разпознаваш поне в едно – **пластирът е удобен начин за ежедневна грижа**: залепваш го и продължаваш деня си.' },
   galExtra: [`pack-${id}-3.webp`, `pack-${id}-2.webp`],
   mechImg: znM(`how-${id}-3.webp`),
-  ba: Object.assign({ img: znM(`how-${id}-4.webp`) }, o.ba),
   steps3: { h2: 'Как се използва – стъпка по стъпка', items: LANDING[id].how.steps.map(([h, t], i) => [h, t, znM(`how-${id}-${i + 1}.webp`)]) },
   order: ['ings', 'sits', 'story', 'who', 'mech', 'deep', 'ba', 'steps', 'expect', 'compare', 'res', 'vs', 'trust', 'faq', 'final'],
   final: { h2: ['Опитай още днес.', 'Плащаш чак при получаване.'] }
-}, o, { ba: Object.assign({ img: znM(`how-${id}-4.webp`) }, o.ba) });
+}, o, { ba: Object.assign({ img: znM(`scene-${id}.webp`) }, o.ba), over: { h: [], chips: o.over.chips } });
 const SM_JOINT_PLACES = ['📍', 'Къде се лепят?', 'На коляното, кръста, рамото, лакътя или врата – върху чиста и суха кожа, без крем на това място.'];
 const SM_JOINT_VS = (wear) => ({ cols: [['🧴', 'Мазила и гелове'], ['💊', 'Хапчета']], price: [2, 2],
   rows: [['Без мазане и цапане', 1, 0, 1], ['Ръцете и дрехите остават чисти', 1, 0, 1], [wear, 1, 0, 0], ['Без гълтане на таблетки', 1, 1, 0], ['Действа точно на мястото', 1, 1, 0]] });

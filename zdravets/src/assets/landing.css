@@ -1441,3 +1441,5 @@
   .sm .sm-expect__tl li{flex-direction:column;gap:8px}
   .sm .sm-expect__when{min-width:0}
 }
+.sm .sm-compare{padding-top:10px;padding-bottom:10px}
+.sm .sm-compare .sp-cmp{margin:0}
