@@ -330,8 +330,13 @@ function layersSection(L, p) {
    нашите цени, комплекти и данни. Изборът и бутоните са тези от productTop (bindTop ги свързва).
    ========================================================================= */
 const smB = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
-function smileTop(p, s, theme) {
+function smileTop(p, s) {
+  const mi = s.mi || {};
   const g = galleryItems(p, LANDING[p.id] || {});
+  // снимките на производителя: пакетите веднага след първата, формулата и механизмът – накрая
+  if (mi.pack) g.splice(1, 0, { img: smShop(mi.pack), thumb: smShop(mi.pack, 200), alt: `${p.shortName} – опаковки` });
+  if (mi.formula) g.push({ img: smShop(mi.formula), thumb: smShop(mi.formula, 200), alt: `${p.shortName} – съставките` });
+  if (mi.how) g.push({ img: smShop(mi.how), thumb: smShop(mi.how, 200), alt: `${p.shortName} – как действа` });
   const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const media = (m, i) => m.html ? `<div class="sp-slide is-card${i ? '' : ' on'}" data-slide="${i}">${m.html}</div>` : m.video
     ? `<div class="sp-slide${i ? '' : ' on'}" data-slide="${i}"><video ${i || still ? '' : 'autoplay '}muted loop playsinline preload="${i ? 'none' : 'auto'}" poster="${m.video.poster}" aria-label="${esc(m.alt)}"><source ${i ? 'data-src' : 'src'}="${m.video.video}" type="video/mp4"></video></div>`
@@ -372,6 +377,7 @@ function smileTop(p, s, theme) {
       <h1 class="sm-title">${esc(s.title[0])} <span>${esc(s.title[1])}</span></h1>
       <div class="sp-price sm-price"><b data-sp-price></b><s data-sp-was></s><span class="sp-off sm-off" data-sp-off></span><span class="xprice" data-sp-prev hidden></span></div>
       <p class="sp-price__note"><span data-sp-per></span>С ДДС · плащаш при получаване</p>
+      ${s.hook ? `<p class="sm-hook">${esc(s.hook)}</p>` : ''}
       <ul class="sm-checks">${s.checks.map(t => `<li><span aria-hidden="true">✓</span>${esc(t)}</li>`).join('')}</ul>
       <p class="sm-plus"><span aria-hidden="true">✋</span>${esc(s.plus)}</p>
       <p class="sm-packhead"><span>${esc(s.packHead)}</span></p>
@@ -402,21 +408,38 @@ function smileTop(p, s, theme) {
 function renderSmile(p, s) {
   const theme = THEMES[p.id] || null;
   const days = CONFIG.guaranteeDays;
+  const mi = s.mi || {};
   const toTop = '#sp-top';
-  const check = v => v === 1 ? '<span class="sm-y" aria-label="да">✓</span>' : v === 2 ? '<span class="sm-m" aria-label="зависи">🤔</span>' : '<span class="sm-n" aria-label="не">✕</span>';
-  const best = PATCH_COMBOS.filter(c => c.store).map(c => ({ c, boxes: c.n + comboGift(c) })).sort((a, b) => a.c.price / a.boxes - b.c.price / b.boxes)[0];
-  const perDayBest = best ? perDay(best.c.price, best.boxes) : perDay(p.price, 1);
-  const twin = typeof PATCH_TWINS === 'object' && PATCH_TWINS[p.id] && P(PATCH_TWINS[p.id].other) ? `${capFirst(PATCH_TWINS[p.id].text)}` : '';
+  const cell = v => v === 1 ? '<span class="sm-y" aria-label="да">✓</span>' : v === 0 ? '<span class="sm-n" aria-label="не">✕</span>' : v === 2 ? '<span class="sm-m" aria-label="зависи">🤔</span>' : `<span class="sm-cost">${esc(v)}</span>`;
+  const combos = PATCH_COMBOS.filter(c => c.store).map(c => ({ c, boxes: c.n + comboGift(c) }));
+  const bestC = combos.sort((a, b) => a.c.price / a.boxes - b.c.price / b.boxes)[0];
+  const perDayBest = bestC ? perDay(bestC.c.price, bestC.boxes) : perDay(p.price, 1);
+  const offerLine = bestC ? `${bestC.boxes} кутии за ${fmt(bestC.c.price)} вместо ${fmt(p.price * bestC.boxes)}` : `${fmt(p.price)} за кутия`;
+  const twin = typeof PATCH_TWINS === 'object' && PATCH_TWINS[p.id] && P(PATCH_TWINS[p.id].other) ? capFirst(PATCH_TWINS[p.id].text) : '';
   const ship = `Изпращаме с Еконт или Спиди – пристига за 1–2 работни дни. Доставката е ${fmt(SHIP_FROM)} до офис${FREE_FROM ? ` (безплатна при поръчка от ${fmt(FREE_FROM)})` : ''} и ${fmt(Math.max(...CONFIG.shipping.map(m => m.price)))} до адрес. Плащаш на куриера при получаване, а ако не си доволен – имаш ${days} дни гаранция.`;
-  const faq = s.faq.map(([ic, q, a]) => [ic, q, a === 'TWIN' ? twin : a === 'SHIP' ? ship : a]).filter(x => x[2]);
-  const ings = s.ings.map(([full, short, t]) => ({ short, t, img: (ingInfo(full) || {}).img || '' }));
-  const life = znM('life-berberin.webp');
-
+  const faq = [
+    ['🛡️', 'Безопасни ли са?', `Лепенките са с натурални съставки и без хормони. ${p.caution || 'Ако имаш заболяване или приемаш лекарства, първо попитай лекаря си.'} Не са подходящи за деца. Не ги поставяй върху наранена или раздразнена кожа. Пълният състав е на опаковката.`],
+    ['🚻', 'Подходящи ли са за мъже?', s.men || 'Да – лепенките са подходящи и за мъже, и за жени.'],
+    ['📍', 'Къде точно се лепят лепенките?', 'Върху чиста, суха кожа без косми: външната страна на рамото, ръката, вътрешната страна на китката, корема (встрани от пъпа) или хълбока. Не нанасяй крем преди това. Всеки ден – на различно място, за да си почива кожата.'],
+    ['⏰', 'Кога да слагам пластира?', s.when || 'Сутрин – и го носиш до 8 часа. Всеки ден слагай нов пластир на различно място.'],
+    ['⏱️', 'Колко време трябва да ги използвам?', `Препоръчваме поне 30 дни – толкова стига една кутия.${bestC ? ` Комплектът ${bestC.c.n} + ${bestC.boxes - bestC.c.n} подарък стига за ${bestC.boxes} месеца.` : ''}`],
+    ...(s.faq || []),
+    ['💊', 'Мога ли да ги използвам заедно с други добавки?', 'Да, но е добре първо да се консултираш с лекар, за да избегнеш дублиране на съставки или нежелани взаимодействия.'],
+    ...(twin ? [['🔄', `С какво се различават от „${P(PATCH_TWINS[p.id].other).shortName}“?`, twin]] : []),
+    ['📦', 'Къде се съхраняват лепенките?', 'На сухо и хладно място, далеч от пряка слънчева светлина, влага и деца. Не ги дръж в банята или на топло.'],
+    ['ℹ️', 'Лекарство ли са?', 'Не. Лепенките не са лекарство и не заместват лечението или разнообразното хранене.'],
+    ['🚚', 'Доставка', ship]
+  ];
+  const ings = (p.ingredients || []).map(([full], i) => { const x = (s.ings || [])[i] || [full, '']; return { short: x[0], t: x[1], img: ingPhoto(full) }; });
+  const life = znM(`life-${p.id}.webp`);
+  const photo = (f, alt) => patchPhoto(p, f.startsWith('sit-') ? znSit(f.match(/(\d+)/)[1]) : f.startsWith('how-wellness-1b') || f.startsWith('how-wellness-2b') ? znUse2(f) : znUse(f), alt, 640, 480);
+  const mech = s.mech;
+  const mechImg = mi.how || mi.layers;
   const html = `
-  ${smileTop(p, s, theme)}
+  ${smileTop(p, s)}
   <section class="sm-sec sm-ings"><div class="bv-wrap sm-narrow">
     <h2 class="sm-h2">Какво има в тях</h2>
-    <div class="sm-ingrow">${ings.map((x, i) => `<button type="button" class="sm-ing${i ? '' : ' on'}" data-sm-ing="${i}" aria-expanded="${i ? 'false' : 'true'}"><span class="sm-ing__ph">${x.img ? `<img src="${x.img}" alt="" width="120" height="120" loading="lazy">` : ''}</span><b>${esc(x.short)}</b><i aria-hidden="true">⌄</i></button>`).join('')}</div>
+    <div class="sm-ingrow sm-ingrow--n${ings.length}">${ings.map((x, i) => `<button type="button" class="sm-ing${i ? '' : ' on'}" data-sm-ing="${i}" aria-expanded="${i ? 'false' : 'true'}"><span class="sm-ing__ph">${x.img ? `<img src="${x.img}" alt="" width="120" height="120" loading="lazy">` : ''}</span><b>${esc(x.short)}</b><i aria-hidden="true">⌄</i></button>`).join('')}</div>
     <div class="sm-ingbox" aria-live="polite"><b data-sm-ing-h>${esc(ings[0].short)}</b><p data-sm-ing-t>${esc(ings[0].t)}</p></div>
     <p class="sm-muted">Пълният състав е отпечатан върху опаковката.</p>
     <div class="sm-acc">
@@ -426,11 +449,24 @@ function renderSmile(p, s) {
     </div>
   </div></section>
   <div class="sm-ticker" aria-hidden="true"><div class="sm-ticker__track">${[0, 1, 2, 3].map(() => s.ticker.map(t => `<span>${esc(t)}</span><i>✦</i>`).join('')).join('')}</div></div>
+  <section class="sm-sec sm-mech"><div class="bv-wrap">
+    <h2 class="sm-h2">${esc(mech.h2)}</h2>
+    <p class="sm-lead">${esc(mech.lead)}</p>
+    <div class="sm-mech__grid${mechImg ? '' : ' sm-mech__grid--solo'}">
+      ${mechImg ? `<figure class="sm-mech__ph"><img src="${smShop(mechImg)}" alt="Как действа пластирът" width="900" height="900" loading="lazy" decoding="async"><figcaption>${esc(mech.note)}</figcaption></figure>` : ''}
+      <ol class="sm-mech__steps">${mech.steps.map(([ic, h, t], i) => `<li><span class="sm-mech__n">${i + 1}</span><span class="sm-mech__ic" aria-hidden="true">${ic}</span><div><b>${esc(h)}</b><p>${esc(t)}</p></div></li>`).join('')}</ol>
+    </div>
+    <div class="sm-layers">
+      ${mi.how && mi.layers ? `<figure class="sm-layers__ph"><img src="${smShop(mi.layers)}" alt="Трите слоя на пластира" width="900" height="900" loading="lazy" decoding="async"></figure>` : ''}
+      <div><h3>${esc(mech.layersH)}</h3><ol>${mech.layers.map(([h, t], i) => `<li><span class="sm-layers__n">${i + 1}</span><div><b>${esc(h)}</b><p>${esc(t)}</p></div></li>`).join('')}</ol>
+      <a class="bv-btn sm-btn" href="${toTop}" data-sm-pick="best">Вземи ${esc(offerLine)}</a></div>
+    </div>
+  </div></section>
   <section class="sm-sec sm-ba"><div class="bv-wrap sm-narrow">
     <div class="sm-ba__grid">
-      <div class="sm-ba__card sm-ba__card--before"><span class="sm-tag">Преди</span><div class="sm-ba__emo" aria-hidden="true">🍫 🍩 🍪</div><ul>${s.ba.before.map(t => `<li><span aria-hidden="true">✕</span>${esc(t)}</li>`).join('')}</ul></div>
+      <div class="sm-ba__card sm-ba__card--before"><span class="sm-tag">Преди</span><div class="sm-ba__emo" aria-hidden="true">${esc(s.ba.emo)}</div><ul>${s.ba.before.map(t => `<li><span aria-hidden="true">✕</span>${esc(t)}</li>`).join('')}</ul></div>
       <span class="sm-ba__arr" aria-hidden="true">→</span>
-      <div class="sm-ba__card sm-ba__card--after"><span class="sm-tag sm-tag--now">Сега</span><div class="sm-ba__ph">${patchPhoto(p, znSit(4), 'Пластирът на рамото', 640, 480)}</div><ul>${s.ba.after.map(t => `<li><span aria-hidden="true">✓</span>${esc(t)}</li>`).join('')}</ul></div>
+      <div class="sm-ba__card sm-ba__card--after"><span class="sm-tag sm-tag--now">Сега</span><div class="sm-ba__ph">${photo('sit-wellness-1.webp', 'Пластирът на рамото')}</div><ul>${s.ba.after.map(t => `<li><span aria-hidden="true">✓</span>${esc(t)}</li>`).join('')}</ul></div>
     </div>
   </div></section>
   <section class="sm-sec sm-story"><div class="bv-wrap">
@@ -440,11 +476,22 @@ function renderSmile(p, s) {
       <div class="sm-note"><span class="sm-note__tape" aria-hidden="true"></span><p>${smB(s.story.p)}</p></div>
     </div>
   </div></section>
-  <section class="sm-sec sm-stats"><div class="bv-wrap sm-narrow">
+  <section class="sm-sec sm-steps3"><div class="bv-wrap">
+    <h2 class="sm-h2">${esc(s.steps3.h2)}</h2>
+    <ol class="sm-steps3__row">${s.steps3.items.map(([h, t, f], i) => `<li><div class="sm-steps3__ph">${photo(f, h)}<span class="sm-steps3__n">${i + 1}</span></div><b>${esc(h)}</b><p>${esc(t)}</p></li>`).join('')}</ol>
+    <h3 class="sm-zones__h">${esc(s.zones.h3)}</h3>
+    <ul class="sm-zones">${s.zones.items.map(([t, f]) => `<li><span class="sm-zones__ph">${photo(f, t)}</span><b>${esc(t)}</b></li>`).join('')}</ul>
+  </div></section>
+  ${s.stats ? `<section class="sm-sec sm-stats"><div class="bv-wrap sm-narrow">
     <h2 class="sm-h2">${esc(s.stats.h2)}</h2>
-    <div class="sm-stats__grid">${s.stats.items.map(([n, t]) => `<div><b>${esc(n)}</b><span>${esc(t)}<sup>1</sup></span></div>`).join('')}</div>
-    <a class="bv-btn sm-btn" href="${toTop}" data-sm-pick="best">${esc(s.stats.cta)}</a>
+    <div class="sm-stats__grid sm-stats__grid--n${s.stats.items.length}">${s.stats.items.map(([n, t]) => `<div><b>${esc(n)}</b><span>${esc(t)}<sup>1</sup></span></div>`).join('')}</div>
+    <a class="bv-btn sm-btn" href="${toTop}" data-sm-pick="best">Вземи с до −50% отстъпка</a>
     <p class="sm-src"><sup>1</sup> <a href="${s.stats.src[1]}" target="_blank" rel="noopener">${esc(s.stats.src[0])}</a></p>
+  </div></section>` : ''}
+  <section class="sm-sec sm-strip"><div class="bv-wrap">
+    <h2 class="sm-h2">${esc(s.strip.h2)}</h2>
+    <p class="sm-lead">${esc(s.strip.lead)}</p>
+    <div class="sm-strip__row">${s.strip.items.map(([t, n]) => `<figure>${photo(`sit-wellness-${n}.webp`, t)}<figcaption>${esc(t)}</figcaption></figure>`).join('')}${(mi.life || []).map(f => `<figure class="sm-strip__mf"><img src="${smShop(f, 700)}" alt="${esc(p.shortName)}" width="700" height="700" loading="lazy" decoding="async"></figure>`).join('')}</div>
   </div></section>
   <section class="sm-sec sm-res"><div class="bv-wrap">
     <div class="sm-res__box">
@@ -455,12 +502,12 @@ function renderSmile(p, s) {
     </div>
   </div></section>
   <section class="sm-sec sm-vs"><div class="bv-wrap sm-narrow">
-    <h2 class="sm-h2">${esc(s.vs.h2)}</h2>
+    <h2 class="sm-h2">Ние срещу останалите.</h2>
     <div class="sm-vs__scroll"><table class="sm-vs__t">
-      <thead><tr><th></th>${s.vs.cols.map(([ic, t], i) => `<th class="${i ? '' : 'sm-us'}"><span aria-hidden="true">${ic}</span>${esc(t)}</th>`).join('')}</tr></thead>
+      <thead><tr><th></th><th class="sm-us"><img src="${productLook(p).img}" alt="" width="54" height="54" loading="lazy">${esc(p.shortName.replace(/^Лепенки /, 'Лепенки '))}</th>${s.vs.cols.map(([ic, t]) => `<th><span aria-hidden="true">${ic}</span>${esc(t)}</th>`).join('')}</tr></thead>
       <tbody>
-        <tr><th>Цена на ден<small>при комплект ${best ? `${best.c.n} + ${best.boxes - best.c.n}` : '1 кутия'}</small></th><td class="sm-us"><b>${perDayBest}</b></td><td>${check(2)}</td><td><span class="sm-cost">💸 скъпо</span></td></tr>
-        ${s.vs.rows.map(([t, a, b, c]) => `<tr><th>${esc(t)}</th><td class="sm-us">${check(a)}</td><td>${check(b)}</td><td>${check(c)}</td></tr>`).join('')}
+        <tr><th>Цена на ден<small>при комплект ${bestC ? `${bestC.c.n} + ${bestC.boxes - bestC.c.n}` : '1 кутия'}</small></th><td class="sm-us"><b>${perDayBest}</b></td><td>${cell(s.vs.price[0])}</td><td>${cell(s.vs.price[1])}</td></tr>
+        ${s.vs.rows.map(([t, a, b, c]) => `<tr><th>${esc(t)}</th><td class="sm-us">${cell(a)}</td><td>${cell(b)}</td><td>${cell(c)}</td></tr>`).join('')}
       </tbody>
     </table></div>
   </div></section>
@@ -468,7 +515,18 @@ function renderSmile(p, s) {
     <h2 class="sm-h2">Често задавани въпроси</h2>
     <div class="sm-acc">${faq.map(([ic, q, a]) => `<details><summary><span aria-hidden="true">${ic}</span>${esc(q)}</summary><div><p>${esc(a)}</p></div></details>`).join('')}</div>
     <div class="sm-warn"><b>Важно:</b> ${p.caution ? esc(p.caution) + ' ' : ''}Не е лекарство и не замества лечението или разнообразното хранене. Не поставяй върху наранена или раздразнена кожа. Не е подходящ за деца. Съхранявай далеч от деца.</div>
-    <div class="sm-final"><a class="bv-btn bv-btn--xl sm-btn" href="${toTop}">Към комплектите</a><a class="bv-btn-ghost" href="tel:${CONFIG.phoneHref}">📞 Поръчай по телефона: ${CONFIG.phone}</a></div>
+  </div></section>
+  <section class="sm-sec sm-final"><div class="bv-wrap">
+    <div class="sm-final__box">
+      <figure class="sm-final__ph"><img src="${mi.pack ? smShop(mi.pack) : (sceneOf(p.id) || {}).img || p.img}" alt="${esc(p.name)}" width="900" height="900" loading="lazy" decoding="async"></figure>
+      <div class="sm-final__txt">
+        <h2>${esc(s.final.h2[0])}<span>${esc(s.final.h2[1])}</span></h2>
+        <p class="sm-final__offer">🎁 ${esc(offerLine)}</p>
+        <ul class="sm-final__li"><li>✓ Плащаш на куриера при получаване</li><li>✓ Доставка за 1–2 работни дни</li><li>✓ ${days} дни гаранция – връщаме парите</li></ul>
+        <a class="bv-btn bv-btn--xl sm-btn" href="${toTop}" data-sm-pick="best">Вземи комплекта 3 + 1</a>
+        <a class="bv-btn-ghost" href="tel:${CONFIG.phoneHref}">📞 Поръчай по телефона: ${CONFIG.phone}</a>
+      </div>
+    </div>
   </div></section>
   <p class="bv-disclaimer">Не е лекарство и не замества лечението или разнообразното хранене. Индивидуалните резултати могат да се различават.</p>`;
 
@@ -487,9 +545,9 @@ function renderSmile(p, s) {
     $('[data-sm-ing-h]', root).textContent = x.short;
     $('[data-sm-ing-t]', root).textContent = x.t;
   }));
-  // бутоните „Спести …“ избират най-изгодния комплект горе
+  // бутоните „Спести …“ / „Вземи …“ избират най-изгодния комплект горе
   const pickBest = () => {
-    const key = ($('[data-sm-best]', root) || {}).dataset ? $('[data-sm-best]', root).dataset.smBest : '';
+    const sb = $('[data-sm-best]', root), key = sb ? sb.dataset.smBest : '';
     const r = key && $(`.sp-opt input[value="${key}"]`, root);
     if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
     const box = $('.sm-cards', root);
