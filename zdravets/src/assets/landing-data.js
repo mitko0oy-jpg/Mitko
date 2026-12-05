@@ -706,7 +706,7 @@ const sceneOf = id => SCENES.includes(id)
    (20 и 22.11.2026, за всички продукти). Снимките на производителя (acentiallabs) са прехвърлени при нас – mf-*.webp; за апетита на кутията пише „Контрол на апетита“ вместо GLP-1.
    **текст** = удебелено. SM_BASE е общото; SMILE[id] – за всяка лепенка. */
 // снимките на производителя са при нас: landing/zdravets/media/mf-<име>.webp (667 px) и mf-<име>-200.webp; ZN_MF е commit-ът с тях
-const ZN_MF = 'bf5d2c79de4f3a368d7ccf0ff372f69e1990b4a8';
+const ZN_MF = 'b06ce27e7044cba718a6d28afdf9aef32d594fe3';
 const smShop = (f, w = 900) => `https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@${ZN_MF}/landing/zdravets/media/mf-${f}${w <= 300 ? '-200' : ''}.webp`;
 const SM_BASE = {
   orders: '3 500+',
