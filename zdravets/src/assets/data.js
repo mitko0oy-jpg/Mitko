@@ -343,7 +343,8 @@ const PRODUCTS = [
     use: 'Берберин, нар, канела + L-глутамин · 30 бр. · по една на ден',
     size: '30 пластира · за 1 месец',
     price: 14.90,
-    img: zImg('295fe07d5fd26bf0606a34cc11e43eb01403873-4408693.jpeg'),
+    // снимката от магазина с надпис „БЕРБЕРИН“ (при нас; в ConvertBuilder – да се качи на ръка)
+    img: 'https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@7d5d9384436e8782e1f1dde897cc679d46e5bde0/landing/zdravets/media/apetit-photo.webp',
     short: 'Тънък, незабележим пластир за всеки ден — удобно допълнение към балансираното хранене и движението.',
     bullets: [
       'С берберин, нар, канела, L-глутамин и витамини B',

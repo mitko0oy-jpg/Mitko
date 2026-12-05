@@ -654,7 +654,7 @@ const THEMES = {
 
 /* ---------- 3D сцени и раздвижените им версии (Higgsfield), в landing/zdravets/media/ ----------
    ZN_MEDIA е commit-ът с файловете (jsDelivr го пази завинаги). */
-const ZN_MEDIA = '5815e601e34be8f74f50fbcaa3ea2e7ac15f5734';
+const ZN_MEDIA = '7d5d9384436e8782e1f1dde897cc679d46e5bde0';
 /* На тези продукти показваме само кадри, на които дребният текст от кутията не се чете
    (без старата снимка от магазина и без старото видео). */
 const CLEAN_PHOTOS = ['bvpatch', 'tibet'];
