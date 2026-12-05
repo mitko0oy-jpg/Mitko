@@ -1,6 +1,7 @@
 // Лаборатория: идеи за нови книги и продукти с оценка 0–100 и сметката колко може да струва поръчка от реклама.
-// Стъпка 1 – идеите (свои или от Claude) и оценката им; тестът с лендинг и реклама идва в стъпка 2.
-import { api, esc, eur, num, shell } from "./app.js";
+// Стъпка 1 – идеите (свои или от Claude) и оценката им; стъпка 2 – „🚀 Създай“: продажбената страница и рекламите
+// (по избор нов пиксел и нова кампания), всичко на пауза, после „▶ Пусни теста“ и резултатът „да / може би / не“.
+import { api, esc, eur, money, num, shell, when } from "./app.js";
 
 const $ = (id) => document.getElementById(id);
 const me = await shell("laboratoriya");
@@ -9,6 +10,8 @@ let data = null;
 let tab = "idea";
 let country = "";
 let pollTimer = 0;
+let testTimer = 0;
+let wakeAt = 0;
 
 const STAGE = { idea: "Идеи", testing: "На тест", won: "Успешни", lost: "Неуспешни", production: "Производство", launched: "В продажба", archived: "Архив" };
 const VERDICT = { go: "за тест", maybe: "може би", weak: "слаба", none: "без оценка" };
@@ -38,7 +41,7 @@ async function load() {
 function render() {
   const d = data;
   $("addIdea").hidden = $("genBtn").hidden = $("setBtn").hidden = !isOwner;
-  $("how").innerHTML = `Оценка от 0 до 100: от <b>${d.settings.minScore}</b> нагоре идеята е за тест. Тестът е лендинг и до <b>${eur(d.settings.testBudget)}</b> реклама – следващата стъпка на Лабораторията.`;
+  $("how").innerHTML = `Оценка от 0 до 100: от <b>${d.settings.minScore}</b> нагоре идеята е за тест. Отвори идея и натисни <b>🚀 Създай</b> – страницата и рекламите (до <b>${eur(d.settings.testBudget)}</b> за ${d.settings.testDays} дни) стават готови на пауза, а пускаш ги ти.`;
 
   $("markets").innerHTML = Object.entries(d.countries)
     .map(([cc, c]) => {
@@ -93,7 +96,161 @@ function card(i) {
     ${i.angle ? `<p class="small lab-angle">${esc(i.angle)}</p>` : ""}
     <div class="small lab-nums">${c.price ? `Цена <b>${eur(c.price)}</b> · реклама до <b>${eur(c.maxCpa)}</b> на поръчка` : "Без цена – добави я"}</div>
     ${i.season ? `<div class="small muted">${esc(i.season)}</div>` : ""}
+    ${testPill(data.tests?.[i.id])}
   </button>`;
+}
+
+// ---------- the tests (step 2) ----------
+
+const TSTATUS = { writing: "пише се…", pictures: "рисува се…", ready: "готово за пускане", live: "върви", done: "приключи", failed: "спря с грешка" };
+const VTEXT = { yes: "✅ Да – към производство", maybe: "🤔 Може би – още един тест", no: "❌ Не" };
+const making = (t) => t && ["writing", "pictures"].includes(t.status);
+
+function testPill(t) {
+  if (!t) return "";
+  const s = t.stats || {};
+  const extra =
+    t.status === "live" || t.status === "done"
+      ? ` · ${eur(s.spend_eur || 0)} · ${num(s.signups || 0)} заявки`
+      : "";
+  return `<div class="lt-pill lt-${t.status}">🧪 ${t.verdict ? VTEXT[t.verdict] : TSTATUS[t.status] || t.status}${extra}</div>`;
+}
+
+const adsLink = (m) => {
+  const act = String(m.account || "").replace(/^act_/, "");
+  return m.adset_id ? `https://adsmanager.facebook.com/adsmanager/manage/ads?act=${act}&selected_adset_ids=${m.adset_id}` : `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${act}`;
+};
+
+function testHtml(d) {
+  const t = d.test;
+  const o = t.opts || {};
+  const m = t.meta || {};
+  const s = t.stats || {};
+  const head = `<div class="lt-head"><b>🧪 Тест</b><span class="lt-pill lt-${t.status}">${TSTATUS[t.status] || t.status}</span><span class="muted small">${esc(data.countries[t.country]?.name || t.country)} · ${when(t.created_at)}</span></div>`;
+  if (making(t)) {
+    const pics = [t.hero, ...t.banners.map((b) => b.img)].filter(Boolean);
+    return `<div class="lt">${head}<div class="lt-step"><span class="pulse"></span>${esc(t.step || "Работи…")}</div>
+      <div class="muted small">Claude пише страницата и ${o.n} реклами, после kie.ai рисува корицата и банерите и всичко отива в Meta на пауза. Отнема 3–8 минути – можеш да затвориш прозореца.</div>
+      ${pics.length ? `<div class="lt-thumbs">${pics.map((u) => `<img src="${esc(u)}" alt="">`).join("")}</div>` : ""}</div>`;
+  }
+  if (t.status === "failed")
+    return `<div class="lt">${head}<p class="err" style="margin:0">${esc(t.error || "Грешка")}</p>
+      ${isOwner ? `<div class="row" style="gap:8px"><button class="btn primary" type="button" data-tact="retry">↻ Опитай пак</button><button class="btn danger" type="button" data-tact="delete">✕ Изтрий теста</button></div>` : ""}</div>`;
+  const e = o.econ || {};
+  const cpa = s.signups ? (s.spend_eur || 0) / s.signups : null;
+  const numbers =
+    t.status === "live" || t.status === "done"
+      ? `<div class="lt-nums">
+          <div><span>Разход</span><b>${eur(s.spend_eur || 0)}</b><small>от ${eur(o.budget)}</small></div>
+          <div><span>Показвания</span><b>${num(s.impressions || 0)}</b></div>
+          <div><span>Кликове</span><b>${num(s.clicks || 0)}</b></div>
+          <div><span>Посещения</span><b>${num(t.views || 0)}</b></div>
+          <div><span>Заявки</span><b>${num(s.signups || 0)}</b>${s.qty > s.signups ? `<small>${num(s.qty)} бр.</small>` : ""}</div>
+          <div><span>Цена на заявка</span><b>${cpa != null ? eur(cpa) : "–"}</b><small>цел ${eur(e.goodCpa || 0)} · макс. ${eur(e.maxCpa || 0)}</small></div>
+        </div>
+        <div class="muted small">Обновено ${s.at ? when(s.at) : "–"}. Да = поне 8 заявки до ${eur(e.goodCpa || 0)}; може би = до ${eur(e.maxCpa || 0)}; ранен стоп при ${eur((o.budget || 0) / 2)} без заявка.</div>`
+      : "";
+  const verdict = t.verdict
+    ? `<div class="lt-verdict lt-v-${t.verdict}"><b>${VTEXT[t.verdict]}</b><div class="small">${esc(t.verdict_why || "")}</div></div>`
+    : t.so_far && t.status === "live"
+      ? `<div class="muted small">Ако спре сега: ${VTEXT[t.so_far.v]} – ${esc(t.so_far.why)}</div>`
+      : "";
+  const warn = (o.warn || []).map((w) => `<div class="lt-warn small">⚠ ${esc(w)}</div>`).join("");
+  const ads = t.banners
+    .filter((b) => b.img)
+    .map((b) => {
+      const ad = b.ad || {};
+      const qa = b.qa?.problems?.length ? `<div class="lt-qa small">⚠ ${esc(b.qa.problems.join("; "))}</div>` : "";
+      return `<figure class="lt-ad${b.use ? "" : " off"}"><a href="${esc(b.img)}" target="_blank" rel="noopener"><img src="${esc(b.img)}" alt="" loading="lazy"></a>
+        <figcaption><b>${esc(ad.headline || "")}</b><div class="muted small">${esc(ad.angle || "")}${b.use ? "" : " · не е реклама (проверката не мина)"}</div>${qa}
+        <details class="small"><summary>Текстът</summary><p style="white-space:pre-wrap;margin:6px 0 0">${esc(ad.primary || "")}</p>${ad.description ? `<p class="muted" style="margin:4px 0 0">${esc(ad.description)}</p>` : ""}</details></figcaption></figure>`;
+    })
+    .join("");
+  const metaRows = [
+    ["Страница", `<a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.url.replace(/^https:\/\//, ""))}</a> · ${money(o.price, o.currency)} · излиза ${esc(o.date)}`],
+    ["Профил", esc(m.account_name || o.accountName || "")],
+    ["Facebook страница", esc(m.page_name || o.pageName || "")],
+    ["Пиксел", `${esc(m.pixel_name || o.pixelName || "")} ${m.pixel_new ? `<span class="pill">нов</span>` : ""} <span class="muted small">${esc(m.pixel_id || "")}</span>`],
+    ["Кампания", `${esc(m.campaign_name || o.campaignName || "")} ${m.campaign_new ? `<span class="pill">нова</span>` : ""}`],
+    ["Ад сет", `${eur(o.budget)} за ${o.days} дни · ${esc(t.country)}, 18–65, Advantage+ · покупка в пиксела`],
+    ["Реклами", `${num((m.ads || []).length)} · ${t.status === "ready" ? "<b>на пауза</b>" : t.status === "live" ? "<b>вървят</b>" : "спрени"} · <a href="${esc(adsLink(m))}" target="_blank" rel="noopener">Ads Manager ↗</a>`],
+  ];
+  const signups = d.signups?.length
+    ? `<details class="lt-sign"${t.status !== "ready" ? " open" : ""}><summary><b>Предварителни поръчки: ${num(d.signups.filter((x) => x.live).length)}</b>${d.signups.some((x) => !x.live) ? ` <span class="muted small">(+ ${d.signups.filter((x) => !x.live).length} проба)</span>` : ""}</summary>
+        <div class="scroll"><table class="tbl"><thead><tr><th>Кога</th><th>Име</th><th>Телефон</th><th>${o.kind === "digital" ? "Имейл" : "Град"}</th><th>Бр.</th><th>Оферти</th></tr></thead><tbody>${d.signups
+          .map(
+            (x) =>
+              `<tr${x.live ? "" : ' class="muted"'}><td>${when(x.created_at)}${x.live ? "" : " · проба"}</td><td>${esc(x.name)}</td><td><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a></td><td>${esc(o.kind === "digital" ? x.email : x.city)}</td><td>${x.qty}</td><td>${x.offers ? "✓" : ""}</td></tr>`,
+          )
+          .join("")}</tbody></table></div></details>`
+    : "";
+  const buttons = !isOwner
+    ? ""
+    : t.status === "ready"
+      ? `<div class="row lt-btns"><button class="btn primary" type="button" data-tact="launch">▶ Пусни теста</button><a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener">👁 Виж страницата</a><button class="btn danger" type="button" data-tact="delete">✕ Изтрий</button></div>
+         <div class="muted small">„Пусни“ включва ад сета${m.campaign_new ? " и кампанията" : ""} в Meta – от днес за ${o.days} дни, до ${eur(o.budget)}. Преди това провери страницата и банерите. Можеш да пратиш една проба от формата – тя се пише отделно и не се брои.</div>`
+      : t.status === "live"
+        ? `<div class="row lt-btns"><button class="btn" type="button" data-tact="check">↻ Провери сега</button><a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener">👁 Страницата</a><button class="btn danger" type="button" data-tact="stop">⏸ Спри теста</button></div>`
+        : `<div class="row lt-btns"><a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener">👁 Страницата</a><button class="btn danger" type="button" data-tact="delete">Махни теста</button></div>`;
+  return `<div class="lt">${head}${warn}${verdict}${numbers}
+    <dl class="kv lt-kv">${metaRows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
+    ${t.hero ? `<div class="lt-page"><a href="${esc(t.url)}" target="_blank" rel="noopener"><img src="${esc(t.hero)}" alt=""></a><div><b>${esc(t.page?.title || "")}</b><p class="small muted" style="margin:4px 0 0">${esc(t.page?.subtitle || "")}</p></div></div>` : ""}
+    ${ads ? `<div class="lt-ads">${ads}</div>` : ""}
+    ${signups}${buttons}</div>`;
+}
+
+/** The test box inside the idea window: loads the test, follows it while it is being made. */
+async function showTest(testId, box) {
+  clearTimeout(testTimer);
+  if (!box?.isConnected) return;
+  let d;
+  try {
+    d = await api(`/api/lab/tests/${testId}`);
+  } catch (e) {
+    box.innerHTML = `<div class="lt"><p class="err" style="margin:0">${esc(e.message)}</p></div>`;
+    return;
+  }
+  box.innerHTML = testHtml(d);
+  if (data.tests) data.tests[d.test.idea_id] = { ...d.test, url: d.test.url };
+  box.onclick = (e) => {
+    const b = e.target.closest("[data-tact]");
+    if (b) testAction(b, d.test, box);
+  };
+  if (making(d.test)) {
+    // Wake the background function now and then (it may have stopped after a few minutes).
+    if (isOwner && Date.now() - wakeAt > 90e3) {
+      wakeAt = Date.now();
+      api("/api/lab/kick", { method: "POST", body: {} }).catch(() => {});
+    }
+    testTimer = setTimeout(() => dlg.open && showTest(testId, box), 5000);
+  } else if (!dlg.open) load();
+}
+
+async function testAction(btn, t, box) {
+  const act = btn.dataset.tact;
+  const ask = {
+    launch: `Да пусна ли теста? Meta започва да харчи – до ${eur(t.opts.budget)} за ${t.opts.days} дни.`,
+    stop: "Да спра ли теста? Рекламите спират и тестът получава присъда с числата досега.",
+    delete: t.status === "ready" ? "Да изтрия ли теста? Махам и кампанията/ад сета в Meta (пикселът остава)." : "Да махна ли теста от списъка?",
+  }[act];
+  if (ask && !confirm(ask)) return;
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = { launch: "Пускам…", stop: "Спирам…", check: "Питам Meta…", retry: "Пускам пак…", delete: "Трия…" }[act] || "…";
+  try {
+    await api(`/api/lab/tests/${t.id}/${act}`, { method: "POST", body: {} });
+    if (act === "delete") {
+      dlg.close();
+      await load();
+      return;
+    }
+    await showTest(t.id, box);
+    load().catch(() => {});
+  } catch (e) {
+    alert(e.message);
+    btn.disabled = false;
+    btn.textContent = label;
+  }
 }
 
 // ---------- the job (Claude thinking) ----------
@@ -197,6 +354,9 @@ const bullets = (title, arr) => (arr?.length ? `<div><b class="small">${title}</
 function openIdea(id) {
   const i = [...data.ideas, ...data.archived].find((x) => x.id === id);
   if (!i) return;
+  clearTimeout(testTimer);
+  const test = data.tests?.[i.id];
+  const openTest = test && ["writing", "pictures", "ready", "live"].includes(test.status);
   const sameTitle = !i.title_bg || i.title_bg.toLowerCase() === i.title.toLowerCase();
   const kv = [
     ["За кого", i.audience],
@@ -238,13 +398,22 @@ function openIdea(id) {
       ${i.test_plan ? `<div><b class="small">Как да се тества</b><p class="small" style="margin:4px 0 0">${esc(i.test_plan)}</p></div>` : ""}
       ${edit}`,
     isOwner
-      ? `${["idea", "archived"].includes(i.status) ? `<button class="btn danger mfleft" type="button" id="del">Изтрий</button>` : ""}
+      ? `${["idea", "archived"].includes(i.status) && !test ? `<button class="btn danger mfleft" type="button" id="del">Изтрий</button>` : ""}
          ${i.status !== "archived" ? `<button class="btn" type="button" id="arch">Архивирай</button>` : ""}
-         <button class="btn primary" type="button" id="save">Запази</button>`
+         <button class="btn" type="button" id="save">Запази</button>
+         ${i.status !== "archived" && !openTest ? `<button class="btn primary" type="button" id="create">🚀 Създай страница и реклами</button>` : ""}`
       : `<button class="btn" type="button" data-close>Затвори</button>`,
     true,
   );
+  if (test) {
+    const box = document.createElement("div");
+    box.id = "testBox";
+    box.innerHTML = `<div class="lt"><span class="pulse"></span> Зареждам теста…</div>`;
+    f.prepend(box);
+    showTest(test.id, box);
+  }
   if (!isOwner) return;
+  $("create")?.addEventListener("click", () => openCreate(i));
   const save = async (extra = {}) => {
     // The fields start with the saved values, so sending all of them changes only what was edited.
     const b = {
@@ -333,6 +502,132 @@ function openOwn() {
     });
 }
 
+// ---------- „🚀 Създай“: the page and the ads for an idea ----------
+
+async function openCreate(i) {
+  const f = open(`🚀 Създай: ${esc(i.title)}`, `<p class="muted" style="margin:0"><span class="pulse"></span>Зареждам профилите в Meta…</p>`, `<button class="btn" type="button" data-close>Отказ</button>`, true);
+  let base;
+  try {
+    base = await api(`/api/lab/meta?idea=${i.id}`);
+  } catch (e) {
+    $("ferr").textContent = e.message;
+    return;
+  }
+  const sg = base.suggest || {};
+  const missing = [
+    !base.connected && `OrderDesk не е свързан с Meta – <a href="/menidzhar/#vruzka">Връзка с Meta</a>`,
+    !base.kie && `няма ключ за kie.ai (снимките и банерите) – <a href="/menidzhar/#avtopilot">Автопилот → Настройки</a>`,
+    !base.ai && "AI не е достъпен в момента",
+    base.connected && !base.accounts.length && "няма рекламни профили – отвори Рекламен мениджър, за да се изтеглят",
+  ].filter(Boolean);
+  if (missing.length) {
+    f.innerHTML = `<p style="margin:0">Преди теста трябва:</p><ul class="lab-ul">${missing.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+    return;
+  }
+  const last = base.last?.[i.country] || base.last?._ || {};
+  const acc0 = base.accounts.find((a) => a.id === last.account)?.id || base.accounts[0].id;
+  const where = sg.domain ? `https://${sg.domain}/p/…` : `${base.site.replace(/^https:\/\//, "")}/p/…`;
+  const kindWord = i.kind === "digital" ? "дигиталния продукт" : i.kind === "product" ? "продукта" : "книгата";
+  f.innerHTML = `
+    <div class="lt-plan">
+      <b>Какво ще направя</b>
+      <ol class="lab-ul">
+        <li>Продажбена страница на ${esc(data.countries[i.country]?.langName || i.country)} език за предварителна поръчка на ${kindWord} – на <b>${esc(where)}</b>${sg.domain ? "" : ` <span class="muted">(свой домейн – в Настройки)</span>`}.</li>
+        <li>Корица/снимка на ${kindWord} и банери с текстовете им (kie.ai), проверени от Claude.</li>
+        <li>В Meta: пиксел, кампания, ад сет с бюджет за целия тест и рекламите – <b>на пауза</b>. Пускаш го ти с „▶ Пусни теста“.</li>
+      </ol>
+    </div>
+    <div class="grid2">
+      <label>Цена на страницата (${esc(sg.currency || "EUR")})<input type="number" name="price" min="0" step="0.01" value="${sg.price ?? ""}" required></label>
+      <label>Излиза на<input type="date" name="date" value="${esc(sg.date || "")}"></label>
+    </div>
+    <div class="grid2">
+      <label>Рекламен профил<select name="account">${base.accounts.map((a) => `<option value="${esc(a.id)}"${a.id === acc0 ? " selected" : ""}>${esc(a.name)} (${esc(a.currency)})</option>`).join("")}</select></label>
+      <label>Facebook страница<select name="page" disabled><option>Зареждам…</option></select></label>
+    </div>
+    <div class="grid2">
+      <label>Пиксел<select name="pixel" disabled><option>Зареждам…</option></select></label>
+      <label>Кампания<select name="campaign" disabled><option>Зареждам…</option></select></label>
+    </div>
+    <label id="pxNameL">Име на новия пиксел<input type="text" name="pixelName" maxlength="80" value="${esc(`${sg.publisher || "Лаборатория"} ${i.country}`)}"></label>
+    <div class="grid2">
+      <label>Бюджет за целия тест (€)<input type="number" name="budget" min="10" max="500" step="1" value="${sg.budget ?? data.settings.testBudget}"></label>
+      <label>Дни<input type="number" name="days" min="3" max="14" step="1" value="${sg.days ?? data.settings.testDays}"></label>
+    </div>
+    <div class="grid2">
+      <label>Реклами (банери)<select name="n">${[3, 4, 5].map((n) => `<option${n === 4 ? " selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label>Формат на банерите<select name="format"><option value="4:5">4:5 – фийд</option><option value="1:1">1:1 – квадрат</option><option value="9:16">9:16 – stories/reels</option></select></label>
+    </div>
+    <label>Бележка към Claude (по желание)<textarea name="note" rows="2" placeholder="напр. акцент върху бързите рецепти; без месо"></textarea></label>
+    <p class="muted small" style="margin:0">Цената на заявка за „да“: до <b>${eur(i.calc.goodCpa)}</b> (максимум ${eur(i.calc.maxCpa)}) при цена ${eur(i.calc.price)} – смята се пак с цената от тук. Отнема 3–8 минути.</p>`;
+  $("dlg").querySelector(".mf").innerHTML = `<button class="btn" type="button" data-close>Отказ</button><button class="btn primary" type="button" id="go" disabled>🚀 Създай</button>`;
+  $("dlg").querySelector("[data-close]").onclick = () => dlg.close();
+  let ch = null;
+  const fill = async () => {
+    const acc = val(f, "account");
+    for (const n of ["page", "pixel", "campaign"]) {
+      f.elements[n].disabled = true;
+      f.elements[n].innerHTML = "<option>Зареждам…</option>";
+    }
+    $("go").disabled = true;
+    try {
+      ch = await api(`/api/lab/meta?account=${encodeURIComponent(acc)}`);
+    } catch (e) {
+      $("ferr").textContent = e.message;
+      return;
+    }
+    const lastA = base.last?.[i.country]?.account === acc ? base.last[i.country] : base.last?._?.account === acc ? base.last._ : {};
+    f.elements.page.innerHTML = ch.pages.length
+      ? ch.pages.map((p) => `<option value="${esc(p.id)}"${p.id === lastA.page ? " selected" : ""}>${esc(p.name)}</option>`).join("")
+      : `<option value="">Няма страници за този профил</option>`;
+    f.elements.pixel.innerHTML =
+      `<option value="new">＋ Нов пиксел</option>` +
+      ch.pixels.map((p) => `<option value="${esc(p.id)}"${p.id === lastA.pixel ? " selected" : ""}>${esc(p.name)}${p.last ? "" : " (без събития)"}</option>`).join("");
+    f.elements.campaign.innerHTML =
+      `<option value="new">＋ Нова кампания (Продажби)</option>` +
+      ch.campaigns
+        .map((c) => `<option value="${esc(c.id)}"${c.cbo ? " disabled" : ""}>${esc(c.name)}${c.cbo ? " – бюджет на кампанията, не става" : ` (${c.status === "ACTIVE" ? "върви" : "на пауза"})`}</option>`)
+        .join("");
+    for (const n of ["page", "pixel", "campaign"]) f.elements[n].disabled = false;
+    $("pxNameL").hidden = val(f, "pixel") !== "new";
+    $("go").disabled = !ch.pages.length;
+  };
+  f.elements.account.onchange = fill;
+  f.elements.pixel.onchange = () => ($("pxNameL").hidden = val(f, "pixel") !== "new");
+  await fill();
+  $("go").onclick = (e) =>
+    busy(
+      e.currentTarget,
+      async () => {
+        const sel = (n) => f.elements[n].selectedOptions[0]?.textContent || "";
+        const b = {
+          price: Number(val(f, "price")),
+          date: val(f, "date"),
+          account: val(f, "account"),
+          page: val(f, "page"),
+          pageName: sel("page"),
+          pixel: val(f, "pixel"),
+          pixelName: val(f, "pixel") === "new" ? val(f, "pixelName") : sel("pixel"),
+          campaign: val(f, "campaign"),
+          budget: Number(val(f, "budget")),
+          days: Number(val(f, "days")),
+          n: Number(val(f, "n")),
+          format: val(f, "format"),
+          note: val(f, "note"),
+        };
+        if (!(b.price > 0)) throw new Error("Напиши цена.");
+        if (!b.page) throw new Error("Избери Facebook страница.");
+        const r = await api(`/api/lab/ideas/${i.id}/create`, { method: "POST", body: b });
+        data.tests = data.tests || {};
+        data.tests[i.id] = r.test;
+        dlg.close();
+        openIdea(i.id);
+        load().catch(() => {});
+      },
+      "Пращам…",
+    );
+}
+
 function openSettings() {
   const s = data.settings;
   const rows = Object.entries(data.countries)
@@ -342,6 +637,7 @@ function openSettings() {
       const colPh = f?.collect != null ? Math.round(f.collect * 100) : Math.round(data.fallback.collect * 100);
       return `<tr><th>${esc(c.name)}</th>
         <td><input type="text" name="p_${cc}" maxlength="80" value="${esc(s.publishers[cc] || "")}" placeholder="име на издателството"></td>
+        <td><input type="text" name="d_${cc}" maxlength="100" value="${esc(s.domains?.[cc] || "")}" placeholder="домейн.bg"></td>
         <td><input type="number" name="s_${cc}" min="0" max="50" step="0.1" value="${s.shipping[cc] ?? ""}" placeholder="${String(shipPh).replace(".", ",")}"></td>
         <td><input type="number" name="k_${cc}" min="30" max="100" step="1" value="${s.collect[cc] != null ? Math.round(s.collect[cc] * 100) : ""}" placeholder="${colPh}"></td></tr>`;
     })
@@ -352,9 +648,13 @@ function openSettings() {
         <label>Бюджет на тест (€)<input type="number" name="testBudget" min="10" max="500" value="${s.testBudget}"></label>
         <label>Таван за тестове на месец (€)<input type="number" name="monthCap" min="0" max="5000" value="${s.monthCap}"></label>
       </div>
-      <label>За тест от оценка нагоре<input type="number" name="minScore" min="30" max="95" value="${s.minScore}"></label>
-      <div class="scroll"><table class="tbl lab-sets"><thead><tr><th></th><th>Издателство</th><th>Доставка € на пратка</th><th>Взети пратки %</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="muted small" style="margin:0">Празно поле = от нашите поръчки за последните 120 дни (в сиво), а без тях – приблизително. Върната пратка се смята с двойна доставка.</p>`,
+      <div class="grid2">
+        <label>За тест от оценка нагоре<input type="number" name="minScore" min="30" max="95" value="${s.minScore}"></label>
+        <label>Дни на тест<input type="number" name="testDays" min="3" max="14" value="${s.testDays}"></label>
+      </div>
+      <div class="scroll"><table class="tbl lab-sets"><thead><tr><th></th><th>Издателство</th><th>Домейн за страниците</th><th>Доставка € на пратка</th><th>Взети пратки %</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="muted small" style="margin:0">Празно поле = от нашите поръчки за последните 120 дни (в сиво), а без тях – приблизително. Върната пратка се смята с двойна доставка.</p>
+      <p class="muted small" style="margin:0">Домейнът: тестовите страници са на него (домейн/p/…), когато е насочен към OrderDesk (Netlify → домейн на проекта mitko-poruchki). Докато не е – на адреса на OrderDesk.</p>`,
     `<button class="btn" type="button" data-close>Отказ</button><button class="btn primary" type="button" id="saveSet">Запази</button>`,
     true,
   );
@@ -367,7 +667,9 @@ function openSettings() {
           testBudget: Number(val(f, "testBudget")),
           monthCap: Number(val(f, "monthCap")),
           minScore: Number(val(f, "minScore")),
+          testDays: Number(val(f, "testDays")),
           publishers: Object.fromEntries(cc.map((c) => [c, val(f, `p_${c}`)])),
+          domains: Object.fromEntries(cc.map((c) => [c, val(f, `d_${c}`)])),
           shipping: Object.fromEntries(cc.map((c) => [c, val(f, `s_${c}`)])),
           collect: Object.fromEntries(cc.map((c) => [c, val(f, `k_${c}`)])),
         },
@@ -400,3 +702,9 @@ $("addIdea").onclick = openOwn;
 $("setBtn").onclick = openSettings;
 
 await load();
+// From the Telegram message: /laboratoriya/?test=<id> opens the idea with that test.
+{
+  const want = Number(new URLSearchParams(location.search).get("test"));
+  const hit = want && Object.entries(data.tests || {}).find(([, t]) => t.id === want);
+  if (hit) openIdea(Number(hit[0]));
+}

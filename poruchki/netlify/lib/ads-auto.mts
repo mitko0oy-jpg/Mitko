@@ -25,6 +25,7 @@ import { DEFAULT_MODEL, FORMATS, KIE_MODELS, KieError, download, imageTask, kieC
 import { LANG_COUNTRY, cut, importMarket, libConf, marketView, removeMarket, scanMarket } from "./ads-market.mts";
 import { finishLanding, runLpJob } from "./landing.mts";
 import { runLabJob } from "./lab.mts";
+import { finishLabTests, runLabCreate } from "./lab-test.mts";
 import { LANG_EN as LANG_EN_ALL, LANG_NAMES, adsetLang } from "./countries.mts";
 
 // ---------- settings ----------
@@ -996,6 +997,12 @@ async function runJob(job: any) {
       await q("UPDATE ads_jobs SET status = 'done', result = $2, finished_at = now() WHERE id = $1", [job.id, JSON.stringify(result)]);
       return { id: Number(job.id), ...result };
     }
+    // Лаборатория, „🚀 Създай“: Claude пише страницата и рекламите; снимките после идват в цикъла долу.
+    if (job.kind === "lab_create") {
+      const result = await runLabCreate(job);
+      await q("UPDATE ads_jobs SET status = 'done', result = $2, finished_at = now() WHERE id = $1", [job.id, JSON.stringify(result)]);
+      return { id: Number(job.id), ...result };
+    }
     if (job.kind === "lp_plan") {
       const result = await runLpJob(job);
       await q("UPDATE ads_jobs SET status = 'done', result = $2, finished_at = now() WHERE id = $1", [job.id, JSON.stringify(result)]);
@@ -1056,14 +1063,23 @@ export async function runAdsJob(deadline: number, pause = 6000) {
       continue;
     }
     // The banners and the landing pictures/clips kie.ai is making.
-    const busy = await q<any>("SELECT company_id FROM ads_ideas WHERE status = 'generating' UNION SELECT company_id FROM lp_tests WHERE status = 'making'");
+    const busy = await q<any>(
+      "SELECT company_id FROM ads_ideas WHERE status = 'generating' UNION SELECT company_id FROM lp_tests WHERE status = 'making' UNION SELECT company_id FROM lab_tests WHERE status = 'pictures'",
+    );
     if (!busy.length) break;
     for (const b of busy) {
       const until = Math.min(deadline, Date.now() + 90_000);
       done.push(await withCompany(Number(b.company_id), () => finishIdeas(until)).catch((e) => ({ error: e.message })));
       done.push(await withCompany(Number(b.company_id), () => finishLanding(until)).catch((e) => ({ error: e.message })));
+      // Лаборатория: the cover, the second picture and the banners of the tests, then Meta.
+      done.push(await withCompany(Number(b.company_id), () => finishLabTests(until)).catch((e) => ({ error: e.message })));
     }
-    if (!(await one<any>("SELECT 1 FROM ads_ideas WHERE status = 'generating' UNION ALL SELECT 1 FROM lp_tests WHERE status = 'making' LIMIT 1"))) break;
+    if (
+      !(await one<any>(
+        "SELECT 1 FROM ads_ideas WHERE status = 'generating' UNION ALL SELECT 1 FROM lp_tests WHERE status = 'making' UNION ALL SELECT 1 FROM lab_tests WHERE status = 'pictures' LIMIT 1",
+      ))
+    )
+      break;
     await sleep(pause);
   }
   return done;
