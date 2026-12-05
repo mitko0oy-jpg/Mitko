@@ -579,7 +579,7 @@ function renderLanding(p) {
   const toOffers = `#${offersId}`;
 
   // --- hero
-  const h1 = d.h1 || [p.shortName + ' ', 'без хапчета и вода', ''];
+  const h1 = d.h1 || [p.shortName + ' ', 'без хапчета', ''];
   const h1sub = d.h1sub || (p.wellness ? ['Един пластир на ден – ', '30 броя за цял месец'] : null);
   const eyebrow = d.eyebrow || (p.wellness ? '🩹 Уелнес пластир за всеки ден' : `🌿 ${cat.name}`);
   const badge = d.badge || { img: bee ? BVM(BV.extra, 'bee-side.webp') : p.img, name: cat.name, strong: p.name, eq: esc(p.size) };
@@ -695,7 +695,7 @@ function renderLanding(p) {
     ['📅', '30 пластира – за цял месец', `Една кутия стига за 30 дни – по ${fmt(Math.round(p.price / 30 * 100) / 100)} на ден.`],
     ['⏰', 'Слагаш го сутрин и забравяш', 'По 1 пластир на ден. Носиш го до 8 часа – на работа, на път, вкъщи.'],
     ['👕', 'Не личи под дрехите', 'Тънък и гъвкав – никой няма да разбере, че го носиш.'],
-    ['🙌', 'Без таблетки и без вода', 'Нищо за гълтане и нищо за помнене след хранене – просто го залепваш.'],
+    ['🙌', 'Без таблетки', 'Нищо за гълтане и нищо за помнене след хранене – просто го залепваш.'],
     ['📍', 'Мястото избираш ти', 'Рамото, ръката, корема или хълбока – всеки ден на различно място, за да си почива кожата.']
   ].map(([ic, h, t]) => [ic, h, t, null]) : null;
   const bens = bensD ? bensD.items : wellBens || p.bullets.map((b, i) => [icons[i % icons.length], b, '', null]);
