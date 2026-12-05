@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Лаборатория – OrderDesk</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/icon-180.png">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#151a20" media="(prefers-color-scheme: dark)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="OrderDesk">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="description" content="Идеи за нови книги и продукти – оценка и сметка преди теста.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="OrderDesk">
+  <meta property="og:title" content="Лаборатория – OrderDesk">
+  <meta property="og:description" content="Поръчките от всички магазини, товарителници, склад и незавършени колички на едно място.">
+  <meta property="og:image" content="https://mitko-poruchki.netlify.app/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="OrderDesk – поръчки, товарителници и склад">
+  <meta property="og:locale" content="bg_BG">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/theme.js"></script>
+</head>
+<body>
+  <main class="stack" id="app">
+    <div class="pagehead">
+      <div class="row">
+        <h1>Лаборатория</h1>
+        <button class="roundbtn" id="addIdea" title="Своя идея" aria-label="Своя идея" hidden>+</button>
+      </div>
+      <div class="head-tools">
+        <button class="btn" id="setBtn" hidden>Настройки</button>
+        <button class="btn primary" id="genBtn" hidden>✨ Нови идеи</button>
+      </div>
+    </div>
+    <p class="muted small" style="margin:0" id="how"></p>
+
+    <section class="tiles lab-tiles" id="markets" aria-label="Пазарите"></section>
+
+    <section class="card lab-job" id="job" hidden></section>
+
+    <div class="lab-main">
+      <section class="stack">
+        <div class="row spread">
+          <div class="tabs" id="tabs" role="tablist"></div>
+          <div class="seg" id="countryF" aria-label="Държава"></div>
+        </div>
+        <div id="list"></div>
+      </section>
+      <aside class="card lab-side">
+        <h2>Сезонът напред</h2>
+        <ul class="lab-season" id="season"></ul>
+        <p class="muted small" style="margin:8px 0 0">Рекламата тръгва 3–6 седмици преди повода. Книга в малък тираж се печата за около 2 седмици.</p>
+      </aside>
+    </div>
+  </main>
+  <dialog class="modal" id="dlg"></dialog>
+  <datalist id="themes">
+    <option value="книги с рецепти">
+    <option value="рецепти за еърфрайър">
+    <option value="постни рецепти">
+    <option value="великденски сладкиши">
+    <option value="бързи вечери за заети хора">
+    <option value="детски книги и занимания">
+    <option value="продукти за дома и кухнята">
+  </datalist>
+  <script type="module" src="/assets/laboratoriya.js"></script>
+</body>
+</html>

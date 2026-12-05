@@ -37,6 +37,15 @@ const claude = [];
 const kie = [];
 const library = [];
 let bannerChecks = 0;
+let planAsks = 0;
+// The second answer to a plan sends its lists as text („[{…}]“) – OrderDesk turns them back into lists.
+const listsAsText = (m) => {
+  const u = m.content.find((c) => c.type === "tool_use");
+  if (u && planAsks === 2) for (const k of ["ideas", "angles"]) u.input[k] = JSON.stringify(u.input[k]);
+  return m;
+};
+const FORCED = ["tool", "any"];
+const FORCED_ERR = { type: "error", error: { type: "invalid_request_error", message: 'tool_choice: type "tool" and "any" are not supported for this model.' } };
 let badScene = ""; // a banner with this in its scene never passes the check („Нова реклама“ test)
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(600, 7), Buffer.from([0xff, 0xd9])]);
 const msg = (content, stop = "tool_use") => ({ id: "m", type: "message", role: "assistant", model: "fake", stop_reason: stop, usage: { input_tokens: 1, output_tokens: 1 }, content });
@@ -79,9 +88,13 @@ const fake = createServer(async (req, res) => {
   if (u.pathname === "/claude/v1/messages") {
     const b = JSON.parse(raw);
     claude.push(b);
-    const tool = b.tool_choice?.name || b.tools?.[0]?.name;
+    // Like Claude Sonnet 5.5: a forced tool is a 400.
+    if (FORCED.includes(b.tool_choice?.type)) return out(FORCED_ERR, 400);
+    const tool = b.tools?.[0]?.name;
+    // The first plan comes back as plain text – OrderDesk has to ask again for the tool.
+    if (tool === "creative_plan" && planAsks++ === 0) return out(msg([{ type: "text", text: "Ето плана: …" }], "end_turn"));
     if (tool === "creative_plan")
-      return out(
+      return out(listsAsText(
         msg([
           {
             type: "tool_use",
@@ -103,7 +116,7 @@ const fake = createServer(async (req, res) => {
               ],
             },
           },
-        ]),
+        ])),
       );
     if (tool === "banner_check") {
       bannerChecks++;
@@ -244,7 +257,8 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   let ov = (await api("/api/ads/auto?account=act_111")).data;
   assert.equal(ov.kie.connected, false);
   assert.equal(ov.settings.enabled, false);
-  assert.ok(ov.models.some((m) => m.id === "nano-banana-pro"));
+  assert.ok(ov.models.some((m) => m.id === "gpt-image-2-6/flare"));
+  assert.equal(ov.settings.model, "gpt-image-2-6/flare", "GPT Image 2.6 Flare by default");
 
   // The kie.ai key: a wrong one is refused; the right one is checked by the credits and never comes back.
   const badKey = await api("/api/ads/auto/kie", { key: "kie-wrong-key-0000000000" });
@@ -261,7 +275,7 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   // Settings: on, 3 banners a day, a reserve of 1, the competitors' keywords.
   const st = await api("/api/ads/auto/settings", { enabled: true, perDay: 3, reserve: 1, model: "nope", brand: "Гел с пчелна отрова, 2 + 1 подарък.", accounts: { act_111: { keywords: "пчелна отрова, гел за стави", country: "bg" }, act_999: { keywords: "x" } } });
   assert.equal(st.status, 200, JSON.stringify(st.data));
-  assert.equal(st.data.settings.model, "nano-banana-pro", "an unknown model keeps the old one");
+  assert.equal(st.data.settings.model, "gpt-image-2-6/flare", "an unknown model keeps the old one");
   assert.equal(st.data.settings.accounts.act_111.country, "BG");
   assert.equal(st.data.settings.accounts.act_999, undefined, "only the company's own profiles");
 
@@ -276,11 +290,48 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   assert.ok(ov.market.ads[0].days >= 39);
   assert.ok(!ov.market.ads.some((a) => a.page_id === "555"));
 
+  // Read in the owner's browser from the public library (when Meta does not give the API): same list, our page left out.
+  const day60 = new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10);
+  const imp = await api("/api/ads/auto/market-import", {
+    account: "act_111",
+    ads: [
+      // The body was cut in the browser in the middle of an emoji (a lone surrogate) – Postgres would refuse it.
+      { id: "9000000001", page_name: "Браузър Конкурент", started: day60, body: "Карти за НВО – плащате при получаване. \ud83d", platforms: ["facebook"], query: "НВО" },
+      { id: "9000000002", page_id: "555", page_name: "BeeVenom", started: day60, body: "Нашата реклама" },
+      { id: "abc", page_name: "Без номер", body: "x" },
+    ],
+  });
+  assert.equal(imp.status, 200, JSON.stringify(imp.data));
+  assert.deepEqual([imp.data.saved, imp.data.skipped], [1, 2]);
+  ov = (await api("/api/ads/auto?account=act_111")).data;
+  assert.equal(ov.market.ads.length, 3);
+  assert.equal(ov.market.ads[0].page_name, "Браузър Конкурент", "the longest running first");
+  assert.match(ov.market.ads[0].found_by, /^библиотеката \(браузър\): НВО/);
+  assert.ok(ov.marketState.browser);
+  assert.equal(ov.market.ads[0].bodies[0], "Карти за НВО – плащате при получаване. ");
+  // A wrong one out again (only those read in the browser).
+  const rm = await api("/api/ads/auto/market-import", { account: "act_111", remove: ["9000000001", "lib1"] });
+  assert.equal(rm.data.removed, 1);
+  const imp2 = await api("/api/ads/auto/market-import", { account: "act_111", ads: [{ id: "9000000003", page_name: "Помагало за шофьори", started: day60, body: "Изпит за книжка" }] });
+  assert.equal(imp2.data.saved, 1);
+  const rm2 = await api("/api/ads/auto/market-import", { account: "act_111", remove_pages: ["Помагало за шофьори", "Конкурент Гел"] });
+  assert.equal(rm2.data.removed, 1, "only the page read in the browser, not the API's");
+  ov = (await api("/api/ads/auto?account=act_111")).data;
+  assert.equal(ov.market.ads.length, 2);
+
   // The plan (in the background – here, right away).
   const plan = await api("/api/ads/auto/plan", { account: "act_111", n: 3, brief: "Повече за сутринта." });
   assert.equal(plan.status, 200, JSON.stringify(plan.data));
-  const call = claude.find((c) => c.tool_choice?.name === "creative_plan");
+  const call = claude.find((c) => c.tools?.[0]?.name === "creative_plan");
   assert.ok(call, "Claude was asked for a plan");
+  // Sonnet 5.5 takes no forced tool: "auto", the tool named in the system text, no thinking up front.
+  assert.equal(call.tool_choice?.type, "auto");
+  assert.equal(call.thinking?.type, "between_tools");
+  assert.match(call.system, /само като извикаш инструмента „creative_plan“/);
+  const again = claude.filter((c) => c.tools?.[0]?.name === "creative_plan")[1];
+  assert.ok(again, "after a plain-text answer Claude is asked once more");
+  assert.equal(again.messages.at(-2).role, "assistant");
+  assert.match(again.messages.at(-1).content, /creative_plan/);
   const data = call.messages[0].content;
   assert.match(data, /Повече за сутринта/);
   assert.match(data, /Конкурент Гел/, "the competitors are in the data");
@@ -308,13 +359,14 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   const gen = await api(`/api/ads/ideas/${morning.id}/generate`, {});
   assert.equal(gen.status, 200, JSON.stringify(gen.data));
   assert.equal(kie.length, 2, "the first picture and the fixed one");
-  assert.equal(kie[0].model, "nano-banana-pro");
+  assert.equal(kie[0].model, "gpt-image-2-6/flare-image-to-image");
   assert.equal(kie[0].input.aspect_ratio, "4:5");
-  assert.deepEqual(kie[0].input.image_input.sort(), ["https://img.test/big-1.jpg", "https://shop.test/p/gel.jpg"]);
+  assert.equal(kie[0].input.output_format, "jpeg");
+  assert.deepEqual(kie[0].input.input_urls.sort(), ["https://img.test/big-1.jpg", "https://shop.test/p/gel.jpg"]);
   assert.match(kie[0].input.prompt, /"Сутрин без скованост"/);
   assert.match(kie[1].input.prompt, /fix this from the previous attempt: Spell the words exactly/);
   assert.equal(bannerChecks, 2);
-  const check = claude.find((c) => c.tool_choice?.name === "banner_check");
+  const check = claude.find((c) => c.tools?.[0]?.name === "banner_check");
   assert.equal(check.messages[0].content[0].type, "image");
   assert.equal(check.messages[0].content[0].source.media_type, "image/jpeg");
   ov = (await api("/api/ads/auto?account=act_111")).data;
@@ -378,6 +430,58 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   assert.equal(ov.today.made, 3);
   assert.equal((await api("/api/ads/auto/run", { account: "act_111" })).data.act_111.start.started, 0, "the day's limit");
   assert.ok(kie.some((k) => k.input.prompt.includes('"Под 1 € на ден"')), "the edited words on the banner");
+
+  // „🎨 Генерирай нов банер“ on the launched idea: the ad is not touched – a copy gets the new banner, the words and the note.
+  assert.equal((await api(`/api/ads/ideas/${morning.id}/generate`, {})).status, 400, "a launched idea is not redrawn in place");
+  const kieBefore = kie.length;
+  const regen = await api(`/api/ads/ideas/${morning.id}/again`, { overlay: "Сутрин без болка", visual: morning.visual, fix: "по-голям надпис" });
+  assert.equal(regen.status, 200, JSON.stringify(regen.data));
+  const copyId = regen.data.idea.id;
+  assert.notEqual(copyId, morning.id);
+  const drawn = kie.slice(kieBefore).map((k) => k.input.prompt);
+  assert.ok(drawn.some((p) => p.includes('"Сутрин без болка"') && p.includes("fix this from the previous attempt: по-голям надпис")), JSON.stringify(drawn));
+  ov = (await api("/api/ads/auto?account=act_111")).data;
+  const copy = ov.ideas.find((i) => i.id === copyId);
+  assert.equal(copy.status, "ready", JSON.stringify(copy));
+  assert.equal(copy.angle, "Сутрешна скованост");
+  assert.equal(copy.adset_id, "2001");
+  assert.equal(copy.texts.primary, morning.texts.primary, "the same text");
+  assert.deepEqual(copy.refs, morning.refs, "the same product pictures");
+  const orig = ov.ideas.find((i) => i.id === morning.id);
+  assert.equal(orig.status, "launched");
+  assert.equal(orig.ad_id, idea.ad_id, "the running ad stays");
+  assert.equal((await api(`/api/ads/ideas/${copyId}/again`, {})).status, 400, "only a launched idea is copied");
+
+  // A new scene by hand: the plan's English prompt would draw the old one – it goes; a prompt written by hand stays.
+  assert.ok(ov.ideas.find((i) => i.id === price.id).prompt, "the plan gave a prompt");
+  const ed3 = await api(`/api/ads/ideas/${price.id}/edit`, { visual: "Чаша кафе и гелът на масата до прозореца" });
+  assert.equal(ed3.data.prompt, "");
+  const ed4 = await api(`/api/ads/ideas/${price.id}/edit`, { visual: "Гелът на нощното шкафче", prompt: "The gel on a bedside table at night" });
+  assert.equal(ed4.data.prompt, "The gel on a bedside table at night");
+
+  // „⬆ Качи банер“: the owner's own picture – no kie.ai, into the picture library, a new draft for review, the old one goes.
+  const oldDraft = ov.ideas.find((i) => i.id === price.id).draft_id;
+  const kieN = kie.length;
+  const own = await api(`/api/ads/ideas/${price.id}/banner`, { data: "data:image/jpeg;base64," + JPEG.toString("base64") });
+  assert.equal(own.status, 200, JSON.stringify(own.data));
+  assert.equal(kie.length, kieN, "no kie.ai");
+  assert.equal(own.data.idea.qa.own, true);
+  assert.ok(writes.some((w) => w.path === "act_111/adimages" && w.params.name === `own-${price.id}.jpg`));
+  ov = (await api("/api/ads/auto?account=act_111")).data;
+  const mine = ov.ideas.find((i) => i.id === price.id);
+  assert.equal(mine.status, "ready");
+  assert.equal(mine.draft_status, "draft", "waits for review");
+  assert.notEqual(mine.draft_id, oldDraft);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM ads_drafts WHERE id = $1", [oldDraft])).rows[0].n, 0, "the old draft is gone");
+  // On the launched idea: a copy gets the picture, the running ad stays.
+  const own2 = await api(`/api/ads/ideas/${morning.id}/banner`, { data: JPEG.toString("base64") });
+  assert.equal(own2.status, 200, JSON.stringify(own2.data));
+  assert.notEqual(own2.data.idea.id, morning.id);
+  assert.equal(own2.data.idea.angle, "Сутрешна скованост");
+  ov = (await api("/api/ads/auto?account=act_111")).data;
+  assert.equal(ov.ideas.find((i) => i.id === morning.id).status, "launched");
+  assert.equal(ov.ideas.find((i) => i.id === own2.data.idea.id).draft_status, "draft");
+  assert.equal((await api(`/api/ads/ideas/${price.id}/banner`, { data: "not a picture" })).status, 400);
   await db.end();
 });
 
@@ -400,7 +504,7 @@ test("„Нова реклама“ → banners with AI: built on what worked, i
   // The plan (in the background – here, right away) and the banners right after it.
   const r = await api("/api/ads/nova", { account: "act_111", adset: "2001", n: 3, brief: "Коледа – подарък", link: "https://shop.test/gel", format: "1:1" });
   assert.equal(r.status, 200, JSON.stringify(r.data));
-  const call = claude.filter((c) => c.tool_choice?.name === "creative_plan").at(-1);
+  const call = claude.filter((c) => c.tools?.[0]?.name === "creative_plan").at(-1);
   assert.match(call.system, /СЕГА собственикът прави нова реклама в ад сет 2001 \(„Коляно“\) с линк https:\/\/shop\.test\/gel/);
   assert.match(call.system, /Опирай се на това, което е вървяло/);
   assert.match(call.messages[0].content, /Коледа – подарък/);
@@ -473,6 +577,13 @@ test("the prompt for the picture: the words, no words, the fix, the product", as
   const out = path.join(root, "tmp/kie-test.mjs");
   await build({ entryPoints: [path.join(root, "netlify/lib/kie.mts")], bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "warning", packages: "external" });
   const K = await import(pathToFileURL(out).href + `?t=${Date.now()}`);
+  assert.deepEqual(K.taskBody("gpt-image-2-6/flare", "p", ["https://a/1.jpg", "http://not-https/2.jpg"], "4:5", "2K"), {
+    model: "gpt-image-2-6/flare-image-to-image",
+    input: { prompt: "p", input_urls: ["https://a/1.jpg"], aspect_ratio: "4:5", resolution: "2K", quality: "high", output_format: "jpeg" },
+  });
+  assert.equal(K.taskBody("gpt-image-2-6/flare", "p", [], "9:16", "1K").model, "gpt-image-2-6/flare-text-to-image");
+  assert.equal(K.taskBody("gpt-image-2-6/flare", "p", [], "9:16", "1K").input.input_urls, undefined);
+  assert.equal(K.modelOf("nope").id, "gpt-image-2-6/flare");
   const pro = K.taskBody("nano-banana-pro", "p", ["https://a/1.jpg", "http://not-https/2.jpg"], "4:5", "2K");
   assert.deepEqual(pro, { model: "nano-banana-pro", input: { prompt: "p", image_input: ["https://a/1.jpg"], aspect_ratio: "4:5", resolution: "2K", output_format: "jpg" } });
   assert.equal(K.taskBody("google/nano-banana", "p", ["https://a/1.jpg"], "1:1", "2K").model, "google/nano-banana-edit");

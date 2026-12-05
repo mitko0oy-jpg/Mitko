@@ -1,5 +1,6 @@
 // Shops of the company, like Middleware: list, add a ConvertBuilder shop with its API key, edit, switch off, sync.
 import { api, COURIER, esc, num, shell, when } from "./app.js";
+import { COUNTRY_NAMES, MARKETS, shopCountry } from "./countries.js";
 
 const $ = (id) => document.getElementById(id);
 const me = await shell("magazini");
@@ -82,12 +83,30 @@ function dialog(shop) {
         <label>Пазар<select name="region"><option value="bg">България</option><option value="abroad" ${shop?.region === "abroad" ? "selected" : ""}>Чужбина (само за информация)</option></select></label>
         <label>Валута<input type="text" name="currency" maxlength="3" value="${esc(shop?.currency || "EUR")}"></label>
       </div>
+      <p class="muted small" id="shopMarket"></p>
       <label>Бележка<input type="text" name="note" maxlength="300" value="${esc(shop?.note || "")}"></label>
       <p class="err small" id="shopErr"></p>
     </form>
     <div class="mf"><button class="btn" value="close" id="cancel">Затвори</button><button class="btn primary" id="save">${edit ? "Запази" : "Добави магазина"}</button></div>`;
   d.showModal();
   $("cancel").onclick = () => d.close();
+  // A new shop: the market and the currency follow the name/address („BeeVenom CZ“, beevenom-pl.convertbuilder.com)
+  // until they are changed by hand.
+  if (!edit) {
+    const f = $("shopForm");
+    const touched = new Set();
+    f.region.addEventListener("change", () => touched.add("region"));
+    f.currency.addEventListener("input", () => touched.add("currency"));
+    const guess = () => {
+      const cc = shopCountry({ label: f.label.value, domain: f.domain.value });
+      const m = MARKETS[cc];
+      if (m && !touched.has("region")) f.region.value = cc === "BG" ? "bg" : "abroad";
+      if (m && !touched.has("currency")) f.currency.value = m.currency;
+      $("shopMarket").textContent = m ? `Държава: ${COUNTRY_NAMES[cc]} – пазарът и валутата са попълнени сами.` : "";
+    };
+    f.label.addEventListener("input", guess);
+    f.domain.addEventListener("input", guess);
+  }
   $("save").onclick = async () => {
     const f = $("shopForm");
     if (!f.reportValidity()) return;

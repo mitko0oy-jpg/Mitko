@@ -178,17 +178,22 @@ function ideaCard(i) {
   const btn = (act, label, cls = "", title = "") => `<button class="btn sm${cls ? ` ${cls}` : ""}" data-ap="${act}" data-id="${i.id}" type="button"${title ? ` title="${esc(title)}"` : ""}>${label}</button>`;
   let acts = "";
   if (E.admin) {
-    if (i.status === "idea") acts = btn("gen", "🎨 Направи банер", "primary") + btn("edit", "✎") + btn("rej", "✕", "", "Откажи идеята");
+    const regen = btn("regen", "🎨 Генерирай нов банер", "ap-regen", "Нова картинка по тази идея – можеш да кажеш какво да е различно");
+    const edit = btn("edit", "✎ Промени", "", "Текстът на рекламата, думите на банера, сцената, ад сетът");
+    const upload = btn("upload", "⬆ Качи банер", "", "Своя снимка от компютъра или телефона вместо банера от AI");
+    if (i.status === "idea") acts = btn("gen", "🎨 Направи банер", "primary") + upload + edit + btn("rej", "✕", "", "Откажи идеята");
     else if (i.status === "review" || (i.status === "ready" && i.draft_status === "draft"))
-      acts = btn("launch", "▶ Пусни сега", "primary") + btn("queue", "В опашката", "", "Влиза, когато ад сетът има нужда (автоматичен режим) или с предложение (полуавтоматичен)") + btn("gen", "🎨", "", "Нов банер") + btn("edit", "✎") + btn("rej", "✕", "", "Откажи");
-    else if (i.status === "ready") acts = btn("launch", "▶ Пусни сега", "primary") + btn("gen", "🎨", "", "Нов банер") + btn("edit", "✎") + btn("rej", "✕", "", "Махни от опашката");
-    else if (i.status === "failed") acts = btn("gen", "🎨 Опитай пак") + btn("edit", "✎") + btn("rej", "✕", "", "Откажи");
+      acts = btn("launch", "▶ Пусни сега", "primary") + btn("queue", "В опашката", "", "Влиза, когато ад сетът има нужда (автоматичен режим) или с предложение (полуавтоматичен)") + regen + upload + edit + btn("rej", "✕", "", "Откажи");
+    else if (i.status === "ready") acts = btn("launch", "▶ Пусни сега", "primary") + regen + upload + edit + btn("rej", "✕", "", "Махни от опашката");
+    else if (i.status === "failed") acts = regen + upload + edit + btn("rej", "✕", "", "Откажи");
+    else if (i.status === "launched")
+      acts = btn("regen", "🎨 Генерирай нов банер", "ap-regen", "Нова реклама по същата идея с нов банер – тази продължава да върви") + btn("upload", "⬆ Качи банер", "", "Нова реклама по същата идея със своя снимка – тази продължава да върви");
     else if (i.status === "rejected") acts = btn("gen", "🎨 Все пак направи банер");
   }
   return `<article class="am-card ap-card" data-idea="${i.id}">
     <div class="am-cimg ap-img${i.format === "9:16" ? " tall" : i.format === "1:1" ? " sq" : ""}">
       ${img ? `<button class="am-cimgbtn" type="button" data-ap="full" data-id="${i.id}" aria-label="Банерът в цял размер"><img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>` : `<div class="ap-ph">${making ? `<span class="ap-spin" aria-hidden="true"></span><span>${esc(STATUS[i.status])}</span>` : `<span class="ap-ov">${esc(i.overlay || i.angle)}</span><span class="muted small">${esc(i.visual || "")}</span>`}</div>`}
-      <span class="am-ckind">${esc(STATUS[i.status] || i.status)}${qa?.score ? ` · ${qa.score}/10` : ""}</span>
+      <span class="am-ckind">${esc(STATUS[i.status] || i.status)}${qa?.own ? " · твой банер" : qa?.score ? ` · ${qa.score}/10` : ""}</span>
     </div>
     <div class="am-cbody">
       <div class="am-ctop"><b class="am-cname" title="${esc(i.angle)}">${esc(i.angle || "Идея")}</b></div>
@@ -228,12 +233,97 @@ function bindIdeas(box) {
       const k = b.dataset.ap;
       if (k === "full") return fullImage(idea());
       if (k === "edit") return ideaDialog(idea());
+      if (k === "regen") return regenDialog(idea());
+      if (k === "upload") return pickBanner(b, idea());
       if (k === "gen") return run(() => api(`/api/ads/ideas/${id}/generate`, { method: "POST", body: {} }), "Правя банера – 20 секунди до 2 минути. Страницата ще се обнови сама.");
       if (k === "launch") return run(() => api(`/api/ads/ideas/${id}/approve`, { method: "POST", body: { launch: true } }), "Рекламата е пусната.");
       if (k === "queue") return run(() => api(`/api/ads/ideas/${id}/approve`, { method: "POST", body: { launch: false } }), "В опашката е.");
       if (k === "rej") return run(() => api(`/api/ads/ideas/${id}/reject`, { method: "POST", body: {} }));
     };
   });
+}
+
+// „⬆ Качи банер“: a picture from the computer or the phone → JPEG ≤ 1440 px → the account's picture library and a draft
+// for review. A launched idea stays as it is – its copy gets the picture (`/api/ads/ideas/:id/banner`).
+function pickBanner(b, i) {
+  if (!i) return;
+  const inp = document.createElement("input");
+  inp.type = "file";
+  inp.accept = "image/jpeg,image/png,image/webp";
+  inp.onchange = () => {
+    const f = inp.files?.[0];
+    if (!f) return;
+    E.busy(b, async () => {
+      if (!/^image\//.test(f.type)) throw new Error("Избери снимка (JPG, PNG или WebP).");
+      const data = await shrink(f);
+      await api(`/api/ads/ideas/${i.id}/banner`, { method: "POST", body: { data } });
+      E.toast(i.status === "launched" ? "Новата реклама с твоя банер чака в „Чакат твоя преглед“ – пусни я оттам." : "Банерът е качен – провери го и натисни „▶ Пусни сега“ или „В опашката“.");
+      await viewAvtopilot(E);
+    });
+  };
+  inp.click();
+}
+
+/** A picture → JPEG, at most 1440 px on the long side (as in „Нова реклама“; Meta shows 1080). */
+function shrink(file) {
+  return new Promise((ok, fail) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1440 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k);
+      c.height = Math.round(img.height * k);
+      const x = c.getContext("2d");
+      x.fillStyle = "#fff";
+      x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      ok(c.toDataURL("image/jpeg", 0.92));
+    };
+    img.onerror = () => fail(new Error("Това не е снимка."));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+const GEN_MSG = "Правя новия банер – 20 секунди до 2 минути. Страницата ще се обнови сама.";
+
+// „🎨 Генерирай нов банер“: the words and the scene can change here, plus a note what to do differently (and what
+// Claude's check found). A launched idea is not touched – a copy of it gets the new banner (`/again`).
+function regenDialog(i) {
+  if (!i) return;
+  const live = i.status === "launched";
+  const img = i.meta_url || i.image_url || "";
+  const qa = i.qa || null;
+  const found = !live && qa && qa.verdict !== "ok" && (qa.problems || []).length ? qa.problems.join("; ") : "";
+  const what = live
+    ? "Рекламата с този банер продължава да върви. Новият банер става нова идея със същия текст и ад сет – чака твоя преглед, а „▶ Пусни сега“ я пуска като отделна реклама."
+    : img
+      ? "Сегашният банер се заменя с новия. Claude го проверява, преди да е готов."
+      : "Claude проверява банера, преди да е готов.";
+  const d = E.dialog(`<form method="dialog" class="mh"><h2>🎨 Генерирай нов банер</h2><button class="iconbtn" value="close" aria-label="Затвори">✕</button></form>
+    <div class="mb stack">
+      <div class="ap-rg">${img ? `<img src="${esc(img)}" alt="" referrerpolicy="no-referrer">` : ""}<div class="small"><b>${esc(i.angle || "Идея")}</b>${i.adset_name ? `<div class="muted">${esc(i.adset_name)}</div>` : ""}<p class="muted" style="margin:6px 0 0">${what}</p></div></div>
+      <label class="am-f">Думите на банера (празно = без текст)<input type="text" id="gOverlay" maxlength="120" value="${esc(i.overlay || "")}"></label>
+      <label class="am-f">Сцената<textarea id="gVisual" rows="2">${esc(i.visual || "")}</textarea></label>
+      <label class="am-f">Какво да е различно (по желание)<textarea id="gFix" rows="3" maxlength="600" placeholder="напр. „по-голям надпис“, „жена на около 60 години“, „без чаша кафе“, „продуктът по-близо“"></textarea></label>
+      ${found ? `<label class="row small ap-rgqa"><input type="checkbox" id="gQa" checked><span>Поправи и това, което намери проверката: <span class="muted">${esc(found)}</span></span></label>` : ""}
+    </div>
+    <div class="mf"><button class="btn" type="button" id="gNo">Откажи</button><button class="btn primary" type="button" id="gGo">🎨 Генерирай</button></div>`);
+  d.querySelector("#gNo").onclick = () => d.close();
+  d.querySelector("#gGo").onclick = (e) =>
+    E.busy(e.currentTarget, async () => {
+      const overlay = d.querySelector("#gOverlay").value.trim();
+      const visual = d.querySelector("#gVisual").value.trim();
+      const fix = [d.querySelector("#gFix").value.trim(), d.querySelector("#gQa")?.checked ? qa.fix || found : ""].filter(Boolean).join(". ");
+      if (live) await api(`/api/ads/ideas/${i.id}/again`, { method: "POST", body: { overlay, visual, fix } });
+      else {
+        if (overlay !== (i.overlay || "").trim() || visual !== (i.visual || "").trim()) await api(`/api/ads/ideas/${i.id}/edit`, { method: "POST", body: { overlay, visual } });
+        await api(`/api/ads/ideas/${i.id}/generate`, { method: "POST", body: { fix } });
+      }
+      d.close();
+      E.toast(GEN_MSG);
+      await viewAvtopilot(E);
+    });
 }
 
 function fullImage(i) {
@@ -244,6 +334,7 @@ function fullImage(i) {
 function ideaDialog(i) {
   const t = i?.texts || {};
   const sets = ov.adsets || [];
+  const hasBanner = !!i && ["ready", "review", "failed"].includes(i.status);
   const d = E.dialog(`<form method="dialog" class="mh"><h2>${i ? "Промени идеята" : "Своя идея"}</h2><button class="iconbtn" value="close" aria-label="Затвори">✕</button></form>
     <div class="mb stack">
       <label class="am-f">Ъгъл (накратко)<input type="text" id="iAngle" maxlength="60" value="${esc(i?.angle || "")}" placeholder="напр. Сутрешна скованост"></label>
@@ -255,11 +346,11 @@ function ideaDialog(i) {
       <label class="am-f">Основен текст<textarea id="iPrim" rows="6">${esc(t.primary || "")}</textarea></label>
       <label class="am-f">Описание (по желание)<input type="text" id="iDesc" maxlength="255" value="${esc(t.description || "")}"></label>
       <label class="am-f">Формат<select id="iFmt">${(ov.formats || ["4:5"]).map((f) => `<option${f === (i?.format || ov.settings.format) ? " selected" : ""}>${f}</option>`).join("")}</select></label>
-      ${i && ["ready", "review"].includes(i.status) ? `<p class="muted small" style="margin:0">Текстът се сменя и в готовата реклама. За нова картинка със сменените думи – „🎨“ след запазването.</p>` : ""}
+      ${hasBanner ? `<p class="muted small" style="margin:0">„Запази“ сменя текста и в готовата реклама, банерът остава. Сменил си думите на банера или сцената – „🎨 Запази и генерирай нов банер“ прави нова картинка с тях.</p>` : ""}
     </div>
-    <div class="mf"><button class="btn" type="button" id="iNo">Откажи</button><button class="btn primary" type="button" id="iGo">Запази</button></div>`);
+    <div class="mf"><button class="btn" type="button" id="iNo">Откажи</button>${hasBanner ? `<button class="btn" type="button" id="iGen">🎨 Запази и генерирай нов банер</button>` : ""}<button class="btn primary" type="button" id="iGo">Запази</button></div>`);
   d.querySelector("#iNo").onclick = () => d.close();
-  d.querySelector("#iGo").onclick = (e) =>
+  const save = (regen) => (e) =>
     E.busy(e.currentTarget, async () => {
       const val = (id) => d.querySelector(id).value;
       const body = {
@@ -275,10 +366,13 @@ function ideaDialog(i) {
       if (!body.angle) throw new Error("Напиши ъгъла.");
       if (i) await api(`/api/ads/ideas/${i.id}/edit`, { method: "POST", body });
       else await api("/api/ads/ideas", { method: "POST", body });
+      if (regen) await api(`/api/ads/ideas/${i.id}/generate`, { method: "POST", body: {} });
       d.close();
-      E.toast(i ? "Запазено." : "Идеята е добавена – натисни „🎨 Направи банер“.");
+      E.toast(regen ? GEN_MSG : i ? "Запазено." : "Идеята е добавена – натисни „🎨 Направи банер“.");
       await viewAvtopilot(E);
     });
+  d.querySelector("#iGo").onclick = save(false);
+  if (hasBanner) d.querySelector("#iGen").onclick = save(true);
 }
 
 // ---------- the plan, the angles, the competitors ----------
@@ -315,10 +409,16 @@ function marketCard() {
     <p class="muted small" style="margin:0">Работещите реклами на другите от библиотеката с реклами на Meta (${esc(ov.country)}). Реклама, която върви от седмици, най-вероятно печели. Проверява се веднъж на ден${kw ? ` по „${esc(kw)}“` : ""}.</p>
     ${!kw ? `<div class="note">Напиши ключови думи или страниците на конкурентите в „Настройки на автопилота“ (за този профил).</div>` : ""}
     ${ms?.error ? `<div class="err small">${esc(ms.error)}</div>` : ""}
+    ${ms?.browser && !ms.error ? `<div class="muted small">Прочетено от библиотеката с реклами в браузъра ${esc(ago(ms.at))} (важи 14 дни). Автоматичната проверка тръгва, когато сложиш „Токен за библиотеката с реклами“ в настройките.</div>` : ""}
     ${
       m.pages.length
-        ? `<div class="scroll"><table class="tbl"><thead><tr><th>Страница</th><th class="r">Реклами сега</th><th class="r">Най-дълго</th></tr></thead><tbody>${m.pages
-            .map((p) => `<tr><td>${esc(p.page_name || p.page_id || "")}</td><td class="r">${num(p.ads)}</td><td class="r">${num(p.longest)} дни</td></tr>`)
+        ? `<div class="scroll"><table class="tbl"><thead><tr><th>Страница</th><th class="r">Реклами сега</th><th class="r">Най-дълго</th>${E.admin && ms?.browser ? "<th></th>" : ""}</tr></thead><tbody>${m.pages
+            .map(
+              (p) =>
+                `<tr><td>${esc(p.page_name || p.page_id || "")}</td><td class="r">${num(p.ads)}</td><td class="r">${num(p.longest)} дни</td>${
+                  E.admin && ms?.browser ? `<td class="r"><button class="btn sm ghost" type="button" data-mkt-del="${esc(p.page_name || "")}" title="Не е конкурент – махни страницата">✕</button></td>` : ""
+                }</tr>`,
+            )
             .join("")}</tbody></table></div>
         <details><summary class="small"><b>Рекламите им</b> <span class="muted">${m.ads.length} · най-дълго вървящите първи</span></summary><div class="stack" style="gap:8px;margin-top:8px">${m.ads
           .map(
@@ -334,6 +434,15 @@ function marketCard() {
 }
 
 function bindMarket() {
+  document.querySelectorAll("[data-mkt-del]").forEach((b) => {
+    b.onclick = (e) =>
+      E.busy(e.currentTarget, async () => {
+        const name = e.currentTarget.dataset.mktDel;
+        const r = await api("/api/ads/auto/market-import", { method: "POST", body: { account: E.st.acc, remove_pages: [name] } });
+        E.toast(`„${name}“ е махната (${num(r.removed)} реклами).`);
+        await viewAvtopilot(E);
+      });
+  });
   if ($("apScan"))
     $("apScan").onclick = (e) =>
       E.busy(e.currentTarget, async () => {

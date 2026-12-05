@@ -33,6 +33,25 @@ export const money = (n, cur) => {
   if (!cur || cur === "EUR") return money2.format(Number(n) || 0);
   return new Intl.NumberFormat("bg-BG", { style: "currency", currency: cur, maximumFractionDigits: cur === "HUF" ? 0 : 2 }).format(Number(n) || 0);
 };
+
+// The new countries (Чехия, Полша, Румъния – CZK, PLN, RON): OrderDesk shows their orders in euro, by the rate of the
+// order's day (Митко, 04.12.2026). The customer still pays in the shop's currency – the courier, the SMS and the chat
+// keep it. Hungary (HUF) stays as it was.
+export const EURO_SHOWN = new Set(["CZK", "PLN", "RON"]);
+/** Units of the order's currency for 1 € (its `fx`, else total / total_eur); null when not known. */
+function fxOf(o) {
+  const f = Number(o?.fx);
+  if (f > 0) return f;
+  const t = Number(o?.total);
+  const e = Number(o?.total_eur);
+  return t > 0 && e > 0 ? t / e : null;
+}
+/** Shown in euro instead of the order's own currency? */
+export const inEuro = (o) => EURO_SHOWN.has(o?.currency) && fxOf(o) !== null;
+/** An amount of an order as OrderDesk shows it: in euro for the new countries, otherwise in the order's currency. */
+export function orderMoney(o, n) {
+  return inEuro(o) ? money2.format((Number(n) || 0) / fxOf(o)) : money(n, o?.currency || "EUR");
+}
 export const num = (n) => new Intl.NumberFormat("bg-BG").format(Number(n) || 0);
 
 // Sets „по избор“ (e.g. „Комплект 3 кутии лепенки по избор“ on zdravets.eu): the set line carries the
@@ -196,11 +215,12 @@ export const ICONS = {
   wallet: I('<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="3" y="7.5" width="18" height="12" rx="2.5"/><path d="M16 13.5h2"/>'),
   building: I('<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M10.5 21v-3h3v3"/>'),
   chevron: I('<path d="M6.5 9.5l5.5 5.5 5.5-5.5"/>', 'class="chev"'),
+  flask: I('<path d="M9 3h6M10 3v6l-5.6 9.4A1.7 1.7 0 0 0 5.9 21h12.2a1.7 1.7 0 0 0 1.5-2.6L14 9V3"/><path d="M7.2 15h9.6"/>'),
   more: I('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>'),
   logo: `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="odg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#odg)"/><path d="M15 23.5l16-8 16 8v18.5l-16 8-16-8z" fill="none" stroke="#fff" stroke-width="3.8" stroke-linejoin="round"/><path d="M15 23.5l16 8 16-8M31 31.5v18.5" fill="none" stroke="#fff" stroke-width="3.8" stroke-linejoin="round" opacity=".6"/><circle cx="46" cy="45" r="10" fill="#fff"/><path d="M41.5 45.2l3.2 3.2 6-6.6" fill="none" stroke="#6d28d9" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 };
 
-const ROLE = { admin: "Собственик", staff: "Служител" };
+const ROLE = { admin: "Собственик", staff: "Служител", partner: "Външна фирма" };
 const initials = (n) =>
   String(n || "?")
     .split(/[\s@.]+/)
@@ -235,6 +255,8 @@ function popup(btn, menu) {
  * `phone` – where the page goes in the phone's „Още“ sheet when it is not a group of its own.
  */
 function menuGroups(u) {
+  // Външна фирма (e.g. a call centre that confirms orders): only the orders of its shops.
+  if (u.role === "partner") return [{ k: "poruchki", t: "Поръчки", h: "/poruchki/", ic: ICONS.cart }];
   return [
     { k: "tablo", t: "Табло", h: "/", ic: ICONS.home },
     {
@@ -267,6 +289,7 @@ function menuGroups(u) {
         ["/zhivo/", "На живо", "zhivo", ICONS.live, "Кой е в сайтовете сега"],
         ["/reklami/", "Реклами", "reklami", ICONS.chart, "Поръчки по реклама и страница"],
         ["/pat/", "Път на клиента", "pat", ICONS.route, "Откъде идват поръчките"],
+        ["/laboratoriya/", "Лаборатория", "laboratoriya", ICONS.flask, "Идеи за нови книги и продукти"],
       ],
     },
     {
@@ -318,6 +341,14 @@ export async function shell(active) {
   }
   const here = hereOf(active);
   const u = me.user;
+  // A partner works only in the orders list and one order (poruchka.js calls shell("poruchki") too).
+  if (u.role === "partner") {
+    if (active !== "poruchki") {
+      location.replace("/poruchki/");
+      throw new Error("partner");
+    }
+    document.body.classList.add("partner");
+  }
   const groups = menuGroups(u);
   const top = document.createElement("header");
   top.className = "top";
@@ -332,7 +363,7 @@ export async function shell(active) {
             <span class="uname"><b>${esc(u.name || u.email)}</b><small>${esc(u.company || ROLE[u.role] || "")}</small></span></button>
           <div class="pop" id="userMenu" hidden>
             <div class="muted small">${esc(u.email)}<br>${esc(ROLE[u.role] || "")}${u.company ? ` · ${esc(u.company)}` : ""}</div>
-            <a href="/nastroiki/">Настройки</a>
+            ${u.role === "partner" ? "" : `<a href="/nastroiki/">Настройки</a>`}
             <button type="button" id="logout">Изход</button>
           </div></div>
       </div>
@@ -360,7 +391,9 @@ export async function shell(active) {
       const k = hereOf(active);
       document.querySelectorAll(".navpop a[data-k], .sheet-item[data-k]").forEach((a) => a.classList.toggle("on", a.dataset.k === k));
     });
-  bell(top);
+  // The bell counts things across every shop and links to pages a partner cannot open.
+  if (u.role === "partner") top.querySelector("#bellBtn").closest(".popwrap").hidden = true;
+  else bell(top);
   return u;
 }
 
@@ -458,6 +491,9 @@ function navMenu(a, items, here) {
   a.closest(".nav")?.addEventListener("scroll", close, { passive: true });
 }
 
+/** True for a person from an outside company (role partner): only the orders of its shops, few actions. */
+export const isPartner = (u) => u?.role === "partner";
+
 /** On a phone: the main pages in a bar at the bottom (like an app), the rest under „Още“ – by the same groups. */
 const PHONE_MAIN = ["tablo", "poruchki", "nezavarsheni", "zhivo"];
 const PHONE_SHORT = { nezavarsheni: "Колички", poruchki: "Поръчки", zhivo: "На живо" };
@@ -500,6 +536,8 @@ function phoneMenu(groups, here) {
   document.body.append(bar, sheet);
   labelTables();
   const btn = bar.querySelector("#moreBtn");
+  // Nothing more to show (a partner has only the orders).
+  if (!shown.length) btn.hidden = true;
   const show = (open) => {
     sheet.hidden = !open;
     btn.setAttribute("aria-expanded", String(open));

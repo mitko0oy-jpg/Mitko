@@ -14,6 +14,7 @@ import { ensureShops } from "../lib/shops.mts";
 import { runSync } from "../lib/sync.mts";
 import { courierInfo } from "../lib/track.mts";
 import { companyId } from "../lib/tenant.mts";
+import { marketDefaults } from "../lib/countries.mts";
 
 const cleanDomain = (d: unknown) =>
   String(d ?? "")
@@ -104,8 +105,10 @@ export default handle(async (req) => {
     if (key.length < 8 || key.length > 300) throw bad("key", "Постави API ключа от ConvertBuilder.");
     if (await one("SELECT 1 FROM shops WHERE lower(domain) = $1", [domain])) throw bad("taken", "Този сайт вече е добавен.");
     await checkKey(domain, key);
-    const region = b.region === "abroad" ? "abroad" : "bg";
-    const currency = /^[A-Z]{3}$/.test(str(b.currency, 3).toUpperCase()) ? str(b.currency, 3).toUpperCase() : "EUR";
+    // Not sent: from the name/address („BeeVenom CZ“, beevenom-pl.convertbuilder.com → abroad, CZK/PLN…).
+    const guess = marketDefaults({ label, domain });
+    const region = b.region === undefined ? guess?.region || "bg" : b.region === "abroad" ? "abroad" : "bg";
+    const currency = /^[A-Z]{3}$/.test(str(b.currency, 3).toUpperCase()) ? str(b.currency, 3).toUpperCase() : guess?.currency || "EUR";
     const shopId = await newId(domain);
     const pos = await one<any>("SELECT coalesce(max(position), 0) + 1 AS p FROM shops WHERE company_id = $1", [companyId()]);
     await q(

@@ -2,8 +2,8 @@
 // за профила (и дали рекламният мениджър ползва тези цени), рекламите му по печалба, магазините и офертите на
 // фирмата, и разходите, които API-тата не дават (по държави). Данните: /api/ads/profit (lib/profit.mts).
 import { api, esc, num } from "./app.js";
+import { COUNTRY_NAMES as COUNTRY } from "./countries.js";
 
-const COUNTRY = { BG: "България", SK: "Словакия", SI: "Словения", HU: "Унгария", CZ: "Чехия", RO: "Румъния", GR: "Гърция", HR: "Хърватия", PL: "Полша", AT: "Австрия", DE: "Германия" };
 const $ = (id) => document.getElementById(id);
 
 let E; // from menidzhar.js: st, admin, toast, busy, money, f2, pctTxt, acc, saveGoals

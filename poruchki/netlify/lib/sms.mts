@@ -5,6 +5,7 @@ import { getSetting, setSetting } from "./db.mts";
 import { cKey, companyId, ENV_COMPANY } from "./tenant.mts";
 import { env, HttpError } from "./http.mts";
 import { seal, unseal } from "./secret.mts";
+import { MARKET_SUFFIX } from "./countries.mts";
 
 type Fetch = typeof fetch;
 let fetchImpl: Fetch = (...a) => fetch(...a);
@@ -143,14 +144,28 @@ export function toLatin(text: string): string {
 
 const GSM = /^[A-Za-z0-9 @£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ!"#¤%&'()*+,\-./:;<=>?¡ÄÖÑÜ§¿äöñüà\n\r^{}\\[~\]|€]*$/;
 const GSM_EXTRA = new Set([..."@£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ¤¡ÄÖÑÜ§¿äöñüà€"]);
-/** Latin letters with marks that the SMS alphabet does not have lose them (č → c, ý → y, ő → o); é, ä, ö, ü stay.
- *  So a Slovak, Slovenian or Hungarian SMS stays at 160 letters a part instead of 70. */
+// Letters that lose nothing by taking off the marks are done by NFD; these do not come apart.
+const PLAIN: Record<string, string> = { ł: "l", Ł: "L", đ: "dj", Đ: "Dj", ı: "i", ŀ: "l", Ŀ: "L", ħ: "h", Ħ: "H" };
+// Greek: the SMS alphabet has the capitals ΔΦΓΛΩΠΨΣΘΞ; the others look like Latin capitals (Α = A, Ε = E…).
+// So a Greek text goes in capitals without accents – as Greek shops send their SMS – 160 letters a part.
+const GREEK_AS_LATIN: Record<string, string> = { Α: "A", Β: "B", Ε: "E", Ζ: "Z", Η: "H", Ι: "I", Κ: "K", Μ: "M", Ν: "N", Ο: "O", Ρ: "P", Τ: "T", Υ: "Y", Χ: "X" };
+const greekCap = (ch: string) => {
+  const up = ch.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase().replace("ς", "Σ");
+  return GREEK_AS_LATIN[up] ?? up;
+};
+/** Latin letters with marks that the SMS alphabet does not have lose them (č → c, ý → y, ő → o, ł → l, ș → s); é, ä, ö, ü stay;
+ *  Greek letters become capitals without accents. So an SMS abroad stays at 160 letters a part instead of 70. */
 export function gsmSafe(text: string): string {
   return text
     .replace(/[„“”«»]/g, '"')
     .replace(/[‘’‚]/g, "'")
     .replace(/[–—]/g, "-")
-    .replace(/[^\x00-\x7f]/g, (ch) => (GSM_EXTRA.has(ch) ? ch : ch.normalize("NFD").replace(/\p{M}/gu, "")));
+    .replace(/[^\x00-\x7f]/g, (ch) => {
+      if (GSM_EXTRA.has(ch)) return ch;
+      if (PLAIN[ch]) return PLAIN[ch];
+      if (/[\u0370-\u03ff\u1f00-\u1fff]/.test(ch)) return greekCap(ch);
+      return ch.normalize("NFD").replace(/\p{M}/gu, "");
+    });
 }
 /** How many SMS a text costs. */
 export function smsParts(text: string): { chars: number; parts: number; unicode: boolean } {
@@ -163,11 +178,11 @@ export function smsParts(text: string): { chars: number; parts: number; unicode:
 
 /** {магазин} in an SMS or e-mail: the shop's own domain (beevenombg.eu, edubel.bg) – the customer knows the
  *  site by it (Митко, 03.12.2026). Shops without one of their own (*.convertbuilder.com) keep their name
- *  without the market: „BeeVenom SK“ → „BeeVenom“. */
+ *  without the market: „BeeVenom SK“, „BeeVenom CZ“ → „BeeVenom“. */
 export function shopName(label: unknown, domain: unknown): string {
   const d = String(domain || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[/?#].*$/, "");
   if (/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) && !/(^|\.)convertbuilder\.com$/.test(d)) return d;
-  return String(label || "").replace(/\s+(BG|SK|SI|HU)$/i, "");
+  return String(label || "").replace(MARKET_SUFFIX, "");
 }
 
 export function fillTemplate(text: string, o: Record<string, any>): string {

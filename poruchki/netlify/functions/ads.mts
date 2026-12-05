@@ -34,12 +34,14 @@ import { KieError, forgetKieKey, kieCredits, kieKey, noteKie, saveKieKey } from 
 import { checkLibToken, saveLibToken } from "../lib/ads-market.mts";
 import {
   addIdea,
+  againIdea,
   approveIdea,
   autoLight,
   autoOverview,
   editIdea,
   enqueuePlan,
   generateIdea,
+  ownBanner,
   novaStart,
   novaView,
   rejectIdea,
@@ -47,6 +49,7 @@ import {
   runAutopilot,
   saveAutoSettings,
   scanNow,
+  importMarketNow,
   useIdea,
 } from "../lib/ads-auto.mts";
 import { profitView, saveProfitSettings } from "../lib/profit.mts";
@@ -144,8 +147,8 @@ export default handle(async (req, ctx) => {
   }
 
   owner();
-  // Upload: the picture is up to ~6 MB as text.
-  const b: any = await body(req, what === "upload" ? 7_000_000 : 200_000);
+  // Upload: the picture is up to ~6 MB as text (also „⬆ Качи банер“ on an idea).
+  const b: any = await body(req, what === "upload" || (what === "ideas" && verb === "banner") ? 7_000_000 : 200_000);
 
   switch (what) {
     case "profit": {
@@ -310,6 +313,13 @@ export default handle(async (req, ctx) => {
         }
         case "scan":
           return json(await scanNow(account(b.account), Date.now() + 20_000));
+        case "market-import": {
+          const ads = Array.isArray(b.ads) ? b.ads : [];
+          const remove = Array.isArray(b.remove) ? b.remove : [];
+          const removePages = Array.isArray(b.remove_pages) ? b.remove_pages : [];
+          if (!ads.length && !remove.length && !removePages.length) throw bad("ads", "Няма реклами за внасяне.");
+          return json(await importMarketNow(account(b.account), ads, remove, removePages));
+        }
         case "run": {
           const acc = account(b.account);
           const r = await runAutopilot(Date.now() + 20_000, { force: true, only: acc });
@@ -355,8 +365,14 @@ export default handle(async (req, ctx) => {
       const id = Number(idPart);
       if (!Number.isSafeInteger(id)) throw notFound();
       if (verb === "generate") {
-        const r = await generateIdea(id, { by, fix: str(b.fix, 500) || undefined });
+        const r = await generateIdea(id, { by, fix: str(b.fix, 1200) || undefined });
         return json({ idea: r, run: await kick(ctx) });
+      }
+      if (verb === "again") return json({ idea: await againIdea(id, b, by), run: await kick(ctx) });
+      if (verb === "banner") {
+        const data = String(b.data || "").replace(/^data:image\/[a-z+]+;base64,/i, "");
+        if (data.length < 100 || !/^[A-Za-z0-9+/=]+$/.test(data)) throw bad("image", "Невалидна снимка.");
+        return json({ idea: await ownBanner(id, data, by) });
       }
       if (verb === "approve") return json(await approveIdea(id, b.launch === true, by));
       if (verb === "reject") return json(await rejectIdea(id));

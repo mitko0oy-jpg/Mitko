@@ -1,6 +1,6 @@
 import type { Config } from "@netlify/functions";
 import { randomBytes } from "node:crypto";
-import { hashPassword, requireUser, validEmail } from "../lib/auth.mts";
+import { hashPassword, requireUser, validEmail, validUsername } from "../lib/auth.mts";
 import { cbSite, createWebhook, deleteWebhook, siteFor } from "../lib/cb.mts";
 import { COURIERS, isCourier } from "../lib/couriers.mts";
 import { one, q } from "../lib/db.mts";
@@ -55,7 +55,7 @@ async function overview(req: Request, isAdmin: boolean) {
     secretKey: (env("SECRET_KEY") || "").length >= 32,
     users: isAdmin
       ? await q(
-          `SELECT u.id, u.email, u.name, u.role, u.is_owner AS owner, u.created_at,
+          `SELECT u.id, u.email, u.name, u.role, u.shops, u.is_owner AS owner, u.created_at,
                   (SELECT max(s.created_at) FROM sessions s WHERE s.user_id = u.id) AS last_login
              FROM users u WHERE u.company_id = $1 ORDER BY u.role, u.id`,
           [companyId()],
@@ -146,6 +146,15 @@ export default handle(async (req) => {
   }
 
   if (what === "users") {
+    // Външна фирма: the shops it sees – at least one, only this company's.
+    const partnerShops = async (v: unknown): Promise<string[]> => {
+      const ids = [...new Set((Array.isArray(v) ? v : []).map((x) => str(x, 20)).filter(Boolean))];
+      const own = ids.length ? await q<any>("SELECT id FROM shops WHERE company_id = $1 AND id = ANY($2)", [companyId(), ids]) : [];
+      if (!own.length || own.length !== ids.length) throw bad("shops", "Избери поне един магазин, който външната фирма да вижда.");
+      return own.map((r) => String(r.id));
+    };
+    // A partner may have a short, easy password (it sees only the orders of its shops); the team – at least 10.
+    const minPass = (role: string) => (role === "partner" ? 8 : 10);
     if (arg === "delete") {
       const id = Number(b.id);
       if (id === user.id) throw bad("self", "Не можеш да изтриеш собствения си профил.");
@@ -156,32 +165,38 @@ export default handle(async (req) => {
     // Change a person: name, role, a new password (their sessions end).
     if (arg === "change") {
       const id = Number(b.id);
-      const u = await one<any>("SELECT id, is_owner FROM users WHERE id = $1 AND company_id = $2", [id, companyId()]);
+      const u = await one<any>("SELECT id, is_owner, role, shops FROM users WHERE id = $1 AND company_id = $2", [id, companyId()]);
       if (!u) throw notFound("Няма такъв човек.");
       if (b.role !== undefined) {
-        if (!["admin", "staff"].includes(b.role)) throw bad("role", "Непозната роля.");
+        if (!["admin", "staff", "partner"].includes(b.role)) throw bad("role", "Непозната роля.");
         if ((u.is_owner || id === user.id) && b.role !== "admin") throw bad("self", "Собственикът остава собственик.");
       }
+      const role: string = b.role ?? u.role;
       const name = b.name !== undefined ? str(b.name, 80) : null;
       if (name !== null && name.length < 2) throw bad("name", "Напиши името.");
+      // The shops go with the role: a partner keeps its list (or gets a new one), the others see every shop.
+      const shops = role === "partner" ? (b.shops !== undefined || u.role !== "partner" ? await partnerShops(b.shops) : u.shops) : null;
       if (b.password !== undefined && b.password !== "") {
-        if (typeof b.password !== "string" || b.password.length < 10) throw bad("password", "Паролата трябва да е поне 10 знака.");
+        if (typeof b.password !== "string" || b.password.length < minPass(role)) throw bad("password", `Паролата трябва да е поне ${minPass(role)} знака.`);
         await q("UPDATE users SET password_hash = $2 WHERE id = $1", [id, await hashPassword(b.password)]);
         if (id !== user.id) await q("DELETE FROM sessions WHERE user_id = $1", [id]);
       }
-      await q("UPDATE users SET name = COALESCE($2, name), role = COALESCE($3, role) WHERE id = $1", [id, name, b.role ?? null]);
+      await q("UPDATE users SET name = COALESCE($2, name), role = $3, shops = $4 WHERE id = $1", [id, name, role, shops]);
       return json(await overview(req, isAdmin));
     }
+    // The login: an e-mail, or a plain user name (e.g. for an outside call centre without a work e-mail).
     const email = str(b.email, 200).toLowerCase();
     const name = str(b.name, 80);
     const password = typeof b.password === "string" ? b.password : "";
-    if (!validEmail(email)) throw bad("email", "Провери имейла.");
-    if (password.length < 10) throw bad("password", "Паролата трябва да е поне 10 знака.");
+    const role = b.role === "admin" ? "admin" : b.role === "partner" ? "partner" : "staff";
+    if (!(email.includes("@") ? validEmail(email) : validUsername(email)))
+      throw bad("email", email.includes("@") ? "Провери имейла." : "Потребителското име е от 3 до 40 малки латински букви, цифри и . _ -");
+    if (password.length < minPass(role)) throw bad("password", `Паролата трябва да е поне ${minPass(role)} знака.`);
     const exists = await one("SELECT 1 FROM users WHERE email = $1", [email]);
-    if (exists) throw bad("email_taken", "Вече има профил с този имейл.");
+    if (exists) throw bad("email_taken", email.includes("@") ? "Вече има профил с този имейл." : "Това потребителско име е заето.");
     if (name.length < 2) throw bad("name", "Напиши името.");
-    const role = b.role === "admin" ? "admin" : "staff";
-    await q("INSERT INTO users (email, password_hash, name, role, company_id) VALUES ($1, $2, $3, $4, $5)", [email, await hashPassword(password), name, role, companyId()]);
+    const shops = role === "partner" ? await partnerShops(b.shops) : null;
+    await q("INSERT INTO users (email, password_hash, name, role, company_id, shops) VALUES ($1, $2, $3, $4, $5, $6)", [email, await hashPassword(password), name, role, companyId(), shops]);
     return json(await overview(req, isAdmin));
   }
 

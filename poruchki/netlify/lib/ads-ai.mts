@@ -6,6 +6,7 @@ import { env, HttpError } from "./http.mts";
 import { companyId } from "./tenant.mts";
 import { accountReport, adsetDefaults, adsSettings, goalsOf, guessLang, addDay, sofiaDay, getState, putState } from "./ads.mts";
 import { journeyReport } from "./journey.mts";
+import { LANG_NAMES, adsetLang } from "./countries.mts";
 
 let client: Anthropic | null = null;
 export function ai(): Anthropic {
@@ -16,7 +17,84 @@ export function ai(): Anthropic {
 }
 export const ADS_MODEL = () => env("ADS_MODEL") || "claude-sonnet-5-5";
 
-const LANG: Record<string, string> = { bg: "български", sk: "словашки", hu: "унгарски", sl: "словенски", cs: "чешки", ro: "румънски", en: "английски" };
+/**
+ * Claude с един инструмент, чийто вход ни трябва (план, текстове, проверка на снимка). Връща входа на инструмента.
+ * Sonnet 5.5 / Opus 5.5 / Fable не приемат принуден инструмент (tool_choice "tool"/"any" → 400 „tool_choice: type
+ * "tool" and "any" are not supported for this model“, 03.12.2026). Затова: "auto" + изрично в системния текст да
+ * отговори само през инструмента; ако все пак върне текст – питаме още веднъж. Sonnet 5.5 без поле `thinking` мисли
+ * преди отговора и мисленето влиза в max_tokens – "between_tools" го спира (отговорът е бърз, бюджетът стига както
+ * досега); на другите модели оставяме място за мисленето.
+ */
+export async function toolAnswer(params: any, reqOpts: any = {}): Promise<any> {
+  const name = params.tools?.[0]?.name;
+  const model = String(params.model || "");
+  const body: any = {
+    ...params,
+    tool_choice: { type: "auto" },
+    system: `${params.system || ""}\n\nОтговори само като извикаш инструмента „${name}“ веднъж, с всички полета – без текст преди или след него.`.trim(),
+  };
+  if (/sonnet-5-5/.test(model)) body.thinking = { type: "between_tools" };
+  else body.max_tokens = (Number(params.max_tokens) || 4000) + 8000;
+  const schema = params.tools?.[0]?.input_schema;
+  const pick = (res: any) => {
+    const b = (res?.content || []).find((b: any) => b.type === "tool_use" && b.name === name);
+    return b ? { ...b, input: fixInput(b.input, schema) } : null;
+  };
+  let res: any = await ai().messages.create(body, reqOpts);
+  let use = pick(res);
+  const lacks = use ? missingFields(use.input, schema) : [];
+  if ((!use || lacks.length) && res?.stop_reason !== "max_tokens") {
+    // Without a forced tool Claude sometimes answers in text, or leaves out a list – ask once more.
+    const again = !(res?.content || []).length
+      ? body.messages
+      : use
+        ? [...body.messages, { role: "assistant", content: res.content }, { role: "user", content: [{ type: "tool_result", tool_use_id: use.id, is_error: true, content: `Липсват или не са списъци: ${lacks.join(", ")}. Извикай „${name}“ пак с всички полета – списъците като JSON масиви, не като текст.` }] }]
+        : [...body.messages, { role: "assistant", content: res.content }, { role: "user", content: `Върни отговора само чрез инструмента „${name}“.` }];
+    const res2: any = await ai().messages.create({ ...body, messages: again }, reqOpts);
+    const use2 = pick(res2);
+    if (use2 && (!use || missingFields(use2.input, schema).length <= lacks.length)) [res, use] = [res2, use2];
+  }
+  const still = use ? missingFields(use.input, schema) : ["всичко"];
+  if (still.length) {
+    // A half answer (e.g. the analysis without the ideas) is an error, not „0 ideas“.
+    throw new HttpError(
+      502,
+      "ai_empty",
+      res?.stop_reason === "max_tokens" ? "Отговорът на AI стана твърде дълъг и се преряза. Опитай пак (или с по-малко идеи)." : `AI не върна ${still.join(", ")}. Опитай пак.`,
+    );
+  }
+  return use.input || {};
+}
+
+/** Without strict/forced tools a list may come as text („[{…}]“) – turn it back into the list the schema asks for. */
+function fixInput(input: any, schema: any) {
+  const out = input && typeof input === "object" && !Array.isArray(input) ? { ...input } : {};
+  for (const [k, p] of Object.entries<any>(schema?.properties || {})) {
+    const v = out[k];
+    if (typeof v !== "string" || (p?.type !== "array" && p?.type !== "object")) continue;
+    try {
+      const x = JSON.parse(v.trim());
+      if (p.type === "array" ? Array.isArray(x) : x && typeof x === "object" && !Array.isArray(x)) out[k] = x;
+    } catch {
+      // not JSON – stays as it is
+    }
+  }
+  return out;
+}
+
+/** The required fields that are missing or not of the schema's kind (a list that is not a list). */
+function missingFields(input: any, schema: any): string[] {
+  return (schema?.required || []).filter((k: string) => {
+    const v = input?.[k];
+    const t = schema?.properties?.[k]?.type;
+    if (v === undefined || v === null) return true;
+    if (t === "array") return !Array.isArray(v);
+    if (t === "object") return typeof v !== "object" || Array.isArray(v);
+    return false;
+  });
+}
+
+const LANG: Record<string, string> = LANG_NAMES;
 
 const TEXTS_TOOL = {
   name: "ad_texts",
@@ -47,8 +125,10 @@ export async function writeTexts(account: string, adsetId: string, input: { brie
   const s = await adsSettings();
   const acc = await one<any>("SELECT name FROM meta_accounts WHERE company_id = $1 AND id = $2", [companyId(), account]);
   if (!acc) throw new HttpError(404, "not_found", "Няма такъв рекламен профил.");
-  const lang = s.accounts[account]?.lang || guessLang(acc.name, s.accounts[account]?.shop || "");
+  const accLang = s.accounts[account]?.lang || guessLang(acc.name, s.accounts[account]?.shop || "");
   const d = adsetId ? await adsetDefaults(account, adsetId) : null;
+  // One account can sell in several countries (Словакия: SK, CZ, PL, RO, GR, HR): the ad set's page decides the language.
+  const lang = adsetLang(accLang, { link: input.link || d?.link, name: d?.adset?.name, campaign: d?.adset?.campaign_name });
   const n = Math.min(5, Math.max(1, Number(input.n) || 3));
   const system = `Ти си опитен копирайтър на Meta реклами за онлайн магазин с наложен платеж. Пишеш на ${LANG[lang] || "български"} език, естествено, като човек от страната.
 Правила на фирмата (задължителни):
@@ -67,16 +147,8 @@ ${s.copyRules || "(няма)"}
   ]
     .filter(Boolean)
     .join("\n\n");
-  const res: any = await ai().messages.create({
-    model: ADS_MODEL(),
-    max_tokens: 4000,
-    system,
-    tools: [TEXTS_TOOL],
-    tool_choice: { type: "tool", name: "ad_texts" },
-    messages: [{ role: "user", content: user }],
-  } as any);
-  const use = (res.content || []).find((b: any) => b.type === "tool_use");
-  const variants = Array.isArray(use?.input?.variants) ? use.input.variants : [];
+  const out = await toolAnswer({ model: ADS_MODEL(), max_tokens: 4000, system, tools: [TEXTS_TOOL], messages: [{ role: "user", content: user }] });
+  const variants = Array.isArray(out?.variants) ? out.variants : [];
   if (!variants.length) throw new HttpError(502, "ai_empty", "AI не върна текстове. Опитай пак.");
   return {
     lang,

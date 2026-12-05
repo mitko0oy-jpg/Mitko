@@ -1,6 +1,6 @@
 // New order by hand, and changing the customer's name, phone and delivery of an existing order.
 // A new order looks the customer up by phone (or name): someone who ordered before gets their data filled in.
-import { api, beforeField, esc, eur, money, ONE, when } from "./app.js";
+import { api, beforeField, esc, eur, money, ONE, orderMoney, when } from "./app.js";
 
 const TYPE = { office: "До офис", automat: "До автомат", address: "До адрес" };
 const COURIER = { speedy: "Спиди", econt: "Еконт" };
@@ -143,7 +143,7 @@ export function openOrderForm({ mode, order, shops = [], productsLink = false })
         <div><b>${head}</b>${parts.length ? ` · ${parts.join(" · ")}` : ""}</div>
         ${c.orders
           .slice(0, 3)
-          .map((o) => `<div class="small"><a href="/poruchka/?id=${o.id}" target="_blank" rel="noopener">№ ${esc(o.order_no)}</a> · ${when(o.ordered_at)} · ${esc(ONE[o.stage] || o.stage)} · ${money(o.total, o.currency)} · ${esc(o.shop_label)}</div>`)
+          .map((o) => `<div class="small"><a href="/poruchka/?id=${o.id}" target="_blank" rel="noopener">№ ${esc(o.order_no)}</a> · ${when(o.ordered_at)} · ${esc(ONE[o.stage] || o.stage)} · ${orderMoney(o, o.total)} · ${esc(o.shop_label)}</div>`)
           .join("")}
         <div class="muted small">Данните са попълнени от последната ${c.count ? "поръчка" : "количка"} – провери ги.</div>
       </div>`;

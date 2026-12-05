@@ -3,6 +3,7 @@
 // От тук четат отчетът за печалбата, писмото до счетоводителката и одиторският файл за НАП.
 import { getSetting, q } from "./db.mts";
 import { cKey, companyId } from "./tenant.mts";
+import { shopCountry } from "./countries.mts";
 
 export const PAY_KINDS = ["cod_econt", "cod_speedy", "cod_other", "bank", "card", "other"] as const;
 export type PayKind = (typeof PAY_KINDS)[number];
@@ -83,14 +84,12 @@ export async function companyShops(): Promise<ShopRow[]> {
   );
 }
 
-/** A shop abroad without its country set: from its currency, name or domain („BeeVenom SK“, „….hu“). */
+/** A shop abroad without its country set: from its name, address or currency („BeeVenom SK“, „….hu“,
+ *  beevenom-cz.convertbuilder.com, CZK) – countries.mts; Austria/Germany only by the end of the address. */
 function guessCountry(shop: ShopRow): string {
-  const cur: Record<string, string> = { HUF: "HU", CZK: "CZ", RON: "RO", PLN: "PL" };
-  if (cur[shop.currency]) return cur[shop.currency];
-  const codes = "SK|SI|HU|RO|CZ|PL|GR|HR|AT|DE";
-  const word = new RegExp(`(?:^|[\\s(\\-])(${codes})(?:$|[\\s)\\-])`, "i").exec(shop.label || "");
-  if (word) return word[1].toUpperCase();
-  const tld = new RegExp(`\\.(${codes.toLowerCase()})$`).exec((shop.domain || "").toLowerCase().replace(/\/.*$/, ""));
+  const cc = shopCountry(shop);
+  if (cc && cc !== "BG") return cc;
+  const tld = /\.(at|de)$/.exec((shop.domain || "").toLowerCase().replace(/\/.*$/, ""));
   return tld ? tld[1].toUpperCase() : "";
 }
 
@@ -114,10 +113,10 @@ const COUNTRY: Record<string, string> = {
   slovenia: "SI", slovenija: "SI", словения: "SI", si: "SI",
   hungary: "HU", magyarország: "HU", magyarorszag: "HU", унгария: "HU", hu: "HU",
   romania: "RO", românia: "RO", румъния: "RO", ro: "RO",
-  greece: "GR", гърция: "GR", gr: "GR", el: "GR",
-  czechia: "CZ", "czech republic": "CZ", česko: "CZ", чехия: "CZ", cz: "CZ",
-  croatia: "HR", hrvatska: "HR", hr: "HR",
-  poland: "PL", polska: "PL", pl: "PL",
+  greece: "GR", гърция: "GR", gr: "GR", el: "GR", ελλάδα: "GR", ellada: "GR", hellas: "GR", ελλάς: "GR",
+  czechia: "CZ", "czech republic": "CZ", česko: "CZ", "česká republika": "CZ", cesko: "CZ", "ceska republika": "CZ", чехия: "CZ", cz: "CZ",
+  croatia: "HR", hrvatska: "HR", хърватия: "HR", хърватска: "HR", hr: "HR",
+  poland: "PL", polska: "PL", полша: "PL", pl: "PL",
   germany: "DE", deutschland: "DE", de: "DE",
   austria: "AT", österreich: "AT", at: "AT",
 };

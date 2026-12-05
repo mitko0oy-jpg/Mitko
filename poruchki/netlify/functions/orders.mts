@@ -1,14 +1,14 @@
 import type { Config } from "@netlify/functions";
-import { requireUser } from "../lib/auth.mts";
+import { requireUser, ROLES } from "../lib/auth.mts";
 import { body } from "../lib/http.mts";
 import { getOrder, siteFor } from "../lib/cb.mts";
 import { trackingUrl } from "../lib/couriers.mts";
 import { isDay } from "../lib/dates.mts";
 import { getSetting, one, q, setSetting } from "../lib/db.mts";
-import { companyId, inCompany, ownOrder } from "../lib/tenant.mts";
+import { companyId, inCompany, ownOrder, shopScopeCond, shopScopeSql } from "../lib/tenant.mts";
 import { countOpenLeads } from "../lib/leads.mts";
 import { getRates } from "../lib/fx.mts";
-import { bad, env, handle, json, notFound, str, sub } from "../lib/http.mts";
+import { bad, env, forbidden, handle, json, notFound, str, sub } from "../lib/http.mts";
 import { STAGES, upsertOrders } from "../lib/orders.mts";
 import { runTracking } from "../lib/track.mts";
 import { officeDetails } from "../lib/waybills.mts";
@@ -61,6 +61,9 @@ function filters(u: URLSearchParams, withStage: boolean, skip: { product?: boole
   const params: unknown[] = [];
   // Only this company's shops – the first thing in every list, count and export.
   const parts = ["s.active", `s.company_id = ${companyId()}`];
+  // Външна фирма: only its own shops, whatever the shop filter says.
+  const scope = shopScopeCond("o.shop");
+  if (scope) parts.push(scope);
   const add = (sql: string, v: unknown) => {
     params.push(v);
     parts.push(sql.replaceAll("?", `$${params.length}`));
@@ -132,7 +135,7 @@ async function list(u: URLSearchParams) {
   const order = SORTS[String(u.get("sort"))] || (u.get("soon") === "1" ? SORTS.office : SORTS.new);
   const [rows, count, facets, products, sent, abandoned, soon, stale] = await Promise.all([
     q<any>(
-      `SELECT o.id, o.shop, s.label AS shop_label, s.region, o.order_no, o.ordered_at, o.customer_name, o.phone, o.city,
+      `SELECT o.id, o.shop, s.label AS shop_label, s.domain AS shop_domain, s.region, o.order_no, o.ordered_at, o.customer_name, o.phone, o.city,
               o.total, o.sub_total, o.shipping, o.discount, o.raw->>'discountCode' AS discount_code, o.currency, o.total_eur::float AS total_eur, o.paid,
               o.stage, o.cb_status, o.parcel_status, o.parcel_text, o.parcel_at, o.office_since, o.courier, o.tracking_no, o.tracking_source,
               o.canceled_at, o.cancel_reason, o.cb_shipped, o.manual_stage, o.manual_stage_at,
@@ -148,7 +151,7 @@ async function list(u: URLSearchParams) {
                   count(*) FILTER (WHERE x.stage = 'delivered')::int AS got,
                   array_remove(array_agg(DISTINCT CASE WHEN x.stage = 'returned' THEN xs.label END), NULL) AS ret_shops
              FROM orders x JOIN shops xs ON xs.id = x.shop
-            WHERE o.phone <> '' AND x.id <> o.id AND xs.company_id = s.company_id AND x.stage <> 'abandoned'
+            WHERE o.phone <> '' AND x.id <> o.id AND xs.company_id = s.company_id AND x.stage <> 'abandoned'${shopScopeSql("xs.id")}
               AND right(regexp_replace(x.phone, '\\D', '', 'g'), 9) = right(regexp_replace(o.phone, '\\D', '', 'g'), 9)
          ) h ON true
         WHERE ${w.sql}
@@ -338,7 +341,7 @@ async function customers(u: URLSearchParams) {
 
 async function detail(id: number) {
   const o = await one<any>(
-    `SELECT o.*, s.label AS shop_label, s.domain AS shop_domain, s.region FROM orders o JOIN shops s ON s.id = o.shop WHERE o.id = $1 AND s.company_id = $2`,
+    `SELECT o.*, s.label AS shop_label, s.domain AS shop_domain, s.region FROM orders o JOIN shops s ON s.id = o.shop WHERE o.id = $1 AND s.company_id = $2${shopScopeSql("o.shop")}`,
     [id, companyId()],
   );
   if (!o) throw notFound("Няма такава поръчка.");
@@ -368,7 +371,7 @@ async function detail(id: number) {
   // Held as a duplicate: the order it repeats.
   const dup = o.dup_of
     ? await one<any>(
-        `SELECT d.id, d.order_no, d.ordered_at, d.stage, d.total, d.currency, d.items, s.label AS shop_label FROM orders d JOIN shops s ON s.id = d.shop WHERE d.id = $1 AND s.company_id = $2`,
+        `SELECT d.id, d.order_no, d.ordered_at, d.stage, d.total, d.currency, d.items, s.label AS shop_label FROM orders d JOIN shops s ON s.id = d.shop WHERE d.id = $1 AND s.company_id = $2${shopScopeSql("d.shop")}`,
         [o.dup_of, companyId()],
       )
     : null;
@@ -422,9 +425,22 @@ async function detail(id: number) {
   };
 }
 
+/**
+ * Външна фирма (role partner, e.g. a call centre testing order-confirmation calls): the list (only its shops –
+ * see filters()), one order, its own saved filters, and on an order only these. No export, no new orders,
+ * no edits, waybills, SMS, statuses, archive or AI calls.
+ */
+const PARTNER_ACTIONS = ["confirm", "unconfirm", "note", "cancel-order", "uncancel-order"];
+function partnerMay(method: string, idStr: string | undefined, action: string | undefined): boolean {
+  if (idStr === "saved") return method === "GET" || method === "POST";
+  if (method === "GET") return !idStr || (/^\d+$/.test(idStr) && !action);
+  return method === "POST" && !!idStr && /^\d+$/.test(idStr) && PARTNER_ACTIONS.includes(String(action));
+}
+
 export default handle(async (req) => {
-  await requireUser(req);
+  const me = await requireUser(req, ROLES);
   const [idStr, action] = sub(req, "/api/orders");
+  if (me.role === "partner" && !partnerMay(req.method, idStr, action)) throw forbidden("Нямаш достъп до това.");
   const u = new URL(req.url).searchParams;
   if (req.method === "GET" && !idStr) return json(await list(u));
   // Excel (CSV with ; and a BOM, so Bulgarian Excel opens it with Cyrillic and decimal commas).
@@ -433,7 +449,7 @@ export default handle(async (req) => {
   if (req.method === "GET" && idStr === "customer") return json(await customers(u));
   // Saved filters (☆), per user.
   if (idStr === "saved") {
-    const user = await requireUser(req);
+    const user = me;
     const key = `saved_filters:${user.id}`;
     let saved: { name: string; query: string }[] = (await getSetting(key)) || [];
     if (req.method === "POST") {
@@ -521,7 +537,7 @@ export default handle(async (req) => {
   }
 
   if (req.method === "POST" && ["confirm", "unconfirm", "note", "contact", "archive", "unarchive", "duplicate", "not-duplicate", "ai-call", "cancel-order", "uncancel-order", "stage"].includes(action)) {
-    const user = await requireUser(req);
+    const user = me;
     const b = await body(req);
     const by = user.name || user.email;
     if (action === "confirm") await confirmOrder(id, by, user.id);

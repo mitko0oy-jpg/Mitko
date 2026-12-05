@@ -1,5 +1,5 @@
 // The panel that opens under an order row, like Middleware: Поръчка / Получател / Продукти.
-import { CMARK, COURIER, boxesText, esc, inSet, money, setBoxes } from "./app.js";
+import { CMARK, COURIER, boxesText, esc, inEuro, inSet, money, orderMoney, setBoxes } from "./app.js";
 
 const COUNTRY = { BG: "България", SK: "Словакия", SI: "Словения", HU: "Унгария", RO: "Румъния", GR: "Гърция", CZ: "Чехия", PL: "Полша", HR: "Хърватия" };
 const PRINT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/></svg>`;
@@ -29,7 +29,7 @@ export function courierOfDetail(o) {
 function promo(o, cur) {
   if (!o.discount_code && !(o.discount > 0)) return "";
   const p = o.discount > 0 && o.sub_total > 0 ? (o.discount / o.sub_total) * 100 : 0;
-  const parts = [p > 0 && Math.abs(p - Math.round(p)) < 0.1 ? `−${Math.round(p)}%` : "", o.discount > 0 ? `−${money(o.discount, cur)}` : ""].filter(Boolean);
+  const parts = [p > 0 && Math.abs(p - Math.round(p)) < 0.1 ? `−${Math.round(p)}%` : "", o.discount > 0 ? `−${orderMoney(o, o.discount)}` : ""].filter(Boolean);
   return `${o.discount_code ? `<span class="code">${esc(o.discount_code)}</span>` : `<span class="muted">без код</span>`}${parts.length ? ` <span class="muted">(${parts.join(", ")})</span>` : ""}`;
 }
 
@@ -79,8 +79,8 @@ export function panelHtml(o) {
 
   // The delivery price the client paid, and in brackets what the courier really takes.
   const cost = o.courier_cost;
-  const shipCell = `${money(o.shipping, cur)}${cost != null ? ` <span class="realcost" title="Колко взема куриерът за тази пратка">(${money(cost, "EUR")})</span>` : o.tracking_no ? ` <span class="muted small" title="Още не сме питали куриера">(…)</span>` : ""}`;
-  const left = cost != null && cur === "EUR" ? Math.round((o.total - cost) * 100) / 100 : null;
+  const shipCell = `${orderMoney(o, o.shipping)}${cost != null ? ` <span class="realcost" title="Колко взема куриерът за тази пратка">(${money(cost, "EUR")})</span>` : o.tracking_no ? ` <span class="muted small" title="Още не сме питали куриера">(…)</span>` : ""}`;
+  const left = cost != null && (cur === "EUR" || inEuro(o)) ? Math.round(((cur === "EUR" ? o.total : o.total_eur) - cost) * 100) / 100 : null;
 
   const wb = o.tracking_no
     ? `<span class="wbno">${CMARK[c] || ""}${o.tracking_link ? `<a href="${esc(o.tracking_link)}" target="_blank" rel="noopener">${esc(o.tracking_no)}</a>` : esc(o.tracking_no)}</span>${
@@ -100,10 +100,10 @@ export function panelHtml(o) {
     ${d.type === "address" ? row("Адрес", esc(address)) : row(d.type === "automat" ? "Автомат" : "Офис", office)}
     ${d.type === "address" && d.before ? row("Час на доставка", `<b>до ${esc(d.before)}</b> в работен ден`) : ""}
     <div class="psum">
-      ${row("Продукти", money(o.sub_total, cur))}
-      ${o.discount ? row("Отстъпка", `−${money(o.discount, cur)}`) : ""}
-      ${row("Доставка", money(o.shipping, cur))}
-      ${row("<b>Общо</b>", `<b>${money(o.total, cur)}</b>${cur !== "EUR" ? ` <span class="muted small">(${money(o.total_eur, "EUR")})</span>` : ""}`)}
+      ${row("Продукти", orderMoney(o, o.sub_total))}
+      ${o.discount ? row("Отстъпка", `−${orderMoney(o, o.discount)}`) : ""}
+      ${row("Доставка", orderMoney(o, o.shipping))}
+      ${row("<b>Общо</b>", inEuro(o) ? `<b>${money(o.total_eur, "EUR")}</b> <span class="muted small" title="Клиентът плаща в ${esc(cur)}">(${money(o.total, cur)})</span>` : `<b>${money(o.total, cur)}</b>${cur !== "EUR" ? ` <span class="muted small">(${money(o.total_eur, "EUR")})</span>` : ""}`)}
       ${left != null ? row("След куриера", `<b class="${left >= 0 ? "okc" : "badc"}">${money(left, "EUR")}</b>`) : ""}
     </div>
   </section>`;
@@ -134,8 +134,8 @@ export function panelHtml(o) {
           ${l.variant ? `<span class="sub">${esc(l.variant)}</span>` : ""}
           ${l.digital ? `<span class="dig">дигитален – не се изпраща</span>` : ""}
           <span class="sub">${l.sku ? `SKU: ${esc(l.sku)}` : ""}${l.weight ? `${l.sku ? " · " : ""}${weightText(kg(l.weight))}` : ""}</span></span>
-        <span class="pq">${l.qty} × ${money(l.price, cur)}</span>
-        <span class="pt">${l.total ? money(l.total, cur) : inSet(l) ? `<span class="inset">в комплекта</span>` : `<span class="gift">подарък</span>`}</span>
+        <span class="pq">${l.qty} × ${orderMoney(o, l.price)}</span>
+        <span class="pt">${l.total ? orderMoney(o, l.total) : inSet(l) ? `<span class="inset">в комплекта</span>` : `<span class="gift">подарък</span>`}</span>
       </div>`,
       )
       .join("")}</div>

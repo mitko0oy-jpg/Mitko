@@ -50,7 +50,10 @@ const LANGS = [
   ["hu", "унгарски"],
   ["sl", "словенски"],
   ["cs", "чешки"],
+  ["pl", "полски"],
   ["ro", "румънски"],
+  ["el", "гръцки"],
+  ["hr", "хърватски"],
   ["en", "английски"],
 ];
 
@@ -1082,6 +1085,7 @@ async function saveAccount(patch) {
 
 // ---------- Нова реклама ----------
 
+let novaKeep = null;
 async function viewNova() {
   const v = $("view");
   if (!st.acc) return;
@@ -1392,6 +1396,8 @@ async function viewNova() {
       vars();
     });
   const keep = () => {
+    // The listener stays on the view after another tab is opened – there the fields of „Нова реклама“ are gone.
+    if (!$("nLink")) return;
     n.link = $("nLink").value.trim();
     n.cta = $("nCta").value;
     n.page = $("nPage").value.trim();
@@ -1399,6 +1405,9 @@ async function viewNova() {
     n.name = $("nName").value.trim();
     n.texts = { primary: $("tPrimary").value.trim(), headline: $("tHead").value.trim(), description: $("tDesc").value.trim() };
   };
+  // One listener only: every visit to „Нова реклама“ used to add one more to #view.
+  if (novaKeep) v.removeEventListener("input", novaKeep);
+  novaKeep = keep;
   v.addEventListener("input", keep);
   $("nOwn").onchange = () => (n.own = $("nOwn").checked);
   const go = (mode) => async (e) => {

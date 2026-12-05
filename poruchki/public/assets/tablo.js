@@ -1,4 +1,5 @@
 import { ago, api, eur0, dayLabel, dayLong, esc, eur, num, pct, periods, qs, setQs, shell, STAGE_ORDER, STAGES } from "./app.js";
+import { flagSvg } from "./countries.js";
 
 const $ = (id) => document.getElementById(id);
 const P = periods();
@@ -45,7 +46,8 @@ function flag(c) {
   if (c === "SI")
     return tri("#fff", "#005da4", "#ed1c24", `<path d="M6 2.6h6v5.2c0 2.1-1.6 3.1-3 3.8-1.4-.7-3-1.7-3-3.8Z" fill="#005da4" stroke="#ed1c24" stroke-width=".7"/><path d="M6.6 8.4 8 6.6l1 1.1 1-1.1 1.4 1.8" fill="none" stroke="#fff" stroke-width=".8"/>`);
   if (c === "RO") return `<svg class="dflag" viewBox="0 0 30 20" role="img" aria-label="Румъния"><title>Румъния</title><rect width="10" height="20" fill="#002b7f"/><rect x="10" width="10" height="20" fill="#fcd116"/><rect x="20" width="10" height="20" fill="#ce1126"/></svg>`;
-  return `<span class="dflag code" title="${esc(countryName(c))}">${esc(c || "?")}</span>`;
+  // Czechia, Poland, Greece, Croatia… – the common small flags (countries.js); an unknown country is its code.
+  return flagSvg(c);
 }
 
 const scopeLink = (extra = {}) => {

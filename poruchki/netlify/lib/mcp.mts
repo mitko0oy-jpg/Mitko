@@ -255,7 +255,7 @@ export const TOOLS = [
 
 const PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const INSTRUCTIONS =
-  "OrderDesk: the orders of Mitko's shops (ConvertBuilder; BeeVenom / Здравец Натура in Bulgaria, Slovakia, Slovenia, Hungary; Еду БЕЛ), cash on delivery with Speedy and Econt. Read only. Days are Sofia time, money in euro (total_eur). Answer in Bulgarian.";
+  "OrderDesk: the orders of Mitko's shops (ConvertBuilder; BeeVenom / Здравец Натура in Bulgaria, Slovakia, Slovenia, Hungary, Czechia, Poland, Romania, Greece, Croatia; Еду БЕЛ), cash on delivery with Speedy and Econt. Read only. Days are Sofia time, money in euro (total_eur). Answer in Bulgarian.";
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: any };
 
