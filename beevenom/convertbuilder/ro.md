@@ -102,7 +102,7 @@
 ## 6. Проверка (без да се изпраща поръчка)
 
 1. https://beevenom-ro.convertbuilder.com/ – главната страница е на езика на държавата, цените са в RON.
-2. Пакет „2 + 1“ с отметнати билкови пластири → бутона за поръчка → отваря се `/checkout-sk2?add=herbal`: най-горе е карето с обаждането и упътването, билковите пластири са отметнати сами, в количката са „Venin de albine 2+1“ (119,90 lei), „Cadou: 8 plasturi cu venin de albine“ (0), „Instrucțiuni de utilizare“ (0) и „Plasturi din plante pentru articulații (12 buc.)“ (24,90 lei), доставка 22,90 lei, общо 167,70 lei.
+2. Пакет „2 + 1“ с отметнати билкови пластири → бутона за поръчка → отваря се `/checkout-sk2?add=herbal`: най-горе е карето със срока за доставка и упътването, билковите пластири са отметнати сами, в количката са „Venin de albine 2+1“ (119,90 lei), „Cadou: 8 plasturi cu venin de albine“ (0), „Instrucțiuni de utilizare“ (0) и „Plasturi din plante pentru articulații (12 buc.)“ (24,90 lei), доставка 22,90 lei, общо 167,70 lei.
 3. Във формата държавата е Румъния, бутонът е „Comandă cu obligație de plată“, плащането – само „Plata ramburs“.
 4. `/multumim` показва благодарността на езика на държавата.
 5. Пробна поръчка – само ако Митко каже (после се отказва в BigArena/OrderDesk).

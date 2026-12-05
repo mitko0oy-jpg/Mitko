@@ -102,7 +102,7 @@
 ## 6. Проверка (без да се изпраща поръчка)
 
 1. https://beevenom-pl.convertbuilder.com/ – главната страница е на езика на държавата, цените са в PLN.
-2. Пакет „2 + 1“ с отметнати билкови пластири → бутона за поръчка → отваря се `/checkout-sk2?add=herbal`: най-горе е карето с обаждането и упътването, билковите пластири са отметнати сами, в количката са „Jad pszczeli 2+1“ (107,90 zł), „Prezent: 8 plastrów z jadem pszczelim“ (0), „Instrukcja stosowania“ (0) и „Ziołowe plastry na stawy (12 szt.)“ (20,90 zł), доставка 19,90 zł, общо 148,70 zł.
+2. Пакет „2 + 1“ с отметнати билкови пластири → бутона за поръчка → отваря се `/checkout-sk2?add=herbal`: най-горе е карето със срока за доставка и упътването, билковите пластири са отметнати сами, в количката са „Jad pszczeli 2+1“ (107,90 zł), „Prezent: 8 plastrów z jadem pszczelim“ (0), „Instrukcja stosowania“ (0) и „Ziołowe plastry na stawy (12 szt.)“ (20,90 zł), доставка 19,90 zł, общо 148,70 zł.
 3. Във формата държавата е Полша, бутонът е „Zamawiam z obowiązkiem zapłaty“, плащането – само „Płatność za pobraniem“.
 4. `/dziekujemy` показва благодарността на езика на държавата.
 5. Пробна поръчка – само ако Митко каже (после се отказва в BigArena/OrderDesk).

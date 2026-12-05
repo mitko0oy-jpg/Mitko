@@ -1,6 +1,6 @@
 <!-- BeeVenom · blagodarim · hr. Направен от scripts/build-beevenom.mjs – промените се правят в beevenom/src/blagodarim/ и после се генерира наново. -->
-<!-- BeeVenom – страницата след поръчката („Благодарим“): какво следва, бележка за забавяне по празниците (сама
-     изчезва след датата в data-until) и имейл. Заменя старите словашки картинки на тези страници. -->
+<!-- BeeVenom – страницата след поръчката („Благодарим“): доставка до 3–5 работни дни, какво следва, бележка за
+     възможно забавяне при натоварени куриери и имейл. Заменя старите словашки картинки на тези страници. -->
 <style>
   .bvt, .bvt * { box-sizing: border-box; }
   .bvt {
@@ -47,23 +47,14 @@
   <div class="bvt__card">
     <div class="bvt__ok" aria-hidden="true">✓</div>
     <h1>Hvala na narudžbi!</h1>
-    <p class="bvt__lead">📞 Uskoro ćemo vas nazvati kako bismo potvrdili narudžbu. Molimo vas da imate telefon pri ruci.</p>
+    <p class="bvt__lead">🚚 Vaša narudžba je zaprimljena. Dostavit ćemo je u roku od 3–5 radnih dana.</p>
     <h2>Što slijedi:</h2>
     <ol class="bvt__steps" role="list">
-      <li>Nazvat ćemo vas i potvrditi narudžbu.</li>
-      <li>Paket šaljemo kurirom na vašu adresu.</li>
+      <li>Pripremamo pošiljku i predajemo je kuriru.</li>
+      <li>Kurir je dostavlja na vašu adresu u roku od 3–5 radnih dana.</li>
       <li>Plaćate tek pri preuzimanju paketa.</li>
     </ol>
-    <p class="bvt__note" data-until="2027-01-07"><strong>Napomena:</strong> u prosincu je moguće kašnjenje dostave ako su kurirske službe preopterećene. Hvala na razumijevanju.</p>
+    <p class="bvt__note"><strong>Napomena:</strong> ako su kurirske službe preopterećene, dostava može kasniti. Hvala na razumijevanju.</p>
     <p class="bvt__mail">Imate pitanje? Pišite nam na <a href="mailto:majstervcelar@gmail.com">majstervcelar@gmail.com</a>.</p>
   </div>
 </div>
-
-<script>
-(function () {
-  var n = document.querySelectorAll('.bvt__note[data-until]');
-  for (var i = 0; i < n.length; i++) {
-    if (Date.now() > Date.parse(n[i].getAttribute('data-until') + 'T00:00:00')) n[i].style.display = 'none';
-  }
-})();
-</script>

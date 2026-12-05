@@ -1,10 +1,10 @@
 {
  "t001": {
-  "cs": "📞 Po odeslání objednávky vám zavoláme, abychom ji potvrdili.",
-  "hr": "📞 Nakon slanja narudžbe nazvat ćemo vas kako bismo je potvrdili.",
-  "pl": "📞 Po złożeniu zamówienia zadzwonimy do Ciebie, aby je potwierdzić.",
-  "ro": "📞 După trimiterea comenzii vă vom suna pentru a o confirma.",
-  "el": "📞 Μετά την αποστολή της παραγγελίας θα σας τηλεφωνήσουμε για να την επιβεβαιώσουμε."
+  "cs": "🚚 Doručení do 3–5 pracovních dnů. Platíte až při převzetí.",
+  "hr": "🚚 Dostava u roku od 3–5 radnih dana. Plaćate tek pri preuzimanju.",
+  "pl": "🚚 Dostawa w ciągu 3–5 dni roboczych. Płacisz dopiero przy odbiorze.",
+  "ro": "🚚 Livrare în 3–5 zile lucrătoare. Plătiți abia la primirea coletului.",
+  "el": "🚚 Παράδοση σε 3–5 εργάσιμες ημέρες. Πληρώνετε μόνο κατά την παραλαβή."
  },
  "t002": {
   "cs": "Máte problém s dokončením objednávky?",

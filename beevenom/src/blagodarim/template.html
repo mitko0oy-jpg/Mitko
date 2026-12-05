@@ -1,5 +1,5 @@
-<!-- BeeVenom – страницата след поръчката („Благодарим“): какво следва, бележка за забавяне по празниците (сама
-     изчезва след датата в data-until) и имейл. Заменя старите словашки картинки на тези страници. -->
+<!-- BeeVenom – страницата след поръчката („Благодарим“): доставка до 3–5 работни дни, какво следва, бележка за
+     възможно забавяне при натоварени куриери и имейл. Заменя старите словашки картинки на тези страници. -->
 <style>
   .bvt, .bvt * { box-sizing: border-box; }
   .bvt {
@@ -53,16 +53,7 @@
       <li>{{t005}}</li>
       <li>{{t006}}</li>
     </ol>
-    <p class="bvt__note" data-until="2027-01-07"><strong>{{t007}}</strong> {{t008}}</p>
+    <p class="bvt__note"><strong>{{t007}}</strong> {{t008}}</p>
     <p class="bvt__mail">{{t009}} <a href="mailto:{{t010}}">{{t010}}</a>.</p>
   </div>
 </div>
-
-<script>
-(function () {
-  var n = document.querySelectorAll('.bvt__note[data-until]');
-  for (var i = 0; i < n.length; i++) {
-    if (Date.now() > Date.parse(n[i].getAttribute('data-until') + 'T00:00:00')) n[i].style.display = 'none';
-  }
-})();
-</script>

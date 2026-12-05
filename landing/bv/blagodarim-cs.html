@@ -1,6 +1,6 @@
 <!-- BeeVenom · blagodarim · cs. Направен от scripts/build-beevenom.mjs – промените се правят в beevenom/src/blagodarim/ и после се генерира наново. -->
-<!-- BeeVenom – страницата след поръчката („Благодарим“): какво следва, бележка за забавяне по празниците (сама
-     изчезва след датата в data-until) и имейл. Заменя старите словашки картинки на тези страници. -->
+<!-- BeeVenom – страницата след поръчката („Благодарим“): доставка до 3–5 работни дни, какво следва, бележка за
+     възможно забавяне при натоварени куриери и имейл. Заменя старите словашки картинки на тези страници. -->
 <style>
   .bvt, .bvt * { box-sizing: border-box; }
   .bvt {
@@ -47,23 +47,14 @@
   <div class="bvt__card">
     <div class="bvt__ok" aria-hidden="true">✓</div>
     <h1>Děkujeme za objednávku!</h1>
-    <p class="bvt__lead">📞 Brzy vám zavoláme, abychom objednávku potvrdili. Mějte prosím telefon u sebe.</p>
+    <p class="bvt__lead">🚚 Vaše objednávka byla přijata. Doručíme ji do 3–5 pracovních dnů.</p>
     <h2>Co bude dál:</h2>
     <ol class="bvt__steps" role="list">
-      <li>Zavoláme vám a objednávku potvrdíme.</li>
-      <li>Balíček odešleme kurýrem na vaši adresu.</li>
+      <li>Připravíme zásilku a předáme ji kurýrovi.</li>
+      <li>Kurýr ji doručí na vaši adresu do 3–5 pracovních dnů.</li>
       <li>Platíte až při převzetí zásilky.</li>
     </ol>
-    <p class="bvt__note" data-until="2027-01-07"><strong>Upozornění:</strong> v prosinci může dojít ke zpoždění doručení, pokud budou kurýři přetížení. Prosíme o pochopení.</p>
+    <p class="bvt__note"><strong>Upozornění:</strong> když jsou kurýrní společnosti přetížené, může se doručení zpozdit. Děkujeme za pochopení.</p>
     <p class="bvt__mail">Máte dotaz? Napište nám na <a href="mailto:majstervcelar@gmail.com">majstervcelar@gmail.com</a>.</p>
   </div>
 </div>
-
-<script>
-(function () {
-  var n = document.querySelectorAll('.bvt__note[data-until]');
-  for (var i = 0; i < n.length; i++) {
-    if (Date.now() > Date.parse(n[i].getAttribute('data-until') + 'T00:00:00')) n[i].style.display = 'none';
-  }
-})();
-</script>

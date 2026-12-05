@@ -1,6 +1,6 @@
 <!-- BeeVenom · blagodarim · pl. Направен от scripts/build-beevenom.mjs – промените се правят в beevenom/src/blagodarim/ и после се генерира наново. -->
-<!-- BeeVenom – страницата след поръчката („Благодарим“): какво следва, бележка за забавяне по празниците (сама
-     изчезва след датата в data-until) и имейл. Заменя старите словашки картинки на тези страници. -->
+<!-- BeeVenom – страницата след поръчката („Благодарим“): доставка до 3–5 работни дни, какво следва, бележка за
+     възможно забавяне при натоварени куриери и имейл. Заменя старите словашки картинки на тези страници. -->
 <style>
   .bvt, .bvt * { box-sizing: border-box; }
   .bvt {
@@ -47,23 +47,14 @@
   <div class="bvt__card">
     <div class="bvt__ok" aria-hidden="true">✓</div>
     <h1>Dziękujemy za zamówienie!</h1>
-    <p class="bvt__lead">📞 Wkrótce do Ciebie zadzwonimy, aby potwierdzić zamówienie. Miej, proszę, telefon przy sobie.</p>
+    <p class="bvt__lead">🚚 Twoje zamówienie zostało przyjęte. Dostarczymy je w ciągu 3–5 dni roboczych.</p>
     <h2>Co dalej:</h2>
     <ol class="bvt__steps" role="list">
-      <li>Zadzwonimy i potwierdzimy zamówienie.</li>
-      <li>Wyślemy paczkę kurierem na Twój adres.</li>
+      <li>Przygotowujemy przesyłkę i przekazujemy ją kurierowi.</li>
+      <li>Kurier dostarczy ją pod Twój adres w ciągu 3–5 dni roboczych.</li>
       <li>Płacisz dopiero przy odbiorze paczki.</li>
     </ol>
-    <p class="bvt__note" data-until="2027-01-07"><strong>Uwaga:</strong> w grudniu dostawa może się opóźnić, jeśli kurierzy będą przeciążeni. Dziękujemy za wyrozumiałość.</p>
+    <p class="bvt__note"><strong>Uwaga:</strong> gdy firmy kurierskie są przeciążone, dostawa może się opóźnić. Dziękujemy za wyrozumiałość.</p>
     <p class="bvt__mail">Masz pytanie? Napisz do nas na adres <a href="mailto:majstervcelar@gmail.com">majstervcelar@gmail.com</a>.</p>
   </div>
 </div>
-
-<script>
-(function () {
-  var n = document.querySelectorAll('.bvt__note[data-until]');
-  for (var i = 0; i < n.length; i++) {
-    if (Date.now() > Date.parse(n[i].getAttribute('data-until') + 'T00:00:00')) n[i].style.display = 'none';
-  }
-})();
-</script>
