@@ -881,7 +881,7 @@ Object.keys(SMILE).forEach(id => { SMILE[id] = Object.assign({}, SM_BASE, SMILE[
    как действа, съставките отблизо, „Какво да очакваш“, кой пластир да избера, защо от нас и как се поръчва.
    Без думи за болка и лечение – продукти за външна употреба (топлина, свежест, комфорт). */
 const SM_JOINT = (id, o) => Object.assign({}, SM_BASE, {
-  notice: 'HALF', howOff: '', zones: null, strip: null, stats: null, mi: {}, compare: true,
+  notice: 'HALF', sticky: '', howOff: '', zones: null, strip: null, stats: null, mi: {}, compare: true,
   sits: { h2: 'Познато ли ти е?', lead: 'Ставите се обаждат при най-обикновените неща от деня.', items: CAT_LANDING.stavi.sits.items,
     foot: 'Ако се разпознаваш поне в едно – **пластирът е удобен начин за ежедневна грижа**: залепваш го и продължаваш деня си.' },
   galExtra: [`pack-${id}-3.webp`, `pack-${id}-2.webp`],
