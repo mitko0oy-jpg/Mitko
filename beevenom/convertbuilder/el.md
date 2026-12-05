@@ -21,16 +21,16 @@
 
 | Име (точно така) | Цена | Зачеркната цена | Снимка |
 |---|---|---|---|
-| Δηλητήριο μέλισσας – 1 σωληνάριο | 17,90 € | 19,90 € | [produkt.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-el/media/produkt.jpg) |
-| Δηλητήριο μέλισσας 1+1 | 19,90 € | 35,80 € | [pack-11.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-el/media/pack-11.jpg) |
-| Δηλητήριο μέλισσας 2+1 | 23,90 € | 53,70 € | [pack-2.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-el/media/pack-2.jpg) |
-| Δηλητήριο μέλισσας 3+2 | 29,90 € | 89,50 € | [pack-3.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-el/media/pack-3.jpg) |
-| Δώρο: 8 επιθέματα με δηλητήριο μέλισσας | 0 | 7,90 € | [naplast-vcelijed-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-el/media/addons/naplast-vcelijed-el.jpg) |
+| Δηλητήριο μέλισσας – 1 σωληνάριο | 17,90 € | 19,90 € | [produkt.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/produkt.jpg) |
+| Δηλητήριο μέλισσας 1+1 | 19,90 € | 35,80 € | [pack-11.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/pack-11.jpg) |
+| Δηλητήριο μέλισσας 2+1 | 23,90 € | 53,70 € | [pack-2.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/pack-2.jpg) |
+| Δηλητήριο μέλισσας 3+2 | 29,90 € | 89,50 € | [pack-3.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/pack-3.jpg) |
+| Δώρο: 8 επιθέματα με δηλητήριο μέλισσας | 0 | 7,90 € | [naplast-vcelijed-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/addons/naplast-vcelijed-el.jpg) |
 | Οδηγίες χρήσης | 0 | – | – |
-| Φυτικά επιθέματα για τις αρθρώσεις (12 τεμ.) | 4,90 € | 12,90 € | [naplasti-kolena-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-el/media/addons/naplasti-kolena-el.jpg) |
-| Θιβετιανά επιθέματα (8 τεμ.) | 3,90 € | 7,90 € | [naplast-tibet-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-el/media/addons/naplast-tibet-el.jpg) |
-| Επιθέματα με δηλητήριο μέλισσας και βότανα (8 τεμ.) | 3,90 € | 7,90 € | [naplast-vcelijed-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-el/media/addons/naplast-vcelijed-el.jpg) |
-| Σπρέι με δηλητήριο μέλισσας (100 ml) | 12,90 € | 24,90 € | [sprej-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-el/media/addons/sprej-el.jpg) |
+| Φυτικά επιθέματα για τις αρθρώσεις (12 τεμ.) | 4,90 € | 12,90 € | [naplasti-kolena-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/addons/naplasti-kolena-el.jpg) |
+| Θιβετιανά επιθέματα (8 τεμ.) | 3,90 € | 7,90 € | [naplast-tibet-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/addons/naplast-tibet-el.jpg) |
+| Επιθέματα με δηλητήριο μέλισσας και βότανα (8 τεμ.) | 3,90 € | 7,90 € | [naplast-vcelijed-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/addons/naplast-vcelijed-el.jpg) |
+| Σπρέι με δηλητήριο μέλισσας (100 ml) | 12,90 € | 24,90 € | [sprej-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/addons/sprej-el.jpg) |
 
 ## 3. Страниците
 
@@ -60,7 +60,7 @@
 | Ред под заглавието | Συσκευασία φυτικών επιθεμάτων (12 τεμ.) — 4,90 € αντί για 12,90 € |
 | Описание | Φυτικά επιθέματα για γόνατα, πλάτη, ώμους και άλλα σημεία που καταπονούνται. Κολλάνε απευθείας στο σημείο που πονάει και σταδιακά δίνουν μια ευχάριστη αίσθηση ζεστασιάς που βοηθά το σημείο να χαλαρώσει. Είναι λεπτά, διακριτικά και μπορείτε να τα φοράτε κάτω από τα ρούχα έως 8 ώρες. |
 | Бутон | Προσθήκη στην παραγγελία |
-| Снимка | [naplasti-kolena-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-el/media/addons/naplasti-kolena-el.jpg) |
+| Снимка | [naplasti-kolena-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/addons/naplasti-kolena-el.jpg) |
 
 ### 2. Тибетски пластири – продукт „Θιβετιανά επιθέματα (8 τεμ.)“, 3,90 €
 
@@ -71,7 +71,7 @@
 | Ред под заглавието | Θιβετιανά επιθέματα – 8 τεμ. για καταπονημένες αρθρώσεις και μύες |
 | Описание | Πιο δυνατή φόρμουλα για καταπονημένες αρθρώσεις και μύες. Ο συνδυασμός 6 ειδών ζωικών δηλητηρίων στοχεύει σε σημεία με πόνο, δυσκαμψία και ένταση — γόνατα, πλάτη, ώμους και άλλα σημεία που καταπονούνται. Δρουν έως 8 ώρες, εφαρμόζονται εύκολα και είναι κατάλληλα για καθημερινή χρήση. |
 | Бутон | Προσθήκη στην παραγγελία |
-| Снимка | [naplast-tibet-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-el/media/addons/naplast-tibet-el.jpg) |
+| Снимка | [naplast-tibet-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/addons/naplast-tibet-el.jpg) |
 
 ### 3. Пластири с пчелна отрова – продукт „Επιθέματα με δηλητήριο μέλισσας και βότανα (8 τεμ.)“, 3,90 €
 
@@ -82,7 +82,7 @@
 | Ред под заглавието | Επίθεμα με δηλητήριο μέλισσας για αρθρώσεις, μύες και τένοντες |
 | Описание | Για γρήγορη τοπική δράση σε πόνο, δυσκαμψία και ένταση στις αρθρώσεις και τους μύες. |
 | Бутон | Προσθήκη στην παραγγελία |
-| Снимка | [naplast-vcelijed-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-el/media/addons/naplast-vcelijed-el.jpg) |
+| Снимка | [naplast-vcelijed-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/addons/naplast-vcelijed-el.jpg) |
 
 ### 4. Спрей – продукт „Σπρέι με δηλητήριο μέλισσας (100 ml)“, 12,90 €
 
@@ -93,7 +93,7 @@
 | Ред под заглавието | Σπρέι με δηλητήριο μέλισσας 100 ml — δροσίζει σε λίγα δευτερόλεπτα, χωρίς τρίψιμο |
 | Описание | Το τζελ δρα σε βάθος με αίσθηση ζεστασιάς, ενώ το σπρέι δροσίζει αμέσως. Μενθόλη, άρνικα και MSM – μπορείτε να το ψεκάσετε ακόμη και στην πλάτη ή στη μέση, χωρίς λιπαρά χέρια. |
 | Бутон | Προσθήκη στην παραγγελία |
-| Снимка | [sprej-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-el/media/addons/sprej-el.jpg) |
+| Снимка | [sprej-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/addons/sprej-el.jpg) |
 
 ## 5. Правни страници
 

@@ -21,16 +21,16 @@
 
 | Име (точно така) | Цена | Зачеркната цена | Снимка |
 |---|---|---|---|
-| Venin de albine – 1 tub | 89,90 lei | 99,90 lei | [produkt.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-ro/media/produkt.jpg) |
-| Venin de albine 1+1 | 99,90 lei | 179,80 lei | [pack-11.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-ro/media/pack-11.jpg) |
-| Venin de albine 2+1 | 119,90 lei | 269,70 lei | [pack-2.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-ro/media/pack-2.jpg) |
-| Venin de albine 3+2 | 149,90 lei | 449,50 lei | [pack-3.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-ro/media/pack-3.jpg) |
-| Cadou: 8 plasturi cu venin de albine | 0 | 39,90 lei | [naplast-vcelijed-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-ro/media/addons/naplast-vcelijed-ro.jpg) |
+| Venin de albine – 1 tub | 89,90 lei | 99,90 lei | [produkt.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/produkt.jpg) |
+| Venin de albine 1+1 | 99,90 lei | 179,80 lei | [pack-11.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/pack-11.jpg) |
+| Venin de albine 2+1 | 119,90 lei | 269,70 lei | [pack-2.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/pack-2.jpg) |
+| Venin de albine 3+2 | 149,90 lei | 449,50 lei | [pack-3.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/pack-3.jpg) |
+| Cadou: 8 plasturi cu venin de albine | 0 | 39,90 lei | [naplast-vcelijed-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/addons/naplast-vcelijed-ro.jpg) |
 | Instrucțiuni de utilizare | 0 | – | – |
-| Plasturi din plante pentru articulații (12 buc.) | 24,90 lei | 64,90 lei | [naplasti-kolena-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-ro/media/addons/naplasti-kolena-ro.jpg) |
-| Plasturi tibetani (8 buc.) | 18,90 lei | 39,90 lei | [naplast-tibet-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-ro/media/addons/naplast-tibet-ro.jpg) |
-| Plasturi cu venin de albine și plante (8 buc.) | 18,90 lei | 39,90 lei | [naplast-vcelijed-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-ro/media/addons/naplast-vcelijed-ro.jpg) |
-| Spray cu venin de albine (100 ml) | 64,90 lei | 124,90 lei | [sprej-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-ro/media/addons/sprej-ro.jpg) |
+| Plasturi din plante pentru articulații (12 buc.) | 24,90 lei | 64,90 lei | [naplasti-kolena-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/addons/naplasti-kolena-ro.jpg) |
+| Plasturi tibetani (8 buc.) | 18,90 lei | 39,90 lei | [naplast-tibet-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/addons/naplast-tibet-ro.jpg) |
+| Plasturi cu venin de albine și plante (8 buc.) | 18,90 lei | 39,90 lei | [naplast-vcelijed-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/addons/naplast-vcelijed-ro.jpg) |
+| Spray cu venin de albine (100 ml) | 64,90 lei | 124,90 lei | [sprej-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/addons/sprej-ro.jpg) |
 
 ## 3. Страниците
 
@@ -60,7 +60,7 @@
 | Ред под заглавието | Pachet de plasturi din plante (12 buc.) — 24,90 lei în loc de 64,90 lei |
 | Описание | Plasturi din plante pentru genunchi, spate, umeri și alte zone solicitate. Se lipesc direct pe locul dureros și creează treptat o senzație plăcută de căldură, care ajută zona să se relaxeze. Sunt subțiri, discreți și îi puteți purta sub haine până la 8 ore. |
 | Бутон | Adaugă la comandă |
-| Снимка | [naplasti-kolena-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-ro/media/addons/naplasti-kolena-ro.jpg) |
+| Снимка | [naplasti-kolena-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/addons/naplasti-kolena-ro.jpg) |
 
 ### 2. Тибетски пластири – продукт „Plasturi tibetani (8 buc.)“, 18,90 lei
 
@@ -71,7 +71,7 @@
 | Ред под заглавието | Plasturi tibetani – 8 buc. pentru articulații și mușchi solicitați |
 | Описание | Formulă mai puternică pentru articulații și mușchi solicitați. Combinația de 6 tipuri de veninuri de origine animală țintește zonele cu durere, rigiditate și tensiune — genunchi, spate, umeri și alte zone solicitate. Acționează până la 8 ore, se aplică ușor și sunt potriviți pentru utilizarea zilnică. |
 | Бутон | Adaugă la comandă |
-| Снимка | [naplast-tibet-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-ro/media/addons/naplast-tibet-ro.jpg) |
+| Снимка | [naplast-tibet-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/addons/naplast-tibet-ro.jpg) |
 
 ### 3. Пластири с пчелна отрова – продукт „Plasturi cu venin de albine și plante (8 buc.)“, 18,90 lei
 
@@ -82,7 +82,7 @@
 | Ред под заглавието | Plasture cu venin de albine pentru articulații, mușchi și tendoane |
 | Описание | Pentru o acțiune locală rapidă în caz de durere, rigiditate și tensiune în articulații și mușchi. |
 | Бутон | Adaugă la comandă |
-| Снимка | [naplast-vcelijed-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-ro/media/addons/naplast-vcelijed-ro.jpg) |
+| Снимка | [naplast-vcelijed-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/addons/naplast-vcelijed-ro.jpg) |
 
 ### 4. Спрей – продукт „Spray cu venin de albine (100 ml)“, 64,90 lei
 
@@ -93,7 +93,7 @@
 | Ред под заглавието | Spray cu venin de albine 100 ml — răcorește în câteva secunde, fără frecare |
 | Описание | Gelul acționează în profunzime cu o senzație de căldură, iar spray-ul răcorește imediat. Mentol, arnică și MSM – îl puteți pulveriza și pe spate sau pe zona lombară, fără mâini unsuroase. |
 | Бутон | Adaugă la comandă |
-| Снимка | [sprej-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-ro/media/addons/sprej-ro.jpg) |
+| Снимка | [sprej-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/addons/sprej-ro.jpg) |
 
 ## 5. Правни страници
 

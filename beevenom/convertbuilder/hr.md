@@ -21,16 +21,16 @@
 
 | Име (точно така) | Цена | Зачеркната цена | Снимка |
 |---|---|---|---|
-| Pčelinji otrov – 1 tuba | 17,90 € | 19,90 € | [produkt.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-hr/media/produkt.jpg) |
-| Pčelinji otrov 1+1 | 19,90 € | 35,80 € | [pack-11.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-hr/media/pack-11.jpg) |
-| Pčelinji otrov 2+1 | 23,90 € | 53,70 € | [pack-2.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-hr/media/pack-2.jpg) |
-| Pčelinji otrov 3+2 | 29,90 € | 89,50 € | [pack-3.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-hr/media/pack-3.jpg) |
-| Poklon: 8 flastera s pčelinjim otrovom | 0 | 7,90 € | [naplast-vcelijed-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-hr/media/addons/naplast-vcelijed-hr.jpg) |
+| Pčelinji otrov – 1 tuba | 17,90 € | 19,90 € | [produkt.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/produkt.jpg) |
+| Pčelinji otrov 1+1 | 19,90 € | 35,80 € | [pack-11.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/pack-11.jpg) |
+| Pčelinji otrov 2+1 | 23,90 € | 53,70 € | [pack-2.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/pack-2.jpg) |
+| Pčelinji otrov 3+2 | 29,90 € | 89,50 € | [pack-3.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/pack-3.jpg) |
+| Poklon: 8 flastera s pčelinjim otrovom | 0 | 7,90 € | [naplast-vcelijed-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/addons/naplast-vcelijed-hr.jpg) |
 | Upute za upotrebu | 0 | – | – |
-| Biljni flasteri za zglobove (12 kom) | 4,90 € | 12,90 € | [naplasti-kolena-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-hr/media/addons/naplasti-kolena-hr.jpg) |
-| Tibetski flasteri (8 kom) | 3,90 € | 7,90 € | [naplast-tibet-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-hr/media/addons/naplast-tibet-hr.jpg) |
-| Flasteri s pčelinjim otrovom i biljem (8 kom) | 3,90 € | 7,90 € | [naplast-vcelijed-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-hr/media/addons/naplast-vcelijed-hr.jpg) |
-| Sprej s pčelinjim otrovom (100 ml) | 12,90 € | 24,90 € | [sprej-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-hr/media/addons/sprej-hr.jpg) |
+| Biljni flasteri za zglobove (12 kom) | 4,90 € | 12,90 € | [naplasti-kolena-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/addons/naplasti-kolena-hr.jpg) |
+| Tibetski flasteri (8 kom) | 3,90 € | 7,90 € | [naplast-tibet-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/addons/naplast-tibet-hr.jpg) |
+| Flasteri s pčelinjim otrovom i biljem (8 kom) | 3,90 € | 7,90 € | [naplast-vcelijed-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/addons/naplast-vcelijed-hr.jpg) |
+| Sprej s pčelinjim otrovom (100 ml) | 12,90 € | 24,90 € | [sprej-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/addons/sprej-hr.jpg) |
 
 ## 3. Страниците
 
@@ -60,7 +60,7 @@
 | Ред под заглавието | Pakiranje biljnih flastera (12 kom) — 4,90 € umjesto 12,90 € |
 | Описание | Biljni flasteri za koljena, leđa, ramena i druga opterećena mjesta. Lijepe se izravno na bolno mjesto i postupno stvaraju ugodan osjećaj topline koji pomaže da se mjesto opusti. Tanki su, diskretni i možete ih nositi ispod odjeće do 8 sati. |
 | Бутон | Dodaj narudžbi |
-| Снимка | [naplasti-kolena-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-hr/media/addons/naplasti-kolena-hr.jpg) |
+| Снимка | [naplasti-kolena-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/addons/naplasti-kolena-hr.jpg) |
 
 ### 2. Тибетски пластири – продукт „Tibetski flasteri (8 kom)“, 3,90 €
 
@@ -71,7 +71,7 @@
 | Ред под заглавието | Tibetski flasteri – 8 kom za opterećene zglobove i mišiće |
 | Описание | Jača formula za opterećene zglobove i mišiće. Kombinacija 6 vrsta životinjskih otrova usmjerena je na mjesta s bolom, ukočenošću i napetošću — koljena, leđa, ramena i druga opterećena mjesta. Djeluju do 8 sati, lako se nanose i prikladni su za svakodnevnu upotrebu. |
 | Бутон | Dodaj narudžbi |
-| Снимка | [naplast-tibet-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-hr/media/addons/naplast-tibet-hr.jpg) |
+| Снимка | [naplast-tibet-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/addons/naplast-tibet-hr.jpg) |
 
 ### 3. Пластири с пчелна отрова – продукт „Flasteri s pčelinjim otrovom i biljem (8 kom)“, 3,90 €
 
@@ -82,7 +82,7 @@
 | Ред под заглавието | Flaster s pčelinjim otrovom za zglobove, mišiće i tetive |
 | Описание | Za brzo lokalno djelovanje kod bolova, ukočenosti i napetosti u zglobovima i mišićima. |
 | Бутон | Dodaj narudžbi |
-| Снимка | [naplast-vcelijed-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-hr/media/addons/naplast-vcelijed-hr.jpg) |
+| Снимка | [naplast-vcelijed-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/addons/naplast-vcelijed-hr.jpg) |
 
 ### 4. Спрей – продукт „Sprej s pčelinjim otrovom (100 ml)“, 12,90 €
 
@@ -93,7 +93,7 @@
 | Ред под заглавието | Sprej s pčelinjim otrovom 100 ml — hladi za nekoliko sekundi, bez utrljavanja |
 | Описание | Gel djeluje u dubinu s osjećajem topline, a sprej odmah hladi. Mentol, arnika i MSM – možete ga poprskati i na leđa ili križa, bez masnih ruku. |
 | Бутон | Dodaj narudžbi |
-| Снимка | [sprej-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-hr/media/addons/sprej-hr.jpg) |
+| Снимка | [sprej-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/addons/sprej-hr.jpg) |
 
 ## 5. Правни страници
 
