@@ -390,7 +390,7 @@ function smileTop(p, s, theme) {
       <p class="sm-notice"><span aria-hidden="true">${s.notice[0]}</span><span><b>${esc(s.notice[1])}</b> ${esc(s.notice[2])}</span></p>
       <p class="sm-eta">${ICON.truck}<span>Поръчай сега – пристига <b class="bv-eta-long">до 2 работни дни</b></span></p>
       <div class="sm-guar"><span class="sm-guar__seal" aria-hidden="true">🛡️</span><p><b>${CONFIG.guaranteeDays} дни гаранция.</b> Пробвай лепенките – ако не си доволен, обади се на ${CONFIG.phone} и ти връщаме парите. Плащаш на куриера при получаване.</p></div>
-      <details class="sm-more"><summary>＋ Добави и други продукти към поръчката</summary>${addonSelect(p)}</details>
+      <details class="sm-more"><summary>Добави и други продукти към поръчката</summary>${addonSelect(p)}</details>
     </div>
   </div></section>
   <div class="sp-sticky sm-sticky" aria-hidden="true"><div class="bv-wrap sp-sticky__in">
