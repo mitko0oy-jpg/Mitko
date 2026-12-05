@@ -1398,3 +1398,5 @@
   .sm .sm-hook{font-size:calc(var(--fs) * 1)}
   .sm .sm-vs__t thead .sm-us img{width:40px;height:40px}
 }
+.sm .sm-strip__row .bv-pp,.sm .sm-strip__row .bv-pp>img,.sm .sm-ba__ph .bv-pp,.sm .sm-ba__ph .bv-pp>img,.sm .sm-steps3__ph .bv-pp,.sm .sm-steps3__ph .bv-pp>img{height:auto}
+.sm .sm-strip__row{align-items:flex-start}
