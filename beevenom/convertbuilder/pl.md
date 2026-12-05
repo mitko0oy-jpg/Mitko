@@ -17,20 +17,20 @@
 
 ## 2. Продукти в магазина
 
-Снимките могат да са същите като в BeeVenom CZ.
+Снимките са с надписи на езика на държавата: всяка връзка от колона „Снимка“ се отваря в браузъра, снимката се запазва и се качва към продукта (и към добавката в раздел 4). Упътването може да е без снимка или със същата като в BeeVenom CZ.
 
-| Име (точно така) | Цена | Зачеркната цена |
-|---|---|---|
-| Jad pszczeli – 1 tubka | 79,90 zł | 89,90 zł |
-| Jad pszczeli 1+1 | 89,90 zł | 159,80 zł |
-| Jad pszczeli 2+1 | 107,90 zł | 239,70 zł |
-| Jad pszczeli 3+2 | 129,90 zł | 399,50 zł |
-| Prezent: 8 plastrów z jadem pszczelim | 0 | 34,90 zł |
-| Instrukcja stosowania | 0 | – |
-| Ziołowe plastry na stawy (12 szt.) | 20,90 zł | 54,90 zł |
-| Plastry tybetańskie (8 szt.) | 16,90 zł | 34,90 zł |
-| Plastry z jadem pszczelim i ziołami (8 szt.) | 16,90 zł | 34,90 zł |
-| Spray z jadem pszczelim (100 ml) | 54,90 zł | 104,90 zł |
+| Име (точно така) | Цена | Зачеркната цена | Снимка |
+|---|---|---|---|
+| Jad pszczeli – 1 tubka | 79,90 zł | 89,90 zł | [produkt.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-pl/media/produkt.jpg) |
+| Jad pszczeli 1+1 | 89,90 zł | 159,80 zł | [pack-11.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-pl/media/pack-11.jpg) |
+| Jad pszczeli 2+1 | 107,90 zł | 239,70 zł | [pack-2.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-pl/media/pack-2.jpg) |
+| Jad pszczeli 3+2 | 129,90 zł | 399,50 zł | [pack-3.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-pl/media/pack-3.jpg) |
+| Prezent: 8 plastrów z jadem pszczelim | 0 | 34,90 zł | [naplast-vcelijed-pl.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-pl/media/addons/naplast-vcelijed-pl.jpg) |
+| Instrukcja stosowania | 0 | – | – |
+| Ziołowe plastry na stawy (12 szt.) | 20,90 zł | 54,90 zł | [naplasti-kolena-pl.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-pl/media/addons/naplasti-kolena-pl.jpg) |
+| Plastry tybetańskie (8 szt.) | 16,90 zł | 34,90 zł | [naplast-tibet-pl.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-pl/media/addons/naplast-tibet-pl.jpg) |
+| Plastry z jadem pszczelim i ziołami (8 szt.) | 16,90 zł | 34,90 zł | [naplast-vcelijed-pl.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-pl/media/addons/naplast-vcelijed-pl.jpg) |
+| Spray z jadem pszczelim (100 ml) | 54,90 zł | 104,90 zł | [sprej-pl.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-pl/media/addons/sprej-pl.jpg) |
 
 ## 3. Страниците
 
@@ -60,6 +60,7 @@
 | Ред под заглавието | Opakowanie ziołowych plastrów (12 szt.) — 20,90 zł zamiast 54,90 zł |
 | Описание | Ziołowe plastry na kolana, plecy, ramiona i inne przeciążone miejsca. Przyklejasz je bezpośrednio na bolące miejsce, a one stopniowo dają przyjemne uczucie ciepła, które pomaga je rozluźnić. Są cienkie, dyskretne i możesz je nosić pod ubraniem do 8 godzin. |
 | Бутон | Dodaj do zamówienia |
+| Снимка | [naplasti-kolena-pl.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-pl/media/addons/naplasti-kolena-pl.jpg) |
 
 ### 2. Тибетски пластири – продукт „Plastry tybetańskie (8 szt.)“, 16,90 zł
 
@@ -70,6 +71,7 @@
 | Ред под заглавието | Plastry tybetańskie – 8 szt. na przeciążone stawy i mięśnie |
 | Описание | Mocniejsza formuła na przeciążone stawy i mięśnie. Połączenie 6 rodzajów jadów zwierzęcych działa na miejsca z bólem, sztywnością i napięciem — kolana, plecy, ramiona i inne przeciążone miejsca. Działają do 8 godzin, łatwo się je stosuje i nadają się do codziennego użytku. |
 | Бутон | Dodaj do zamówienia |
+| Снимка | [naplast-tibet-pl.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-pl/media/addons/naplast-tibet-pl.jpg) |
 
 ### 3. Пластири с пчелна отрова – продукт „Plastry z jadem pszczelim i ziołami (8 szt.)“, 16,90 zł
 
@@ -80,6 +82,7 @@
 | Ред под заглавието | Plaster z jadem pszczelim na stawy, mięśnie i ścięgna |
 | Описание | Do szybkiego miejscowego działania przy bólu, sztywności i napięciu stawów i mięśni. |
 | Бутон | Dodaj do zamówienia |
+| Снимка | [naplast-vcelijed-pl.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-pl/media/addons/naplast-vcelijed-pl.jpg) |
 
 ### 4. Спрей – продукт „Spray z jadem pszczelim (100 ml)“, 54,90 zł
 
@@ -90,6 +93,7 @@
 | Ред под заглавието | Spray z jadem pszczelim 100 ml — chłodzi w kilka sekund, bez wcierania |
 | Описание | Żel działa w głąb z uczuciem ciepła, a spray od razu chłodzi. Mentol, arnika i MSM – możesz go psiknąć nawet na plecy czy krzyż, bez tłustych rąk. |
 | Бутон | Dodaj do zamówienia |
+| Снимка | [sprej-pl.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4ed81ddbdbd0dfa0767cf54301eb2b186d075fd5/landing/beevenom-pl/media/addons/sprej-pl.jpg) |
 
 ## 5. Правни страници
 
