@@ -25,6 +25,7 @@ import { runAds } from "./ads.mts";
 import { runDailyAi } from "./ads-ai.mts";
 import { runAutopilot } from "./ads-auto.mts";
 import { runLanding } from "./landing.mts";
+import { runLabTests } from "./lab-test.mts";
 import { ensureShops, shopError, type Shop } from "./shops.mts";
 
 const DAY = 86400;
@@ -181,6 +182,8 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
       autopilot: Date.now() < deadline - 8000 ? await runAutopilot(deadline - 2000).catch((e) => ({ error: e.message })) : { skipped: "time" },
       // Лендинги: the A/B numbers, the decided tests, the finished pictures/clips and a new test for a weak landing.
       landing: Date.now() < deadline - 6000 ? await runLanding(deadline - 2000).catch((e) => ({ error: e.message })) : { skipped: "time" },
+      // Лаборатория: the live tests – the spend from Meta, the pre-orders, the early stop and the verdict.
+      lab: Date.now() < deadline - 2500 ? await runLabTests(deadline - 1500).catch((e) => ({ error: e.message })) : { skipped: "time" },
     }));
   }
 

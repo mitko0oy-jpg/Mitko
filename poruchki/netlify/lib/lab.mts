@@ -38,8 +38,15 @@ export type LabSettings = {
   shipping: Record<string, number>; // ръчно: € на пратка (за върната – два пъти); празно – от нашите поръчки
   collect: Record<string, number>; // ръчно: дял взети пратки; празно – от нашите поръчки
   publishers: Record<string, string>; // името на издателството във всяка държава
+  testDays: number; // колко дни върви тестът
+  domains: Record<string, string>; // домейнът на тестовите страници във всяка държава (насочен към OrderDesk)
 };
-const DEFAULTS: LabSettings = { testBudget: 50, monthCap: 200, minScore: 70, shipping: {}, collect: {}, publishers: {} };
+const DEFAULTS: LabSettings = { testBudget: 50, monthCap: 200, minScore: 70, shipping: {}, collect: {}, publishers: {}, testDays: 5, domains: {} };
+/** A bare domain name (domashnabiblioteka.bg) – without https://, www. or a path. */
+export const cleanDomain = (v: unknown) => {
+  const d = String(v ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[/?#].*$/, "");
+  return /^(?=.{4,100}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(d) ? d : "";
+};
 
 const num = (v: unknown, min: number, max: number, dflt: number) => {
   const n = Number(v);
@@ -73,6 +80,8 @@ export async function labSettings(): Promise<LabSettings> {
   };
   const pubs: Record<string, string> = {};
   for (const cc of Object.keys(COUNTRIES)) if (text(s.publishers?.[cc], 80)) pubs[cc] = text(s.publishers[cc], 80);
+  const domains: Record<string, string> = {};
+  for (const cc of Object.keys(COUNTRIES)) if (cleanDomain(s.domains?.[cc])) domains[cc] = cleanDomain(s.domains[cc]);
   return {
     testBudget: num(s.testBudget, 10, 500, DEFAULTS.testBudget),
     monthCap: num(s.monthCap, 0, 5000, DEFAULTS.monthCap),
@@ -80,6 +89,8 @@ export async function labSettings(): Promise<LabSettings> {
     shipping: per(s.shipping, 0, 50),
     collect: per(s.collect, 0.3, 1),
     publishers: pubs,
+    testDays: Math.round(num(s.testDays, 3, 14, DEFAULTS.testDays)),
+    domains,
   };
 }
 
@@ -101,6 +112,18 @@ export async function saveLabSettings(b: any) {
   };
   if (b?.shipping && typeof b.shipping === "object") next.shipping = merge(cur.shipping, b.shipping, (x) => x);
   if (b?.collect && typeof b.collect === "object") next.collect = merge(cur.collect, b.collect, (x) => (x > 1 ? x / 100 : x));
+  if (b?.testDays !== undefined) next.testDays = Math.round(num(b.testDays, 3, 14, cur.testDays));
+  if (b?.domains && typeof b.domains === "object") {
+    const doms = { ...cur.domains };
+    for (const [cc, x] of Object.entries<any>(b.domains)) {
+      if (!COUNTRIES[cc]) continue;
+      const d = cleanDomain(x);
+      if (String(x ?? "").trim() && !d) throw new HttpError(400, "domain", `Невалиден домейн за ${COUNTRIES[cc].name}: „${String(x).slice(0, 60)}“ – само името, напр. domashnabiblioteka.bg.`);
+      if (d) doms[cc] = d;
+      else delete doms[cc];
+    }
+    next.domains = doms;
+  }
   if (b?.publishers && typeof b.publishers === "object") {
     const pubs = { ...cur.publishers };
     for (const [cc, x] of Object.entries<any>(b.publishers)) if (COUNTRIES[cc]) pubs[cc] = text(x, 80);
