@@ -1573,7 +1573,7 @@ function bindAddons(top, onChange) {
     $$('[data-addon-rm]', list).forEach(b => b.addEventListener('click', () => { chosen.splice(chosen.indexOf(+b.dataset.addonRm), 1); draw(); }));
     $$('option', sel).forEach(op => {
       const s = +op.value;
-      if (!s) { op.textContent = chosen.length ? '+ добави още един продукт' : '– не, благодаря –'; return; }
+      if (!s) { op.textContent = shown.length ? '+ добави още един продукт' : '– не, благодаря –'; return; }
       const id = addonIdOf(s), there = id ? inCart.includes(id) : false;
       op.disabled = chosen.includes(s) || there;
       if (id) { const x = P(id); op.textContent = `${x.shortName} – ${fmt(addonTier(id, order.length).price)} (вместо ${fmt(x.price)})${there ? ' · вече е в количката' : ''}`; }
