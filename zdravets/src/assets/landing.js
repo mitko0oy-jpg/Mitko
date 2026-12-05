@@ -985,6 +985,7 @@ function renderLanding(p) {
 
   const root = $('#product');
   root.classList.add('bvp');
+  root.classList.toggle('bvp--gel', p.id === 'gel'); // на телефон: по-малки карти на офертите (landing.css)
   root.removeAttribute('style'); delete root.dataset.shape; delete root.dataset.dark;
   if (theme) { const v = themeVars(theme); Object.keys(v).forEach(k => root.style.setProperty(k, v[k])); root.dataset.shape = theme.shape; if (theme.dark) root.dataset.dark = '1'; }
   const trustHtml = hero.slice(hero.indexOf('<div class="bv-trust">'));
@@ -1752,7 +1753,7 @@ function pdpTop(p, d, ctx) {
   });
   if (!opts.length) opts.push({ kind: 'qty', key: 'one', label: '1 брой', name: '1 брой', sub: p.size, price: p.price });
   const sel = (opts.find(o => o.gold) || opts[0]).key;
-  const giftHtml = o => hasGift(o.store) ? `<span class="bv-opt__gift"><span class="bv-opt__gimg"><img src="${GIFT_IMG}" alt="" width="36" height="36" loading="lazy"></span><span class="bv-opt__gtxt">+ подарък: ${giftLabel(giftPacksFor(o.store))}</span>${giftWas(giftPacksFor(o.store))}</span>` : '';
+  const giftHtml = o => hasGift(o.store) ? `<span class="bv-opt__gift"><span class="bv-opt__gimg"><img src="${GIFT_IMG}" alt="" width="36" height="36" loading="lazy"></span><span class="bv-opt__gtxt">+ ${12 * giftPacksFor(o.store)} пластира подарък</span>${giftWas(giftPacksFor(o.store))}</span>` : '';
 
   // кремовете със специална цена (ADDON в data.js) – като добавките с отметка в чуждите страници
   const bumps = Object.keys(typeof ADDON === 'object' ? ADDON : {}).filter(id => id !== p.id && addonOn(id)).map(P);
@@ -1799,8 +1800,9 @@ function pdpTop(p, d, ctx) {
           <label class="bv-opt sp-opt${o.key === sel ? ' on' : ''}">
             ${o.tag ? `<span class="bv-opt__tag${o.gold ? ' bv-opt__tag--gold' : ''}">${esc(o.tag)}</span>` : ''}
             <input type="radio" name="sp-opt" value="${o.key}"${o.key === sel ? ' checked' : ''}>
-            <span class="bv-opt__main"><b class="bv-opt__name">${esc(o.name)}</b><small class="bv-opt__sub">${esc(o.sub)}</small>${o.flag ? `<span class="bv-opt__ship">🚚 ${esc(o.flag)}</span>` : ''}</span>
+            <span class="bv-opt__main"><b class="bv-opt__name">${esc(o.name)}</b><small class="bv-opt__sub">${esc(o.sub)}</small></span>
             <span class="bv-opt__price"><span>${o.prev ? `<span class="bv-opt__row">${BF_BLINK}<span class="bv-x">${fmt(o.prev)}</span></span>` : ''}<b>${fmt(o.price)}</b>${o.off ? `<span class="bv-opt__row"><s>${fmt(o.was)}</s><em class="bv-pct">−${o.off}%</em></span>` : ''}</span></span>
+            ${o.flag ? `<span class="bv-opt__ship">🚚 ${esc(o.flag)}</span>` : ''}
             ${giftHtml(o)}
           </label>`).join('')}</div>
         </div>` : ''}
