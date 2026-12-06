@@ -73,6 +73,8 @@ EDUBEL_URL=http://localhost:8899 npm test
 
 ## BeeVenom SK, SI, HU, CZ, HR, PL, RO, GR – друг бизнес на Митко в същото репо
 
+- **Нов магазин, нова страница или нова държава** – от кода до ConvertBuilder, Meta, Clarity, OrderDesk и пускането: следвай умението `.claude/skills/nov-magazin/SKILL.md`.
+
 - Страниците на магазините в ConvertBuilder идват от кода по модела на edubel.bg: във всяка страница стои един ред `<script src="…/landing/bv/load.js" data-bv="<продукт>-<език>">`. Всеки продукт е отделна лендинг страница без линкове към другите продукти.
 - Източник: `beevenom/src/<продукт>/` (`template.html` + `texts.json` с езиците; гелът има и чешки – `cs`, цени в Kč). Build: `node scripts/build-beevenom.mjs`; нова версия: commit и push → `node scripts/live-beevenom.mjs` → commit и push на `landing/bv/version.txt`. Упътване: `beevenom/README.md`.
 - Поръчките остават в ConvertBuilder (оттам отиват в BigArena и OrderDesk).
