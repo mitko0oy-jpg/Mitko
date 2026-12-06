@@ -48,7 +48,7 @@ const meta = createServer(async (req, res) => {
         { event_name: "Purchase", event_match_quality: { composite_score: 5.1, match_key_feedback: [] } },
         { event_name: "PageView", event_match_quality: { composite_score: 4 } },
       ] });
-    if (p === "act_111/customconversions" || p === "act_111/customaudiences") return out({ data: created.filter((c) => c.path === p).map((c) => ({ id: c.id, name: c.params.name })) });
+    if (/^act_(111|222)\/custom(conversions|audiences)$/.test(p)) return out({ data: created.filter((c) => c.path === p).map((c) => ({ id: c.id, name: c.params.name })) });
     return out({ data: [] });
   }
   if (p === `${PIXEL}/events`) {
@@ -59,7 +59,7 @@ const meta = createServer(async (req, res) => {
     events.push({ pixel: PIXEL, data, test: params.test_event_code || "" });
     return out({ events_received: data.length, messages: [], fbtrace_id: "trace" });
   }
-  if (p === "act_111/customconversions" || p === "act_111/customaudiences") {
+  if (/^act_(111|222)\/custom(conversions|audiences)$/.test(p)) {
     const id = String(9000 + created.length);
     created.push({ path: p, params, id });
     return out({ id });
@@ -293,21 +293,39 @@ test("Сигнал към Meta: click keys, the pixel, confirmed / delivered / r
   const emq = r.data.shops.find((x) => x.id === "bg").emq;
   assert.equal(emq.events.find((e) => e.name === "OrderConfirmed").score, 6.4, JSON.stringify(emq));
 
-  // 9) In Meta: the custom conversion and the two audiences, once (a second press finds them).
+  // 9) In Meta: the goal „Доставена поръчка“ (from OrderDelivered), „Потвърдена поръчка“ (confirmed orders were sent
+  //    too) and the two audiences, once (a second press finds them).
   await api("/api/ads/settings", { accounts: { act_111: { managed: true, shop: "bg" } } });
   r = await api("/api/ads/capi/setup", { pixel: PIXEL, account: "act_111" });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(r.data.done.ok, true, JSON.stringify(r.data.done));
-  const conv = created.find((x) => x.path === "act_111/customconversions");
-  assert.equal(conv.params.event_source_id, PIXEL);
-  assert.match(conv.params.rule, /OrderConfirmed/);
+  const convs = created.filter((x) => x.path === "act_111/customconversions");
+  assert.equal(convs.length, 2);
+  const paid = convs.find((x) => /OrderDelivered/.test(x.params.rule));
+  assert.equal(paid.params.name, "Доставена поръчка (OrderDesk)");
+  assert.equal(paid.params.event_source_id, PIXEL);
+  assert.equal(paid.params.custom_event_type, "PURCHASE");
+  const conv = convs.find((x) => /OrderConfirmed/.test(x.params.rule));
+  assert.equal(conv.params.name, "Потвърдена поръчка (OrderDesk)");
   const auds = created.filter((x) => x.path === "act_111/customaudiences");
   assert.equal(auds.length, 2);
   assert.match(auds[0].params.rule, /OrderDelivered/);
   assert.match(auds[1].params.rule, /OrderReturned/);
+  assert.equal(r.data.setup[PIXEL].paid.id, paid.id);
   assert.equal(r.data.setup[PIXEL].conv.id, conv.id);
   r = await api("/api/ads/capi/setup", { pixel: PIXEL, account: "act_111" });
-  assert.equal(created.length, 3, "nothing made twice");
+  assert.equal(created.length, 4, "nothing made twice");
+
+  // 9b) No confirmed orders for a pixel (confirmation happens outside OrderDesk): the paid goal is still made,
+  //     „Потвърдена“ is skipped – not an error – and the setup counts as done.
+  await db.query("UPDATE orders SET capi = capi - 'c' WHERE capi->>'p' = $1", [PIXEL]);
+  created.length = 0;
+  r = await api("/api/ads/capi/setup", { pixel: PIXEL, account: "act_222" });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.done.ok, true, JSON.stringify(r.data.done));
+  assert.ok(r.data.done.paid.id);
+  assert.ok(r.data.done.conv.skip && !r.data.done.conv.error, JSON.stringify(r.data.done.conv));
+  assert.deepEqual(created.filter((x) => x.path === "act_222/customconversions").map((x) => x.params.name), ["Доставена поръчка (OrderDesk)"]);
 
   // 10) Only the owner changes it; anyone not logged in gets nothing.
   const saved = cookie;

@@ -44,8 +44,8 @@ function headCard() {
     ${cv.alarm ? `<div class="note err small"><b>Провери:</b><br>${cv.alarm.lines.map(esc).join("<br>")}<div class="muted">${esc(when(cv.alarm.at))}</div></div>` : ""}
     ${cv.hasMeta ? "" : `<div class="note err small">Няма връзка с Meta – първо „Връзка с Meta“.</div>`}
     <div class="am-sig-evs">
-      ${box("c", "Потвърдена поръчка", "когато AI агентът или човек потвърди поръчката – новата цел на рекламите")}
-      ${box("d", "Доставена", "когато клиентът вземе пратката – аудитория „доставили“ и измерване")}
+      ${box("d", "Доставена", "когато клиентът вземе и плати пратката – целта на рекламите, аудитория „доставили“ и измерване")}
+      ${box("c", "Потвърдена поръчка", "когато AI агентът или човек потвърди поръчката в OrderDesk – втора цел по желание")}
       ${box("r", "Върната", "отказана или върната пратка – аудитория, която рекламите да изключват")}
     </div>
     ${
@@ -130,7 +130,14 @@ function setupCard() {
   const s = cv.shops.find((x) => x.id === shop) || null;
   const px = s?.pixel || "";
   const done = (px && cv.setup?.[px]) || null;
-  const item = (x, t) => (x?.id ? `<li>✓ ${t} <span class="muted small">${esc(x.name || "")} · ${esc(x.id)}</span></li>` : x?.error ? `<li class="err">✗ ${t}: ${esc(x.error)}</li>` : "");
+  const item = (x, t) =>
+    x?.id
+      ? `<li>✓ ${t} <span class="muted small">${esc(x.name || "")} · ${esc(x.id)}</span></li>`
+      : x?.error
+        ? `<li class="err">✗ ${t}: ${esc(x.error)}</li>`
+        : x?.skip
+          ? `<li class="muted">– ${t}: ${esc(x.skip)}</li>`
+          : "";
   return `<section class="card stack"><h2>В Meta: новата цел и аудиториите${a ? ` <span class="muted small">${esc(a.name)}</span>` : ""}</h2>
     ${
       !a
@@ -139,19 +146,20 @@ function setupCard() {
           ? `<div class="note small">${shop ? "Магазинът на профила няма пиксел – виж таблицата горе." : "Избери магазина на профила в „Цели и правила“."}</div>`
           : `<p class="small" style="margin:0">Създава в рекламния профил, за пиксела <code>${esc(px)}</code> (${esc(s.label)}):</p>
              <ul class="small" style="margin:0">
-               <li><b>„Потвърдена поръчка (OrderDesk)“</b> – персонализирана конверсия от събитието <code>OrderConfirmed</code> (категория „Покупка“). Тя става цел на ад сетовете. Прави се, след като първата потвърдена поръчка е стигнала до Meta.</li>
+               <li><b>„Доставена поръчка (OrderDesk)“</b> – персонализирана конверсия от събитието <code>OrderDelivered</code> (категория „Покупка“): клиентът е взел и платил пратката. Тя става цел на ад сетовете. Прави се, след като първата взета пратка е стигнала до Meta.</li>
+               <li><b>„Потвърдена поръчка (OrderDesk)“</b> – по желание, от <code>OrderConfirmed</code>. Прави се само ако потвърждението се отбелязва в OrderDesk (бутона „Потвърди“ или AI агента).</li>
                <li><b>„Доставили – 180 дни (OrderDesk)“</b> – аудитория от <code>OrderDelivered</code> (стари клиенти: за изключване от новите кампании или за повторна продажба).</li>
                <li><b>„Върнали пратка – 180 дни (OrderDesk)“</b> – аудитория от <code>OrderReturned</code>, за изключване.</li>
              </ul>
-             ${done ? `<ul class="small" style="margin:0">${item(done.conv, "Потвърдена поръчка")}${item(done.delivered, "Доставили")}${item(done.returned, "Върнали пратка")}</ul><div class="muted small">${esc(when(done.at))}</div>` : ""}
-             ${E.admin ? `<div class="row"><button class="btn ${done?.conv?.id ? "" : "primary"}" id="sgSetup" type="button" data-px="${esc(px)}">${done?.conv?.id ? "Провери / създай липсващите" : "Създай в Meta"}</button></div>` : ""}`
+             ${done ? `<ul class="small" style="margin:0">${item(done.paid, "Доставена поръчка")}${item(done.conv, "Потвърдена поръчка")}${item(done.delivered, "Доставили")}${item(done.returned, "Върнали пратка")}</ul><div class="muted small">${esc(when(done.at))}</div>` : ""}
+             ${E.admin ? `<div class="row"><button class="btn ${done?.paid?.id ? "" : "primary"}" id="sgSetup" type="button" data-px="${esc(px)}">${done?.paid?.id ? "Провери / създай липсващите" : "Създай в Meta"}</button></div>` : ""}`
     }
-    <details class="small" ${done?.conv?.id ? "open" : ""}><summary><b>Как рекламите да гонят потвърдената поръчка</b> (прави се на ръка в Ads Manager)</summary>
+    <details class="small" ${done?.paid?.id ? "open" : ""}><summary><b>Как рекламите да гонят платената пратка</b> (прави се на ръка в Ads Manager)</summary>
       <ol>
-        <li>Включи сигнала и изчакай <b>2–3 дни</b>, докато в Events Manager → пикселът се появи <code>OrderConfirmed</code> и „Потвърдена поръчка (OrderDesk)“ стане „Активна“.</li>
-        <li>В Ads Manager: <b>дублирай</b> работещия ад сет (не пипай оригинала). В копието, <b>преди да го публикуваш</b>: Конверсия → Събитие за конверсия → <b>„Потвърдена поръчка (OrderDesk)“</b>. На вече пуснат ад сет Meta не позволява да се смени.</li>
-        <li>Пусни копието до оригинала с подобен бюджет за <b>7–10 дни</b>. Гледай таб „Печалба“: кой носи повече взети пратки и печалба.</li>
-        <li>Ако копието е по-добро – спри оригинала и прави новите ад сетове така. Ако потвърдените поръчки са под ~10 на седмица на ад сет, по-добре остани на „Purchase“ (Meta не може да се учи от толкова малко).</li>
+        <li>Включи сигнала и изчакай <b>2–3 дни</b>, докато в Events Manager → пикселът се появи <code>OrderDelivered</code>. После „Създай в Meta“ горе и изчакай „Доставена поръчка (OrderDesk)“ да стане „Активна“.</li>
+        <li>В Ads Manager: <b>дублирай</b> работещия ад сет (не пипай оригинала). В копието, <b>преди да го публикуваш</b>: Конверсия → Събитие за конверсия → <b>„Доставена поръчка (OrderDesk)“</b>. На вече пуснат ад сет Meta не позволява да се смени.</li>
+        <li>Пусни копието до оригинала с подобен бюджет за <b>7–10 дни</b>. Гледай таб „Печалба“: кой носи повече взети пратки и печалба. Пратката се взима 1–2 дни след поръчката (в чужбина до 5), затова Meta вижда резултата по-късно – не съди копието по първите 3 дни.</li>
+        <li>Ако копието е по-добро – спри оригинала и прави новите ад сетове така. Ако взетите пратки са под ~10 на седмица на ад сет, по-добре остани на „Purchase“ (Meta не може да се учи от толкова малко).</li>
         <li>Аудиторията „Върнали пратка“ сложи като <b>изключена</b> в ад сетовете за нови клиенти.</li>
       </ol>
       <p>В политиката за поверителност на магазините добави: „Изпращаме на Meta Platforms (Facebook/Instagram) хеширани (необратимо кодирани) данни за контакт и данни за статуса на поръчката (потвърдена, доставена, върната), за да измерваме и подобряваме рекламите си (Conversions API).“</p>

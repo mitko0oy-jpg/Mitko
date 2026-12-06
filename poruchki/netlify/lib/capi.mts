@@ -3,8 +3,9 @@
 //
 // Магазините (ConvertBuilder) вече пращат „Purchase“ в момента на поръчката, със свой eventID. Затова тук не пращаме
 // Purchase (щеше да се брои два пъти), а три свои събития към същия пиксел:
-//   OrderConfirmed – поръчката е потвърдена (AI агентът или човек; `orders.confirmed_at`) – това е новата цел на рекламите
-//   OrderDelivered – клиентът е взел пратката (`delivered_at`) – за аудитория „доставили“ и за измерване
+//   OrderConfirmed – поръчката е потвърдена (AI агентът или човек; `orders.confirmed_at`) – цел, ако се потвърждава в OrderDesk
+//   OrderDelivered – клиентът е взел и платил пратката (`delivered_at`) – основната цел на рекламите (от 06.12.2026),
+//                    аудитория „доставили“ и измерване
 //   OrderReturned  – пратката е върната/отказана – за аудитория, която да се изключва
 // Meta приема събитие само до 7 дни след `event_time`, затова пращаме на всяка синхронизация (30 мин) и само по-новите.
 // С всяко събитие: хешираните телефон, имейл, име, град, пощенски код и държава (SHA-256, както иска Meta) и, ако
@@ -551,16 +552,20 @@ async function readEmq(set: CapiSettings, st: CapiState) {
 
 // ---------- in Meta: the custom conversion and the audiences ----------
 
+// paid = основната цел (06.12.2026, избор на Митко: потвърждението става извън OrderDesk, а в Словения и Унгария не се
+// звъни, затова „Потвърдена“ остава празна); conv = по желание, щом потвърдените поръчки се отбелязват тук.
 const SETUP = {
-  conv: { name: "Потвърдена поръчка (OrderDesk)", event: EVENTS.c },
+  paid: { name: "Доставена поръчка (OrderDesk)", event: EVENTS.d, kind: "d" as Kind, desc: "Клиентът е взел и платил пратката (OrderDesk, Conversions API)." },
+  conv: { name: "Потвърдена поръчка (OrderDesk)", event: EVENTS.c, kind: "c" as Kind, desc: "Поръчката е потвърдена по телефона (OrderDesk, Conversions API)." },
   delivered: { name: "Доставили – 180 дни (OrderDesk)", event: EVENTS.d },
   returned: { name: "Върнали пратка – 180 дни (OrderDesk)", event: EVENTS.r },
 };
 const RETENTION = 180 * 86400;
 
-/** For the pixel of an account's shop: the custom conversion „Потвърдена поръчка“ (from OrderConfirmed, category
- *  Purchase – the new goal of the ad sets) and the audiences of who took / refused a parcel (180 days, filled from the
- *  past). What exists already (by name) is not made again. The conversion waits for the first OrderConfirmed in Meta. */
+/** For the pixel of an account's shop: the custom conversions „Доставена поръчка“ (from OrderDelivered, category
+ *  Purchase – the goal of the ad sets) and „Потвърдена поръчка“ (from OrderConfirmed – only once confirmed orders reach
+ *  Meta; until then it is skipped, not an error), and the audiences of who took / refused a parcel (180 days, filled
+ *  from the past). What exists already (by name) is not made again. A conversion waits for its first event in Meta. */
 export async function capiSetup(pixel: string, account: string) {
   if (!PIXEL.test(pixel)) throw Object.assign(new Error("Няма пиксел."), { status: 400 });
   const token = await metaToken();
@@ -576,24 +581,38 @@ export async function capiSetup(pixel: string, account: string) {
       return new Map<string, string>();
     }
   };
-  // 1) The custom conversion – only once Meta has seen the event (Meta: an event you have already set up).
-  const [sent] = await q<any>(`SELECT count(*)::int AS n FROM orders WHERE capi->>'c' IS NOT NULL AND capi->>'p' = $1`, [pixel]);
+  // 1) The custom conversions – only once Meta has seen the event (Meta: an event you have already set up).
   const convs = await existing("customconversions");
-  if (was.conv?.id && was.account === account) out.conv = was.conv;
-  else if (convs.has(SETUP.conv.name)) out.conv = { id: convs.get(SETUP.conv.name), name: SETUP.conv.name };
-  else if (!sent?.n) out.conv = { error: "Още нито една потвърдена поръчка не е стигнала до Meta – включи сигнала, изчакай първите (до 30 мин след потвърждение) и натисни пак." };
-  else {
+  const NOT_YET = {
+    paid: "Още нито една взета пратка не е стигнала до Meta – включи сигнала, изчакай първите доставки (до 30 мин след като куриерът отчете „взета“) и натисни пак.",
+    conv: "Още няма потвърдени поръчки в OrderDesk – тази цел не е нужна, докато потвърждението става извън него.",
+  };
+  for (const k of ["paid", "conv"] as const) {
+    const def = SETUP[k];
+    if (was[k]?.id && was.account === account) {
+      out[k] = was[k];
+      continue;
+    }
+    if (convs.has(def.name)) {
+      out[k] = { id: convs.get(def.name), name: def.name };
+      continue;
+    }
+    const [sent] = await q<any>(`SELECT count(*)::int AS n FROM orders WHERE capi->>'${def.kind}' IS NOT NULL AND capi->>'p' = $1`, [pixel]);
+    if (!sent?.n) {
+      out[k] = k === "paid" ? { error: NOT_YET.paid } : { skip: NOT_YET.conv };
+      continue;
+    }
     try {
       const r = await graph<any>(token, "POST", `${account}/customconversions`, {
-        name: SETUP.conv.name,
+        name: def.name,
         event_source_id: pixel,
         custom_event_type: "PURCHASE",
-        rule: JSON.stringify({ and: [{ event: { eq: SETUP.conv.event } }] }),
-        description: "Поръчката е потвърдена по телефона (OrderDesk, Conversions API).",
+        rule: JSON.stringify({ and: [{ event: { eq: def.event } }] }),
+        description: def.desc,
       });
-      out.conv = { id: String(r.id), name: SETUP.conv.name };
+      out[k] = { id: String(r.id), name: def.name };
     } catch (e: any) {
-      out.conv = { error: String(e?.message || e).slice(0, 300) };
+      out[k] = { error: String(e?.message || e).slice(0, 300) };
     }
   }
   // 2) The audiences.
@@ -622,7 +641,7 @@ export async function capiSetup(pixel: string, account: string) {
       out[k] = { error: String(e?.message || e).slice(0, 300) };
     }
   }
-  out.ok = Boolean(out.conv?.id && out.delivered?.id && out.returned?.id);
+  out.ok = Boolean(out.paid?.id && out.delivered?.id && out.returned?.id);
   st.setup = { ...(st.setup || {}), [pixel]: out };
   await saveState(st);
   return out;
