@@ -4,8 +4,12 @@
 един елемент „Код“ с един ред, а самата страница идва от тази папка.
 
 ```
-<script src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4acc18f7bd8bc44591414dc72c50ea93741667a1/landing/zdravets/load.js" data-zn="ИМЕ"></script>
+<script src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@c503a01d5b3c8fb50ec9ae56cdcc2b513c05122b/landing/zdravets/load.js" data-zn="ИМЕ"></script>
 ```
+
+От 6.12.2026 всички 34 страници (с фунията `/kasa`) са с този ред. Ако GitHub се бави, `load.js` взима
+version.txt през jsDelivr, после последната версия в браузъра и чак накрая commit-а от реда – затова
+при нова страница слагай реда с пресен commit.
 
 | Страница в ConvertBuilder | Адрес | `data-zn` |
 |---|---|---|
