@@ -8,7 +8,7 @@
 /* fine paper grain in the hero and at the end */
 .dzx-hero::after,.dzx-final::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 .dzx-wrap{position:relative;z-index:1;width:min(1220px,100% - 40px);margin-inline:auto}
-.dzx-sec{position:relative;padding:clamp(84px,10vw,150px) 0}
+.dzx-sec{position:relative;padding:clamp(72px,8vw,128px) 0}
 .dzx p{margin:0}
 .dzx a{color:inherit}
 .dzx img{display:block;max-width:100%;height:auto}
@@ -265,7 +265,7 @@
 .dzx-faq .a{padding:0 22px 22px;font-size:17px;line-height:1.6;color:var(--soft)}
 
 /* ---------- last call: cards floating in the dark around the line ---------- */
-.dzx-final{position:relative;overflow:clip;padding:clamp(120px,15vw,210px) 0;text-align:center;background:radial-gradient(760px 480px at 50% 50%,rgba(230,199,126,.17),transparent 66%),linear-gradient(180deg,var(--n1),var(--n0));perspective:1200px}
+.dzx-final{position:relative;overflow:clip;padding:clamp(96px,11vw,170px) 0;text-align:center;background:radial-gradient(760px 480px at 50% 50%,rgba(230,199,126,.17),transparent 66%),linear-gradient(180deg,var(--n1),var(--n0));perspective:1200px}
 .dzx-final .dzx-h2{font-size:clamp(40px,5.6vw,80px)}
 .dzx-final .dzx-lede{max-width:640px;margin-inline:auto}
 .dzx-final .dzx-btn{margin-top:36px}
@@ -282,6 +282,8 @@
 .dzx-note::before{content:"";position:absolute;left:50%;top:-11px;width:86px;height:24px;transform:translateX(-50%) rotate(-3deg);background:rgba(240,226,180,.55);box-shadow:0 1px 3px rgba(0,0,0,.2)}
 .dzx-note:hover{transform:translateY(var(--py,0px)) rotate(0deg) scale(1.03)}
 .dzx-turn{max-width:860px;margin:clamp(54px,7vw,90px) auto 0;text-align:center}
+.dzx-pain-sec.dzx-l:has(+ .dzx-sec.dzx-l){padding-bottom:0}
+.dzx-pain-sec.dzx-l + .dzx-sec.dzx-l{padding-top:clamp(28px,3vw,44px)}
 .dzx-turn-h{font:600 clamp(28px,3.3vw,44px)/1.2 var(--dz-serif);color:var(--head);text-wrap:balance}
 .dzx-turn-h em{font-style:italic;font-weight:500;color:var(--gold)}
 .dzx-turn .dzx-lede{max-width:700px;margin-inline:auto}
@@ -350,6 +352,17 @@
 .dzx-final.dzx-l{background:radial-gradient(760px 480px at 50% 50%,rgba(230,199,126,.38),transparent 66%),linear-gradient(180deg,var(--n2),var(--n0))}
 
 /* ---------- where sections meet ---------- */
+/* two paper sections one after another: half the space between them, so there is no empty gap */
+.dzx-sec.dzx-l:has(+ .dzx-sec.dzx-l){padding-bottom:clamp(40px,4.5vw,64px)}
+.dzx-sec.dzx-l + .dzx-sec.dzx-l{padding-top:clamp(48px,5vw,72px)}
+.dzx-sec.dzx-l:has(+ .dzx-who.dzx-l){padding-bottom:clamp(36px,4vw,56px)}
+.dzx-sec.dzx-l + .dzx-who.dzx-l{padding-top:clamp(24px,3vw,40px)}
+/* from the problem to the solution: a gold line runs down into the next section */
+.dzx-bridge{display:flex;flex-direction:column;align-items:center;margin:clamp(30px,4vw,44px) auto 0;color:var(--gold)}
+.dzx-bridge .ln{width:2px;height:clamp(70px,8vw,110px);background:linear-gradient(180deg,rgba(201,150,47,0),#C9962F);transform-origin:top center;transform:scaleY(0);transition:transform 1.3s var(--dz-ease) .2s}
+.dzx-bridge .dot{width:12px;height:12px;margin-top:-1px;border-radius:50%;background:#C9962F;box-shadow:0 0 0 5px rgba(201,150,47,.18);opacity:0;transition:opacity .5s 1.3s}
+.dzx-bridge.in .ln{transform:none}
+.dzx-bridge.in .dot{opacity:1}
 /* torn paper where a dark section meets a paper one; the colour is the paper's */
 .dzx-tear{position:absolute;left:0;right:0;z-index:4;height:30px;pointer-events:none;background:var(--pe,#F9F3E6);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='680' height='34' viewBox='0 0 680 34' preserveAspectRatio='none'%3E%3Cpath d='M0 34L0 14L13 16.3L19 15.8L36 4.0L44 15.8L50 12.4L66 10.0L82 11.1L89 8.3L103 7.6L117 7.4L130 4.2L137 21.7L148 14.6L157 8.6L165 7.4L171 7.1L178 12.6L184 8.8L190 14.4L203 13.0L216 5.5L225 10.1L233 4.3L240 15.8L251 14.8L260 16.0L270 15.3L280 6.6L296 18.5L310 8.5L324 15.0L337 16.7L343 10.2L358 21.8L373 7.6L379 20.9L386 6.2L402 5.0L417 14.7L428 9.2L445 10.1L461 14.4L476 12.2L489 8.4L500 20.2L509 11.8L517 8.0L526 10.6L538 7.2L551 8.4L561 18.8L572 7.8L580 10.6L592 7.1L603 4.3L618 7.4L628 19.2L636 12.5L650 9.2L667 9.6L680 14L680 34Z'/%3E%3C/svg%3E") repeat-x 0 0/680px 100%;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='680' height='34' viewBox='0 0 680 34' preserveAspectRatio='none'%3E%3Cpath d='M0 34L0 14L13 16.3L19 15.8L36 4.0L44 15.8L50 12.4L66 10.0L82 11.1L89 8.3L103 7.6L117 7.4L130 4.2L137 21.7L148 14.6L157 8.6L165 7.4L171 7.1L178 12.6L184 8.8L190 14.4L203 13.0L216 5.5L225 10.1L233 4.3L240 15.8L251 14.8L260 16.0L270 15.3L280 6.6L296 18.5L310 8.5L324 15.0L337 16.7L343 10.2L358 21.8L373 7.6L379 20.9L386 6.2L402 5.0L417 14.7L428 9.2L445 10.1L461 14.4L476 12.2L489 8.4L500 20.2L509 11.8L517 8.0L526 10.6L538 7.2L551 8.4L561 18.8L572 7.8L580 10.6L592 7.1L603 4.3L618 7.4L628 19.2L636 12.5L650 9.2L667 9.6L680 14L680 34Z'/%3E%3C/svg%3E") repeat-x 0 0/680px 100%}
 .dzx-tear.t{bottom:100%;margin-bottom:-1px}
@@ -554,4 +567,5 @@
   .dzx *,.dzx *::before,.dzx *::after{animation:none!important;transition-duration:.01ms!important;transition-delay:0s!important}
   [data-rv]{opacity:1;transform:none}
   .dzx-tl::after{transform:none}
+  .dzx-bridge .ln{transform:none}.dzx-bridge .dot{opacity:1}
 }
