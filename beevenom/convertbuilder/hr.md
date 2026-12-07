@@ -23,8 +23,8 @@
 |---|---|---|---|
 | Pčelinji otrov – 1 tuba | 17,90 € | 19,90 € | [produkt.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/produkt.jpg) |
 | Pčelinji otrov 1+1 | 19,90 € | 35,80 € | [pack-11.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/pack-11.jpg) |
-| Pčelinji otrov 2+1 | 23,90 € | 53,70 € | [pack-2.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/pack-2.jpg) |
-| Pčelinji otrov 3+2 | 29,90 € | 89,50 € | [pack-3.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/pack-3.jpg) |
+| Pčelinji otrov 2+1 | 23,90 € | 53,70 € | [pack-2.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@898e30abb802ce36db5af5e69a3f72dfe4de2c58/landing/beevenom-hr/media/pack-2.jpg) |
+| Pčelinji otrov 3+2 | 29,90 € | 89,50 € | [pack-3.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@898e30abb802ce36db5af5e69a3f72dfe4de2c58/landing/beevenom-hr/media/pack-3.jpg) |
 | Poklon: 12 flastera za zglobove | 0 | 9,90 € | [podarak-12-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@03a5b938cf59c2e9498ffe7f5c646ab763528ae4/landing/beevenom-hr/media/addons/podarak-12-hr.jpg) |
 | Upute za upotrebu | 0 | – | – |
 | Biljni flasteri za zglobove (12 kom) | 4,90 € | 12,90 € | [naplasti-kolena-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/addons/naplasti-kolena-hr.jpg) |

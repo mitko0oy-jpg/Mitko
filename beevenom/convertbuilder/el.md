@@ -23,8 +23,8 @@
 |---|---|---|---|
 | Δηλητήριο μέλισσας – 1 σωληνάριο | 17,90 € | 19,90 € | [produkt.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/produkt.jpg) |
 | Δηλητήριο μέλισσας 1+1 | 19,90 € | 35,80 € | [pack-11.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/pack-11.jpg) |
-| Δηλητήριο μέλισσας 2+1 | 23,90 € | 53,70 € | [pack-2.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/pack-2.jpg) |
-| Δηλητήριο μέλισσας 3+2 | 29,90 € | 89,50 € | [pack-3.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/pack-3.jpg) |
+| Δηλητήριο μέλισσας 2+1 | 23,90 € | 53,70 € | [pack-2.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@898e30abb802ce36db5af5e69a3f72dfe4de2c58/landing/beevenom-el/media/pack-2.jpg) |
+| Δηλητήριο μέλισσας 3+2 | 29,90 € | 89,50 € | [pack-3.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@898e30abb802ce36db5af5e69a3f72dfe4de2c58/landing/beevenom-el/media/pack-3.jpg) |
 | Δώρο: 12 επιθέματα για τις αρθρώσεις | 0 | 9,90 € | [podarak-12-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@03a5b938cf59c2e9498ffe7f5c646ab763528ae4/landing/beevenom-el/media/addons/podarak-12-el.jpg) |
 | Οδηγίες χρήσης | 0 | – | – |
 | Φυτικά επιθέματα για τις αρθρώσεις (12 τεμ.) | 4,90 € | 12,90 € | [naplasti-kolena-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/addons/naplasti-kolena-el.jpg) |
