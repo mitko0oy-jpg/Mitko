@@ -41,6 +41,8 @@ for (const cv of $$("canvas.dzx-dust")) {
   const ctx = cv.getContext("2d");
   if (!ctx) continue;
   const host = cv.parentElement;
+  // the colour of the dust comes from the section: gold light on dark, darker gold on paper
+  const rgb = (getComputedStyle(cv).getPropertyValue("--dust") || "246,227,174").trim();
   let w = 0, h = 0, parts = [], run = false, raf = 0, mx = 0, my = 0;
   const make = () => {
     const big = Math.random() < 0.12;
@@ -73,10 +75,10 @@ for (const cv of $$("canvas.dzx-dust")) {
       const x = p.x + mx * p.z * 16, y = p.y + my * p.z * 10;
       if (p.r > 4) {
         const g = ctx.createRadialGradient(x, y, 0, x, y, p.r);
-        g.addColorStop(0, `rgba(246,227,174,${p.a})`);
-        g.addColorStop(1, "rgba(246,227,174,0)");
+        g.addColorStop(0, `rgba(${rgb},${p.a})`);
+        g.addColorStop(1, `rgba(${rgb},0)`);
         ctx.fillStyle = g;
-      } else ctx.fillStyle = `rgba(246,227,174,${(p.a * (0.55 + 0.45 * Math.sin(t / 900 + p.ph * 3))).toFixed(3)})`;
+      } else ctx.fillStyle = `rgba(${rgb},${(p.a * (0.55 + 0.45 * Math.sin(t / 900 + p.ph * 3))).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(x, y, p.r, 0, 6.283);
       ctx.fill();
