@@ -44,6 +44,11 @@
       <div class="scroll"><table class="otbl shopsTbl" id="table"></table></div>
       <p class="small muted" style="padding:8px 6px 0">Собственикът вижда всичко и променя настройките. Служителят работи с поръчките, товарителниците и SMS-ите, но не вижда настройките и хората. Външната фирма (напр. кол център за потвърждения) вижда само поръчките на избраните магазини и може само да ги потвърждава, отказва и да пише бележки; влиза с потребителско име. Всеки вижда само поръчките на твоята фирма.</p>
     </section>
+    <section class="card stack" id="keysCard" hidden>
+      <div class="row spread"><h2 id="api">API ключове</h2><button class="btn" id="addKey">+ Нов API ключ</button></div>
+      <p class="muted small">За външна фирма, която работи с поръчките от своята система – напр. кол център, който потвърждава поръчките: с ключа тяхната програма чете поръчките само на избраните магазини и прави само разрешеното. Описание за техния програмист: <a href="/api-docs/" target="_blank" rel="noopener">mitko-poruchki.netlify.app/api-docs/</a></p>
+      <div class="scroll"><table class="otbl shopsTbl" id="keys"></table></div>
+    </section>
   </main>
   <dialog class="modal" id="dlg"></dialog>
   <script type="module" src="/assets/potrebiteli.js"></script>

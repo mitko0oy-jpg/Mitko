@@ -1247,7 +1247,7 @@ a.tile { display: block; }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) { .sheet-card { animation: none; } }
 /* Phone: people / shops / couriers as simple cards (the orders grid does not fit them). */
 @media (max-width: 760px) {
-  .otbl.shopsTbl tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: none; gap: 5px 12px; padding: 14px 4px; }
+  .otbl.shopsTbl tr:not(.xrow) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: none; gap: 5px 12px; padding: 14px 4px; }
   .otbl.shopsTbl td { grid-area: auto; grid-column: 1; color: var(--text-2); font-size: 14px; overflow-wrap: anywhere; }
   .otbl.shopsTbl td:first-child { color: var(--text); font-size: 15px; }
   .otbl.shopsTbl td.acts { grid-area: 1 / 2 / 3 / 3; margin-top: 0; align-self: start; }

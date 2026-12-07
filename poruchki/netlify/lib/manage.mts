@@ -25,9 +25,9 @@ export async function addNote(id: number, text: string, userId: number | null, w
 }
 
 /** The note box emptied and saved: the order has no note any more. */
-export async function clearNote(id: number, userId: number | null) {
+export async function clearNote(id: number, userId: number | null, who: string | null = null) {
   const r = await q("UPDATE orders SET note = NULL WHERE id = $1 AND note IS NOT NULL RETURNING id", [id]);
-  if (r.length) await addEvent(id, "note", "Бележката е изтрита", {}, userId);
+  if (r.length) await addEvent(id, "note", "Бележката е изтрита", {}, userId, who);
 }
 
 export async function confirmOrder(id: number, by: string, userId: number | null, who: string | null = null) {
@@ -40,16 +40,16 @@ export async function confirmOrder(id: number, by: string, userId: number | null
   await addEvent(id, "confirm", `Поръчката е потвърдена (${by})`, {}, userId, who);
 }
 
-export async function unconfirmOrder(id: number, userId: number | null) {
+export async function unconfirmOrder(id: number, userId: number | null, who: string | null = null) {
   await q("UPDATE orders SET confirmed_at = NULL, confirmed_by = NULL WHERE id = $1", [id]);
-  await addEvent(id, "confirm", "Потвърждението е махнато", {}, userId);
+  await addEvent(id, "confirm", "Потвърждението е махнато", {}, userId, who);
 }
 
 /**
  * „✕ Откажи“: the customer does not want the order (stage „canceled“, kept here – the shop sync does not undo it).
  * Only before it is sent: a waybill is cancelled first. An abandoned cart leaves „Незавършени“ too.
  */
-export async function cancelOrder(id: number, reason: string, userId: number | null, opts: { push?: boolean } = {}) {
+export async function cancelOrder(id: number, reason: string, userId: number | null, opts: { push?: boolean; who?: string | null } = {}) {
   const why = s(reason, 300);
   const r = await one<any>(
     "UPDATE orders SET canceled_at = now(), cancel_reason = $2 WHERE id = $1 AND tracking_no IS NULL AND NOT cb_shipped AND parcel_status IS NULL RETURNING lead_id, cb_status",
@@ -57,16 +57,16 @@ export async function cancelOrder(id: number, reason: string, userId: number | n
   );
   if (!r) throw fail("Поръчката вече е изпратена или има товарителница – първо анулирай товарителницата.");
   if (r.lead_id && r.cb_status === "abandoned") await q("UPDATE leads SET status = 'dismissed' WHERE id = $1", [r.lead_id]);
-  await addEvent(id, "status", `Отказана${why ? ` – ${why}` : ""}`, {}, userId);
+  await addEvent(id, "status", `Отказана${why ? ` – ${why}` : ""}`, {}, userId, opts.who ?? null);
   // „Отказана“ in the shop too.
   if (opts.push !== false) await syncShopNow(id);
 }
 
-export async function uncancelOrder(id: number, userId: number | null, opts: { push?: boolean } = {}) {
+export async function uncancelOrder(id: number, userId: number | null, opts: { push?: boolean; who?: string | null } = {}) {
   const r = await one<any>("UPDATE orders SET canceled_at = NULL, cancel_reason = NULL WHERE id = $1 AND canceled_at IS NOT NULL RETURNING lead_id, cb_status", [id]);
   if (!r) return;
   if (r.lead_id && r.cb_status === "abandoned") await q("UPDATE leads SET status = 'open' WHERE id = $1", [r.lead_id]);
-  await addEvent(id, "status", "Отказът е махнат", {}, userId);
+  await addEvent(id, "status", "Отказът е махнат", {}, userId, opts.who ?? null);
   if (opts.push !== false) await syncShopNow(id);
 }
 

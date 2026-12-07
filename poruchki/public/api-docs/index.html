@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>API за поръчките – OrderDesk</title>
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/theme.js"></script>
+  <style>
+    .doc { max-width: 920px; margin: 0 auto; padding: 24px 16px 64px; line-height: 1.55; }
+    .doc h1 { margin-bottom: 4px; }
+    .doc h2 { margin-top: 36px; padding-top: 8px; border-top: 1px solid var(--line); }
+    .doc h3 { margin-top: 24px; font-size: 16px; }
+    .doc pre { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow-x: auto; font-size: 13px; line-height: 1.45; }
+    .doc code { font-size: 13px; }
+    .doc p code, .doc li code, .doc td code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+    .doc .ep { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; font-weight: 600; margin: 18px 0 6px; }
+    .doc .ep .m { display: inline-block; min-width: 46px; padding: 1px 6px; margin-right: 6px; border-radius: 4px; font-size: 12px; text-align: center; color: #fff; background: #2563eb; }
+    .doc .ep .m.post { background: #16a34a; }
+    .doc table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0; }
+    .doc th, .doc td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .doc th { font-size: 12px; color: var(--text-2); }
+    .doc .note { margin: 12px 0; }
+  </style>
+</head>
+<body>
+<main class="doc">
+  <h1>API за поръчките</h1>
+  <p class="muted">OrderDesk · версия 1 · за външни фирми, които работят с поръчките от своята система (напр. кол център)</p>
+
+  <p>С API ключ вашата програма чете поръчките на магазините, за които е ключът, и – ако ключът има право – ги потвърждава, отказва, пише бележки и коригира данните на клиента, доставката и продуктите. Ключът вижда само своите магазини; поръчка от друг магазин за него не съществува (404).</p>
+
+  <h2>Достъп</h2>
+  <ul>
+    <li>Адрес: <code>https://mitko-poruchki.netlify.app/api/v1</code></li>
+    <li>Ключът (започва с <code>odk_</code>) се праща във всяка заявка в хедър <code>Authorization: Bearer odk_…</code> (или <code>X-Api-Key: odk_…</code>).</li>
+    <li>Ключът е като парола: пазете го на сървъра си. API-то не е за браузър (няма CORS).</li>
+    <li>Заявките с промяна са <code>POST</code> с тяло JSON и хедър <code>Content-Type: application/json</code>.</li>
+    <li>Лимит: до 120 заявки в минута и 3000 на час за ключ. Над него – <code>429</code>; опитайте пак след минута.</li>
+    <li>Всички времена са в UTC (ISO 8601). Датите във филтрите (<code>from</code>, <code>to</code>) са дни по софийско време.</li>
+  </ul>
+  <pre>curl https://mitko-poruchki.netlify.app/api/v1/me \
+  -H "Authorization: Bearer odk_ВАШИЯТ_КЛЮЧ"</pre>
+
+  <h2>Четене</h2>
+
+  <div class="ep"><span class="m">GET</span>/api/v1/me</div>
+  <p>Ключът: името му, магазините, които вижда (<code>id</code>, име, домейн, валута, <code>abroad</code> = в чужбина) и правата (<code>read</code>, <code>confirm</code>, <code>contact</code>, <code>items</code>).</p>
+
+  <div class="ep"><span class="m">GET</span>/api/v1/orders</div>
+  <p>Списък с поръчките, най-новите първи. Без архивираните. Филтри (всички по желание):</p>
+  <table>
+    <tr><th>Параметър</th><th>Значение</th></tr>
+    <tr><td><code>status</code></td><td>един или няколко със запетая: <code>new</code>, <code>duplicate</code>, <code>abandoned</code>, <code>prepared</code>, <code>shipped</code>, <code>at_office</code>, <code>delivered</code>, <code>returned</code>, <code>canceled</code></td></tr>
+    <tr><td><code>confirmed</code></td><td><code>no</code> – само непотвърдените, <code>yes</code> – само потвърдените</td></tr>
+    <tr><td><code>shop</code></td><td>id на магазин (от <code>/me</code>)</td></tr>
+    <tr><td><code>since</code></td><td>поръчани от този момент нататък, напр. <code>2026-12-07T08:00:00Z</code></td></tr>
+    <tr><td><code>from</code>, <code>to</code></td><td>поръчани в тези дни, <code>ГГГГ-ММ-ДД</code></td></tr>
+    <tr><td><code>q</code></td><td>телефон (сравняват се последните 9 цифри) или номер на поръчка</td></tr>
+    <tr><td><code>sort</code></td><td><code>old</code> – най-старите първи</td></tr>
+    <tr><td><code>page</code>, <code>per</code></td><td>страница (от 1) и брой на страница (до 100, по подразбиране 50)</td></tr>
+    <tr><td><code>archived</code></td><td><code>1</code> – и архивираните</td></tr>
+  </table>
+  <p>Отговор: <code>{ "page": 1, "per": 50, "total": 12, "pages": 1, "orders": [ … ] }</code>. Новите поръчки за обаждане: <code>?status=new&amp;confirmed=no&amp;sort=old</code>.</p>
+
+  <div class="ep"><span class="m">GET</span>/api/v1/orders/{id}</div>
+  <p>Една поръчка – същите полета като в списъка и <code>history</code>: хронологията (кой какво е направил и кога).</p>
+
+  <div class="ep"><span class="m">GET</span>/api/v1/products?shop={id}&amp;q={текст}</div>
+  <p>Продуктите на магазина с цените им – за добавяне към поръчка. Ползвайте точно тези имена: по тях складът знае какво да изпрати.</p>
+
+  <h3>Поръчката</h3>
+<pre>{
+  "id": 48211,                       // за адресите /orders/{id}
+  "number": "5123",                  // номерът, който вижда клиентът
+  "shop": { "id": "zdravets", "name": "Здравец Натура", "abroad": false },
+  "created_at": "2026-12-07T09:41:12.000Z",
+  "status": "new",  "status_text": "Нова",
+  "confirmed": false, "confirmed_at": null, "confirmed_by": null,
+  "canceled_at": null, "cancel_reason": null,
+  "duplicate_of": null,              // при "duplicate" – id на по-ранната поръчка на същия клиент
+  "customer": { "name": "Мария Иванова", "phone": "0888123456", "email": null,
+                "city": "Пловдив", "zip": "4000", "address": "" },
+  "delivery": { "type": "office",    // office | automat | address
+                "courier": "econt",  // econt | speedy
+                "office_id": "1234", "office_name": "Пловдив - Център",
+                "before": null },    // само до адрес: "10:00" | "11:00" | "12:00" (до този час в работен ден)
+  "items": [ { "name": "BeeVenom гел", "qty": 2, "price": 19.95, "total": 39.9, "sku": null, "digital": false } ],
+  "currency": "EUR", "subtotal": 39.9, "shipping": 4.5, "discount": 0, "total": 44.4, "total_eur": 44.4,
+  "payment": "cod",                  // cod = наложен платеж
+  "edited": false,                   // продуктите/сумите са коригирани в OrderDesk
+  "note": null,
+  "tracking": null,                  // след изпращане: { courier, number, url, status_text, updated_at }
+  "archived": false,
+  "can_edit": true                   // клиентът, доставката и продуктите още могат да се променят
+}</pre>
+  <table>
+    <tr><th>status</th><th>Значение</th></tr>
+    <tr><td><code>new</code></td><td>Нова – чака потвърждение / изпращане</td></tr>
+    <tr><td><code>duplicate</code></td><td>Дублирана – същият клиент е поръчал скоро; задържана. „Потвърди“ я пуска като истинска поръчка, „Откажи“ я отказва.</td></tr>
+    <tr><td><code>abandoned</code></td><td>Изоставена количка – клиентът е писал телефона си, но не е натиснал „Поръчай“. „Потвърди“ я прави поръчка.</td></tr>
+    <tr><td><code>prepared</code>, <code>shipped</code>, <code>at_office</code></td><td>Изготвена, изпратена, чака в офис на куриера</td></tr>
+    <tr><td><code>delivered</code>, <code>returned</code>, <code>canceled</code></td><td>Взета, върната, отказана</td></tr>
+  </table>
+
+  <h2>Промени</h2>
+  <p>Всяка промяна връща <code>{ "ok": true, "warning": null, "order": { … } }</code> – поръчката след промяната. В хронологията на поръчката пише, че е направена от вашия ключ (името му + „(API)“).</p>
+
+  <div class="ep"><span class="m post">POST</span>/api/v1/orders/{id}/confirm</div>
+  <p>Потвърждава поръчката. По желание <code>{ "note": "текст" }</code> – записва и бележка. Право: <code>confirm</code>.</p>
+  <div class="ep"><span class="m post">POST</span>/api/v1/orders/{id}/unconfirm</div>
+  <p>Маха потвърждението. Право: <code>confirm</code>.</p>
+  <div class="ep"><span class="m post">POST</span>/api/v1/orders/{id}/cancel</div>
+  <p><code>{ "reason": "Не е поръчвала" }</code> – отказва поръчката (само преди да е изпратена). Право: <code>confirm</code>.</p>
+  <div class="ep"><span class="m post">POST</span>/api/v1/orders/{id}/uncancel</div>
+  <p>Маха отказа. Право: <code>confirm</code>.</p>
+  <div class="ep"><span class="m post">POST</span>/api/v1/orders/{id}/note</div>
+  <p><code>{ "text": "Да се обадим след 18:00" }</code> – бележката на поръчката (заменя старата); празен текст я трие. Право: <code>confirm</code>.</p>
+
+  <div class="ep"><span class="m post">POST</span>/api/v1/orders/{id}/customer</div>
+  <p>Данните на клиента и доставката. Пратете само това, което се променя – останалото остава. Право: <code>contact</code>.</p>
+<pre>{
+  "name": "Мария Иванова",
+  "phone": "0888 123 456",
+  "email": "maria@example.com",
+  "city": "Пловдив", "zip": "4000",
+  "address": "ул. Иван Вазов 5",                 // за доставка до адрес
+  "delivery": { "type": "office", "courier": "speedy", "office_id": "414", "office_name": "Пловдив - Велешки" }
+}</pre>
+  <p>Офисите: <code>GET /api/offices/econt</code> и <code>GET /api/offices/speedy</code> (с <code>?apt=1</code> – и автоматите) връщат <code>[id, град, име, адрес]</code> – без ключ. До адрес трябват град и адрес; до офис – <code>office_id</code>.</p>
+
+  <div class="ep"><span class="m post">POST</span>/api/v1/orders/{id}/items</div>
+  <p>Продуктите на поръчката – целият нов списък (напр. с добавен продукт по време на разговора). <code>price</code> е цената на брой с ДДС във валутата на поръчката. <code>shipping</code> и <code>discount</code> са по желание – ако липсват, остават същите. Сумата за наложения платеж се сменя с тях. Право: <code>items</code>.</p>
+<pre>{
+  "items": [
+    { "name": "BeeVenom гел", "qty": 2, "price": 19.95 },
+    { "name": "Билкови лепенки за стави", "qty": 1, "price": 9.90 }
+  ],
+  "shipping": 0
+}</pre>
+  <p class="note">Клиентът, доставката и продуктите се променят само докато поръчката не е изпратена (<code>can_edit: true</code>). След това – <code>409 already_sent</code>.</p>
+  <p class="note">Поръчка в чужбина (<code>shop.abroad: true</code>): складът там я взима направо от магазина. Промяната на клиента и продуктите се записва в OrderDesk, а отговорът носи <code>warning</code>, че трябва да се направи и в склада.</p>
+
+  <h2>Грешки</h2>
+  <p>При грешка отговорът е <code>{ "error": "код", "message": "обяснение на български" }</code>.</p>
+  <table>
+    <tr><th>HTTP</th><th>Кога</th></tr>
+    <tr><td><code>400</code></td><td>невалидни данни (напр. телефон, продукт без име, непознат статус)</td></tr>
+    <tr><td><code>401</code></td><td>липсва ключ, грешен или спрян ключ</td></tr>
+    <tr><td><code>403</code></td><td>ключът няма право на това действие</td></tr>
+    <tr><td><code>404</code></td><td>няма такава поръчка (или е на магазин, който ключът не вижда)</td></tr>
+    <tr><td><code>409</code></td><td>поръчката вече е изпратена и не може да се променя</td></tr>
+    <tr><td><code>415</code></td><td>тялото не е JSON (липсва <code>Content-Type: application/json</code>)</td></tr>
+    <tr><td><code>429</code></td><td>твърде много заявки</td></tr>
+  </table>
+
+  <h2>Пример: потвърждение с добавен продукт</h2>
+<pre># 1) новите поръчки за обаждане
+curl "https://mitko-poruchki.netlify.app/api/v1/orders?status=new&amp;confirmed=no&amp;sort=old" \
+  -H "Authorization: Bearer odk_ВАШИЯТ_КЛЮЧ"
+
+# 2) клиентът иска още един продукт
+curl -X POST https://mitko-poruchki.netlify.app/api/v1/orders/48211/items \
+  -H "Authorization: Bearer odk_ВАШИЯТ_КЛЮЧ" -H "Content-Type: application/json" \
+  -d '{"items":[{"name":"BeeVenom гел","qty":2,"price":19.95},{"name":"Билкови лепенки за стави","qty":1,"price":9.9}]}'
+
+# 3) потвърждаване с бележка
+curl -X POST https://mitko-poruchki.netlify.app/api/v1/orders/48211/confirm \
+  -H "Authorization: Bearer odk_ВАШИЯТ_КЛЮЧ" -H "Content-Type: application/json" \
+  -d '{"note":"Потвърди, иска доставка до петък"}'</pre>
+</main>
+</body>
+</html>

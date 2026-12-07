@@ -112,6 +112,110 @@ function dialog(u) {
   };
 }
 
+// ---- API ключове (само собственикът): за външна фирма, която работи с поръчките от своята система ----
+let keys = [];
+let perms = [];
+const PERM_SHORT = { confirm: "потвърждава / отказва / бележки", contact: "клиент и доставка", items: "продукти и бройки" };
+
+function renderKeys() {
+  const live = keys.filter((k) => !k.revoked_at);
+  const off = keys.filter((k) => k.revoked_at);
+  if (!keys.length) {
+    $("keys").innerHTML = `<tbody><tr><td class="empty">Още няма ключове. „+ Нов API ключ“ прави ключ за една външна фирма.</td></tr></tbody>`;
+    return;
+  }
+  const row = (k) => `<tr${k.revoked_at ? ` class="muted"` : ""}>
+      <td><b>${esc(k.name)}</b><div class="sub">…${esc(k.last4)}</div></td>
+      <td>${(k.shops || []).map((x) => esc(shopName(x))).join(", ")}</td>
+      <td>чете${(k.perms || []).map((p) => `, ${esc(PERM_SHORT[p] || p)}`).join("")}</td>
+      <td>${k.revoked_at ? `<span class="sub">спрян ${esc(when(k.revoked_at))}</span>` : k.last_used_at ? `${esc(when(k.last_used_at))}<div class="sub">${num(k.uses)} заявки</div>` : `<span class="sub">още не е ползван</span>`}</td>
+      <td>${esc(when(k.created_at))}</td>
+      <td class="acts"><div class="actsin">${
+        k.revoked_at
+          ? ""
+          : `<button class="iconbtn" title="Промени" aria-label="Промени ключа ${esc(k.name)}" data-kedit="${k.id}">${ICON.edit}</button>
+             <button class="iconbtn warnbtn" title="Спри ключа" aria-label="Спри ключа ${esc(k.name)}" data-koff="${k.id}">${ICON.del}</button>`
+      }</div></td>
+    </tr>`;
+  $("keys").innerHTML = `<thead><tr><th>Име</th><th>Магазини</th><th>Може</th><th>Последно ползване</th><th>Създаден</th><th></th></tr></thead><tbody>${[...live, ...off].map(row).join("")}</tbody>`;
+}
+
+async function loadKeys() {
+  const r = await api("/api/apikeys");
+  keys = r.keys;
+  perms = r.perms;
+  renderKeys();
+}
+
+function keyDialog(k) {
+  const d = $("dlg");
+  const edit = Boolean(k);
+  const mineShops = new Set(k?.shops || []);
+  const minePerms = new Set(k ? k.perms : perms.map((p) => p.id));
+  d.innerHTML = `<form method="dialog" class="mh"><h2>${edit ? esc(k.name) : "Нов API ключ"}</h2><button class="iconbtn" value="close" aria-label="Затвори">✕</button></form>
+    <form class="mb" id="kForm" autocomplete="off">
+      <label>Име (за кого е)<input name="name" required maxlength="80" placeholder="напр. Кол център – потвърждения" value="${esc(k?.name || "")}"></label>
+      <div class="small" style="margin-bottom:4px">Кои магазини вижда</div>
+      <div class="shoppick">${shops
+        .map((x) => `<label><input type="checkbox" name="shop" value="${esc(x.id)}" ${mineShops.has(x.id) ? "checked" : ""}> ${esc(x.label)} <span class="muted small">${esc(x.domain || "")}${x.active ? "" : " · спрян"}</span></label>`)
+        .join("")}</div>
+      <div class="small" style="margin:10px 0 4px">Какво може освен да чете поръчките</div>
+      <div class="shoppick">${perms
+        .map((p) => `<label><input type="checkbox" name="perm" value="${esc(p.id)}" ${minePerms.has(p.id) ? "checked" : ""}> ${esc(p.name)}</label>`)
+        .join("")}</div>
+      <p class="muted small">Никога: товарителници, SMS, статуси на ръка, други магазини и страници. Промени по клиента и продуктите – само докато поръчката не е изпратена. Всичко, което направи, се вижда в хронологията на поръчката като „${esc(k?.name || "име")} (API)“.</p>
+      <p class="err small" id="kErr"></p>
+    </form>
+    <div class="mf"><button class="btn" id="kClose">Затвори</button><button class="btn primary" id="kSave">${edit ? "Запази" : "Създай ключ"}</button></div>`;
+  d.showModal();
+  $("kClose").onclick = () => d.close();
+  $("kSave").onclick = async () => {
+    const f = $("kForm");
+    if (!f.reportValidity()) return;
+    const picked = [...f.querySelectorAll('input[name="shop"]:checked')].map((c) => c.value);
+    if (!picked.length) {
+      $("kErr").textContent = "Избери поне един магазин.";
+      return;
+    }
+    const body = { name: f.name.value, shops: picked, perms: [...f.querySelectorAll('input[name="perm"]:checked')].map((c) => c.value) };
+    $("kSave").disabled = true;
+    try {
+      const r = await api(edit ? `/api/apikeys/${k.id}/change` : "/api/apikeys", { method: "POST", body });
+      keys = r.keys;
+      renderKeys();
+      if (edit) {
+        d.close();
+        say("Ключът е променен – важи веднага.");
+      } else showKey(r.key, body.name);
+    } catch (e) {
+      $("kErr").textContent = e.message;
+      $("kSave").disabled = false;
+    }
+  };
+}
+
+// The new key – shown only now. After closing, only its last 4 signs are kept here.
+function showKey(key, name) {
+  const d = $("dlg");
+  d.innerHTML = `<form method="dialog" class="mh"><h2>Ключът е готов</h2><button class="iconbtn" value="close" aria-label="Затвори">✕</button></form>
+    <div class="mb stack">
+      <p><b>Копирай го сега</b> – показва се само веднъж. Ако се загуби, спри го и направи нов.</p>
+      <div class="row"><code id="kVal" style="word-break:break-all;flex:1;padding:8px;border:1px solid var(--line,#ddd);border-radius:8px">${esc(key)}</code><button class="btn" type="button" id="kCopy">Копирай</button></div>
+      <p class="small">Прати на ${esc(name)} ключа и линка към описанието: <a href="/api-docs/" target="_blank" rel="noopener">${esc(location.origin)}/api-docs/</a>. Ключът е като парола: само за тяхната програма (сървъра им), не в имейл до много хора и не в браузър.</p>
+    </div>
+    <div class="mf"><button class="btn primary" id="kDone">Готово</button></div>`;
+  if (!d.open) d.showModal();
+  $("kCopy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(key);
+      $("kCopy").textContent = "Копиран ✓";
+    } catch {
+      getSelection().selectAllChildren($("kVal"));
+    }
+  };
+  $("kDone").onclick = () => d.close();
+}
+
 if (me.role !== "admin") {
   $("addUser").hidden = true;
   $("table").innerHTML = `<tbody><tr><td class="empty">Хората с достъп вижда само собственикът.</td></tr></tbody>`;
@@ -133,5 +237,26 @@ if (me.role !== "admin") {
       }
     }
   };
-  load().catch((e) => say(e.message, false));
+  // API ключове – after the people (the shop names come with them)
+  $("keysCard").hidden = false;
+  $("addKey").onclick = () => keyDialog(null);
+  $("keys").onclick = async (e) => {
+    const ed = e.target.closest("[data-kedit]");
+    const off = e.target.closest("[data-koff]");
+    if (ed) keyDialog(keys.find((k) => k.id === Number(ed.dataset.kedit)));
+    if (off) {
+      const k = keys.find((x) => x.id === Number(off.dataset.koff));
+      if (!confirm(`Да спра ли ключа „${k.name}“? Програмата им спира да работи веднага.`)) return;
+      try {
+        keys = (await api(`/api/apikeys/${k.id}/revoke`, { method: "POST", body: {} })).keys;
+        renderKeys();
+        say(`Ключът „${k.name}“ е спрян.`);
+      } catch (err) {
+        say(err.message, false);
+      }
+    }
+  };
+  load()
+    .then(loadKeys)
+    .catch((e) => say(e.message, false));
 }

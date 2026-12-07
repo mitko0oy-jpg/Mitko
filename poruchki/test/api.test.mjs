@@ -1118,6 +1118,136 @@ test("външна фирма: a user name, only the chosen shops, only confirm 
     assert.equal((await api("/api/settings/users/delete", { id: Number(u.id) })).status, 200);
 });
 
+test("API ключ: only its shops; read, confirm / note / cancel, customer and products; rights; switched off", async () => {
+  // Making a key (owner only): a name, at least one of our shops, only known rights.
+  assert.equal((await api("/api/apikeys", { name: "Кол център", shops: [] })).status, 400, "no shops");
+  assert.equal((await api("/api/apikeys", { name: "Кол център", shops: ["nope"] })).status, 400, "unknown shop");
+  assert.equal((await api("/api/apikeys", { name: "К", shops: ["hu"] })).status, 400, "no name");
+  const made = await api("/api/apikeys", { name: "Кол център", shops: ["hu"], perms: ["confirm", "contact", "items", "waybill"] });
+  assert.equal(made.status, 200, JSON.stringify(made.data));
+  const key = made.data.key;
+  assert.match(key, /^odk_[A-Za-z0-9_-]{43}$/);
+  const row = made.data.keys.find((x) => x.id === made.data.id);
+  assert.deepEqual(row.perms, ["confirm", "contact", "items"]);
+  assert.equal(row.last4, key.slice(-4));
+  assert.ok(!JSON.stringify((await api("/api/apikeys")).data).includes(key), "the key is shown only once");
+
+  const k = async (p, body, use = key) => {
+    const r = await fetch(B + "/api/v1" + p, {
+      method: body ? "POST" : "GET",
+      headers: { ...(use ? { authorization: `Bearer ${use}` } : {}), ...(body ? { "content-type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    return { status: r.status, data: await r.json().catch(() => null) };
+  };
+  assert.equal((await k("/orders", null, "")).status, 401, "no key");
+  assert.equal((await k("/orders", null, "odk_" + "a".repeat(43))).status, 401, "a made-up key");
+  const xKey = await fetch(B + "/api/v1/me", { headers: { "x-api-key": key } });
+  assert.equal(xKey.status, 200, "X-Api-Key works too");
+  assert.deepEqual((await k("/me")).data.shops.map((x) => x.id), ["hu"]);
+
+  // Only its shops: with HU it sees none of the BG orders, whatever it asks for.
+  const owner = await api("/api/orders?tab=&shop=bg");
+  assert.ok(owner.data.total > 0);
+  const bgOrder = owner.data.orders[0];
+  assert.equal((await k("/orders")).data.total, 0);
+  assert.equal((await k("/orders?shop=bg")).data.total, 0);
+  assert.equal((await k(`/orders?q=${encodeURIComponent(bgOrder.order_no)}`)).data.total, 0);
+  assert.equal((await k(`/orders/${bgOrder.id}`)).status, 404);
+  assert.equal((await k(`/orders/${bgOrder.id}/note`, { text: "x" })).status, 404);
+  assert.equal((await k(`/orders/${bgOrder.id}/confirm`, {})).status, 404);
+  assert.equal((await k("/products?shop=bg")).status, 400);
+  // The key cannot reach the rest of OrderDesk (no cookie, no session).
+  for (const p of ["/api/orders?tab=", "/api/settings", "/api/apikeys", "/api/stats/summary"]) {
+    const r = await fetch(B + p, { headers: { authorization: `Bearer ${key}` } });
+    assert.ok([401, 403].includes(r.status), `${p} → ${r.status}`);
+  }
+
+  // Now BG: the same orders as the owner sees.
+  assert.equal((await api(`/api/apikeys/${made.data.id}/change`, { shops: ["bg"] })).status, 200);
+  const all = await k("/orders?per=100");
+  assert.equal(all.status, 200, JSON.stringify(all.data));
+  assert.equal(all.data.total, owner.data.total);
+  assert.ok(all.data.orders.every((o) => o.shop.id === "bg"));
+  assert.equal((await k("/orders?status=bogus")).status, 400);
+  assert.equal((await k("/orders?from=7.12.2026")).status, 400);
+
+  // A fresh order to work on (not confirmed, no waybill).
+  const fresh = await api("/api/orders", {
+    shop: "bg", name: "Тест API", phone: "0888777666", delivery: { type: "office", courier: "econt", officeId: "1", officeName: "София - Център" },
+    items: [{ name: "BeeVenom Care Gel", qty: 1, price: 20 }], shipping: 4.5, confirmed: false,
+  });
+  assert.equal(fresh.status, 200, JSON.stringify(fresh.data));
+  const id = fresh.data.id;
+  const found = await k("/orders?q=0888777666&confirmed=no");
+  assert.ok(found.data.orders.some((o) => o.id === id), "found by phone");
+  const one1 = await k(`/orders/${id}`);
+  assert.equal(one1.status, 200);
+  assert.equal(one1.data.can_edit, true);
+  assert.equal(one1.data.customer.phone, "0888777666");
+  assert.equal(one1.data.delivery.office_id, "1");
+  assert.equal(one1.data.total, 24.5);
+
+  // Note, confirm (with a note), unconfirm.
+  const noted = await k(`/orders/${id}/note`, { text: "Иска да дойде до петък" });
+  assert.equal(noted.status, 200, JSON.stringify(noted.data));
+  assert.equal(noted.data.order.note, "Иска да дойде до петък");
+  const conf = await k(`/orders/${id}/confirm`, { note: "Потвърди по телефона" });
+  assert.equal(conf.status, 200, JSON.stringify(conf.data));
+  assert.equal(conf.data.order.confirmed, true);
+  assert.equal(conf.data.order.confirmed_by, "Кол център (API)");
+  assert.ok(conf.data.order.history.some((h) => h.kind === "confirm" && h.by === "Кол център (API)"), "the history says who");
+  assert.equal((await k(`/orders/${id}/unconfirm`, {})).data.order.confirmed, false);
+  // The owner sees the same in OrderDesk.
+  assert.equal((await api(`/api/orders/${id}`)).data.note, "Потвърди по телефона");
+
+  // Customer and delivery: only what is sent changes; a bad phone is refused.
+  assert.equal((await k(`/orders/${id}/customer`, { phone: "12" })).status, 400);
+  const moved = await k(`/orders/${id}/customer`, { phone: "0888 777 667", delivery: { type: "office", courier: "speedy", office_id: 414, office_name: "Пловдив - Велешки" } });
+  assert.equal(moved.status, 200, JSON.stringify(moved.data));
+  assert.equal(moved.data.order.customer.phone, "0888 777 667");
+  assert.equal(moved.data.order.customer.name, "Тест API", "the name stays");
+  assert.deepEqual([moved.data.order.delivery.courier, moved.data.order.delivery.office_id], ["speedy", "414"]);
+
+  // Products (an upsell): the shipping stays unless sent.
+  const prods = await k("/products?shop=bg");
+  assert.equal(prods.status, 200);
+  assert.ok(prods.data.products.some((p) => p.name === "Спрей с пчелна отрова"));
+  const up = await k(`/orders/${id}/items`, { items: [{ name: "BeeVenom Care Gel", qty: 2, price: 20 }, { name: "Спрей с пчелна отрова", qty: 1, price: 12.9 }] });
+  assert.equal(up.status, 200, JSON.stringify(up.data));
+  assert.equal(up.data.order.total, 57.4);
+  assert.equal(up.data.order.shipping, 4.5);
+  assert.equal(up.data.order.edited, true);
+  assert.equal((await k(`/orders/${id}/items`, { items: [] })).status, 400);
+
+  // Cancel and back.
+  const canceled = await k(`/orders/${id}/cancel`, { reason: "Не е поръчвала" });
+  assert.equal(canceled.data.order.status, "canceled");
+  assert.equal(canceled.data.order.cancel_reason, "Не е поръчвала");
+  assert.equal((await k(`/orders/${id}/customer`, { name: "Х" })).status, 409, "a canceled order is not changed");
+  assert.equal((await k(`/orders/${id}/uncancel`, {})).data.order.status, "new");
+  // A sent order cannot be changed from outside.
+  const sentO = all.data.orders.find((o) => o.tracking);
+  assert.ok(sentO);
+  assert.equal(sentO.can_edit, false);
+  assert.equal((await k(`/orders/${sentO.id}/items`, { items: [{ name: "X", qty: 1, price: 1 }] })).status, 409);
+  assert.equal((await k(`/orders/${id}/waybill`, {})).status, 404, "no other actions");
+
+  // Rights: read only → every change is refused.
+  assert.equal((await api(`/api/apikeys/${made.data.id}/change`, { perms: [] })).status, 200);
+  assert.equal((await k(`/orders/${id}/confirm`, {})).status, 403);
+  assert.equal((await k(`/orders/${id}/customer`, { name: "Нова" })).status, 403);
+  assert.equal((await k(`/orders/${id}/items`, { items: [{ name: "X", qty: 1, price: 1 }] })).status, 403);
+  assert.equal((await k(`/orders/${id}`)).status, 200, "reading still works");
+  const used = (await api("/api/apikeys")).data.keys.find((x) => x.id === made.data.id);
+  assert.ok(used.last_used_at && used.uses > 10);
+
+  // Switched off: at once.
+  assert.equal((await api(`/api/apikeys/${made.data.id}/revoke`, {})).status, 200);
+  assert.equal((await k("/orders")).status, 401);
+  assert.equal((await api(`/api/apikeys/${made.data.id}/change`, { name: "Пак" })).status, 404, "a switched-off key stays off");
+});
+
 test("couriers page: Speedy sender objects for the dropdown, sender settings saved", async () => {
   const r = await api("/api/waybills/clients?courier=speedy");
   assert.equal(r.status, 200, JSON.stringify(r.data));
