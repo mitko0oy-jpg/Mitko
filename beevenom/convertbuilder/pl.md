@@ -25,7 +25,7 @@
 | Jad pszczeli 1+1 | 89,90 zł | 159,80 zł | [pack-11.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-pl/media/pack-11.jpg) |
 | Jad pszczeli 2+1 | 107,90 zł | 239,70 zł | [pack-2.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-pl/media/pack-2.jpg) |
 | Jad pszczeli 3+2 | 129,90 zł | 399,50 zł | [pack-3.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-pl/media/pack-3.jpg) |
-| Prezent: 8 plastrów z jadem pszczelim | 0 | 34,90 zł | [naplast-vcelijed-pl.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-pl/media/addons/naplast-vcelijed-pl.jpg) |
+| Prezent: 12 plastrów na stawy | 0 | 42,90 zł | [podarak-12-pl.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@03a5b938cf59c2e9498ffe7f5c646ab763528ae4/landing/beevenom-pl/media/addons/podarak-12-pl.jpg) |
 | Instrukcja stosowania | 0 | – | – |
 | Ziołowe plastry na stawy (12 szt.) | 20,90 zł | 54,90 zł | [naplasti-kolena-pl.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-pl/media/addons/naplasti-kolena-pl.jpg) |
 | Plastry tybetańskie (8 szt.) | 16,90 zł | 34,90 zł | [naplast-tibet-pl.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-pl/media/addons/naplast-tibet-pl.jpg) |
@@ -41,8 +41,8 @@
 | `/` (началната) | само елемент „Код“: `<script src="https://beevenom-strani.netlify.app/gel-pl.js"></script>` | – |
 | `/checkout-sk1` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-pl.js"></script>`; 2) формата за поръчка с „Jad pszczeli – 1 tubka“ + „Instrukcja stosowania“; 3) 4-те добавки от раздел 4 | `/dziekujemy` |
 | `/checkout-sk11` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-pl.js"></script>`; 2) формата за поръчка с „Jad pszczeli 1+1“ + „Instrukcja stosowania“; 3) 4-те добавки от раздел 4 | `/dziekujemy-11` |
-| `/checkout-sk2` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-pl.js"></script>`; 2) формата за поръчка с „Jad pszczeli 2+1“ + „Prezent: 8 plastrów z jadem pszczelim“ + „Instrukcja stosowania“; 3) 4-те добавки от раздел 4 | `/dziekujemy-2` |
-| `/checkout-sk3` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-pl.js"></script>`; 2) формата за поръчка с „Jad pszczeli 3+2“ + „Prezent: 8 plastrów z jadem pszczelim“ + „Instrukcja stosowania“; 3) 4-те добавки от раздел 4 | `/dziekujemy-3` |
+| `/checkout-sk2` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-pl.js"></script>`; 2) формата за поръчка с „Jad pszczeli 2+1“ + „Prezent: 12 plastrów na stawy“ + „Instrukcja stosowania“; 3) 4-те добавки от раздел 4 | `/dziekujemy-2` |
+| `/checkout-sk3` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-pl.js"></script>`; 2) формата за поръчка с „Jad pszczeli 3+2“ + „Prezent: 12 plastrów na stawy“ + „Instrukcja stosowania“; 3) 4-те добавки от раздел 4 | `/dziekujemy-3` |
 | `/dziekujemy`, `/dziekujemy-11`, `/dziekujemy-2`, `/dziekujemy-3` | само елемент „Код“: `<script src="https://beevenom-strani.netlify.app/blagodarim-pl.js"></script>` | – |
 
 Заглавия на страниците (SEO): началната – „Jad pszczeli na stawy – żel BeeVenom“ (описание: „Żel z jadem pszczelim, kurkumą, zieloną herbatą i witaminą D3. Płatność za pobraniem, 30 dni na wypróbowanie.“); страниците за поръчка – „Zamówienie – żel BeeVenom“; благодарността – „Dziękujemy za zamówienie – BeeVenom“.
@@ -102,7 +102,7 @@
 ## 6. Проверка (без да се изпраща поръчка)
 
 1. https://beevenom-pl.convertbuilder.com/ – главната страница е на езика на държавата, цените са в PLN.
-2. Пакет „2 + 1“ с отметнати билкови пластири → бутона за поръчка → отваря се `/checkout-sk2?add=herbal`: най-горе е карето със срока за доставка и упътването, билковите пластири са отметнати сами, в количката са „Jad pszczeli 2+1“ (107,90 zł), „Prezent: 8 plastrów z jadem pszczelim“ (0), „Instrukcja stosowania“ (0) и „Ziołowe plastry na stawy (12 szt.)“ (20,90 zł), доставка 19,90 zł, общо 148,70 zł.
+2. Пакет „2 + 1“ с отметнати билкови пластири → бутона за поръчка → отваря се `/checkout-sk2?add=herbal`: най-горе е карето със срока за доставка и упътването, билковите пластири са отметнати сами, в количката са „Jad pszczeli 2+1“ (107,90 zł), „Prezent: 12 plastrów na stawy“ (0), „Instrukcja stosowania“ (0) и „Ziołowe plastry na stawy (12 szt.)“ (20,90 zł), доставка 19,90 zł, общо 148,70 zł.
 3. Във формата държавата е Полша, бутонът е „Zamawiam z obowiązkiem zapłaty“, плащането – само „Płatność za pobraniem“.
 4. `/dziekujemy` показва благодарността на езика на държавата.
 5. Пробна поръчка – само ако Митко каже (после се отказва в BigArena/OrderDesk).

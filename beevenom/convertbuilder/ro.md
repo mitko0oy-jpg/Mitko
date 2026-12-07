@@ -25,7 +25,7 @@
 | Venin de albine 1+1 | 99,90 lei | 179,80 lei | [pack-11.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/pack-11.jpg) |
 | Venin de albine 2+1 | 119,90 lei | 269,70 lei | [pack-2.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/pack-2.jpg) |
 | Venin de albine 3+2 | 149,90 lei | 449,50 lei | [pack-3.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/pack-3.jpg) |
-| Cadou: 8 plasturi cu venin de albine | 0 | 39,90 lei | [naplast-vcelijed-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/addons/naplast-vcelijed-ro.jpg) |
+| Cadou: 12 plasturi pentru articulații | 0 | 49,90 lei | [podarak-12-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@03a5b938cf59c2e9498ffe7f5c646ab763528ae4/landing/beevenom-ro/media/addons/podarak-12-ro.jpg) |
 | Instrucțiuni de utilizare | 0 | – | – |
 | Plasturi din plante pentru articulații (12 buc.) | 24,90 lei | 64,90 lei | [naplasti-kolena-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/addons/naplasti-kolena-ro.jpg) |
 | Plasturi tibetani (8 buc.) | 18,90 lei | 39,90 lei | [naplast-tibet-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/addons/naplast-tibet-ro.jpg) |
@@ -41,8 +41,8 @@
 | `/` (началната) | само елемент „Код“: `<script src="https://beevenom-strani.netlify.app/gel-ro.js"></script>` | – |
 | `/checkout-sk1` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-ro.js"></script>`; 2) формата за поръчка с „Venin de albine – 1 tub“ + „Instrucțiuni de utilizare“; 3) 4-те добавки от раздел 4 | `/multumim` |
 | `/checkout-sk11` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-ro.js"></script>`; 2) формата за поръчка с „Venin de albine 1+1“ + „Instrucțiuni de utilizare“; 3) 4-те добавки от раздел 4 | `/multumim-11` |
-| `/checkout-sk2` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-ro.js"></script>`; 2) формата за поръчка с „Venin de albine 2+1“ + „Cadou: 8 plasturi cu venin de albine“ + „Instrucțiuni de utilizare“; 3) 4-те добавки от раздел 4 | `/multumim-2` |
-| `/checkout-sk3` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-ro.js"></script>`; 2) формата за поръчка с „Venin de albine 3+2“ + „Cadou: 8 plasturi cu venin de albine“ + „Instrucțiuni de utilizare“; 3) 4-те добавки от раздел 4 | `/multumim-3` |
+| `/checkout-sk2` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-ro.js"></script>`; 2) формата за поръчка с „Venin de albine 2+1“ + „Cadou: 12 plasturi pentru articulații“ + „Instrucțiuni de utilizare“; 3) 4-те добавки от раздел 4 | `/multumim-2` |
+| `/checkout-sk3` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-ro.js"></script>`; 2) формата за поръчка с „Venin de albine 3+2“ + „Cadou: 12 plasturi pentru articulații“ + „Instrucțiuni de utilizare“; 3) 4-те добавки от раздел 4 | `/multumim-3` |
 | `/multumim`, `/multumim-11`, `/multumim-2`, `/multumim-3` | само елемент „Код“: `<script src="https://beevenom-strani.netlify.app/blagodarim-ro.js"></script>` | – |
 
 Заглавия на страниците (SEO): началната – „Venin de albine pentru articulații – gel BeeVenom“ (описание: „Gel cu venin de albine, turmeric, ceai verde și vitamina D3. Plata ramburs, 30 de zile de probă.“); страниците за поръчка – „Comandă – gel BeeVenom“; благодарността – „Vă mulțumim pentru comandă – BeeVenom“.
@@ -102,7 +102,7 @@
 ## 6. Проверка (без да се изпраща поръчка)
 
 1. https://beevenom-ro.convertbuilder.com/ – главната страница е на езика на държавата, цените са в RON.
-2. Пакет „2 + 1“ с отметнати билкови пластири → бутона за поръчка → отваря се `/checkout-sk2?add=herbal`: най-горе е карето със срока за доставка и упътването, билковите пластири са отметнати сами, в количката са „Venin de albine 2+1“ (119,90 lei), „Cadou: 8 plasturi cu venin de albine“ (0), „Instrucțiuni de utilizare“ (0) и „Plasturi din plante pentru articulații (12 buc.)“ (24,90 lei), доставка 22,90 lei, общо 167,70 lei.
+2. Пакет „2 + 1“ с отметнати билкови пластири → бутона за поръчка → отваря се `/checkout-sk2?add=herbal`: най-горе е карето със срока за доставка и упътването, билковите пластири са отметнати сами, в количката са „Venin de albine 2+1“ (119,90 lei), „Cadou: 12 plasturi pentru articulații“ (0), „Instrucțiuni de utilizare“ (0) и „Plasturi din plante pentru articulații (12 buc.)“ (24,90 lei), доставка 22,90 lei, общо 167,70 lei.
 3. Във формата държавата е Румъния, бутонът е „Comandă cu obligație de plată“, плащането – само „Plata ramburs“.
 4. `/multumim` показва благодарността на езика на държавата.
 5. Пробна поръчка – само ако Митко каже (после се отказва в BigArena/OrderDesk).

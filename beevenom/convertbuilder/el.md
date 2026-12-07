@@ -25,7 +25,7 @@
 | Δηλητήριο μέλισσας 1+1 | 19,90 € | 35,80 € | [pack-11.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/pack-11.jpg) |
 | Δηλητήριο μέλισσας 2+1 | 23,90 € | 53,70 € | [pack-2.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/pack-2.jpg) |
 | Δηλητήριο μέλισσας 3+2 | 29,90 € | 89,50 € | [pack-3.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/pack-3.jpg) |
-| Δώρο: 8 επιθέματα με δηλητήριο μέλισσας | 0 | 7,90 € | [naplast-vcelijed-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/addons/naplast-vcelijed-el.jpg) |
+| Δώρο: 12 επιθέματα για τις αρθρώσεις | 0 | 9,90 € | [podarak-12-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@03a5b938cf59c2e9498ffe7f5c646ab763528ae4/landing/beevenom-el/media/addons/podarak-12-el.jpg) |
 | Οδηγίες χρήσης | 0 | – | – |
 | Φυτικά επιθέματα για τις αρθρώσεις (12 τεμ.) | 4,90 € | 12,90 € | [naplasti-kolena-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/addons/naplasti-kolena-el.jpg) |
 | Θιβετιανά επιθέματα (8 τεμ.) | 3,90 € | 7,90 € | [naplast-tibet-el.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-el/media/addons/naplast-tibet-el.jpg) |
@@ -41,8 +41,8 @@
 | `/` (началната) | само елемент „Код“: `<script src="https://beevenom-strani.netlify.app/gel-el.js"></script>` | – |
 | `/checkout-sk1` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-el.js"></script>`; 2) формата за поръчка с „Δηλητήριο μέλισσας – 1 σωληνάριο“ + „Οδηγίες χρήσης“; 3) 4-те добавки от раздел 4 | `/efcharistoume` |
 | `/checkout-sk11` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-el.js"></script>`; 2) формата за поръчка с „Δηλητήριο μέλισσας 1+1“ + „Οδηγίες χρήσης“; 3) 4-те добавки от раздел 4 | `/efcharistoume-11` |
-| `/checkout-sk2` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-el.js"></script>`; 2) формата за поръчка с „Δηλητήριο μέλισσας 2+1“ + „Δώρο: 8 επιθέματα με δηλητήριο μέλισσας“ + „Οδηγίες χρήσης“; 3) 4-те добавки от раздел 4 | `/efcharistoume-2` |
-| `/checkout-sk3` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-el.js"></script>`; 2) формата за поръчка с „Δηλητήριο μέλισσας 3+2“ + „Δώρο: 8 επιθέματα με δηλητήριο μέλισσας“ + „Οδηγίες χρήσης“; 3) 4-те добавки от раздел 4 | `/efcharistoume-3` |
+| `/checkout-sk2` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-el.js"></script>`; 2) формата за поръчка с „Δηλητήριο μέλισσας 2+1“ + „Δώρο: 12 επιθέματα για τις αρθρώσεις“ + „Οδηγίες χρήσης“; 3) 4-те добавки от раздел 4 | `/efcharistoume-2` |
+| `/checkout-sk3` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-el.js"></script>`; 2) формата за поръчка с „Δηλητήριο μέλισσας 3+2“ + „Δώρο: 12 επιθέματα για τις αρθρώσεις“ + „Οδηγίες χρήσης“; 3) 4-те добавки от раздел 4 | `/efcharistoume-3` |
 | `/efcharistoume`, `/efcharistoume-11`, `/efcharistoume-2`, `/efcharistoume-3` | само елемент „Код“: `<script src="https://beevenom-strani.netlify.app/blagodarim-el.js"></script>` | – |
 
 Заглавия на страниците (SEO): началната – „Δηλητήριο μέλισσας για τις αρθρώσεις – τζελ BeeVenom“ (описание: „Τζελ με δηλητήριο μέλισσας, κουρκουμά, πράσινο τσάι και βιταμίνη D3. Πληρωμή με αντικαταβολή, 30 ημέρες δοκιμής.“); страниците за поръчка – „Παραγγελία – τζελ BeeVenom“; благодарността – „Ευχαριστούμε για την παραγγελία – BeeVenom“.
@@ -102,7 +102,7 @@
 ## 6. Проверка (без да се изпраща поръчка)
 
 1. https://beevenom-gr.convertbuilder.com/ – главната страница е на езика на държавата, цените са в EUR.
-2. Пакет „2 + 1“ с отметнати билкови пластири → бутона за поръчка → отваря се `/checkout-sk2?add=herbal`: най-горе е карето със срока за доставка и упътването, билковите пластири са отметнати сами, в количката са „Δηλητήριο μέλισσας 2+1“ (23,90 €), „Δώρο: 8 επιθέματα με δηλητήριο μέλισσας“ (0), „Οδηγίες χρήσης“ (0) и „Φυτικά επιθέματα για τις αρθρώσεις (12 τεμ.)“ (4,90 €), доставка 4,50 €, общо 33,30 €.
+2. Пакет „2 + 1“ с отметнати билкови пластири → бутона за поръчка → отваря се `/checkout-sk2?add=herbal`: най-горе е карето със срока за доставка и упътването, билковите пластири са отметнати сами, в количката са „Δηλητήριο μέλισσας 2+1“ (23,90 €), „Δώρο: 12 επιθέματα για τις αρθρώσεις“ (0), „Οδηγίες χρήσης“ (0) и „Φυτικά επιθέματα για τις αρθρώσεις (12 τεμ.)“ (4,90 €), доставка 4,50 €, общо 33,30 €.
 3. Във формата държавата е Гърция, бутонът е „Παραγγελία με υποχρέωση πληρωμής“, плащането – само „Αντικαταβολή“.
 4. `/efcharistoume` показва благодарността на езика на държавата.
 5. Пробна поръчка – само ако Митко каже (после се отказва в BigArena/OrderDesk).

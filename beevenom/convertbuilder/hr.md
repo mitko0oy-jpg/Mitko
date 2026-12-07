@@ -25,7 +25,7 @@
 | Pčelinji otrov 1+1 | 19,90 € | 35,80 € | [pack-11.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/pack-11.jpg) |
 | Pčelinji otrov 2+1 | 23,90 € | 53,70 € | [pack-2.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/pack-2.jpg) |
 | Pčelinji otrov 3+2 | 29,90 € | 89,50 € | [pack-3.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/pack-3.jpg) |
-| Poklon: 8 flastera s pčelinjim otrovom | 0 | 7,90 € | [naplast-vcelijed-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/addons/naplast-vcelijed-hr.jpg) |
+| Poklon: 12 flastera za zglobove | 0 | 9,90 € | [podarak-12-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@03a5b938cf59c2e9498ffe7f5c646ab763528ae4/landing/beevenom-hr/media/addons/podarak-12-hr.jpg) |
 | Upute za upotrebu | 0 | – | – |
 | Biljni flasteri za zglobove (12 kom) | 4,90 € | 12,90 € | [naplasti-kolena-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/addons/naplasti-kolena-hr.jpg) |
 | Tibetski flasteri (8 kom) | 3,90 € | 7,90 € | [naplast-tibet-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/addons/naplast-tibet-hr.jpg) |
@@ -41,8 +41,8 @@
 | `/` (началната) | само елемент „Код“: `<script src="https://beevenom-strani.netlify.app/gel-hr.js"></script>` | – |
 | `/checkout-sk1` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-hr.js"></script>`; 2) формата за поръчка с „Pčelinji otrov – 1 tuba“ + „Upute za upotrebu“; 3) 4-те добавки от раздел 4 | `/hvala` |
 | `/checkout-sk11` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-hr.js"></script>`; 2) формата за поръчка с „Pčelinji otrov 1+1“ + „Upute za upotrebu“; 3) 4-те добавки от раздел 4 | `/hvala-11` |
-| `/checkout-sk2` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-hr.js"></script>`; 2) формата за поръчка с „Pčelinji otrov 2+1“ + „Poklon: 8 flastera s pčelinjim otrovom“ + „Upute za upotrebu“; 3) 4-те добавки от раздел 4 | `/hvala-2` |
-| `/checkout-sk3` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-hr.js"></script>`; 2) формата за поръчка с „Pčelinji otrov 3+2“ + „Poklon: 8 flastera s pčelinjim otrovom“ + „Upute za upotrebu“; 3) 4-те добавки от раздел 4 | `/hvala-3` |
+| `/checkout-sk2` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-hr.js"></script>`; 2) формата за поръчка с „Pčelinji otrov 2+1“ + „Poklon: 12 flastera za zglobove“ + „Upute za upotrebu“; 3) 4-те добавки от раздел 4 | `/hvala-2` |
+| `/checkout-sk3` | 1) най-горе елемент „Код“: `<script src="https://beevenom-strani.netlify.app/poruchka-hr.js"></script>`; 2) формата за поръчка с „Pčelinji otrov 3+2“ + „Poklon: 12 flastera za zglobove“ + „Upute za upotrebu“; 3) 4-те добавки от раздел 4 | `/hvala-3` |
 | `/hvala`, `/hvala-11`, `/hvala-2`, `/hvala-3` | само елемент „Код“: `<script src="https://beevenom-strani.netlify.app/blagodarim-hr.js"></script>` | – |
 
 Заглавия на страниците (SEO): началната – „Pčelinji otrov za zglobove – BeeVenom gel“ (описание: „Gel s pčelinjim otrovom, kurkumom, zelenim čajem i vitaminom D3. Plaćanje pouzećem, 30 dana za isprobavanje.“); страниците за поръчка – „Narudžba – BeeVenom gel“; благодарността – „Hvala na narudžbi – BeeVenom“.
@@ -102,7 +102,7 @@
 ## 6. Проверка (без да се изпраща поръчка)
 
 1. https://beevenom-hr.convertbuilder.com/ – главната страница е на езика на държавата, цените са в EUR.
-2. Пакет „2 + 1“ с отметнати билкови пластири → бутона за поръчка → отваря се `/checkout-sk2?add=herbal`: най-горе е карето със срока за доставка и упътването, билковите пластири са отметнати сами, в количката са „Pčelinji otrov 2+1“ (23,90 €), „Poklon: 8 flastera s pčelinjim otrovom“ (0), „Upute za upotrebu“ (0) и „Biljni flasteri za zglobove (12 kom)“ (4,90 €), доставка 4,50 €, общо 33,30 €.
+2. Пакет „2 + 1“ с отметнати билкови пластири → бутона за поръчка → отваря се `/checkout-sk2?add=herbal`: най-горе е карето със срока за доставка и упътването, билковите пластири са отметнати сами, в количката са „Pčelinji otrov 2+1“ (23,90 €), „Poklon: 12 flastera za zglobove“ (0), „Upute za upotrebu“ (0) и „Biljni flasteri za zglobove (12 kom)“ (4,90 €), доставка 4,50 €, общо 33,30 €.
 3. Във формата държавата е Хърватия, бутонът е „Naruči uz obvezu plaćanja“, плащането – само „Plaćanje pouzećem“.
 4. `/hvala` показва благодарността на езика на държавата.
 5. Пробна поръчка – само ако Митко каже (после се отказва в BigArena/OrderDesk).
