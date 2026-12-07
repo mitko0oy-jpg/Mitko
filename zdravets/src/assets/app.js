@@ -960,11 +960,17 @@ function renderThanks() {
 const JOINT_FREE = [...PRODUCTS.filter(p => p.cat !== 'stavi').map(p => p.store),
   ...Object.entries(PACKS).filter(([k]) => k !== 'gel').flatMap(([, v]) => v.map(x => x.store)),
   ...BUNDLES.filter(b => !b.items.some(x => (P(x[0]) || {}).cat === 'stavi')).map(b => b.store),
-  ...Object.keys(HALF).filter(id => P(id) && P(id).cat !== 'stavi').map(id => HALF[id])]; // ½ цена на продукт не за ставите
+  ...Object.keys(HALF).filter(id => P(id) && P(id).cat !== 'stavi').map(id => HALF[id]), // ½ цена на продукт не за ставите
+  ...PATCH_COMBOS.map(c => c.store).filter(Boolean), ...Object.values(PATCH_IN_COMBO)]; // комплектите от лепенки
 function renderUpsell() {
   const box = $('#ups');
   if (!box) return;
   const p = P(UPSELL.product);
+  // всичко, което вече носи продукта в поръчката: самият той, ½ цена, отметката, пакетите и комплектите с него
+  const owned = [p.store, UPSELL.store, HALF_REG[p.store], ...(PACKS[p.packs] || []).map(x => x.store),
+    ...BUNDLES.filter(b => b.items.some(x => x[0] === p.id)).map(b => b.store)].filter(Boolean);
+  // елементът в ConvertBuilder още добавя стария продукт (крема) – не показваме спрея
+  const stale = () => (UPSELL.stale || []).some(x => [...document.scripts].some(s => s.text.includes(`extra: '${x}`)));
   const price = page === 'downsell' ? UPSELL.downsellPrice : UPSELL.price;
   $$('[data-ups-price]').forEach(e => { e.textContent = fmt(price); });
   $$('[data-ups-regular]').forEach(e => { e.textContent = fmt(p.price); });
@@ -976,6 +982,7 @@ function renderUpsell() {
   function press(yes, auto) {
     const el = native(yes);
     if (!el) { if (!auto) toast('Бутонът още се зарежда — опитай след секунда.', true); return; }
+    if (yes && stale()) { skip(); return; }
     if (pressed) return;
     pressed = true;
     box.classList.add(yes ? 'is-yes' : 'is-no');
@@ -999,7 +1006,12 @@ function renderUpsell() {
     else if (n < 60) setTimeout(() => hide(n + 1), 250);
   })(0);
 
-  // поръчката: номерът горе, а ако кремът вече е в нея или в поръчката няма нищо за ставите – прескачаме
+  const skip = () => { box.classList.add('is-skip'); (function go(k) { if (native(false)) press(false, true); else if (k < 40) setTimeout(() => go(k + 1), 250); })(0); };
+  // елементът се чете, щом е в страницата (обикновено веднага); дотогава „Да“ също проверява
+  let stopped = false;
+  (function watch(n) { if (stale()) { stopped = true; skip(); } else if (n < 20) setTimeout(() => watch(n + 1), 250); })(0);
+
+  // поръчката: номерът горе, а ако продуктът вече е в нея или в поръчката няма нищо за ставите – прескачаме
   (function check(n) {
     const O = cbReady() && W().Store.Orders;
     if (!O || !O.getLastOrder) { if (n < 40) setTimeout(() => check(n + 1), 250); return; }
@@ -1007,9 +1019,9 @@ function renderUpsell() {
       const no = o && (o.no || o.number || o.orderNumber || o.id);
       if (no) $$('[data-order-no]').forEach(e => { e.textContent = ` (№ ${no})`; });
       const ids = ((o && (o.items || o.products)) || []).map(i => +i.productId).filter(id => id && id !== CONFIG.giftStoreId);
-      const has = ids.some(id => id === p.store || id === UPSELL.store || id === HALF_REG[p.store]);
+      const has = ids.some(id => owned.includes(id));
       const noJoints = ids.length && ids.every(id => JOINT_FREE.includes(id));
-      if (has || noJoints) { box.classList.add('is-skip'); (function skip(k) { if (native(false)) press(false, true); else if (k < 40) setTimeout(() => skip(k + 1), 250); })(0); }
+      if (!stopped && (has || noJoints)) skip();
     }).catch(() => {});
   })(0);
 }
