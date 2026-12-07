@@ -142,9 +142,32 @@ function titleCase(text: string) {
  *   "До офис speedy[141]: БОТЕВГРАД - СКЛАД жк Васил Левски ул. …"
  *   "До офис econt[6308]: Хасково -  Хасково Източна индустриална зона бул. …"
  */
+/**
+ * Abroad (BigArena, from 07.12.2026): /k.js writes the pick-up point the same way, with the word in the shop's language –
+ *   "Výdajné miesto packeta[12345]: Z-BOX Bratislava - Hlavná 1, Bratislava"
+ * (keep these words the same as PICKUP in public/k.js).
+ */
+export const PICKUP_WORDS: Record<string, string> = {
+  sk: "Výdajné miesto", cs: "Výdejní místo", sl: "Prevzemno mesto", hu: "Átvételi pont", pl: "Punkt odbioru",
+  ro: "Punct de ridicare", el: "Σημείο παραλαβής", hr: "Mjesto preuzimanja", en: "Pickup point", bg: "Пункт за получаване",
+};
+const PICKUP_RE = new RegExp(`^\\s*(?:${Object.values(PICKUP_WORDS).join("|")})\\s+([a-z][a-z0-9_]{1,30})\\[([\\p{L}\\p{N}_.\\-/]{1,40})\\]:\\s*(.+)$`, "iu");
+
+function parsePickup(address: unknown): Delivery | null {
+  const m = PICKUP_RE.exec(String(address || ""));
+  if (!m) return null;
+  const rest = m[3].replace(/\s+/g, " ").trim();
+  return {
+    type: /\b(z-?box|box|locker|automat|paczkomat|easybox|parcel ?box|paketomat|alzabox)\b/i.test(rest) ? "automat" : "office",
+    courier: m[1].toLowerCase(),
+    officeId: m[2],
+    officeName: rest.slice(0, 160),
+  };
+}
+
 export function parseOffice(address: unknown): Delivery | null {
   const m = /^\s*До офис (econt|speedy)\[(\d+)\]:\s*(.+)$/i.exec(String(address || ""));
-  if (!m) return null;
+  if (!m) return parsePickup(address);
   const rest = m[3].replace(/\s+/g, " ").trim();
   const dash = rest.indexOf(" - ");
   let left = dash >= 0 ? rest.slice(0, dash) : rest;

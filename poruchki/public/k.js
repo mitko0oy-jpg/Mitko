@@ -7,6 +7,10 @@
    3) при „До офис“ показва търсачка с всички офиси на куриера (град, квартал, адрес) вместо полето за адрес;
    4) записва избора в полето за адрес като „До офис econt[код]: име - адрес“ – OrderDesk го чете
       и товарителницата отива точно до този офис. Цените и сумите не пипа: те са на ConvertBuilder.
+   Магазин в чужбина (BigArena, от 07.12.2026): един метод „до офис / автомат“ (познава го по думите – výdajné miesto,
+   box, pobočka… – или по точното име от настройките), точките на избраните услуги на BigArena от /api/offices/ba/<магазин>,
+   текстовете на езика на магазина; записва „Výdajné miesto packeta[1234]: име - адрес“ + града и пощенския код –
+   така BigArena взима точката от поръчката в ConvertBuilder. Без логата на куриерите.
    Не чете и не праща лични данни. */
 (function () {
   "use strict";
@@ -26,6 +30,42 @@
   var places = null; // градовете и селата с пощенския код: { p: [име, код, област], n }
   var placesLoading = null;
   var STORE = "odk_pick_" + SHOP;
+
+  // ---------- чужбина (BigArena) ----------
+  // Думата пред точката в адреса – същата като PICKUP_WORDS в netlify/lib/cb.mts (по нея OrderDesk я чете).
+  var PICKUP = { sk: "Výdajné miesto", cs: "Výdejní místo", sl: "Prevzemno mesto", hu: "Átvételi pont", pl: "Punkt odbioru", ro: "Punct de ridicare", el: "Σημείο παραλαβής", hr: "Mjesto preuzimanja", en: "Pickup point", bg: "Пункт за получаване" };
+  var TX = {
+    sk: { h: "Vyberte výdajné miesto", hBox: "Vyberte výdajné miesto alebo box", chosen: "Vaše výdajné miesto", ph: "Napíšte mesto alebo PSČ", none: "Nenašli sme žiadne miesto. Skúste napísať len mesto.", start: "Začnite písať mesto – ukážeme miesta v ňom.", err: "Vyberte výdajné miesto zo zoznamu, aby ste mohli dokončiť objednávku.", change: "Zmeniť", wait: "Načítavame výdajné miesta…", box: "box" },
+    cs: { h: "Vyberte výdejní místo", hBox: "Vyberte výdejní místo nebo box", chosen: "Vaše výdejní místo", ph: "Napište město nebo PSČ", none: "Žádné místo jsme nenašli. Zkuste napsat jen město.", start: "Začněte psát město – ukážeme místa v něm.", err: "Vyberte výdejní místo ze seznamu, abyste mohli dokončit objednávku.", change: "Změnit", wait: "Načítáme výdejní místa…", box: "box" },
+    sl: { h: "Izberite prevzemno mesto", hBox: "Izberite prevzemno mesto ali paketomat", chosen: "Vaše prevzemno mesto", ph: "Vpišite kraj ali poštno številko", none: "Nismo našli nobenega mesta. Poskusite vpisati samo kraj.", start: "Začnite vpisovati kraj – prikazali bomo mesta v njem.", err: "Izberite prevzemno mesto s seznama, da lahko zaključite naročilo.", change: "Spremeni", wait: "Nalagamo prevzemna mesta…", box: "paketomat" },
+    hu: { h: "Válasszon átvételi pontot", hBox: "Válasszon átvételi pontot vagy csomagautomatát", chosen: "Az Ön átvételi pontja", ph: "Írja be a települést vagy az irányítószámot", none: "Nem találtunk átvételi pontot. Próbálja csak a település nevével.", start: "Kezdje el beírni a települést – megmutatjuk az ottani pontokat.", err: "A rendelés befejezéséhez válasszon átvételi pontot a listából.", change: "Módosítás", wait: "Átvételi pontok betöltése…", box: "automata" },
+    pl: { h: "Wybierz punkt odbioru", hBox: "Wybierz punkt odbioru lub paczkomat", chosen: "Twój punkt odbioru", ph: "Wpisz miasto lub kod pocztowy", none: "Nie znaleźliśmy żadnego punktu. Spróbuj wpisać tylko miasto.", start: "Zacznij wpisywać miasto – pokażemy punkty w nim.", err: "Wybierz punkt odbioru z listy, aby dokończyć zamówienie.", change: "Zmień", wait: "Wczytujemy punkty odbioru…", box: "paczkomat" },
+    ro: { h: "Alegeți punctul de ridicare", hBox: "Alegeți punctul de ridicare sau lockerul", chosen: "Punctul dvs. de ridicare", ph: "Scrieți orașul sau codul poștal", none: "Nu am găsit niciun punct. Încercați doar cu numele orașului.", start: "Începeți să scrieți orașul – vă arătăm punctele de acolo.", err: "Alegeți un punct de ridicare din listă pentru a finaliza comanda.", change: "Schimbă", wait: "Se încarcă punctele de ridicare…", box: "locker" },
+    el: { h: "Επιλέξτε σημείο παραλαβής", hBox: "Επιλέξτε σημείο παραλαβής ή locker", chosen: "Το σημείο παραλαβής σας", ph: "Γράψτε πόλη ή ταχυδρομικό κώδικα", none: "Δεν βρέθηκε σημείο. Δοκιμάστε μόνο με το όνομα της πόλης.", start: "Αρχίστε να γράφετε την πόλη – θα δείτε τα σημεία εκεί.", err: "Επιλέξτε σημείο παραλαβής από τη λίστα για να ολοκληρώσετε την παραγγελία.", change: "Αλλαγή", wait: "Φόρτωση σημείων παραλαβής…", box: "locker" },
+    hr: { h: "Odaberite mjesto preuzimanja", hBox: "Odaberite mjesto preuzimanja ili paketomat", chosen: "Vaše mjesto preuzimanja", ph: "Upišite grad ili poštanski broj", none: "Nismo pronašli nijedno mjesto. Pokušajte upisati samo grad.", start: "Počnite upisivati grad – prikazat ćemo mjesta u njemu.", err: "Odaberite mjesto preuzimanja s popisa kako biste dovršili narudžbu.", change: "Promijeni", wait: "Učitavamo mjesta preuzimanja…", box: "paketomat" },
+    en: { h: "Choose a pickup point", hBox: "Choose a pickup point or locker", chosen: "Your pickup point", ph: "Type a town or post code", none: "No pickup point found. Try only the town name.", start: "Start typing the town – we will show the points there.", err: "Choose a pickup point from the list to finish your order.", change: "Change", wait: "Loading pickup points…", box: "locker" },
+  };
+  var ab = function () {
+    return Boolean(cfg && cfg.abroad);
+  };
+  var lang = function () {
+    return (cfg && cfg.abroad && cfg.abroad.lang) || "en";
+  };
+  var L = function (k) {
+    return (TX[lang()] || TX.en)[k] || TX.en[k];
+  };
+  // Без ударенията (Košice = kosice, Αθήνα = αθηνα) – така се търси и с, и без тях.
+  var fold = function (s) {
+    var t = String(s || "");
+    try {
+      t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    } catch (e) {}
+    return norm(t);
+  };
+  // Нашият запис в адреса (за чужбина): „<дума> куриер[номер]: …“
+  var OURS_BA = /^[^\[\]:]{2,40} [a-z][a-z0-9_]{1,30}\[[^\]]{1,40}\]: /;
+  // Методът за доставка до офис / автомат, по думите на езиците на магазините (без ударенията)
+  var OFFICE_WORDS = /vydajn|vydejn|odbern|pobock|prevzem|paketomat|poslovaln|punkt|paczkomat|odbior|ridicare|easybox|locker|z ?box|\bbox|automat|atvetel|csomagpont|pick ?up|parcel ?shop|σημει|παραλαβ|preuzim|office|oficiu|\bured/;
 
   // ---------- помощни ----------
   var norm = function (s) {
@@ -155,22 +195,43 @@
     var input = w.querySelector('input[name="shippingOption"]:checked');
     if (!input) return null;
     var label = input.closest("label");
+    if (ab()) {
+      // чужбина: един метод „до офис / автомат“ – по точното име от настройките (началото на надписа) или по думите
+      var t = fold(label ? label.textContent : "");
+      var title = fold(cfg.abroad.title);
+      var office = title ? t.indexOf(title) === 0 : OFFICE_WORDS.test(t);
+      return office ? { courier: "ba", type: "office", conf: cfg.abroad, label: label } : { kind: "", type: "other", label: label };
+    }
     var k = label && kindOf(label.textContent);
     if (!k) return { kind: "", label: label };
     var parts = k.kind.split("-");
     return { courier: parts[0], type: parts[1], conf: k, label: label };
   }
 
-  function addrFields(hide) {
+  // keepCity: точка в чужбина без пощенски код – градът (и кодът) остават видими, за да се попълни кодът
+  function addrFields(hide, keepCity) {
     var a = field("shippingAddress");
     var c = field("shippingCity");
     if (a) a.classList.toggle("odk-hide", hide);
-    if (c) (c.closest(".input-row") || c).classList.toggle("odk-hide", hide);
+    if (c) (c.closest(".input-row") || c).classList.toggle("odk-hide", hide && !keepCity);
+    if (ab()) {
+      var z = field("shippingZipCode");
+      if (z) (z.closest(".input-row") || z).classList.toggle("odk-hide", hide && !keepCity);
+    }
   }
 
   // Както го пишеше Middleware: Еконт „име - адрес“, Спиди „ИМЕ адрес“ (името на Спиди вече е „ГРАД - ОФИС“).
   var officeText = function (o, courier) {
     return "До офис " + courier + "[" + o[0] + "]: " + o[2] + (courier === "econt" ? " - " : " ") + o[3] + (o[4] === "a" ? " (автомат)" : "");
+  };
+  // Чужбина: „Výdajné miesto packeta[1234]: Z-BOX Bratislava - Hlavná 1, Bratislava“ (до 250 знака)
+  var pickupText = function (o) {
+    var addr = o[3] || "";
+    var city = o[1] && fold(addr).indexOf(fold(o[1])) < 0 ? ", " + o[1] : "";
+    return ((PICKUP[lang()] || PICKUP.en) + " " + o[5] + "[" + o[0] + "]: " + o[2] + (addr ? " - " + addr : "") + city).slice(0, 250);
+  };
+  var textOf = function (o, courier) {
+    return courier === "ba" ? pickupText(o) : officeText(o, courier);
   };
   var titleCase = function (s) {
     return String(s || "").toLowerCase().replace(/(^|[\s-])(\S)/g, function (m, a, b) {
@@ -181,8 +242,9 @@
   function load(courier, automats) {
     var key = courier + (automats ? "+a" : "");
     if (offices[key]) return Promise.resolve(offices[key]);
+    var url = courier === "ba" ? BASE + "/api/offices/ba/" + encodeURIComponent(SHOP) + "?v=" + encodeURIComponent((cfg.abroad && cfg.abroad.v) || "") : BASE + "/api/offices/" + courier + (automats ? "?apt=1" : "");
     if (!loading[key])
-      loading[key] = fetch(BASE + "/api/offices/" + courier + (automats ? "?apt=1" : ""), { credentials: "omit" })
+      loading[key] = fetch(url, { credentials: "omit" })
         .then(function (r) {
           if (!r.ok) throw new Error(r.status);
           return r.json();
@@ -191,6 +253,10 @@
           var list = (d && d.offices) || [];
           if (!list.length) throw new Error("empty");
           offices[key] = list.map(function (o) {
+            if (courier === "ba") {
+              var zip = String(o[6] || "");
+              return { o: o, hay: fold(o[1] + " " + o[2] + " " + o[3] + " " + zip + " " + zip.replace(/\s+/g, "")), city: fold(o[1]) };
+            }
             return { o: o, hay: norm(o[1] + " " + o[2] + " " + o[3]), city: norm(o[1]) };
           });
           return offices[key];
@@ -203,8 +269,9 @@
   }
 
   function search(list, q, city) {
-    var words = norm(q).split(" ").filter(Boolean);
-    var alt = /[a-z]/.test(norm(q)) ? toCyr(norm(q)).split(" ").filter(Boolean) : null;
+    var N = ab() ? fold : norm;
+    var words = N(q).split(" ").filter(Boolean);
+    var alt = !ab() && /[a-z]/.test(norm(q)) ? toCyr(norm(q)).split(" ").filter(Boolean) : null;
     var test = function (x, ws) {
       for (var i = 0; i < ws.length; i++) if (x.hay.indexOf(ws[i]) < 0) return false;
       return true;
@@ -212,7 +279,7 @@
     var out = [];
     if (!words.length) {
       if (!city) return [];
-      var c = norm(city);
+      var c = N(city);
       for (var i = 0; i < list.length; i++) if (list[i].city === c) out.push(list[i]);
       return out.slice(0, 40);
     }
@@ -220,7 +287,7 @@
       var x = list[j];
       if (!test(x, words) && !(alt && test(x, alt))) continue;
       var first = alt && !test(x, words) ? alt[0] : words[0];
-      var score = x.city === norm(q) ? 0 : x.city.indexOf(first) === 0 ? 1 : 2;
+      var score = x.city === N(q) ? 0 : x.city.indexOf(first) === 0 ? 1 : 2;
       out.push({ x: x, s: score });
     }
     out.sort(function (a, b) {
@@ -247,20 +314,23 @@
     var key = sel.courier + (sel.conf.automats ? "+a" : "");
     var a = field("shippingAddress");
     var pick = store();
-    var picked = pick && pick.courier === sel.courier && a && a.value === officeText(pick.o, sel.courier) ? pick.o : null;
+    var picked = pick && pick.courier === sel.courier && a && a.value === textOf(pick.o, sel.courier) ? pick.o : null;
     // изборът е пазен в браузъра, но полето е празно (касата се е презаредила) – връщаме го
     if (!picked && pick && pick.courier === sel.courier && a && !a.value) {
       choose(sel, pick.o, true);
       picked = pick.o;
     }
     var name = NAMES[sel.courier];
+    var BA = sel.courier === "ba";
+    // чужбина: точка без пощенски код – градът и кодът остават видими, за да се попълни кодът
+    if (BA) addrFields(true, Boolean(picked && !picked[6]));
     if (b.getAttribute("data-k") === key + "|" + (picked ? picked[0] : "") && b.querySelector(".odk-h")) return;
     b.setAttribute("data-k", key + "|" + (picked ? picked[0] : ""));
     if (picked) {
       b.classList.remove("need");
       b.innerHTML =
-        '<p class="odk-h">Офис на ' + esc(name) + "</p>" +
-        '<div class="odk-picked"><span class="odk-pin" aria-hidden="true">📍</span><div><b>' + esc(picked[1] + " – " + picked[2]) + "</b><span>" + esc(picked[3]) + (picked[4] === "a" ? " · автомат" : "") + '</span></div><button type="button" class="odk-change">Смени</button></div>' +
+        '<p class="odk-h">' + (BA ? esc(L("chosen")) : "Офис на " + esc(name)) + "</p>" +
+        '<div class="odk-picked"><span class="odk-pin" aria-hidden="true">📍</span><div><b>' + esc(picked[1] + " – " + picked[2]) + "</b><span>" + esc(picked[3] + (BA && picked[6] ? ", " + picked[6] : "")) + (picked[4] === "a" ? " · " + (BA ? esc(L("box")) : "автомат") : "") + '</span></div><button type="button" class="odk-change">' + (BA ? esc(L("change")) : "Смени") + "</button></div>" +
         (sel.conf.text ? '<p class="odk-text">' + esc(sel.conf.text) + "</p>" : "");
       b.querySelector(".odk-change").onclick = function () {
         store(null);
@@ -273,24 +343,25 @@
       return;
     }
     var city = field("shippingCity");
+    var head = BA ? L(sel.conf.automats ? "hBox" : "h") : "Избери офис на " + name + (sel.conf.automats ? " или автомат" : "");
     b.innerHTML =
       (cfg.note ? '<p class="odk-note">' + esc(cfg.note) + "</p>" : "") +
-      '<p class="odk-h">Избери офис на ' + esc(name) + (sel.conf.automats ? " или автомат" : "") + "</p>" +
-      '<input class="odk-q" type="search" autocomplete="off" placeholder="Напиши град или квартал, напр. Пловдив" aria-label="Търси офис на ' + esc(name) + '">' +
+      '<p class="odk-h">' + esc(head) + "</p>" +
+      '<input class="odk-q" type="search" autocomplete="off" placeholder="' + esc(BA ? L("ph") : "Напиши град или квартал, напр. Пловдив") + '" aria-label="' + esc(BA ? head : "Търси офис на " + name) + '">' +
       '<div class="odk-list" role="listbox"></div>' +
-      '<div class="odk-err">Избери офис от списъка, за да довършиш поръчката.</div>' +
+      '<div class="odk-err">' + esc(BA ? L("err") : "Избери офис от списъка, за да довършиш поръчката.") + "</div>" +
       (sel.conf.text ? '<p class="odk-text">' + esc(sel.conf.text) + "</p>" : "");
     var q = b.querySelector(".odk-q");
     var out = b.querySelector(".odk-list");
     var show = function () {
       var found = search(list, q.value, q.value ? "" : city && city.value);
       if (!found.length) {
-        out.innerHTML = '<div class="odk-hint">' + (q.value ? "Няма такъв офис. Опитай само с името на града." : "Започни да пишеш името на града – ще излязат офисите там.") + "</div>";
+        out.innerHTML = '<div class="odk-hint">' + esc(BA ? L(q.value ? "none" : "start") : q.value ? "Няма такъв офис. Опитай само с името на града." : "Започни да пишеш името на града – ще излязат офисите там.") + "</div>";
         return;
       }
       out.innerHTML = found
         .map(function (x, i) {
-          return '<button type="button" class="odk-opt" role="option" data-i="' + i + '"><b>' + esc(x.o[1] + " – " + x.o[2]) + "</b><span>" + esc(x.o[3]) + (x.o[4] === "a" ? " · автомат" : "") + "</span></button>";
+          return '<button type="button" class="odk-opt" role="option" data-i="' + i + '"><b>' + esc(x.o[1] + " – " + x.o[2]) + "</b><span>" + esc(x.o[3] + (BA && x.o[6] ? ", " + x.o[6] : "")) + (x.o[4] === "a" ? " · " + esc(BA ? L("box") : "автомат") : "") + "</span></button>";
         })
         .join("");
       var btns = out.querySelectorAll(".odk-opt");
@@ -315,6 +386,22 @@
   }
 
   function choose(sel, o, quiet) {
+    if (sel.courier === "ba") {
+      // чужбина: адресът носи точката, градът и пощенският код са нейните (BigArena иска и тях)
+      setVal(field("shippingAddress"), pickupText(o));
+      var bc = field("shippingCity");
+      if (bc && o[1]) {
+        setVal(bc, o[1]);
+        bc.dataset.odkOffice = "1";
+      }
+      var bz = field("shippingZipCode");
+      if (bz && o[6]) {
+        setVal(bz, o[6]);
+        bz.dataset.odkOffice = "1";
+      }
+      if (!quiet) store({ courier: "ba", o: o });
+      return;
+    }
     setVal(field("shippingAddress"), officeText(o, sel.courier));
     var c = field("shippingCity");
     if (c && o[1]) {
@@ -513,7 +600,7 @@
     var w = form();
     if (!w || !cfg) return;
     css();
-    logos(w);
+    if (!ab()) logos(w); // в чужбина – без логата на куриерите
     var sel = selected(w);
     var b = document.getElementById("odk-box");
     var a = field("shippingAddress");
@@ -523,6 +610,18 @@
       if (b) b.remove();
       addrFields(false);
       if (a && /^До офис (econt|speedy)\[/i.test(a.value)) setVal(a, "");
+      if (ab()) {
+        // чужбина, друг метод: махаме нашата точка и града/кода от нея
+        if (a && OURS_BA.test(a.value)) setVal(a, "");
+        var fs = [field("shippingCity"), field("shippingZipCode")];
+        for (var fi = 0; fi < fs.length; fi++)
+          if (fs[fi] && fs[fi].dataset.odkOffice) {
+            setVal(fs[fi], "");
+            delete fs[fi].dataset.odkOffice;
+          }
+        cityList(null);
+        return;
+      }
       var cc = field("shippingCity");
       if (current && cc && cc.dataset.odkOffice) {
         setVal(cc, "");
@@ -543,7 +642,7 @@
       return;
     }
     var bx = box(sel);
-    if (!bx.querySelector(".odk-wait")) bx.innerHTML = '<p class="odk-hint odk-wait">Зареждаме офисите на ' + esc(NAMES[sel.courier]) + "…</p>";
+    if (!bx.querySelector(".odk-wait")) bx.innerHTML = '<p class="odk-hint odk-wait">' + esc(sel.courier === "ba" ? L("wait") : "Зареждаме офисите на " + NAMES[sel.courier] + "…") + "</p>";
     load(sel.courier, sel.conf.automats).then(
       function () {
         sync();
@@ -585,6 +684,7 @@
     }
     var a = field("shippingAddress");
     if (a && /^До офис (econt|speedy)\[/i.test(a.value)) return;
+    if (a && ab() && OURS_BA.test(a.value)) return;
     if (!offices[current.courier + (current.conf.automats ? "+a" : "")]) return; // списъкът не е зареден – полето е видимо
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -609,7 +709,7 @@
         return r.ok ? r.json() : null;
       })
       .then(function (c) {
-        if (!c || !c.active || !c.couriers || !c.couriers.length) return;
+        if (!c || !c.active || (!(c.couriers && c.couriers.length) && !c.abroad)) return;
         cfg = c;
         sync();
         document.addEventListener("change", function (e) {

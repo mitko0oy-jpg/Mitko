@@ -125,6 +125,8 @@ export type Contact = { name: string; phone: string; email: string; city: string
 export function cleanContact(input: any, current?: Partial<Contact>, loose = false): Contact {
   const d = input?.delivery || {};
   const courier = d.courier === "econt" || d.courier === "speedy" ? d.courier : current?.delivery?.courier || "";
+  // A pick-up point abroad (BigArena: packeta, gls_sk…) has letters in its id – kept as the shop wrote it.
+  const foreign = Boolean(courier) && courier !== "econt" && courier !== "speedy";
   const type = ["office", "automat", "address"].includes(d.type) ? d.type : current?.delivery?.type || "address";
   const out: Contact = {
     name: s(input?.name ?? current?.name, 200),
@@ -133,14 +135,14 @@ export function cleanContact(input: any, current?: Partial<Contact>, loose = fal
     city: s(input?.city ?? current?.city, 120),
     zip: s(input?.zip ?? current?.zip, 20),
     address: s(input?.address ?? current?.address, 400),
-    delivery: { type, courier, ...(type !== "address" ? { officeId: s(d.officeId ?? current?.delivery?.officeId, 12), officeName: s(d.officeName ?? current?.delivery?.officeName, 120) } : {}) },
+    delivery: { type, courier, ...(type !== "address" ? { officeId: s(d.officeId ?? current?.delivery?.officeId, foreign ? 40 : 12), officeName: s(d.officeName ?? current?.delivery?.officeName, foreign ? 160 : 120) } : {}) },
   };
   // „до 12:00“ only goes with an address (an office keeps its own hours).
   const before = type === "address" ? cleanBefore(d.before ?? current?.delivery?.before) : "";
   if (before) out.delivery.before = before;
   if (!out.name) throw fail("Липсва името на клиента.");
   if (out.phone.replace(/\D/g, "").length < 9) throw fail("Провери телефона.");
-  if (!loose && type !== "address" && !/^\d{1,8}$/.test(out.delivery.officeId || "")) throw fail("Избери офис или автомат.");
+  if (!loose && type !== "address" && !(foreign ? /^[\p{L}\p{N}_.\-/]{1,40}$/u : /^\d{1,8}$/).test(out.delivery.officeId || "")) throw fail("Избери офис или автомат.");
   if (!loose && type === "address" && (!out.city || out.address.length < 3)) throw fail("За доставка до адрес попълни град и адрес.");
   return out;
 }

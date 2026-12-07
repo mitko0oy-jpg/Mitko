@@ -48,7 +48,7 @@ function render() {
       <td class="acts"><div class="actsin">
         <a class="iconbtn" title="Поръчките на магазина" aria-label="Поръчките на магазина" href="/poruchki/?tab=&shop=${encodeURIComponent(s.id)}">${ICON.orders}</a>
         <button class="iconbtn" title="Изтегли поръчките сега" aria-label="Изтегли поръчките сега" data-sync="${esc(s.id)}">${ICON.sync}</button>
-        <button class="iconbtn" title="Чекаут настройки – офисите на Еконт и Спиди в касата" aria-label="Чекаут настройки" data-kasa="${esc(s.id)}">${ICON.kasa}</button>
+        <button class="iconbtn" title="Чекаут настройки – офисите и автоматите в касата" aria-label="Чекаут настройки" data-kasa="${esc(s.id)}">${ICON.kasa}</button>
         ${isAdmin ? `<button class="iconbtn" title="Редактирай" aria-label="Редактирай" data-edit="${esc(s.id)}">${ICON.edit}</button>
         <button class="iconbtn ${s.active ? "warnbtn" : ""}" title="${s.active ? "Спри магазина" : "Пусни магазина"}" aria-label="${s.active ? "Спри магазина" : "Пусни магазина"}" data-toggle="${esc(s.id)}">${ICON.off}</button>` : ""}
       </div></td>
@@ -149,11 +149,50 @@ async function kasaDialog(id) {
     $("kClose").onclick = () => d.close();
     return;
   }
-  const { shop, settings, seen } = r;
+  const { shop, settings, seen, abroad } = r;
   const link = `<script src="${location.origin}/k.js" data-shop="${shop.id}" defer></script>`;
   let tab = "couriers";
+  // Магазин в чужбина (BigArena): един метод „до офис / автомат“ с точките на избраните услуги на BigArena.
+  let svc = null; // услугите на BigArena (зареждат се веднъж)
+  let svcErr = "";
+  const svcLabel = (x) => `${x.courier} · ${x.code} – ${x.type === "aps" ? "автомати / боксове" : "офиси"}`;
+  const svcList = () => {
+    if (!abroad.token) return `<p class="small err">Магазинът няма токен на BigArena – сложи го в <a href="/kurieri/">Куриери → BigArena</a>.</p>`;
+    if (svcErr) return `<p class="small err">${esc(svcErr)}</p>`;
+    if (!svc) return `<p class="small muted">Зареждам услугите на BigArena…</p>`;
+    const chosen = new Set(settings.abroad.services);
+    const row = (x) => `<label class="chk"><input type="checkbox" name="svc" value="${esc(x.shippingCode)}" ${chosen.has(x.shippingCode) ? "checked" : ""}> <span>${esc(svcLabel(x))}${x.cod === false ? ` <span class="err">· без наложен платеж</span>` : ""}</span></label>`;
+    const here = svc.filter((x) => x.here);
+    const other = svc.filter((x) => !x.here);
+    return `${here.length ? here.map(row).join("") : `<p class="small err">BigArena няма обявена услуга с офиси или автомати за ${esc(abroad.countryName || abroad.country)}.</p>`}
+      ${other.length ? `<details><summary class="small muted">Други услуги с офиси (не са обявени за ${esc(abroad.countryName || abroad.country)}) – ${other.length}</summary>${other.map(row).join("")}</details>` : ""}`;
+  };
+  const abroadCard = () => {
+    const a = settings.abroad;
+    return `<fieldset class="card kasa-ab" style="padding:12px 14px;display:grid;gap:8px">
+        <div class="row" style="justify-content:space-between;gap:10px"><b>До офис / автомат – BigArena (${esc(abroad.countryName || abroad.country || "чужбина")})</b>${tglHtml("on", a.on, "Показвай")}</div>
+        <p class="small muted">Касата показва търсачка с офисите и автоматите на избраните услуги (на езика на магазина, без името на куриера) и записва точката в адреса като „${esc({ sk: "Výdajné miesto", cs: "Výdejní místo", sl: "Prevzemno mesto", hu: "Átvételi pont", pl: "Punkt odbioru", ro: "Punct de ridicare", el: "Σημείο παραλαβής", hr: "Mjesto preuzimanja" }[abroad.lang] || "Pickup point")} packeta[1234]: име - адрес“ + града и пощенския код. Оттам BigArena я взима с поръчката от ConvertBuilder. <b>Включи само услуга, която BigArena е пуснала за този магазин</b> (панелът им → Настройки → Магазини → Доставчици).</p>
+        <label>Име на метода за доставка в ConvertBuilder<input type="text" name="title" maxlength="80" value="${esc(a.title)}" placeholder="празно = познава го по думите (výdajné miesto, box, pobočka, paczkomat…)"></label>
+        <div style="display:grid;gap:4px"><b class="small">Услуги на BigArena с офиси и автомати</b><div id="kSvc">${svcList()}</div></div>
+        ${tglHtml("automats", a.automats, "Покажи и автоматите / боксовете")}
+        <label>Допълнителен текст под избора (на езика на магазина)<input type="text" name="text" maxlength="200" value="${esc(a.text)}" placeholder="напр. Doručenie do 2–3 pracovných dní"></label>
+        <div class="row" style="gap:10px;justify-content:flex-start"><button class="btn" type="button" id="kCheck">Провери списъка</button><span class="small" id="kCheckOut"></span></div>
+      </fieldset>`;
+  };
+  const loadSvc = async () => {
+    if (!abroad?.token || svc || svcErr) return;
+    try {
+      svc = (await api(`/api/kasa/${encodeURIComponent(id)}/services`)).services;
+    } catch (e) {
+      svcErr = e.message;
+    }
+    const box = $("kSvc");
+    if (box) box.innerHTML = svcList();
+  };
   const couriers = () =>
-    settings.couriers
+    abroad
+      ? abroadCard()
+      : settings.couriers
       .map(
         (c) => `<fieldset class="card kasa-c" data-kind="${c.kind}" style="padding:12px 14px;display:grid;gap:8px">
         <div class="row" style="justify-content:space-between;gap:10px"><b>${esc(KIND[c.kind].title)}</b>${tglHtml("on", c.on, "Показвай")}</div>
@@ -175,16 +214,29 @@ async function kasaDialog(id) {
             ? `<span class="okmark">●</span> Скриптът е открит на ${esc(shop.domain)}. Последна проверка: ${esc(when(seen.at))}${seen.page ? ` (${esc(seen.page)})` : ""}`
             : `○ Скриптът още не е открит на ${esc(shop.domain)}. Сложи реда в ConvertBuilder (Настройки на сайта → код в края на страницата) – на страниците с касата.`
         }</p>
-        <p class="small muted">Касата познава методите за доставка по името им (Еконт / Спиди + офис / адрес) и при „До офис“ показва търсачка с всички офиси на куриера. Изборът се записва в полето за адрес и товарителницата отива точно до този офис. Цените на доставката остават тези от магазина в ConvertBuilder.</p>
+        <p class="small muted">${
+          abroad
+            ? "Касата познава метода „до офис / автомат“ по името му и показва търсачка с точките на BigArena. Методът трябва да го има в ConvertBuilder (Касата → Методи за доставка), с цената. Изборът се записва в полето за адрес – BigArena го взима с поръчката."
+            : "Касата познава методите за доставка по името им (Еконт / Спиди + офис / адрес) и при „До офис“ показва търсачка с всички офиси на куриера. Изборът се записва в полето за адрес и товарителницата отива точно до този офис. Цените на доставката остават тези от магазина в ConvertBuilder."
+        }</p>
       </div>
       <div class="card" style="padding:12px 14px;display:grid;gap:8px">
         <b>Начини на плащане</b><p class="small muted">Както са в магазина в ConvertBuilder (наложен платеж).</p>
       </div>
       <div class="card" style="padding:12px 14px;display:grid;gap:8px">
         <b>Допълнителни настройки</b>
-        <label>Текст над търсачката на офисите<input type="text" id="kNote" maxlength="200" value="${esc(settings.note)}" placeholder="напр. Пратката пристига за 1–2 дни. Плащаш при получаване."></label>
+        <label>Текст над търсачката на офисите${abroad ? " (на езика на магазина)" : ""}<input type="text" id="kNote" maxlength="200" value="${esc(settings.note)}" placeholder="${abroad ? "напр. Platíte pri prevzatí." : "напр. Пратката пристига за 1–2 дни. Плащаш при получаване."}"></label>
       </div>`;
   const read = () => {
+    const ab = d.querySelector(".kasa-ab");
+    if (ab) {
+      settings.abroad.on = ab.querySelector('[name="on"]').checked;
+      settings.abroad.title = ab.querySelector('[name="title"]').value;
+      settings.abroad.text = ab.querySelector('[name="text"]').value;
+      settings.abroad.automats = ab.querySelector('[name="automats"]').checked;
+      // без зареден списък – остават запазените
+      if (svc) settings.abroad.services = [...ab.querySelectorAll('[name="svc"]:checked')].map((x) => x.value);
+    }
     for (const f of d.querySelectorAll(".kasa-c")) {
       const c = settings.couriers.find((x) => x.kind === f.dataset.kind);
       c.on = f.querySelector('[name="on"]').checked;
@@ -213,6 +265,24 @@ async function kasaDialog(id) {
         paint();
       };
     $("kCancel").onclick = () => d.close();
+    if (abroad && tab === "couriers") {
+      loadSvc();
+      $("kCheck").onclick = async () => {
+        read();
+        const out = $("kCheckOut");
+        if (!settings.abroad.services.length) return (out.innerHTML = `<span class="err">Избери поне една услуга.</span>`);
+        out.textContent = "Питам BigArena… (първия път до минута)";
+        try {
+          const q = await api(`/api/kasa/${encodeURIComponent(id)}/points?services=${encodeURIComponent(settings.abroad.services.join(","))}&automats=${settings.abroad.automats ? 1 : 0}`);
+          const by = Object.entries(q.byCourier).map(([c, n]) => `${c}: ${num(n.offices)} офиса, ${num(n.automats)} автомата`).join(" · ");
+          out.innerHTML = `${q.count ? `<span class="okmark">●</span> ${q.count === 1 ? "1 точка" : `${num(q.count)} точки`} в касата${by ? ` (${esc(by)})` : ""}` : `<span class="err">Няма нито една точка за ${esc(abroad.countryName || q.country)} с тези услуги.</span>`}${
+            q.sample?.length ? `<br><span class="muted">напр. ${q.sample.slice(0, 3).map((o) => esc(`${o[1]} – ${o[2]}`)).join("; ")}</span>` : ""
+          }${q.missing?.length ? `<br><span class="err">Непознати услуги: ${esc(q.missing.join(", "))}</span>` : ""}`;
+        } catch (e) {
+          out.innerHTML = `<span class="err">${esc(e.message)}</span>`;
+        }
+      };
+    }
     const copy = $("kCopy");
     if (copy)
       copy.onclick = async () => {

@@ -74,9 +74,9 @@ export async function baToken(shop: string): Promise<string | null> {
 
 // ---------- API ----------
 
-const BASE = () => `${(env("BIGARENA_API_URL") || "https://my.bigarena.net").replace(/\/$/, "")}/api/v1`;
+export const BASE = () => `${(env("BIGARENA_API_URL") || "https://my.bigarena.net").replace(/\/$/, "")}/api/v1`;
 
-async function ba<T = any>(token: string, path: string, params: Record<string, string | number> = {}, timeoutMs = 25_000): Promise<T> {
+export async function ba<T = any>(token: string, path: string, params: Record<string, string | number> = {}, timeoutMs = 25_000): Promise<T> {
   const u = new URL(`${BASE()}/${path.replace(/^\//, "")}`);
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, String(v));
   let res: Response;
