@@ -23,9 +23,9 @@
 |---|---|---|---|
 | Jad pszczeli – 1 tubka | 79,90 zł | 89,90 zł | [produkt.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-pl/media/produkt.jpg) |
 | Jad pszczeli 1+1 | 89,90 zł | 159,80 zł | [pack-11.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-pl/media/pack-11.jpg) |
-| Jad pszczeli 2+1 | 107,90 zł | 239,70 zł | [pack-2.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@898e30abb802ce36db5af5e69a3f72dfe4de2c58/landing/beevenom-pl/media/pack-2.jpg) |
-| Jad pszczeli 3+2 | 129,90 zł | 399,50 zł | [pack-3.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@898e30abb802ce36db5af5e69a3f72dfe4de2c58/landing/beevenom-pl/media/pack-3.jpg) |
-| Prezent: 12 plastrów na stawy | 0 | 42,90 zł | [podarak-12-pl.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@03a5b938cf59c2e9498ffe7f5c646ab763528ae4/landing/beevenom-pl/media/addons/podarak-12-pl.jpg) |
+| Jad pszczeli 2+1 | 107,90 zł | 239,70 zł | [pack-2.jpg](https://content.app-sources.com/s/9527837145054595/uploads/store/pack-2-mxda2wirz8o4.jpg) |
+| Jad pszczeli 3+2 | 129,90 zł | 399,50 zł | [pack-3.jpg](https://content.app-sources.com/s/9527837145054595/uploads/store/pack-3-mxda33bmjhqh.jpg) |
+| Prezent: 12 plastrów na stawy | 0 | 42,90 zł | [podarak-12-pl.jpg](https://content.app-sources.com/s/9527837145054595/uploads/store/podarak-12-pl-mxd4e9j5k627.jpg) |
 | Instrukcja stosowania | 0 | – | – |
 | Ziołowe plastry na stawy (12 szt.) | 20,90 zł | 54,90 zł | [naplasti-kolena-pl.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-pl/media/addons/naplasti-kolena-pl.jpg) |
 | Plastry tybetańskie (8 szt.) | 16,90 zł | 34,90 zł | [naplast-tibet-pl.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-pl/media/addons/naplast-tibet-pl.jpg) |

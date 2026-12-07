@@ -23,9 +23,9 @@
 |---|---|---|---|
 | Venin de albine – 1 tub | 89,90 lei | 99,90 lei | [produkt.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/produkt.jpg) |
 | Venin de albine 1+1 | 99,90 lei | 179,80 lei | [pack-11.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/pack-11.jpg) |
-| Venin de albine 2+1 | 119,90 lei | 269,70 lei | [pack-2.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@898e30abb802ce36db5af5e69a3f72dfe4de2c58/landing/beevenom-ro/media/pack-2.jpg) |
-| Venin de albine 3+2 | 149,90 lei | 449,50 lei | [pack-3.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@898e30abb802ce36db5af5e69a3f72dfe4de2c58/landing/beevenom-ro/media/pack-3.jpg) |
-| Cadou: 12 plasturi pentru articulații | 0 | 49,90 lei | [podarak-12-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@03a5b938cf59c2e9498ffe7f5c646ab763528ae4/landing/beevenom-ro/media/addons/podarak-12-ro.jpg) |
+| Venin de albine 2+1 | 119,90 lei | 269,70 lei | [pack-2.jpg](https://content.app-sources.com/s/1411503195754595/uploads/store/pack-2-mxda3l9ie37z.jpg) |
+| Venin de albine 3+2 | 149,90 lei | 449,50 lei | [pack-3.jpg](https://content.app-sources.com/s/1411503195754595/uploads/store/pack-3-mxda3tvfpuzi.jpg) |
+| Cadou: 12 plasturi pentru articulații | 0 | 49,90 lei | [podarak-12-ro.jpg](https://content.app-sources.com/s/1411503195754595/uploads/store/podarak-12-ro-mxd4fcqtte8f.jpg) |
 | Instrucțiuni de utilizare | 0 | – | – |
 | Plasturi din plante pentru articulații (12 buc.) | 24,90 lei | 64,90 lei | [naplasti-kolena-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/addons/naplasti-kolena-ro.jpg) |
 | Plasturi tibetani (8 buc.) | 18,90 lei | 39,90 lei | [naplast-tibet-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/addons/naplast-tibet-ro.jpg) |
