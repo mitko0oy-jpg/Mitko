@@ -34,7 +34,7 @@ const FREE_NUMS = Array.from({ length: Math.max(1, MAX_DECKS - FREE + 1) }, (_, 
 // or free from an order total (CFG.FREE_SHIP_FROM, euro cents): then no package of decks alone ships free
 const FREE_FROM = SET.freeFrom > 0 ? Math.round(SET.freeFrom * 100) : CFG.FREE_SHIP_FROM || 0;
 const FREE_TXT = euro(FREE_FROM).replace(",00", "");
-const FREE_WORDS = FREE_FROM ? `над ${FREE_TXT}` : `при ${FREE_NUMS.join(" и ")} тестета`;
+const FREE_WORDS = FREE_FROM ? `от ${FREE_TXT}` : `при ${FREE_NUMS.join(" и ")} тестета`;
 const PKG_CART = {};
 for (let a = 0; a <= MAX_DECKS; a++) for (let b = 0; a + b <= MAX_DECKS; b++) for (let m = 0; a + b + m <= MAX_DECKS; m++) {
   const c = { lit: a, ezik: b, mat: m };

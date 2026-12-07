@@ -60,9 +60,9 @@ export const DZI = { title: "Карти по литература за ДЗИ �
 export const DECK_KEYS = ["lit", "ezik", "mat"];
 
 // The cart holds up to three decks in any mix. The price goes by the number of decks (euro cents):
-// 24,90 € for one, 39,90 € for two, 49,90 € for three (from 3.12.2026); two or three ship free.
+// 24,90 € for one, 39,90 € for two, 49,80 € for three (from 8.12.2026: two decks and the third free).
 // The first and second step follow the "lit-1" and "duo" prices; LADDER[3] is the price of three.
-export const LADDER = [0, 2490, 3990, 4990];
+export const LADDER = [0, 2490, 3990, 4980];
 
 // The package of a cart ({lit, ezik, mat} counts): one key per mix, the first five as before.
 // One kind: "lit-1", "mat-2", "ezik-3"; two kinds of one each: "duo" (lit + ezik), "lit-mat", "ezik-mat";
@@ -144,9 +144,9 @@ export const REGULAR = 0;
 // Delivery (euro cents), as in the ConvertBuilder checkout: from this price to an office.
 export const DELIVERY_FROM = 490;
 // Delivery is free from this order total (euro cents), as the shipping methods of the ConvertBuilder
-// store: from 3.12.2026 free from 50 € (the paid ones up to 49,99 €), so a package of decks alone pays
-// delivery and an add-on unlocks it. Change it together with the store. 0 = by the number of decks below.
-export const FREE_SHIP_FROM = 5000;
+// store: from 8.12.2026 free from 49,80 € (the price of the three decks, which so ship free); before that
+// from 50 €. Change it together with the store. 0 = by the number of decks below.
+export const FREE_SHIP_FROM = 4980;
 // From how many decks the delivery is free when FREE_SHIP_FROM is 0:
 // 2 → "при 2 и 3 тестета", 3 → "при 3 тестета". Change it together with the store's shipping settings.
 export const FREE_SHIP_DECKS = 2;

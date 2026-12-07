@@ -1,75 +1,182 @@
-// Light landing page for one deck (edubel.bg): the order block picks a package and goes straight to its
-// checkout in ConvertBuilder (no cart), the sum shows the delivery, and a bar at the bottom of the phone
-// leads to the order block. Prices, checkouts and delivery come from store-config.js; inside a
-// ConvertBuilder block window.EB_LANDING.store can override the checkouts and the delivery.
+// The new page of one deck (edubel.bg), see lp.css. The choice of a package (one deck, two, the three) goes
+// straight to its checkout in ConvertBuilder: every [data-go] button follows it, the sum shows the delivery.
+// Prices, checkouts and delivery come from store-config.js; inside a ConvertBuilder block the settings in
+// window.EB_LANDING (prices, store.checkout, store.delivery, store.freeFrom) win.
+// Effects, all small and off with "reduce motion": the cards fan out of the box, gold dust in the dark
+// parts, the box turns a little after the mouse, things come in as they reach the screen, a card that
+// turns over, dates of delivery and of the plan, the bar at the bottom.
 import { ROOT } from "/assets/eb-root.js";
 import "/assets/real-size.js";
 import { CHECKOUT, LADDER, PRICES, DELIVERY_FROM, FREE_SHIP_FROM } from "/assets/store-config.js";
 
 const scope = ROOT || document;
-const $ = (s) => scope.querySelector(s);
-const $$ = (s) => [...scope.querySelectorAll(s)];
-const set = (window.EB_LANDING && window.EB_LANDING.store) || {};
-const own = (window.EB_LANDING && window.EB_LANDING.prices) || {};
+(ROOT || document.documentElement).classList.add("js");
+const $ = (s, r = scope) => r.querySelector(s);
+const $$ = (s, r = scope) => [...r.querySelectorAll(s)];
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const L = window.EB_LANDING || {};
+const set = L.store || {};
+const own = L.prices || {};
 const checkout = { ...CHECKOUT, ...(set.checkout || {}) };
 const delivery = set.delivery > 0 ? Math.round(set.delivery * 100) : DELIVERY_FROM;
 const freeFrom = set.freeFrom > 0 ? Math.round(set.freeFrom * 100) : FREE_SHIP_FROM || 0;
 
-// euro cents of each package the page offers (the block's own price settings win)
-const price = (key) => (own[key] > 0 ? Math.round(own[key] * 100) : PRICES[key] ?? (key === "trio" ? LADDER[3] : 0));
+/* ---------- prices ---------- */
+const price = (k) => (own[k] > 0 ? Math.round(own[k] * 100) : PRICES[k] ?? (k === "trio" ? LADDER[3] : 0));
+const one = price("lit-1");
+const was = { duo: 2 * one, trio: 3 * one };
 const eur = (c) => `${(c / 100).toFixed(2).replace(".", ",")} €`;
+for (const el of $$("[data-p]")) { const c = price(el.dataset.p); if (c) el.textContent = eur(c); }
+for (const el of $$("[data-was]")) { const c = was[el.dataset.was]; if (c) el.textContent = eur(c); }
+for (const el of $$("[data-save]")) { const k = el.dataset.save; if (was[k]) el.textContent = eur(was[k] - price(k)); }
+for (const el of $$("[data-free]")) if (freeFrom) el.textContent = eur(freeFrom);
+for (const el of $$("[data-trio]")) if (checkout.trio) el.href = checkout.trio;
 
-// the prices written in the page follow the settings
-for (const el of $$("[data-p]")) {
-  const c = price(el.dataset.p);
-  if (c) el.textContent = eur(c);
+/* ---------- the choice: every order button follows it ---------- */
+const pick = $("[data-pick]");
+const show = () => {
+  const input = (pick && (pick.querySelector("input:checked") || pick.querySelector("input"))) || null;
+  const key = input ? input.value : "lit-1";
+  const p = price(key);
+  const ship = freeFrom && p >= freeFrom ? 0 : delivery;
+  const name = (input && input.dataset.name) || "Карти по литература";
+  const t = (s, v) => { for (const el of $$(s)) el.textContent = v; };
+  t("[data-s-name]", name);
+  t("[data-s-price]", eur(p));
+  t("[data-s-ship]", ship ? eur(ship) : "безплатна");
+  t("[data-s-total]", eur(p + ship));
+  t("[data-go-price]", eur(p));
+  t("[data-bar-price]", eur(p));
+  t("[data-bar-name]", name);
+  for (const a of $$("[data-go]")) if (checkout[key]) a.href = checkout[key];
+};
+if (pick) pick.addEventListener("change", show);
+show();
+
+/* ---------- links to a part of the page ---------- */
+for (const a of $$('a[href^="#"]')) {
+  const target = a.getAttribute("href").length > 1 && $(a.getAttribute("href"));
+  if (!target) continue;
+  a.addEventListener("click", (e) => { e.preventDefault(); target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }); });
 }
 
-// the order block
-const form = $("[data-order]");
-if (form) {
-  const go = $("[data-go]");
-  const show = () => {
-    const input = form.querySelector('input[name="pkg"]:checked') || form.querySelector('input[name="pkg"]');
-    if (!input) return;
-    const key = input.value;
-    const p = price(key);
-    const ship = freeFrom && p >= freeFrom ? 0 : delivery;
-    $("[data-s-name]").textContent = input.dataset.name || "";
-    $("[data-s-price]").textContent = eur(p);
-    $("[data-s-ship]").textContent = ship ? eur(ship) : "безплатна";
-    $("[data-s-total]").textContent = eur(p + ship);
-    if (go && checkout[key]) go.href = checkout[key];
-    for (const b of $$("[data-bar-price]")) b.textContent = eur(p);
-    for (const b of $$("[data-bar-name]")) b.textContent = input.dataset.name || "";
+/* ---------- expected delivery and the dates of the plan ----------
+   We send within 1–2 working days and the courier brings it the next working day: the cards arrive
+   2–3 working days from today. Weekends and Bulgarian public holidays do not count. */
+const HOLIDAYS = new Set(["2026-12-24", "2026-12-25", "2026-12-28", "2027-01-01", "2027-03-03", "2027-04-30", "2027-05-03", "2027-05-04", "2027-05-06", "2027-05-24", "2027-09-06", "2027-09-22", "2027-12-24", "2027-12-27", "2027-12-28"]);
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const workday = (d) => d.getDay() % 6 !== 0 && !HOLIDAYS.has(ymd(d));
+const addWork = (d, n) => { const x = new Date(d); while (n > 0) { x.setDate(x.getDate() + 1); if (workday(x)) n--; } return x; };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const WD = ["нд", "пн", "вт", "ср", "чт", "пт", "сб"];
+const MO = ["ян.", "февр.", "март", "апр.", "май", "юни", "юли", "авг.", "септ.", "окт.", "ноем.", "дек."];
+const day = (d) => `${WD[d.getDay()]}, ${d.getDate()} ${MO[d.getMonth()]}`;
+const today = new Date();
+const from = addWork(today, 2), to = addWork(today, 3);
+const range = from.getMonth() === to.getMonth()
+  ? `${WD[from.getDay()]}, ${from.getDate()} – ${WD[to.getDay()]}, ${to.getDate()} ${MO[to.getMonth()]}`
+  : `${day(from)} – ${day(to)}`;
+for (const el of $$("[data-eta]")) {
+  const s = el.querySelector("span");
+  if (s) s.innerHTML = `В наличност. Очаквана доставка: <b>${range}</b>`;
+}
+for (const plan of $$("[data-plan]")) {
+  const put = (k, v) => { const el = $(`[data-d="${k}"]`, plan); if (el) el.textContent = v; };
+  put("arrive", range);
+  put("start", `От ${day(addDays(to, 1))}`);
+  put("finish", `До ${day(addDays(to, 14))}`);
+}
+
+/* ---------- the cards fan out of the box ---------- */
+const fan = $("[data-fan]");
+if (fan) {
+  if (reduce) fan.classList.add("open");
+  else {
+    const open = () => requestAnimationFrame(() => requestAnimationFrame(() => fan.classList.add("open")));
+    const box = $(".ln-box", fan);
+    if (box && !box.complete) box.addEventListener("load", open, { once: true });
+    else open();
+    setTimeout(() => fan.classList.add("open"), 1500);
+  }
+  // on a computer the box turns a little after the mouse
+  const stage = $("[data-stage]");
+  if (stage && !reduce && matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    stage.addEventListener("pointermove", (e) => {
+      const r = stage.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+      fan.style.transform = `rotateY(${(x * 10).toFixed(2)}deg) rotateX(${(-y * 6).toFixed(2)}deg)`;
+    });
+    stage.addEventListener("pointerleave", () => { fan.style.transform = ""; });
+  }
+}
+
+/* ---------- the card that turns over ---------- */
+const flip = $("[data-flip]");
+if (flip) {
+  const btns = $$("[data-side]");
+  const parts = $(".ln-parts");
+  const side = (s) => {
+    flip.classList.toggle("back", s === "back");
+    for (const b of btns) b.setAttribute("aria-pressed", String(b.dataset.side === s));
+    if (parts) parts.dataset.on = s;
   };
-  form.addEventListener("change", show);
-  show();
+  for (const b of btns) b.addEventListener("click", () => side(b.dataset.side));
+  flip.addEventListener("click", () => side(flip.classList.contains("back") ? "front" : "back"));
+  side("front");
 }
 
-// every "order" button on the page leads to the order block
-const order = $("#poruchka");
-for (const a of $$('a[href="#poruchka"]')) {
-  a.addEventListener("click", (e) => {
-    if (!order) return;
-    e.preventDefault();
-    order.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-  });
+/* ---------- things come in as they reach the screen ---------- */
+const rv = $$("[data-rv]");
+if (reduce || !("IntersectionObserver" in window)) rv.forEach((el) => el.classList.add("in"));
+else {
+  const io = new IntersectionObserver((es) => {
+    for (const e of es) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+  }, { rootMargin: "0px 0px -8% 0px", threshold: 0.06 });
+  rv.forEach((el) => io.observe(el));
 }
 
-// the bar at the bottom of the phone: after the first button has gone up, not over the order block.
-// (A scroll listener, not IntersectionObserver: a fast swipe can jump over the button without a change.)
+/* ---------- gold dust in the dark parts, drawn only while on screen ---------- */
+if (!reduce) for (const cv of $$("canvas.ln-dust")) {
+  const ctx = cv.getContext("2d");
+  if (!ctx) continue;
+  let w = 0, h = 0, dots = [], raf = 0, run = false;
+  const size = () => {
+    const r = cv.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 2);
+    w = r.width; h = r.height; cv.width = w * k; cv.height = h * k; ctx.setTransform(k, 0, 0, k, 0, 0);
+    dots = Array.from({ length: Math.round(Math.min(60, (w * h) / 16000)) }, () => ({ x: Math.random() * w, y: Math.random() * h, r: 0.6 + Math.random() * 1.6, v: 0.12 + Math.random() * 0.35, a: Math.random() * 6.3 }));
+  };
+  const draw = () => {
+    ctx.clearRect(0, 0, w, h);
+    for (const d of dots) {
+      d.y -= d.v; d.a += 0.02; if (d.y < -4) { d.y = h + 4; d.x = Math.random() * w; }
+      ctx.globalAlpha = 0.35 + 0.35 * Math.sin(d.a);
+      ctx.fillStyle = "rgb(246,227,174)";
+      ctx.beginPath(); ctx.arc(d.x + Math.sin(d.a) * 4, d.y, d.r, 0, 6.283); ctx.fill();
+    }
+    if (run) raf = requestAnimationFrame(draw);
+  };
+  size();
+  addEventListener("resize", size, { passive: true });
+  new IntersectionObserver(([e]) => {
+    run = e.isIntersecting;
+    cancelAnimationFrame(raf);
+    if (run) raf = requestAnimationFrame(draw);
+  }).observe(cv);
+}
+
+/* ---------- the bar at the bottom: after the first button has gone up, not over the order ---------- */
 const bar = $("[data-bar]");
 const first = $("[data-first]");
+const order = $("#poruchka");
 if (bar && first) {
   let queued = false;
-  const set = () => {
+  const upd = () => {
     queued = false;
     const past = first.getBoundingClientRect().bottom < 0;
     const o = order && order.getBoundingClientRect();
-    const atOrder = o && o.top < innerHeight * 0.75 && o.bottom > 0;
+    const atOrder = o && o.top < innerHeight * 0.8 && o.bottom > innerHeight * 0.2;
     bar.classList.toggle("on", past && !atOrder);
   };
-  addEventListener("scroll", () => { if (!queued) (queued = true), requestAnimationFrame(set); }, { passive: true });
-  set();
+  addEventListener("scroll", () => { if (!queued) (queued = true), requestAnimationFrame(upd); }, { passive: true });
+  upd();
 }
