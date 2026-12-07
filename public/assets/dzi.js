@@ -183,6 +183,214 @@ for (const cv of $$("canvas.dzx-dust")) {
   whileVisible(cv, () => { if (!run) { run = true; raf = requestAnimationFrame(loop); } }, () => { run = false; cancelAnimationFrame(raf); });
 }
 
+/* ---------- the living cover: the art on the box gets depth (WebGL) ----------
+   img[data-depth] names a grey depth map of the picture (light = near, dark = far; the text and the
+   frame of the box sit on one plane and stay still). The picture is drawn into a canvas that takes its
+   place; each point moves by its depth as the mouse moves (on phones: as the phone tilts, or on its own).
+   No WebGL, a picture that does not load, or "reduce motion": the plain picture stays. */
+function livingCover(img) {
+  const cv = document.createElement("canvas");
+  let gl = null;
+  try { gl = cv.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: false }); } catch {}
+  if (!gl) return;
+  const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, shader(gl.VERTEX_SHADER, "attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}"));
+  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, "precision mediump float;uniform sampler2D t,d;uniform vec2 m,l;uniform float f,k;varying vec2 v;" +
+    "void main(){float z=texture2D(d,v).r;vec2 o=m*(z-f)*k;vec4 c=texture2D(t,v+o);float g=smoothstep(.62,0.,distance(v,l))*.08;gl_FragColor=vec4(c.rgb+g*c.a,c.a);}"));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const at = gl.getAttribLocation(prog, "p");
+  gl.enableVertexAttribArray(at);
+  gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+  const U = (n) => gl.getUniformLocation(prog, n);
+  const texture = (unit, image) => {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  };
+  // the pictures come from another site (the CDN): ask for them with CORS, or WebGL may not read them
+  const load = (src) => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = no; i.src = src; });
+  Promise.all([load(img.currentSrc || img.src), load(new URL(img.dataset.depth, location.href).href)]).then(([pic, depth]) => {
+    texture(0, pic);
+    texture(1, depth);
+    gl.uniform1i(U("t"), 0);
+    gl.uniform1i(U("d"), 1);
+    gl.uniform1f(U("f"), 0.45);
+    gl.uniform1f(U("k"), 0.034);
+    const um = U("m"), ul = U("l");
+    const draw = (x, y) => {
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform2f(um, x, y);
+      gl.uniform2f(ul, 0.5 + x * 0.32, 0.42 + y * 0.3);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
+    cv.className = `${img.className} dzx-box-gl`;
+    cv.setAttribute("role", "img");
+    cv.setAttribute("aria-label", img.alt);
+    const fit = () => {
+      const w = cv.offsetWidth || img.offsetWidth;
+      if (!w) return;
+      const dpr = Math.min(2, devicePixelRatio || 1);
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round((w * pic.naturalHeight / pic.naturalWidth) * dpr);
+      gl.viewport(0, 0, cv.width, cv.height);
+    };
+    cv.width = pic.naturalWidth;
+    cv.height = pic.naturalHeight;
+    img.after(cv);
+    fit();
+    draw(0, 0);
+    img.style.display = "none";
+    if ("ResizeObserver" in window) new ResizeObserver(() => { fit(); draw(mx, my); }).observe(cv);
+    let tx = 0, ty = 0, mx = 0, my = 0, gyro = false, run = false, raf = 0;
+    const host = img.closest("[data-hero3d]") || document.body;
+    if (fine) host.addEventListener("pointermove", (e) => { tx = (e.clientX / innerWidth - 0.5) * 2; ty = (e.clientY / innerHeight - 0.5) * 2; });
+    // phones that give their tilt without asking (Android); iPhones ask first, so there it moves on its own
+    addEventListener("deviceorientation", (e) => {
+      if (e.gamma == null || e.beta == null) return;
+      gyro = true;
+      tx = clamp(e.gamma / 22, -1, 1);
+      ty = clamp((e.beta - 50) / 22, -1, 1);
+    }, { passive: true });
+    const loop = (t) => {
+      if (!fine && !gyro) { tx = Math.sin(t / 2300) * 0.8; ty = Math.cos(t / 3300) * 0.5; }
+      mx += (tx - mx) * 0.07;
+      my += (ty - my) * 0.07;
+      draw(mx, my);
+      if (run) raf = requestAnimationFrame(loop);
+    };
+    whileVisible(cv, () => { if (!run) { run = true; raf = requestAnimationFrame(loop); } }, () => { run = false; cancelAnimationFrame(raf); });
+  }).catch(() => cv.remove());
+}
+if (!reduce) for (const img of $$("img[data-depth]")) {
+  if (img.complete) livingCover(img);
+  else img.addEventListener("load", () => livingCover(img), { once: true });
+}
+
+/* ---------- the unboxing: the section stays on screen while the page scrolls ----------
+   0–14 %: the box turns to the front · 14–46 %: the cards come out of it one by one into a fan ·
+   46–62 %: the box goes, the cards form two piles (27 with the works, 23 for self-check) ·
+   66–80 %: one card comes to the front · 82–96 %: it turns over. Where the host stops the section
+   from staying (no position: sticky) or with "reduce motion", the scene plays once on a normal height. */
+for (const sec of $$("[data-unbox]")) {
+  const pin = $(".ub-pin", sec);
+  const stage = $(".ub-stage", sec);
+  const box = $(".ub-box", stage);
+  const cards = $$(".ub-card", stage).sort((a, b) => a.dataset.c - b.dataset.c);
+  const labA = $(".ub-lab.a", stage), labB = $(".ub-lab.b", stage);
+  const caps = $$(".ub-caps li", sec), dots = $$(".ub-dots i", sec);
+  const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+  const seg = (p, a, b) => ease((p - a) / (b - a));
+  const mix = (a, b, t) => a + (b - a) * t;
+  const put = (el, { x = 0, y = 0, z = 0, rz = 0, ry = 0, rx = 0, s = 1, o = 1 }) => {
+    el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,${z.toFixed(1)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg) scale(${s.toFixed(3)})`;
+    if (!el.classList.contains("ub-flip")) el.style.opacity = o.toFixed(3);
+    else el.style.opacity = o > 0.01 ? "1" : "0";
+  };
+  // the cards are laid out at the size of the big card at the end and scaled down until then:
+  // a picture scaled down stays sharp, one scaled up from a small layer goes blurred
+  let W = 0, H = 0, u = 0, cw = 0, ch = 0, big = 1;
+  const size = () => {
+    const r = stage.getBoundingClientRect();
+    W = r.width; H = r.height;
+    u = Math.max(120, Math.min(H * 0.72, W * 0.5 * 910 / 680, 540));
+    ch = u * 0.66; cw = ch * 867 / 1213;
+    big = Math.min((H * 0.9) / ch, (W * 0.84) / cw);
+    stage.style.setProperty("--bw", `${(u * 680 / 910).toFixed(1)}px`);
+    stage.style.setProperty("--bh", `${u.toFixed(1)}px`);
+    stage.style.setProperty("--cw", `${(cw * big).toFixed(1)}px`);
+    stage.style.setProperty("--ch", `${(ch * big).toFixed(1)}px`);
+  };
+  let last = -1;
+  const render = (p) => {
+    const turn = seg(p, 0, 0.14), away = seg(p, 0.46, 0.62), hero = seg(p, 0.66, 0.8), over = seg(p, 0.82, 0.96);
+    put(box, { y: mix(mix(0.2 * u, 0.1 * u, turn), 0.8 * u, away), ry: mix(-24, -7, turn), rx: mix(10, 3, turn), s: mix(mix(0.84, 1, turn), 0.8, away), o: 1 - seg(p, 0.46, 0.56) });
+    const gx = Math.min(W * 0.23, u * 0.66);
+    const sf = Math.min(1, W / 700);
+    const spread = Math.min(1, W / (u * 2.1));
+    cards.forEach((c, i) => {
+      const k = i - 3;
+      const out = seg(p, 0.14 + i * 0.035, 0.27 + i * 0.035);
+      const pile = seg(p, 0.46 + (i % 3) * 0.015, 0.62);
+      let x = mix(0, k * 0.28 * u * spread, out);
+      let y = mix(0.16 * u, -0.36 * u + k * k * 0.02 * u, out);
+      let z = mix(-40, 20 + i * 3, out);
+      let rz = mix(0, k * 7, out);
+      let s = mix(0.9, 1, out);
+      const inA = i <= 4, j = inA ? i : i - 5;
+      x = mix(x, inA ? -gx + (j - 2) * 0.07 * u * sf : gx + (j - 0.5) * 0.16 * u * sf, pile);
+      y = mix(y, inA ? Math.abs(j - 2) * 0.02 * u : 0.02 * u, pile);
+      rz = mix(rz, inA ? (j - 2) * 5 : (j - 0.5) * 9, pile);
+      z = mix(z, 10 + j * 4, pile);
+      let o = out > 0.01 ? 1 : 0;
+      let ry = 0;
+      if (i === 0) {
+        x = mix(x, 0, hero); y = mix(y, 0, hero); rz = mix(rz, 0, hero); z = mix(z, 40, hero);
+        s = mix(s, big, hero);
+        ry = 180 * over;
+        c.style.zIndex = hero > 0 ? 6 : "";
+      } else o = mix(o, 0.14, hero);
+      put(c, { x, y, z, rz, ry, s: s / big, o });
+    });
+    const lab = seg(p, 0.55, 0.62) * (1 - hero);
+    put(labA, { x: -gx, y: ch * 0.64, o: lab });
+    put(labB, { x: gx, y: ch * 0.64, o: lab });
+    labA.style.marginLeft = `${-labA.offsetWidth / 2}px`;
+    labB.style.marginLeft = `${-labB.offsetWidth / 2}px`;
+    const n = p < 0.22 ? 0 : p < 0.52 ? 1 : p < 0.7 ? 2 : 3;
+    if (n !== last) {
+      caps.forEach((c, i) => c.classList.toggle("on", i === n));
+      dots.forEach((d, i) => d.classList.toggle("on", i === n));
+      last = n;
+    }
+  };
+  size();
+  let auto = reduce || Boolean(document.querySelector(".no-sticky"));
+  let played = false;
+  const play = () => {
+    if (played) return;
+    played = true;
+    if (reduce) return render(0.64);
+    const t0 = performance.now();
+    const step = (t) => { const p = Math.min(1, (t - t0) / 9000); render(p); if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  };
+  const goAuto = () => {
+    auto = true;
+    sec.classList.add("ub-auto");
+    size();
+    render(0);
+    new IntersectionObserver((es, ob) => { if (es.some((e) => e.isIntersecting)) { play(); ob.disconnect(); } }, { threshold: 0.45 }).observe(sec);
+  };
+  if (auto) goAuto();
+  else {
+    render(0);
+    let ticking = false;
+    const frame = () => {
+      ticking = false;
+      if (auto) return;
+      const r = sec.getBoundingClientRect();
+      if (r.bottom < -100 || r.top > innerHeight + 100) return;
+      // the host stops position: sticky – the scene would scroll away: play it once instead
+      if (r.top < -60 && r.bottom > innerHeight + 60 && Math.abs(pin.getBoundingClientRect().top) > 30) return goAuto();
+      render(clamp(-r.top / Math.max(1, r.height - innerHeight)));
+    };
+    addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }, { passive: true });
+    frame();
+  }
+  addEventListener("resize", () => { size(); if (!auto) { const r = sec.getBoundingClientRect(); render(clamp(-r.top / Math.max(1, r.height - innerHeight))); } });
+}
+
 /* ---------- hero: the box and the fan of cards in 3D ---------- */
 for (const hero of $$("[data-hero3d]")) {
   const scene = $(".dzx-scene", hero);
