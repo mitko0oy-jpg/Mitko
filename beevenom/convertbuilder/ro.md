@@ -34,7 +34,7 @@
 
 ## 3. Страниците
 
-Старите страници в сайта (словашкото копие, „Landing-page“ и др.) се изтриват или скриват. Ако ConvertBuilder позволява, страниците за поръчка се копират от BeeVenom CZ (там формата и 4-те добавки вече са подредени) и после се сменят продуктите и текстовете. Без ъпсел и даунсел засега: след поръчката – направо благодарността.
+Старите страници в сайта (словашкото копие, „Landing-page“ и др.) се изтриват или скриват. Ако ConvertBuilder позволява, страниците за поръчка се копират от BeeVenom CZ (там формата и 4-те добавки вече са подредени) и после се сменят продуктите и текстовете. След поръчката: ъпсел със спрея (раздел 4а), после благодарността.
 
 | Адрес | Какво има на страницата | След поръчката |
 |---|---|---|
@@ -94,6 +94,20 @@
 | Описание | Gelul acționează în profunzime cu o senzație de căldură, iar spray-ul răcorește imediat. Mentol, arnică și MSM – îl puteți pulveriza și pe spate sau pe zona lombară, fără mâini unsuroase. |
 | Бутон | Adaugă la comandă |
 | Снимка | [sprej-ro.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-ro/media/addons/sprej-ro.jpg) |
+
+## 4а. Ъпсел след поръчката – спреят (вместо хиалуроновия крем)
+
+Ъпселът предлага продукта „Spray cu venin de albine (100 ml)“ на цената на добавката: 64,90 lei, зачеркната 124,90 lei (продуктът вече е в магазина с тези цени). Хиалуроновият крем („Cremă hialuronică pentru articulații 50 g“) се маха от ъпсела. Добавките от раздел 4 не се пипат.
+
+| Поле | Текст |
+|---|---|
+| Етикет | Preț special: 124,90 lei → 64,90 lei |
+| Заглавие | Adăugați și spray-ul cu venin de albine (100 ml) — doar aici la 64,90 lei |
+| Ред под заглавието | Spray cu venin de albine 100 ml — răcorește în câteva secunde, fără frecare |
+| Описание | Gelul acționează în profunzime cu o senzație de căldură, iar spray-ul răcorește imediat. Mentol, arnică și MSM – îl puteți pulveriza și pe spate sau pe zona lombară, fără mâini unsuroase. |
+| Бутон „да“ | Da, adaugă la comandă |
+| Връзка „не“ | Nu, mulțumesc |
+| Снимка | [sprej-ro-mxcei8nmsk0m.jpg](https://content.app-sources.com/s/1411503195754595/uploads/store/sprej-ro-mxcei8nmsk0m.jpg) |
 
 ## 5. Правни страници
 

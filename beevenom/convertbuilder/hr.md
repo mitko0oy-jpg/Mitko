@@ -34,7 +34,7 @@
 
 ## 3. Страниците
 
-Старите страници в сайта (словашкото копие, „Landing-page“ и др.) се изтриват или скриват. Ако ConvertBuilder позволява, страниците за поръчка се копират от BeeVenom CZ (там формата и 4-те добавки вече са подредени) и после се сменят продуктите и текстовете. Без ъпсел и даунсел засега: след поръчката – направо благодарността.
+Старите страници в сайта (словашкото копие, „Landing-page“ и др.) се изтриват или скриват. Ако ConvertBuilder позволява, страниците за поръчка се копират от BeeVenom CZ (там формата и 4-те добавки вече са подредени) и после се сменят продуктите и текстовете. След поръчката: ъпсел със спрея (раздел 4а), после благодарността.
 
 | Адрес | Какво има на страницата | След поръчката |
 |---|---|---|
@@ -94,6 +94,20 @@
 | Описание | Gel djeluje u dubinu s osjećajem topline, a sprej odmah hladi. Mentol, arnika i MSM – možete ga poprskati i na leđa ili križa, bez masnih ruku. |
 | Бутон | Dodaj narudžbi |
 | Снимка | [sprej-hr.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-hr/media/addons/sprej-hr.jpg) |
+
+## 4а. Ъпсел след поръчката – спреят (вместо хиалуроновия крем)
+
+Ъпселът предлага продукта „Sprej s pčelinjim otrovom (100 ml)“ на цената на добавката: 12,90 €, зачеркната 24,90 € (продуктът вече е в магазина с тези цени). Хиалуроновият крем („Hijaluronska krema za zglobove 50 g“) се маха от ъпсела. Добавките от раздел 4 не се пипат.
+
+| Поле | Текст |
+|---|---|
+| Етикет | Posebna cijena: 24,90 € → 12,90 € |
+| Заглавие | Dodajte i sprej s pčelinjim otrovom (100 ml) — samo ovdje za 12,90 € |
+| Ред под заглавието | Sprej s pčelinjim otrovom 100 ml — hladi za nekoliko sekundi, bez utrljavanja |
+| Описание | Gel djeluje u dubinu s osjećajem topline, a sprej odmah hladi. Mentol, arnika i MSM – možete ga poprskati i na leđa ili križa, bez masnih ruku. |
+| Бутон „да“ | Da, dodaj narudžbi |
+| Връзка „не“ | Ne, hvala |
+| Снимка | [sprej-hr-mxayf101q7k3.jpg](https://content.app-sources.com/s/083212864872159871/uploads/store/sprej-hr-mxayf101q7k3.jpg) |
 
 ## 5. Правни страници
 

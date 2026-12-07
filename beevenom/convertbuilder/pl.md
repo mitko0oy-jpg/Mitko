@@ -34,7 +34,7 @@
 
 ## 3. Страниците
 
-Старите страници в сайта (словашкото копие, „Landing-page“ и др.) се изтриват или скриват. Ако ConvertBuilder позволява, страниците за поръчка се копират от BeeVenom CZ (там формата и 4-те добавки вече са подредени) и после се сменят продуктите и текстовете. Без ъпсел и даунсел засега: след поръчката – направо благодарността.
+Старите страници в сайта (словашкото копие, „Landing-page“ и др.) се изтриват или скриват. Ако ConvertBuilder позволява, страниците за поръчка се копират от BeeVenom CZ (там формата и 4-те добавки вече са подредени) и после се сменят продуктите и текстовете. След поръчката: ъпсел със спрея (раздел 4а), после благодарността.
 
 | Адрес | Какво има на страницата | След поръчката |
 |---|---|---|
@@ -94,6 +94,20 @@
 | Описание | Żel działa w głąb z uczuciem ciepła, a spray od razu chłodzi. Mentol, arnika i MSM – możesz go psiknąć nawet na plecy czy krzyż, bez tłustych rąk. |
 | Бутон | Dodaj do zamówienia |
 | Снимка | [sprej-pl.jpg](https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@73d886ee681ce3aee75ddd7245f353a092fe6e7c/landing/beevenom-pl/media/addons/sprej-pl.jpg) |
+
+## 4а. Ъпсел след поръчката – спреят (вместо хиалуроновия крем)
+
+Ъпселът предлага продукта „Spray z jadem pszczelim (100 ml)“ на цената на добавката: 54,90 zł, зачеркната 104,90 zł (продуктът вече е в магазина с тези цени). Хиалуроновият крем („Krem hialuronowy na stawy 50 g“) се маха от ъпсела. Добавките от раздел 4 не се пипат.
+
+| Поле | Текст |
+|---|---|
+| Етикет | Cena specjalna: 104,90 zł → 54,90 zł |
+| Заглавие | Dodaj też spray z jadem pszczelim (100 ml) — tylko tutaj za 54,90 zł |
+| Ред под заглавието | Spray z jadem pszczelim 100 ml — chłodzi w kilka sekund, bez wcierania |
+| Описание | Żel działa w głąb z uczuciem ciepła, a spray od razu chłodzi. Mentol, arnika i MSM – możesz go psiknąć nawet na plecy czy krzyż, bez tłustych rąk. |
+| Бутон „да“ | Tak, dodaj do zamówienia |
+| Връзка „не“ | Nie, dziękuję |
+| Снимка | [sprej-pl-mxcecd1lgl51.jpg](https://content.app-sources.com/s/9527837145054595/uploads/store/sprej-pl-mxcecd1lgl51.jpg) |
 
 ## 5. Правни страници
 
