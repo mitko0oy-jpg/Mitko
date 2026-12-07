@@ -33,6 +33,8 @@ const PAGES = [
   { src: "magazin/matematika", out: "matematika.html", name: "Карти по математика", url: LINKS.mat },
   { src: "magazin/produkti", out: "produkti.html", name: "Всички продукти", url: LINKS.produkti },
   { src: "magazin/digitalni", out: "digitalni.html", name: "Дигитални продукти", url: LINKS.digitalni, kind: "dig" },
+  // the literature cards for the ДЗИ (12th grade): sold on their own, the button goes straight to their checkout
+  { src: "magazin/dzi-literatura", out: "dzi-literatura.html", name: "Карти по литература за ДЗИ", url: LINKS.dzi },
   // only the shared header, or only the footer, for pages built elsewhere (Черен петък, legal pages)
   { src: "magazin/menu", out: "menu.html", name: "Само менюто (горе)", url: "най-горе на страници, направени отделно" },
   { src: "magazin/dolu", out: "dolu.html", name: "Само долната част", url: "най-долу на страници, направени отделно" },

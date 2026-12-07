@@ -22,6 +22,9 @@ export const LINKS = {
   matematika: "/karti-po-matematika",
   // the digital products (PDF files and the trainer), paid by card
   digitalni: "/digitalni-produkti",
+  // the literature cards for the matura (ДЗИ, 12th grade): a page of their own, sold on their own
+  // (not in the cart and not in the deck prices) – see DZI below
+  dzi: "/dzi-literatura",
   // legal pages
   terms: "/obshti-usloviya",
   privacy: "/poveritelnost",
@@ -32,6 +35,7 @@ export const LOCAL = {
   home: "/magazin/", lit: "/magazin/literatura/", ezik: "/magazin/balgarski-ezik/", duo: "/magazin/komplekt/",
   produkti: "/magazin/produkti/", shkoli: "/magazin/#uchilishta", mat: "/magazin/matematika/", matematika: "/magazin/matematika/",
   dosieta: "/dosieta/", app: "/prilozhenie/", trenazhor: "/trenazhor/", digitalni: "/magazin/digitalni/",
+  dzi: "/magazin/dzi-literatura/",
 };
 
 // The digital products (the page LINKS.digitalni). Each one has its own checkout in ConvertBuilder,
@@ -45,6 +49,12 @@ export const DIGITAL = {
   v200: { title: "200 въпроса по БЕЛ – интерактивно приложение", price: 790, checkout: "/digitalni/poruchka-200-vaprosa" },
   ...Object.fromEntries(Object.entries(TRN.plans).map(([k, p]) => [`trn-${k}`, { title: `НВО тренажор – ${p.title}`, price: p.price, checkout: TRN.checkout[k] }])),
 };
+
+// The literature cards for the ДЗИ (the matura in 12th grade): sold on their own, straight to their checkout
+// (CHECKOUT.dzi, funnel „Карти за ДЗИ – 12. клас“, product 70 in the store). Not a deck of the cart: no price
+// steps, no free delivery of their own (delivery is free from FREE_SHIP_FROM, as for any order).
+// The price (euro cents) must match the product in ConvertBuilder.
+export const DZI = { title: "Карти по литература за ДЗИ – 12. клас", price: 2490, store: 70 };
 
 // The three decks, in this order in package keys and titles.
 export const DECK_KEYS = ["lit", "ezik", "mat"];
@@ -87,6 +97,8 @@ export const COMBOS = {
 
 // The checkout page in ConvertBuilder of a package that has its own (with its offers after the order).
 export const CHECKOUT = {
+  // the ДЗИ cards (12th grade): their own checkout, outside the cart (product 70, DZI.price)
+  dzi: "/dzi-literatura/poruchka",
   "lit-1": "/nvo/poruchka-literatura",
   "lit-2": "/nvo/poruchka-literatura-2",
   "ezik-1": "/karti-po-b-lgarski/poruchka-ezik",

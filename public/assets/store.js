@@ -170,6 +170,7 @@ const NAV = [
   ["duo", "Комплект"],
   ["dosieta", "Досиета"],
   ["trenazhor", "Тренажор"],
+  ["dzi", "ДЗИ"],
   ["shkoli", "За училища"],
 ];
 const href = (key, hash = "") => esc((LINKS[key] || "/") + hash);
@@ -184,6 +185,7 @@ const MENU = [
   ["duo", "Комплект: литература + език", !FREE_FROM && FREE <= 2 ? "80 карти · безплатна доставка" : "80 карти · 2 кутии", "kutiya-ezik.webp"],
   ["dosieta", "Литературни досиета", "книга-игра · 24 досиета", "dosieta/korica-hd.webp"],
   ["trenazhor", "НВО тренажор", "200 задачи онлайн · 1, 6 или 12 месеца", "trener/m-hi.webp"],
+  ["dzi", "Карти по литература за ДЗИ", "Ново · 12. клас · 27 творби в 50 карти", "dzi/kutiya-dzi.webp"],
   ["produkti", "Всички продукти", "всичко на едно място", "trener/i-karti.webp"],
   ["shkoli", "За учители и училища", "поръчки за клас, библиотека, читалище", "trener/i-chetene.webp"],
 ];
@@ -256,10 +258,10 @@ if (SHELL !== "header") host.insertAdjacentHTML(
     <div class="sf-top">
       <div class="sf-brand">
         <a class="brand" href="${href("home")}" aria-label="Еду БЕЛ – към началната страница">${LOGO}</a>
-        <p>Образователни карти, книга-игра и онлайн тренажор по български език и литература за 5., 6. и 7. клас. Създадени от преподавател по БЕЛ и оценител на НВО.</p>
+        <p>Образователни карти, книга-игра и онлайн тренажор по български език и литература за 5., 6. и 7. клас и карти по литература за матурата в 12. клас. Картите за НВО са създадени от преподавател по БЕЛ и оценител на НВО.</p>
         <ul class="sf-chips"><li>Еконт</li><li>Спиди</li><li>Наложен платеж</li></ul>
       </div>
-      <div><h4>Продукти</h4><ul><li><a href="${href("lit")}">Карти по литература</a></li><li><a href="${href("ezik")}">Карти по български език</a></li><li><a href="${href("mat")}">Карти по математика</a></li><li><a href="${href("duo")}">Комплект: литература + език</a></li><li><a href="${href("dosieta")}">Литературни досиета</a></li><li><a href="${href("trenazhor")}">НВО тренажор</a></li><li><a href="${href("produkti")}">Всички продукти</a></li></ul></div>
+      <div><h4>Продукти</h4><ul><li><a href="${href("lit")}">Карти по литература</a></li><li><a href="${href("ezik")}">Карти по български език</a></li><li><a href="${href("mat")}">Карти по математика</a></li><li><a href="${href("duo")}">Комплект: литература + език</a></li><li><a href="${href("dosieta")}">Литературни досиета</a></li><li><a href="${href("trenazhor")}">НВО тренажор</a></li><li><a href="${href("dzi")}">Карти за ДЗИ – 12. клас</a></li><li><a href="${href("produkti")}">Всички продукти</a></li></ul></div>
       <div><h4>За кого</h4><ul><li><a href="${href("home")}">За родители и баби и дядовци</a></li><li><a href="${href("shkoli")}">За учители и училища</a></li><li><a href="${href("shkoli")}">За читалища и библиотеки</a></li></ul><h4 class="sf-h2">Помощ</h4><ul><li><a href="${href("delivery")}">Доставка и връщане</a></li><li><a href="${href("terms")}">Общи условия</a></li><li><a href="${href("privacy")}">Поверителност</a></li><li><a href="${href("cookies")}">Бисквитки</a></li></ul></div>
       <div><h4>Контакт</h4><ul><li><a href="tel:${CONTACT.tel}">${CONTACT.phone}</a></li><li><a href="mailto:${CONTACT.email}">${CONTACT.email}</a></li><li><a href="${esc(CONTACT.viber)}" target="_blank" rel="noopener">Viber канал на Еду БЕЛ</a></li></ul></div>
     </div>
