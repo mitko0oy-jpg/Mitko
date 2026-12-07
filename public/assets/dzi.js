@@ -26,6 +26,72 @@ function whileVisible(el, start, stop) {
   new IntersectionObserver((es) => es.forEach((e) => (e.isIntersecting ? start() : stop())), { rootMargin: "120px 0px" }).observe(el);
 }
 
+/* ---------- headings come in word by word (each word its own span; the spaces stay text) ---------- */
+if (!reduce && "IntersectionObserver" in window) {
+  const heads = $$(".dzx-h1, .dzx-h2");
+  for (const h of heads) {
+    let i = 0;
+    const walk = (node) => {
+      for (const n of [...node.childNodes]) {
+        if (n.nodeType === 1) { walk(n); continue; }
+        if (n.nodeType !== 3 || !n.textContent.trim()) continue;
+        const frag = document.createDocumentFragment();
+        for (const part of n.textContent.split(/(\s+)/)) {
+          if (!part) continue;
+          if (/^\s+$/.test(part)) { frag.append(part); continue; }
+          const w = document.createElement("span");
+          w.className = "dzw";
+          w.style.setProperty("--i", i++);
+          w.textContent = part;
+          frag.append(w);
+        }
+        n.replaceWith(frag);
+      }
+    };
+    walk(h);
+    h.classList.add("dzx-split");
+  }
+  const hio = new IntersectionObserver((es) => {
+    for (const e of es) if (e.isIntersecting) { e.target.classList.add("on"); hio.unobserve(e.target); }
+  }, { rootMargin: "0px 0px -8% 0px", threshold: 0.2 });
+  heads.forEach((h) => hio.observe(h));
+}
+
+/* ---------- expected delivery dates, and the dates in the plan to the exam ----------
+   We send within 1–2 working days and the courier brings it the next working day: the cards
+   arrive 2–3 working days from today. Weekends and Bulgarian public holidays do not count. */
+const HOLIDAYS = new Set(["2026-12-24", "2026-12-25", "2026-12-28", "2027-01-01", "2027-03-03", "2027-04-30", "2027-05-03", "2027-05-04", "2027-05-06", "2027-05-24", "2027-09-06", "2027-09-22", "2027-12-24", "2027-12-27", "2027-12-28"]);
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const workday = (d) => d.getDay() % 6 !== 0 && !HOLIDAYS.has(ymd(d));
+const addWork = (d, n) => { const x = new Date(d); while (n > 0) { x.setDate(x.getDate() + 1); if (workday(x)) n--; } return x; };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const WD = ["нд", "пн", "вт", "ср", "чт", "пт", "сб"];
+const MO = ["ян.", "февр.", "март", "апр.", "май", "юни", "юли", "авг.", "септ.", "окт.", "ноем.", "дек."];
+const day = (d) => `${WD[d.getDay()]}, ${d.getDate()} ${MO[d.getMonth()]}`;
+const today = new Date();
+const from = addWork(today, 2), to = addWork(today, 3);
+const range = from.getMonth() === to.getMonth()
+  ? `${WD[from.getDay()]}, ${from.getDate()} – ${WD[to.getDay()]}, ${to.getDate()} ${MO[to.getMonth()]}`
+  : `${day(from)} – ${day(to)}`;
+for (const el of $$("[data-eta]")) {
+  el.innerHTML = `<i class="dzx-live" aria-hidden="true"></i><span>В наличност. Очаквана доставка: <b>${range}</b></span>`;
+}
+for (const plan of $$("[data-plan]")) {
+  // the exam is in May: this May until it is over, after that next May
+  const examYear = today.getMonth() > 4 || (today.getMonth() === 4 && today.getDate() > 25) ? today.getFullYear() + 1 : today.getFullYear();
+  const examStart = new Date(examYear, 4, 15);
+  // one card a day; if that would end too close to the exam, two or three a day
+  let finish = addDays(to, 49);
+  let pace = "";
+  if (finish > addDays(examStart, -21)) { finish = addDays(to, 25); pace = "С по 2 карти на ден – "; }
+  if (finish > examStart) { finish = addDays(to, 17); pace = "С по 3 карти на ден – "; }
+  const set = (k, t) => { const el = $(`[data-d="${k}"]`, plan); if (el) el.textContent = t; };
+  set("arrive", `${day(from)} – ${day(to)}`);
+  set("start", `От ${day(addDays(to, 1))}`);
+  set("finish", `${pace}до ${day(finish)}`);
+  set("exam", `Май ${examYear}`);
+}
+
 /* ---------- things come in as they reach the screen ---------- */
 const rv = $$("[data-rv]");
 if (reduce || !("IntersectionObserver" in window)) rv.forEach((el) => el.classList.add("in"));
