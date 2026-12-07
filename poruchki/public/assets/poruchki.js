@@ -591,6 +591,7 @@ async function act(what, id, btn) {
 
 async function load(keepScroll = false) {
   shopText();
+  renderXFilters();
   const p = params();
   setQs(p);
   $("app").classList.add("loading");
@@ -643,7 +644,30 @@ if (qs().get("nova") === "1" && !LIMITED) {
   setQs({ nova: "" });
   $("newOrder").click();
 }
-for (const f of ["region", "courier", "from", "to", "nowaybill", "nek", "confirmed", "sort", "product"]) $(f).onchange = () => ((state.page = 1), load());
+for (const f of ["from", "to", "nowaybill", "nek", "sort", "product"]) $(f).onchange = () => ((state.page = 1), load());
+
+// Куриер, Потвърждение и Пазар have no dropdowns any more – a link from the dashboard or the bell can still set them,
+// and then they show as a small tag with ✕, so the list is never narrowed without it being seen.
+const XF = {
+  region: ["Пазар", { bg: "България", abroad: "Чужбина" }],
+  courier: ["Куриер", { speedy: "Спиди", econt: "Еконт", other: "Други" }],
+  confirmed: ["Потвърждение", { no: "Непотвърдени", ai: "Потвърдени от AI", us: "Потвърдени от нас" }],
+};
+function renderXFilters() {
+  const box = $("xFilters");
+  const on = Object.keys(XF).filter((f) => $(f).value);
+  box.hidden = !on.length;
+  box.innerHTML = on
+    .map((f) => `<span class="xf"><b>${esc(XF[f][0])}:</b> ${esc(XF[f][1][$(f).value] || $(f).value)}<button type="button" data-xf="${f}" aria-label="Махни филтъра ${esc(XF[f][0])}" title="Махни">×</button></span>`)
+    .join("");
+}
+$("xFilters").onclick = (e) => {
+  const b = e.target.closest("[data-xf]");
+  if (!b) return;
+  $(b.dataset.xf).value = "";
+  state.page = 1;
+  load();
+};
 $("sentToday").onchange = () => {
   // Sent today can be on its way or already at the office: look in every tab.
   if ($("sentToday").checked) state.tab = "";
