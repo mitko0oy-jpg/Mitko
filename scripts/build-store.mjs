@@ -28,6 +28,8 @@ const OUT = path.join(root, "landing/edubel-bg");
 const PAGES = [
   { src: "magazin", out: "nachalo.html", name: "Начало (магазин)", url: LINKS.home },
   { src: "magazin/literatura", out: "literatura.html", name: "Карти по литература", url: LINKS.lit },
+  // the new light page of the literature deck (one column, no cart, the button goes straight to the order)
+  { src: "magazin/lit-nova", out: "literatura-nova.html", name: "Карти по литература (нова страница)", url: LINKS.lit },
   { src: "magazin/balgarski-ezik", out: "balgarski-ezik.html", name: "Карти по български език", url: LINKS.ezik },
   { src: "magazin/komplekt", out: "komplekt.html", name: "Комплект: литература + език", url: LINKS.duo },
   { src: "magazin/matematika", out: "matematika.html", name: "Карти по математика", url: LINKS.mat },

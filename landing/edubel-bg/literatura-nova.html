@@ -1,0 +1,306 @@
+<!-- ЕДУ БЕЛ · Карти по литература (нова страница) (/nvo/karti-po-literatura) · целият код отива в един HTML/Code блок в ConvertBuilder.
+     Направен от scripts/build-store.mjs – промените се правят в public/magazin/lit-nova/ и после се генерира наново. -->
+<style>@font-face{font-family:'Golos Text';font-style:normal;font-weight:400 700;font-display:swap;src:url(https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@df2172407d3409f6ec876964d0d2650603073fd0/public/fonts/golos-text-normal-cyrillic.woff2) format('woff2');unicode-range:U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116}@font-face{font-family:'Golos Text';font-style:normal;font-weight:400 700;font-display:swap;src:url(https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@df2172407d3409f6ec876964d0d2650603073fd0/public/fonts/golos-text-normal-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}@font-face{font-family:'Literata';font-style:italic;font-weight:400 700;font-display:swap;src:url(https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@df2172407d3409f6ec876964d0d2650603073fd0/public/fonts/literata-italic-cyrillic.woff2) format('woff2');unicode-range:U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116}@font-face{font-family:'Literata';font-style:italic;font-weight:400 700;font-display:swap;src:url(https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@df2172407d3409f6ec876964d0d2650603073fd0/public/fonts/literata-italic-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}@font-face{font-family:'Literata';font-style:normal;font-weight:400 700;font-display:swap;src:url(https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@df2172407d3409f6ec876964d0d2650603073fd0/public/fonts/literata-normal-cyrillic.woff2) format('woff2');unicode-range:U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116}@font-face{font-family:'Literata';font-style:normal;font-weight:400 700;font-display:swap;src:url(https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@df2172407d3409f6ec876964d0d2650603073fd0/public/fonts/literata-normal-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}.page-layout:has(#ebl){overflow:clip;display:flow-root}.grid-row:has(#ebl){padding-left:0!important;padding-right:0!important}.grid-content:has(#ebl),.grid-column:has(#ebl),.widget-row:has(#ebl),.widget:has(#ebl),.code-widget-content:has(#ebl){display:block!important;float:none!important;width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;padding-left:0!important;padding-right:0!important}#ebl{position:relative;isolation:isolate;width:100%}:is(#ebl,#ebf) b,:is(#ebl,#ebf) strong{font-weight:700}:is(#ebl,#ebf) small{font-size:.85em}:is(#ebl,#ebf) blockquote{border:0;padding:0;margin:0;quotes:none}:is(#ebl,#ebf) .container{max-width:none;padding:0;float:none}:is(#ebl,#ebf) dialog{color:var(--ink)}:is(#ebl,#ebf) h1,:is(#ebl,#ebf) h2,:is(#ebl,#ebf) h3,:is(#ebl,#ebf) h4{font-family:var(--sans);color:inherit}:is(#ebl,#ebf) .serif{font-family:var(--serif)}:is(#ebl,#ebf){--sans:"Golos Text",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--serif:Literata,Georgia,"Times New Roman",serif;--bg:#F8F3E6; --paper:#FFFCF4; --paper-2:#F3ECDA;--ink:#15291F; --muted:#56615A; --line:rgba(21,41,31,.13);--green:#1E5A42; --green-soft:#E3ECE2; --gold:#B8892E;--cta:#D9541A; --cta-dark:#B9440F; --cta-ink:#FFFFFF;--r:18px; --r-sm:12px;--shadow:0 18px 40px -22px rgba(60,45,15,.45),0 4px 12px -6px rgba(60,45,15,.2);}html{scroll-behavior:smooth}:is(#ebl,#ebf){margin:0;background:var(--bg);color:var(--ink);font:400 18px/1.55 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}:is(#ebl,#ebf) *,:is(#ebl,#ebf) *::before,:is(#ebl,#ebf) *::after{box-sizing:border-box}:is(#ebl,#ebf) img{display:block;max-width:100%;height:auto}:is(#ebl,#ebf) a{color:inherit}:is(#ebl,#ebf) p{margin:0 0 14px}:is(#ebl,#ebf) h1,:is(#ebl,#ebf) h2,:is(#ebl,#ebf) h3{margin:0;font-weight:700;letter-spacing:-.015em;line-height:1.15}:is(#ebl,#ebf) .serif{font-family:var(--serif)}:is(#ebl,#ebf) .wrap{width:100%;max-width:1080px;margin:0 auto;padding:0 18px}:is(#ebl,#ebf) .narrow{max-width:720px}:is(#ebl,#ebf) .sec{padding:52px 0}:is(#ebl,#ebf) .sec-alt{background:var(--paper)}:is(#ebl,#ebf) .sec-dark{background:var(--green);color:#F7F1E1}:is(#ebl,#ebf) .kick{display:inline-block;margin:0 0 12px;padding:6px 12px;border-radius:99px;background:var(--green-soft);color:var(--green);font-size:15px;font-weight:700;line-height:1.2}:is(#ebl,#ebf) .h2{font-size:clamp(28px,6.4vw,40px);margin-bottom:14px}:is(#ebl,#ebf) .lead{font-size:19px;color:var(--muted);margin-bottom:24px}:is(#ebl,#ebf) .center{text-align:center}:is(#ebl,#ebf) .btn{display:flex;align-items:center;justify-content:center;gap:0;width:100%;min-height:60px;padding:14px 22px;border:0;border-radius:16px;background:var(--cta);color:var(--cta-ink)!important;font:700 19px/1.2 var(--sans);text-align:center;text-decoration:none!important;cursor:pointer;box-shadow:0 12px 24px -12px rgba(185,68,15,.7);transition:background .15s,transform .15s}:is(#ebl,#ebf) .btn:hover{background:var(--cta-dark)}:is(#ebl,#ebf) .btn:active{transform:scale(.985)}:is(#ebl,#ebf) .btn .arr{margin-left:10px;font-size:22px;line-height:1}:is(#ebl,#ebf) .btn-small{display:inline-flex;width:auto;min-height:52px;font-size:17px}:is(#ebl,#ebf) .btn-line{background:transparent;color:var(--green)!important;box-shadow:inset 0 0 0 2px var(--green)}:is(#ebl,#ebf) .btn-line:hover{background:var(--green-soft)}@media (min-width:760px){:is(#ebl,#ebf) .btn{width:auto;min-width:360px}}:is(#ebl,#ebf) .strip{background:var(--ink);color:#F1EBDA;font-size:14px;line-height:1.3;text-align:center;padding:8px 12px}:is(#ebl,#ebf) .strip span{white-space:nowrap}:is(#ebl,#ebf) .strip i{font-style:normal;opacity:.5;margin:0 6px}@media (max-width:520px){:is(#ebl,#ebf) .strip .wide{display:none}}:is(#ebl,#ebf) .head{background:var(--paper);border-bottom:1px solid var(--line)}:is(#ebl,#ebf) .head .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px}:is(#ebl,#ebf) .head img{height:40px;width:auto}:is(#ebl,#ebf) .tel{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:var(--green-soft);color:var(--green)!important;text-decoration:none!important;font-weight:700;font-size:15px;line-height:1.15}:is(#ebl,#ebf) .tel svg{width:20px;height:20px;flex:none}:is(#ebl,#ebf) .tel small{display:block;font-weight:500;font-size:12px;opacity:.85}:is(#ebl,#ebf) .hero{padding:18px 0 40px}:is(#ebl,#ebf) .hero-grid{display:grid;gap:16px;grid-template-areas:"top" "cta" "pic" "more"}:is(#ebl,#ebf) .hero-top{grid-area:top}:is(#ebl,#ebf) .hero-cta{grid-area:cta}:is(#ebl,#ebf) .hero-pic{grid-area:pic}:is(#ebl,#ebf) .hero-more{grid-area:more}:is(#ebl,#ebf) .hero .kick{margin-bottom:10px;font-size:14px}:is(#ebl,#ebf) .hero h1{font-size:clamp(29px,7.6vw,52px);line-height:1.1;margin-bottom:10px}:is(#ebl,#ebf) .hero h1 em{font-style:normal;color:var(--green)}:is(#ebl,#ebf) .hero-sub{font-size:18px;line-height:1.5;color:var(--muted);margin-bottom:0}:is(#ebl,#ebf) .hero-pic{position:relative;border-radius:var(--r);overflow:hidden;background:var(--paper-2);aspect-ratio:3/2;box-shadow:var(--shadow)}:is(#ebl,#ebf) .hero-pic img{width:100%;height:100%;object-fit:cover;object-position:50% 34%}:is(#ebl,#ebf) .hero-more .checks{margin:4px 0 0}:is(#ebl,#ebf) .checks{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:10px}:is(#ebl,#ebf) .checks li{position:relative;padding-left:34px;font-size:18px;line-height:1.4}:is(#ebl,#ebf) .checks li::before{content:"";position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:50%;background:var(--green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/15px no-repeat}:is(#ebl,#ebf) .price{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px;margin:0 0 12px}:is(#ebl,#ebf) .price b{font-size:36px;line-height:1;letter-spacing:-.02em}:is(#ebl,#ebf) .price span{color:var(--muted);font-size:15.5px}:is(#ebl,#ebf) .trust{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin:12px 0 0;padding:0;list-style:none;color:var(--muted);font-size:14.5px}:is(#ebl,#ebf) .trust li{display:flex;align-items:center;gap:6px}:is(#ebl,#ebf) .trust svg{width:18px;height:18px;color:var(--green);flex:none}:is(#ebl,#ebf) .byphone{margin:14px 0 0;font-size:15.5px;color:var(--muted);text-align:center}:is(#ebl,#ebf) .byphone a{color:var(--green);font-weight:700;white-space:nowrap}:is(#ebl,#ebf) .hero-cta .wide-only{display:none}@media (min-width:900px){:is(#ebl,#ebf) .hero{padding:44px 0 64px}:is(#ebl,#ebf) .hero-grid{grid-template-columns:1.05fr .95fr;grid-template-areas:"top pic" "more pic" "cta pic";align-items:center;column-gap:56px;row-gap:22px}:is(#ebl,#ebf) .hero-pic{aspect-ratio:auto;align-self:stretch;min-height:560px}:is(#ebl,#ebf) .hero-pic img{position:absolute;inset:0;object-position:12% 40%}:is(#ebl,#ebf) .hero-more .checks{margin:0}:is(#ebl,#ebf) .hero-more .byphone{display:none}:is(#ebl,#ebf) .hero-cta .wide-only{display:block;text-align:left}:is(#ebl,#ebf) .trust{justify-content:flex-start}}:is(#ebl,#ebf) .pains{display:grid;gap:12px;margin:0;padding:0;list-style:none;counter-reset:p}:is(#ebl,#ebf) .pain{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:start;padding:16px;border-radius:var(--r);background:var(--paper);box-shadow:inset 0 0 0 1px var(--line)}:is(#ebl,#ebf) .pain::before{counter-increment:p;content:counter(p);grid-row:1/3;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--green-soft);color:var(--green);font-weight:800}:is(#ebl,#ebf) .pain b{font-size:19px;line-height:1.3}:is(#ebl,#ebf) .pain p{margin:0;color:var(--muted);font-size:17px}:is(#ebl,#ebf) .pain img{grid-column:1/-1;margin-top:12px;border-radius:var(--r-sm);aspect-ratio:4/3;object-fit:cover;width:100%}:is(#ebl,#ebf) .verdict{margin:22px 0 0;padding:18px 20px;border-left:5px solid var(--gold);border-radius:0 var(--r-sm) var(--r-sm) 0;background:var(--paper-2);font-size:19px;font-weight:600;line-height:1.45}@media (min-width:760px){:is(#ebl,#ebf) .pains{grid-template-columns:1fr 1fr}:is(#ebl,#ebf) .pain img{aspect-ratio:16/9}}:is(#ebl,#ebf) .story p{font-size:19px;line-height:1.6}:is(#ebl,#ebf) .tried{display:grid;gap:12px;margin:24px 0;padding:0;list-style:none}:is(#ebl,#ebf) .tried li{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:start;padding:16px;border-radius:var(--r);background:var(--paper);box-shadow:inset 0 0 0 1px var(--line)}:is(#ebl,#ebf) .tried svg{width:44px;height:44px;padding:10px;border-radius:12px;background:#F2E2D6;color:var(--cta-dark)}:is(#ebl,#ebf) .tried b{display:block;font-size:18.5px}:is(#ebl,#ebf) .tried span{color:var(--muted);font-size:17px}:is(#ebl,#ebf) .turn{margin:6px 0 0;font-size:21px;font-weight:700;line-height:1.4;color:var(--green)}:is(#ebl,#ebf) .side-pic{margin:22px 0 0;border-radius:var(--r);overflow:hidden}:is(#ebl,#ebf) .side-pic img{width:100%;aspect-ratio:4/3;object-fit:cover}:is(#ebl,#ebf) .quote{margin:22px 0 24px;padding:4px 0 4px 18px;border-left:5px solid var(--gold);color:var(--green);font:700 clamp(23px,5.6vw,30px)/1.25 var(--serif)}:is(#ebl,#ebf) .two{display:grid;gap:22px;align-items:center}@media (min-width:900px){:is(#ebl,#ebf) .two{grid-template-columns:1fr 1fr;gap:48px}}:is(#ebl,#ebf) .pic-r{border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}:is(#ebl,#ebf) .pic-r img{width:100%;aspect-ratio:1/1;object-fit:cover}:is(#ebl,#ebf) .box-list{margin-bottom:28px}:is(#ebl,#ebf) .card-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 8px}:is(#ebl,#ebf) .card-pair figure{margin:0}:is(#ebl,#ebf) .card-pair img{border-radius:10px;box-shadow:0 14px 28px -16px rgba(60,40,10,.6),0 2px 6px rgba(60,40,10,.18);aspect-ratio:720/1009;width:100%;object-fit:cover}:is(#ebl,#ebf) .card-pair figcaption{margin-top:8px;text-align:center;font-size:14.5px;font-weight:700;color:var(--muted)}:is(#ebl,#ebf) .sides{display:grid;gap:14px;margin:18px 0}:is(#ebl,#ebf) .side{padding:18px;border-radius:var(--r);background:var(--bg)}:is(#ebl,#ebf) .side h3{font-size:19px;margin-bottom:10px;color:var(--green)}:is(#ebl,#ebf) .side ul{margin:0;padding-left:20px}:is(#ebl,#ebf) .side li{margin:0 0 6px;font-size:17px}@media (min-width:760px){:is(#ebl,#ebf) .sides{grid-template-columns:1fr 1fr}}:is(#ebl,#ebf) .linkbtn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:10px 16px;border:0;border-radius:12px;background:transparent;color:var(--green);font:700 16.5px/1.2 var(--sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer}:is(#ebl,#ebf) .linkbtn svg{width:20px;height:20px}:is(#ebl,#ebf) .works{margin:8px 0 0;border-radius:var(--r);background:var(--bg)}:is(#ebl,#ebf) .works summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:12px 18px;cursor:pointer;font-weight:700;font-size:17.5px;list-style:none}:is(#ebl,#ebf) .works summary::-webkit-details-marker{display:none}:is(#ebl,#ebf) .works summary::after{content:"+";font-size:26px;line-height:1;color:var(--green)}:is(#ebl,#ebf) .works[open] summary::after{content:"–"}:is(#ebl,#ebf) .works ol{margin:0;padding:0 18px 18px 40px;columns:1}:is(#ebl,#ebf) .works li{padding:4px 0;font-size:16.5px;break-inside:avoid}:is(#ebl,#ebf) .works li span{color:var(--muted)}@media (min-width:760px){:is(#ebl,#ebf) .works ol{columns:2;column-gap:32px}}:is(#ebl,#ebf) .steps{display:grid;gap:12px;margin:0 0 20px;padding:0;list-style:none;counter-reset:s}:is(#ebl,#ebf) .steps li{display:grid;grid-template-columns:48px 1fr;gap:14px;align-items:start;padding:16px;border-radius:var(--r);background:var(--paper);box-shadow:inset 0 0 0 1px var(--line)}:is(#ebl,#ebf) .steps li::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:var(--green);color:#FFF8E8;font:800 22px/1 var(--sans)}:is(#ebl,#ebf) .steps b{display:block;font-size:18.5px}:is(#ebl,#ebf) .steps span{color:var(--muted);font-size:17px}@media (min-width:900px){:is(#ebl,#ebf) .steps{grid-template-columns:repeat(4,1fr)}:is(#ebl,#ebf) .steps li{grid-template-columns:1fr}}:is(#ebl,#ebf) .plan{margin:0 0 28px;padding:20px;border-radius:var(--r);background:var(--green-soft);font-size:18px}:is(#ebl,#ebf) .plan b{color:var(--green)}:is(#ebl,#ebf) .h3{font-size:23px;margin:0 0 10px}:is(#ebl,#ebf) .cmp{display:grid;gap:10px;margin:0;padding:0;list-style:none}:is(#ebl,#ebf) .cmp li{display:grid;gap:6px;padding:16px;border-radius:var(--r);background:var(--paper);box-shadow:inset 0 0 0 1px var(--line)}:is(#ebl,#ebf) .cmp .k{font-size:14px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}:is(#ebl,#ebf) .cmp .no,:is(#ebl,#ebf) .cmp .yes{position:relative;padding-left:30px;font-size:17px;line-height:1.4}:is(#ebl,#ebf) .cmp .no{color:var(--muted)}:is(#ebl,#ebf) .cmp .yes{font-weight:700}:is(#ebl,#ebf) .cmp .no::before,:is(#ebl,#ebf) .cmp .yes::before{position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:900;line-height:22px;text-align:center}:is(#ebl,#ebf) .cmp .no::before{content:"✕";background:#EEDFD6;color:#9A4A2A}:is(#ebl,#ebf) .cmp .yes::before{content:"✓";background:var(--green);color:#fff}:is(#ebl,#ebf) .cmp-legend{display:none}@media (min-width:760px){:is(#ebl,#ebf) .cmp li{grid-template-columns:180px 1fr 1fr;align-items:center;gap:18px}:is(#ebl,#ebf) .cmp-legend{display:grid;grid-template-columns:180px 1fr 1fr;gap:18px;padding:0 16px 6px;font-weight:800;font-size:15px;color:var(--muted)}}:is(#ebl,#ebf) .note{margin:18px 0 0;color:var(--muted);font-size:16.5px}:is(#ebl,#ebf) .author{display:grid;grid-template-columns:96px 1fr;gap:16px;align-items:start;margin:0 0 30px}:is(#ebl,#ebf) .author img{width:96px;height:120px;object-fit:cover;border-radius:14px}:is(#ebl,#ebf) .author p{margin:0;font-size:17.5px}:is(#ebl,#ebf) .author b{display:block;font-size:19px;margin-bottom:4px}@media (min-width:760px){:is(#ebl,#ebf) .author{grid-template-columns:160px 1fr}:is(#ebl,#ebf) .author img{width:160px;height:200px}}:is(#ebl,#ebf) .reviews{display:grid;grid-auto-flow:column;grid-auto-columns:min(84%,340px);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px;padding:4px 18px 14px;list-style:none}:is(#ebl,#ebf) .reviews li{scroll-snap-align:start;display:flex;flex-direction:column;justify-content:space-between;gap:12px;padding:20px;border-radius:var(--r);background:var(--paper);box-shadow:inset 0 0 0 1px var(--line)}:is(#ebl,#ebf) .reviews q{font:500 18px/1.45 var(--serif);quotes:"„" "“"}:is(#ebl,#ebf) .reviews span{font-size:14.5px;font-weight:700;color:var(--muted)}:is(#ebl,#ebf) .rev-note{margin:4px 0 0;font-size:14.5px;color:var(--muted)}:is(#ebl,#ebf) .safe{display:grid;gap:12px;margin:30px 0 0;padding:0;list-style:none}:is(#ebl,#ebf) .safe li{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:start}:is(#ebl,#ebf) .safe svg{width:44px;height:44px;padding:10px;border-radius:12px;background:var(--green-soft);color:var(--green)}:is(#ebl,#ebf) .safe b{display:block;font-size:18px}:is(#ebl,#ebf) .safe span{color:var(--muted);font-size:16.5px}@media (min-width:900px){:is(#ebl,#ebf) .safe{grid-template-columns:repeat(3,1fr)}}:is(#ebl,#ebf) .order{background:var(--paper-2)}:is(#ebl,#ebf) .pkgs{display:grid;gap:12px;margin:0 0 16px;padding:0;border:0}:is(#ebl,#ebf) .pkgs legend{margin:0 0 12px;padding:0;font-weight:800;font-size:19px}:is(#ebl,#ebf) .pkg{position:relative;display:grid;grid-template-columns:30px 1fr auto;gap:4px 12px;align-items:center;min-height:84px;padding:16px 16px;border-radius:var(--r);background:#fff;box-shadow:inset 0 0 0 2px var(--line);cursor:pointer;transition:box-shadow .15s,background .15s}:is(#ebl,#ebf) .pkg input{position:absolute;opacity:0;pointer-events:none}:is(#ebl,#ebf) .pkg .dot{grid-row:1/3;width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 2px #9AA59D;background:#fff}:is(#ebl,#ebf) .pkg b{font-size:18.5px;line-height:1.25}:is(#ebl,#ebf) .pkg small{grid-column:2;font-size:15px;color:var(--muted);line-height:1.35}:is(#ebl,#ebf) .pkg .pp{grid-row:1/3;grid-column:3;font-size:21px;font-weight:800;white-space:nowrap}:is(#ebl,#ebf) .pkg .tag{position:absolute;top:-11px;right:14px;padding:3px 10px;border-radius:99px;background:var(--gold);color:#fff;font-size:13px;font-weight:800}:is(#ebl,#ebf) .pkg:has(input:checked){box-shadow:inset 0 0 0 3px var(--green);background:#F6FBF6}:is(#ebl,#ebf) .pkg:has(input:checked) .dot{box-shadow:inset 0 0 0 8px var(--green)}:is(#ebl,#ebf) .pkg:has(input:focus-visible){outline:3px solid var(--cta);outline-offset:2px}:is(#ebl,#ebf) .more{margin:0 0 18px;font-size:16px;color:var(--muted)}:is(#ebl,#ebf) .more a{color:var(--green);font-weight:700}:is(#ebl,#ebf) .sum{margin:0 0 16px;padding:18px;border-radius:var(--r);background:#fff;box-shadow:inset 0 0 0 1px var(--line)}:is(#ebl,#ebf) .sum dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:0;font-size:17px}:is(#ebl,#ebf) .sum dt{color:var(--muted)}:is(#ebl,#ebf) .sum dd{margin:0;text-align:right;font-weight:600}:is(#ebl,#ebf) .sum .tot{padding-top:10px;border-top:1px dashed var(--line);font-size:21px;font-weight:800;color:var(--ink)}:is(#ebl,#ebf) .sum p{margin:12px 0 0;font-size:15.5px;color:var(--muted)}:is(#ebl,#ebf) .next{display:grid;gap:8px;margin:22px 0 0;padding:0;list-style:none;counter-reset:n}:is(#ebl,#ebf) .next li{display:grid;grid-template-columns:30px 1fr;gap:10px;font-size:16.5px;color:var(--muted)}:is(#ebl,#ebf) .next li::before{counter-increment:n;content:counter(n);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#fff;color:var(--green);font-weight:800;font-size:15px}:is(#ebl,#ebf) .order-grid{display:grid;gap:26px}@media (min-width:900px){:is(#ebl,#ebf) .order-grid{grid-template-columns:1.1fr .9fr;align-items:start}}:is(#ebl,#ebf) .faq details{border-bottom:1px solid var(--line)}:is(#ebl,#ebf) .faq summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:62px;padding:14px 0;cursor:pointer;font-weight:700;font-size:18.5px;list-style:none}:is(#ebl,#ebf) .faq summary::-webkit-details-marker{display:none}:is(#ebl,#ebf) .faq summary::after{content:"+";font-size:28px;line-height:1;color:var(--green);flex:none}:is(#ebl,#ebf) .faq details[open] summary::after{content:"–"}:is(#ebl,#ebf) .faq details p{margin:0 0 18px;color:var(--muted);font-size:17.5px}:is(#ebl,#ebf) .final h2{color:#FFF8E8}:is(#ebl,#ebf) .final p{color:#E6E0CC;font-size:19px}:is(#ebl,#ebf) .final .byphone{color:#E6E0CC}:is(#ebl,#ebf) .final .byphone a{color:#FFE3B8}:is(#ebl,#ebf) .foot{padding:34px 0 120px;background:var(--ink);color:#D9D3C1;font-size:15px}:is(#ebl,#ebf) .foot a{color:#F4EEDC}:is(#ebl,#ebf) .foot nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 16px}:is(#ebl,#ebf) .foot p{margin:0 0 8px}:is(#ebl,#ebf) .bar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(255,252,244,.97);box-shadow:0 -8px 24px -12px rgba(0,0,0,.35);transform:translateY(110%);transition:transform .25s}:is(#ebl,#ebf) .bar.on{transform:none}:is(#ebl,#ebf) .bar p{margin:0;font-size:14px;line-height:1.25;color:var(--muted)}:is(#ebl,#ebf) .bar b{display:block;font-size:20px;color:var(--ink)}:is(#ebl,#ebf) .bar .btn{width:auto;min-width:0;min-height:52px;padding:10px 22px;font-size:18px}@media (min-width:900px){:is(#ebl,#ebf) .bar{display:none}}:is(#ebl,#ebf) dialog.rs-dlg{position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--ink);overflow:auto}:is(#ebl,#ebf) dialog.rs-dlg:not([open]){display:none}:is(#ebl,#ebf) dialog.rs-dlg::backdrop{background:rgba(14,16,22,.5)}:is(#ebl,#ebf) .rs-dlg [hidden]{display:none!important}:is(#ebl,#ebf) .rs-x{position:fixed;top:14px;right:14px;z-index:3;display:grid;place-items:center;width:48px;height:48px;border:0;border-radius:50%;background:var(--ink);color:#fff;cursor:pointer}:is(#ebl,#ebf) .rs-x svg{width:22px;height:22px}:is(#ebl,#ebf) .rs-body{max-width:1280px;margin:0 auto;padding:28px 16px 56px}:is(#ebl,#ebf) .rs-dlg .kicker{margin:0 0 8px;padding-right:60px;font-weight:800;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--green)}:is(#ebl,#ebf) .rs-h{margin:0 0 12px;padding-right:56px;font-size:26px;line-height:1.12}:is(#ebl,#ebf) .rs-view{display:grid;gap:20px;align-items:start}@media (min-width:860px){:is(#ebl,#ebf) .rs-view{grid-template-columns:minmax(260px,380px) minmax(0,1fr)}}:is(#ebl,#ebf) .rs-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:16px}:is(#ebl,#ebf) .rs-tabs button{padding:10px 6px;border:0;border-radius:10px;background:var(--paper-2);font:600 15px/1.2 var(--sans);cursor:pointer}:is(#ebl,#ebf) .rs-tabs button[aria-pressed="true"]{background:var(--green);color:#fff}:is(#ebl,#ebf) .rs-note{margin:0 0 12px;padding:12px 14px;border-radius:14px;background:var(--paper);box-shadow:inset 0 0 0 1px var(--line);color:var(--muted);font-size:15.5px}:is(#ebl,#ebf) .rs-note b{color:var(--ink)}:is(#ebl,#ebf) .rs-acts{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 0}:is(#ebl,#ebf) .rs-acts .btn{width:auto;min-width:0;min-height:52px;font-size:17px}:is(#ebl,#ebf) .rs-acts .btn-ghost{background:transparent;color:var(--green)!important;box-shadow:inset 0 0 0 2px var(--green)}:is(#ebl,#ebf) .rs-stage{overflow-x:auto;padding:4px 0 10px}:is(#ebl,#ebf) .rs-grid{display:grid;grid-template-columns:28px auto;grid-template-rows:28px auto;gap:4px;width:max-content;margin:0 auto}:is(#ebl,#ebf) .rs-cm{align-self:end;justify-self:end;font-size:11px;font-weight:700;line-height:1;color:var(--muted)}:is(#ebl,#ebf) .rs-card{background:#fff center/cover no-repeat;box-shadow:0 1px 2px rgba(0,0,0,.18),0 30px 60px -30px rgba(0,0,0,.5)}:is(#ebl,#ebf) .rs-ruler{display:block;overflow:visible}:is(#ebl,#ebf) .rs-ruler line{stroke:var(--ink);stroke-width:1;shape-rendering:crispEdges}:is(#ebl,#ebf) .rs-ruler text{font-family:var(--sans);font-size:11px;font-weight:700;fill:var(--ink)}@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}:is(#ebl,#ebf) .bar,:is(#ebl,#ebf) .btn,:is(#ebl,#ebf) .pkg{transition:none}}</style>
+<div id="ebl" data-deck="lit">
+<script>document.currentScript.parentElement.classList.add("js")</script>
+<div class="strip"><span>Плащане при доставка</span><i>·</i><span>Преглед преди плащане</span><i class="wide">·</i><span class="wide">Пристига за 1–2 работни дни</span></div>
+<header class="head">
+  <div class="wrap">
+    <a href="/" aria-label="Еду БЕЛ – начало"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@df2172407d3409f6ec876964d0d2650603073fd0/public/assets/logo.png" alt="Еду БЕЛ" width="80" height="40"></a>
+    <a class="tel" href="tel:+359893425292"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span><small>Поръчка по телефона</small>0893 42 52 92</span></a>
+  </div>
+</header>
+<!-- 1. the first screen -->
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-top">
+      <p class="kick">За родители на ученици в 5., 6. и 7. клас</p>
+      <h1>Детето учи литература, а на другия ден <em>не помни нищо?</em></h1>
+      <p class="hero-sub">Събрахме 22-те творби за НВО на карти. По 15 минути на ден, без да разлиства учебници и тетрадки.</p>
+    </div>
+    <div class="hero-cta">
+      <p class="price"><b data-p="lit-1">24,90 €</b><span>плащаш на куриера, след като разгледаш картите</span></p>
+      <a class="btn" href="#poruchka" data-first>Поръчай картите – плащаш при доставка</a>
+      <ul class="trust">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Преглед преди плащане</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>30 дни гаранция</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>Доставка до 1–2 работни дни</li>
+      </ul>
+      <p class="byphone wide-only">Не ти се попълва? Обади се на <a href="tel:+359893425292">0893 42 52 92</a> и ще запишем поръчката вместо теб.</p>
+    </div>
+    <div class="hero-pic"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@df2172407d3409f6ec876964d0d2650603073fd0/public/karti-nvo/media/lit-life.webp" alt="Ръце държат карта по литература до кутията с картите" width="960" height="1200" fetchpriority="high"></div>
+    <div class="hero-more">
+      <ul class="checks">
+        <li>За всяка творба: за какво е, кои са героите, кой цитат да запомни и какво да напише</li>
+        <li>Всичките 22 творби за НВО от 5., 6. и 7. клас</li>
+        <li>13 карти с въпроси като на изпита – отговорът е на гърба</li>
+        <li>Писани от учител, който оценява НВО</li>
+      </ul>
+      <p class="byphone">Не ти се попълва? Обади се на <a href="tel:+359893425292">0893 42 52 92</a> и ще запишем поръчката вместо теб.</p>
+    </div>
+  </div>
+</section>
+<!-- 2. the child -->
+<section class="sec sec-alt">
+  <div class="wrap">
+    <h2 class="h2">Познато ли ти е?</h2>
+    <p class="lead">Не е мързел и не е, че „не му е в главата“. Просто са 22 творби от три учебни години и никой не ги е подредил.</p>
+    <ol class="pains">
+      <li class="pain"><b>Чете, а на другия ден – празна глава.</b><p>Прочита творбата, разбира я, а след седмица не помни кой е главният герой.</p><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@df2172407d3409f6ec876964d0d2650603073fd0/public/karti-nvo/media/kartinki/pain-lit-1.webp" alt="" width="720" height="542" loading="lazy"></li>
+      <li class="pain"><b>Всичко се слива.</b><p>22 творби, десетки герои и цитати. Бърка кой какво е казал и в коя творба.</p><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@df2172407d3409f6ec876964d0d2650603073fd0/public/karti-nvo/media/kartinki/pain-lit-2.webp" alt="" width="720" height="542" loading="lazy"></li>
+      <li class="pain"><b>Знае, но точките отиват на литературата.</b><p>Граматиката я може, а грешките са на въпросите за творбите.</p></li>
+      <li class="pain"><b>Блокира на задачата, в която пише сам.</b><p>Знае за какво е творбата, но не знае как да го напише (задача 25).</p><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@df2172407d3409f6ec876964d0d2650603073fd0/public/karti-nvo/media/kartinki/pain-lit-4.webp" alt="" width="720" height="542" loading="lazy"></li>
+      <li class="pain"><b>В училище не стигат до всичко.</b><p>Половината творби минават набързо, а за преговор няма време.</p></li>
+      <li class="pain"><b>„Спокойно, има време.“</b><p>До последната седмица преди изпита.</p></li>
+    </ol>
+    <p class="verdict">Детето ти не е по-слабо от другите. Просто учи без система – а с 22 творби без система не става.</p>
+  </div>
+</section>
+<!-- 3. the parent -->
+<section class="sec">
+  <div class="wrap narrow story">
+    <h2 class="h2">А ти как прекарваш вечерите?</h2>
+    <p>Прибираш се от работа. Вечеря, домакинство, и пак сядате на масата с учебника.</p>
+    <p>Той казва „остави ме, знам го“. Ти питаш нещо от „Немили-недраги“, а той мълчи. Обясняваш, той се ядосва. Ядосваш се и ти.</p>
+    <p>А най-лошото: и ти вече не помниш кой беше Серафим и какво ставаше в „По жицата“.</p>
+    <ul class="tried">
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><p style="margin:0"><b>Помагала.</b><span>Купил си ги – дебели, по няколко на предмет. Стоят на рафта.</span></p></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9a3 3 0 1 0 0 6M8 11h5M8 13h5"/></svg><p style="margin:0"><b>Частни уроци.</b><span>Един час е между 15 и 30 €. А до юни трябват десетки часове.</span></p></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><p style="margin:0"><b>Сам с него.</b><span>Иска време и нерви, а и той не те слуша, защото си „мама“ или „тате“.</span></p></li>
+    </ul>
+    <p class="turn">Не ти трябва още един учебник. Трябва ти нещо, което детето само ще вземе в ръка – и за 5 минути ще повтори една творба.</p>
+    <div class="side-pic"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@df2172407d3409f6ec876964d0d2650603073fd0/public/karti-nvo/media/kartinki/pain-lit-3.webp" alt="" width="720" height="542" loading="lazy"></div>
+  </div>
+</section>
+<!-- 4. the truth and the solution -->
+<section class="sec sec-alt">
+  <div class="wrap two">
+    <div>
+      <h2 class="h2">Истината: не трябва да учи повече. Трябва да учи точното.</h2>
+      <p>На изпита не питат целия учебник. За всяка творба въпросите се въртят около едни и същи неща: за какво е, кои са героите, какво иска да каже авторът, кой цитат е ключов.</p>
+      <p>Затова събрахме точно тези неща на карти. Всяка творба има своя карта. Прочита се за 5 минути, а на гърба е всичко останало, което трябва да знае.</p>
+      <p class="quote">Цялата творба – на карта в ръката.</p>
+      <a class="btn" href="#poruchka">Поръчай картите – <span data-p="lit-1">24,90 €</span></a>
+    </div>
+    <div class="pic-r"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@df2172407d3409f6ec876964d0d2650603073fd0/public/karti-nvo/media/kartinki/why-lit-3.webp" alt="Карта по литература на стойка до отворена книга" width="720" height="720" loading="lazy"></div>
+  </div>
+</section>
+<!-- 5. in the box, one card up close -->
+<section class="sec">
+  <div class="wrap">
+    <h2 class="h2">Какво има в кутията</h2>
+    <ul class="checks box-list">
+      <li>27 карти с творбите – писани отпред и отзад</li>
+      <li>13 карти с въпроси като на НВО – отговорът е на гърба</li>
+      <li>Всичките 22 творби за НВО от 5., 6. и 7. клас</li>
+      <li>Карти 10 × 14 см (колкото четвърт лист А4) в здрава кутия – влизат в раницата</li>
+    </ul>
+    <h3 class="h3">Една карта отблизо: „Серафим“ на Йордан Йовков</h3>
+    <div class="card-pair">
+      <figure><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@df2172407d3409f6ec876964d0d2650603073fd0/public/karti-nvo/media/literatura/serafim-litse.webp" alt="Лицето на картата „Серафим“" width="720" height="1009" loading="lazy"><figcaption>Отпред</figcaption></figure>
+      <figure><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@df2172407d3409f6ec876964d0d2650603073fd0/public/karti-nvo/media/literatura/serafim-gryb.webp" alt="Гърбът на картата „Серафим“" width="720" height="1009" loading="lazy"><figcaption>Отзад</figcaption></figure>
+    </div>
+    <button class="linkbtn" type="button" data-realsize="lit" data-rs-lit="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@df2172407d3409f6ec876964d0d2650603073fd0/public/karti-nvo/media/literatura/serafim-litse.webp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 7v4M10 7v3M14 7v4M18 7v3"/></svg>Виж картата в реален размер</button>
+    <div class="sides">
+      <div class="side"><h3>Отпред има</h3><ul>
+        <li>заглавие, автор и картинка, която помага да се запомни творбата;</li>
+        <li>за какво е творбата – разказано кратко, с удебелени важните думи;</li>
+        <li>цитатът, който трябва да запомни;</li>
+        <li>готов абзац, на който да стъпи в задачата, в която пише сам;</li>
+        <li>основните идеи, точка по точка.</li>
+      </ul></div>
+      <div class="side"><h3>Отзад има</h3><ul>
+        <li>кой разказва или кой говори в стихотворението;</li>
+        <li>героите – кой какъв е, с цитати от текста;</li>
+        <li>образите и символите;</li>
+        <li>темата и посланието;</li>
+        <li>как е подредена творбата – за бързо ориентиране.</li>
+      </ul></div>
+    </div>
+    <details class="works"><summary>Виж всичките 22 творби</summary>
+      <ol>
+        <li>„Хубава си, моя горо“ <span>– Любен Каравелов</span></li>
+        <li>„Стани, стани, юнак балкански“ <span>– Добри Чинтулов</span></li>
+        <li>„Вятър ечи, Балкан стене“ <span>– Добри Чинтулов</span></li>
+        <li>„На прощаване в 1868 г.“ <span>– Христо Ботев</span></li>
+        <li>„Хайдути“ <span>– Христо Ботев</span></li>
+        <li>„Немили-недраги“ <span>– Иван Вазов</span></li>
+        <li>„Една българка“ <span>– Иван Вазов</span></li>
+        <li>„Опълченците на Шипка“ <span>– Иван Вазов</span></li>
+        <li>„Българският език“ <span>– Иван Вазов</span></li>
+        <li>„Отечество любезно, как хубаво си ти!“ <span>– Иван Вазов</span></li>
+        <li>„Под игото“ – „Представлението“ <span>– Иван Вазов</span></li>
+        <li>„Под игото“ – „Радини вълнения“ <span>– Иван Вазов</span></li>
+        <li>„До Чикаго и назад“ (откъс) <span>– Алеко Константинов</span></li>
+        <li>„Бай Ганьо пътува“ <span>– Алеко Константинов</span></li>
+        <li>„Неразделни“ <span>– Пенчо П. Славейков</span></li>
+        <li>„Заточеници“ <span>– Пейо Яворов</span></li>
+        <li>„По жътва“ <span>– Елин Пелин</span></li>
+        <li>„Косачи“ <span>– Елин Пелин</span></li>
+        <li>„По жицата“ <span>– Йордан Йовков</span></li>
+        <li>„Серафим“ <span>– Йордан Йовков</span></li>
+        <li>„Художник“ <span>– Веселин Ханчев</span></li>
+        <li>„Братчетата на Гаврош“ <span>– Христо Смирненски</span></li>
+      </ol>
+    </details>
+  </div>
+</section>
+<!-- 6. how the child learns -->
+<section class="sec sec-alt">
+  <div class="wrap">
+    <h2 class="h2">Как учи детето с картите</h2>
+    <ol class="steps">
+      <li><p style="margin:0"><b>Взема карта.</b><span>Не търси в учебника и тетрадката – започва веднага.</span></p></li>
+      <li><p style="margin:0"><b>Чете най-важното.</b><span>За какво е творбата, кои са героите, кой е цитатът.</span></p></li>
+      <li><p style="margin:0"><b>Проверява се.</b><span>Взима карта с въпрос и обръща за отговора.</span></p></li>
+      <li><p style="margin:0"><b>Повтаря.</b><span>На другия ден се сеща сам – и така запомня.</span></p></li>
+    </ol>
+    <p class="plan"><b>По 2 карти на ден, около 15 минути.</b> За две седмици минава всичките 27 карти с творбите. После с картите с въпроси се вижда какво е останало и към коя творба да се върне.</p>
+    <h3 class="h3">А ако не иска да сяда да учи?</h3>
+    <p>Не е нужно да сяда. Картата се чете на дивана, в колата, в автобуса или преди лягане. Може и като игра: ти четеш въпроса, той отговаря. Без учебник и без караници.</p>
+  </div>
+</section>
+<!-- 7. why cards -->
+<section class="sec">
+  <div class="wrap">
+    <h2 class="h2">Защо карти, а не още едно помагало?</h2>
+    <div class="cmp-legend" aria-hidden="true"><span></span><span>Помагала и тетрадки</span><span>Картите на Еду БЕЛ</span></div>
+    <ul class="cmp">
+      <li><span class="k">Обем</span><span class="no">Стотици страници</span><span class="yes">Карта за всяка творба</span></li>
+      <li><span class="k">Време</span><span class="no">Час и повече на бюрото</span><span class="yes">5 минути на творба, където и да е</span></li>
+      <li><span class="k">Какво да научи</span><span class="no">Сам трябва да реши кое е важно</span><span class="yes">Важното вече е подбрано</span></li>
+      <li><span class="k">Проверка</span><span class="no">Няма кой да го пита</span><span class="yes">13 карти с въпроси, отговорът е отзад</span></li>
+      <li><span class="k">Задачата с писане</span><span class="no">Празен лист</span><span class="yes">Готов абзац, на който да стъпи</span></li>
+      <li><span class="k">Цена</span><span class="no">Частен урок: 15–30 € на час</span><span class="yes"><span data-p="lit-1">24,90 €</span> веднъж, за цялата година</span></li>
+    </ul>
+    <p class="note">Картите не заместват училището. Подреждат наученото и помагат да остане в главата до изпита.</p>
+  </div>
+</section>
+<!-- 8. who is behind the cards, what parents say -->
+<section class="sec sec-alt">
+  <div class="wrap">
+    <h2 class="h2">Писани от учител, който оценява НВО</h2>
+    <div class="author">
+      <img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@df2172407d3409f6ec876964d0d2650603073fd0/public/karti-nvo/media/avtor-angelova.webp" alt="Г-жа Ангелова" width="640" height="800" loading="lazy">
+      <p><b>Г-жа Ангелова</b>Преподава български език и литература и оценява работите от НВО. Знае къде децата губят точки, защото проверява изпитите им. Магистър по българска филология, 7+ години работа с ученици, основател на учебния център Еду БЕЛ.</p>
+    </div>
+    <h3 class="h3">Какво ни казват родители и учители по телефона</h3>
+    <ul class="reviews">
+      <li><q>Сина ми много харесва картите. Ходи с тях в училище, постоянно са с него.</q><span>Родител</span></li>
+      <li><q>Аз съм учител и ги ползвам в работата с учениците. Темите са описани много добре – на лесен и достъпен за учениците начин.</q><span>Учител</span></li>
+      <li><q>Взехме картите за училището, за да предложим на децата нещо ново. Много интересен начин за представяне на произведенията.</q><span>Училище</span></li>
+      <li><q>Дъщеря ми ги харесва, благодаря.</q><span>Родител</span></li>
+      <li><q>Картите са страхотни, направени са с мисъл.</q><span>Клиент</span></li>
+    </ul>
+    <p class="rev-note">Хората ни се обаждат, за да ни благодарят. Публикуваме думите им без имена – по тяхно желание.</p>
+    <ul class="safe">
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><p style="margin:0"><b>Плащаш след преглед.</b><span>Отваряш пратката, разглеждаш картите и чак тогава плащаш на куриера.</span></p></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg><p style="margin:0"><b>30 дни гаранция.</b><span>Ако до 30 дни картите не помагат на детето, връщаш ги и ти връщаме цената на картите.</span></p></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><p style="margin:0"><b>Отговаряме лично.</b><span>Обади се на <a href="tel:+359893425292">0893 42 52 92</a> – ще ти помогнем да избереш.</span></p></li>
+    </ul>
+  </div>
+</section>
+<!-- 9. the order -->
+<section class="sec order" id="poruchka">
+  <div class="wrap">
+    <h2 class="h2">Поръчай за 1 минута</h2>
+    <div class="order-grid">
+      <form class="pkgs-form" data-order>
+        <fieldset class="pkgs">
+          <legend>1. Избери</legend>
+          <label class="pkg"><input type="radio" name="pkg" value="lit-1" data-name="Карти по литература" checked><span class="dot" aria-hidden="true"></span><b>Карти по литература</b><small>40 карти, 22 творби</small><span class="pp" data-p="lit-1">24,90 €</span></label>
+          <label class="pkg"><input type="radio" name="pkg" value="duo" data-name="Литература + български език"><span class="dot" aria-hidden="true"></span><b>Литература + български език</b><small>две тестета · поотделно 49,80 €</small><span class="pp" data-p="duo">39,90 €</span></label>
+          <label class="pkg"><span class="tag">+ подарък</span><input type="radio" name="pkg" value="trio" data-name="Трите тестета"><span class="dot" aria-hidden="true"></span><b>Трите тестета: литература, български, математика</b><small>поотделно 74,70 € · подарък: 100 въпроса и задачи (PDF)</small><span class="pp" data-p="trio">49,90 €</span></label>
+        </fieldset>
+        <p class="more">Книгата-игра „Литературни досиета“ можеш да добавиш на следващата стъпка за 9,90 €. Искаш повече тестета? <a href="tel:+359893425292">Обади ни се.</a></p>
+      </form>
+      <div>
+        <div class="sum" aria-live="polite">
+          <dl>
+            <dt data-s-name>Карти по литература</dt><dd data-s-price>24,90 €</dd>
+            <dt>Доставка до офис на Спиди или Еконт</dt><dd data-s-ship>4,90 €</dd>
+            <dt class="tot">Общо</dt><dd class="tot" data-s-total>29,80 €</dd>
+          </dl>
+          <p>Плащаш на куриера, след като разгледаш картите. До адрес доставката е 5,90 €, над 50 € е безплатна.</p>
+        </div>
+        <a class="btn" href="/nvo/poruchka-literatura" data-go>2. Към поръчката <span class="arr" aria-hidden="true">→</span></a>
+        <p class="byphone">Не ти се попълва? Обади се на <a href="tel:+359893425292">0893 42 52 92</a> и ще запишем поръчката вместо теб.</p>
+        <ol class="next">
+          <li>На следващата страница пишеш име, телефон и офис на куриера.</li>
+          <li>Изпращаме до 1–2 работни дни.</li>
+          <li>Отваряш пратката, разглеждаш картите и плащаш на куриера.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- 10. questions -->
+<section class="sec">
+  <div class="wrap narrow faq">
+    <h2 class="h2">Още нещо?</h2>
+    <details><summary>За кой клас са?</summary><p>За 5., 6. и 7. клас. Вътре са всичките 22 творби, които влизат в НВО след 7. клас. Ако детето е в 5. или 6. клас, започва с творбите от неговия клас.</p></details>
+    <details><summary>Ако не иска да учи?</summary><p>Не е нужно да сяда на бюрото. По 2 карти на ден, на дивана или преди лягане. Много деца ги взимат като игра.</p></details>
+    <details><summary>Ще помогнат ли за задачата, в която се пише?</summary><p>На всяка карта има готов абзац, на който детето да стъпи, и основните идеи на творбата. Така знае какво да напише, вместо да гледа празния лист.</p></details>
+    <details><summary>Как плащам и кога пристига?</summary><p>Плащаш на куриера, след като разгледаш картите. Пращаме със Спиди или Еконт до 1–2 работни дни. Доставката е 4,90 € до офис, 5,90 € до адрес, а над 50 € е безплатна.</p></details>
+    <details><summary>Ако не ни помогнат?</summary><p>Имаш 30 дни гаранция. Връщаш картите и ти връщаме цената им.</p></details>
+    <details><summary>Мога ли да поръчам по телефона?</summary><p>Да. Обади се на <a href="tel:+359893425292">0893 42 52 92</a> и ще запишем поръчката вместо теб.</p></details>
+  </div>
+</section>
+<!-- 11. the last screen -->
+<section class="sec sec-dark final">
+  <div class="wrap narrow center">
+    <h2 class="h2">Не чакай последната седмица преди НВО</h2>
+    <p>До изпита през юни има време – ако започне сега. По 2 карти на ден и за две седмици всичките творби са преговорени. После остава време да ги повтори още няколко пъти.</p>
+    <a class="btn" href="#poruchka" style="margin:8px auto 0">Поръчай картите – <span data-p="lit-1">24,90 €</span></a>
+    <p class="byphone">Имаш въпрос? Обади се на <a href="tel:+359893425292">0893 42 52 92</a> или ни пиши във <a href="https://invite.viber.com/?g2=AQAHAw6O7C9zc1dx8TZ9cIE8Z6G8lUWFiYkgY2OK8dH77VvsL%2B13ZY66S7ACf7Pz" target="_blank" rel="noopener">Viber</a>.</p>
+  </div>
+</section>
+<footer class="foot">
+  <div class="wrap">
+    <nav aria-label="Други продукти"><a href="/produkti">Всички продукти</a><a href="/karti-po-b-lgarski">Карти по български език</a><a href="/karti-po-matematika">Карти по математика</a><a href="/komplekt">Литература + език</a></nav>
+    <nav aria-label="Условия"><a href="/obshti-usloviya">Общи условия</a><a href="/poveritelnost">Поверителност</a><a href="/cookies">Бисквитки</a><a href="/dostavka-i-vrashtane">Доставка и връщане</a></nav>
+    <p>Телефон: <a href="tel:+359893425292">0893 42 52 92</a> · Имейл: <a href="mailto:edubel@mail.bg">edubel@mail.bg</a></p>
+    <p>© 2026 ДД Димитров 26 ЕООД · ЕИК 208651506</p>
+  </div>
+</footer>
+<div class="bar" data-bar>
+  <p><span data-bar-name>Карти по литература</span><b data-bar-price>24,90 €</b></p>
+  <a class="btn" href="#poruchka">Поръчай</a>
+</div>
+</div>
+<script>
+/* ===== НАСТРОЙКИ – „Карти по литература (нова страница)“. Еднакви са във всички страници на магазина. ===== */
+window.EB_LANDING = {
+  // Цени в евро без доставката. Трябва да са същите като в продуктите в ConvertBuilder.
+  // "redovna" е редовната цена на едно тесте – показва се зачеркната (при две тестета – двойна); 0 = без нея.
+  prices: {"lit-1":24.9, "lit-2":39.9, "ezik-1":24.9, "ezik-2":39.9, "duo":39.9, "redovna":0},
+  store: {
+    // Страницата с поръчката (checkout) в ConvertBuilder за всеки комплект в количката.
+    checkout: { "dzi": "/dzi-literatura/poruchka", "lit-1": "/nvo/poruchka-literatura", "lit-2": "/nvo/poruchka-literatura-2", "ezik-1": "/karti-po-b-lgarski/poruchka-ezik", "ezik-2": "/karti-po-b-lgarski/poruchka-ezik-2", "duo": "/komplekt/poruchka-komplekt", "mat-1": "/karti-po-matematika/poruchka-matematika", "trio": "/karti-po-matematika/poruchka-3-testeta" },
+    // Поръчката с количката на магазина – за всяка друга комбинация от тестета.
+    kasa: "/komplekt/poruchka",
+    // Адресите на страниците в сайта.
+    links: { "home": "/", "lit": "/nvo/karti-po-literatura", "ezik": "/karti-po-b-lgarski", "duo": "/komplekt", "produkti": "/produkti", "shkoli": "/#uchilishta", "dosieta": "/igra-literaturni-dosieta", "app": "/prilozhenie-trenazhor-za-nvo", "trenazhor": "/prilozhenie-trenazhor-za-nvo/nvo-trenazhor", "mat": "/karti-po-matematika", "matematika": "/karti-po-matematika", "digitalni": "/digitalni-produkti", "dzi": "/dzi-literatura", "terms": "/obshti-usloviya", "privacy": "/poveritelnost", "cookies": "/cookies", "delivery": "/dostavka-i-vrashtane" },
+    // Доставка с едно тесте (от … €). Две тестета са с безплатна доставка.
+    delivery: 4.9
+  }
+};
+</script>
+<script>(()=>{var Y=[...document.querySelectorAll("#ebl")],u=Y.find(t=>!t.dataset.ebTaken)||null;u&&(u.dataset.ebTaken="1");var g=(t,e=document)=>e.querySelector(t),A=(t,e=document)=>[...e.querySelectorAll(t)],v={w:100,h:140},G=1.5,j=9,X="eb-realsize",x=[["lit","\u041B\u0438\u0442\u0435\u0440\u0430\u0442\u0443\u0440\u0430"],["ezik","\u0411\u044A\u043B\u0433\u0430\u0440\u0441\u043A\u0438 \u0435\u0437\u0438\u043A"],["mat","\u041C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430"]],V=()=>`${screen.width}x${screen.height}@${Math.round((window.devicePixelRatio||1)*100)}`;function U(){try{let t=JSON.parse(localStorage.getItem(X)||"null");if(t&&t.s===V()&&t.k>=G&&t.k<=j)return t.k}catch{}return 0}function y(){let t=Math.min(screen.width,screen.height),e=matchMedia("(pointer: coarse)").matches,o=/Mac/.test(navigator.platform||navigator.userAgent);return(e&&t<600?155:e?132:o&&(window.devicePixelRatio||1)>=2?127:96)/25.4}function C(t,e,o){let i=Math.round(t*e),n=28,r=o?n:i,l=o?i:n,m=`<svg class="rs-ruler" width="${r}" height="${l}" viewBox="0 0 ${r} ${l}" aria-hidden="true">`;for(let s=0;s<=t;s++){let k=s%10===0?13:s%5===0?8:e>=2.6?4:0;if(!k)continue;let p=Math.min(Math.max(s*e,.5),i-.5);if(m+=o?`<line x1="${n}" y1="${p}" x2="${n-k}" y2="${p}"/>`:`<line x1="${p}" y1="${n}" x2="${p}" y2="${n-k}"/>`,s%10)continue;let a=s/10;o?m+=`<text x="1" y="${Math.min(Math.max(p+4,10),i-1)}">${a}</text>`:m+=`<text x="${p}" y="11" text-anchor="${s===0?"start":s===t?"end":"middle"}">${a}</text>`}return m+"</svg>"}var Z='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',W=`
+<button class="rs-x" type="button" aria-label="\u0417\u0430\u0442\u0432\u043E\u0440\u0438">${Z}</button>
+<div class="rs-body">
+  <section class="rs-view" data-rs="view">
+    <div class="rs-view-txt">
+      <p class="kicker" data-rs="kick">\u0420\u0435\u0430\u043B\u0435\u043D \u0440\u0430\u0437\u043C\u0435\u0440</p>
+      <h2 class="rs-h">\u0415\u0442\u043E \u043A\u043E\u043B\u043A\u043E \u0433\u043E\u043B\u044F\u043C\u0430 \u0435 \u0435\u0434\u043D\u0430 \u043A\u0430\u0440\u0442\u0430</h2>
+      <div class="side-switch rs-tabs" role="group" aria-label="\u0422\u0435\u0441\u0442\u0435" data-rs="tabs">${x.map(([t,e])=>`<button type="button" data-deck="${t}" aria-pressed="false">${e}</button>`).join("")}</div>
+      <p class="rs-note">\u0412\u0441\u044F\u043A\u0430 \u043A\u0430\u0440\u0442\u0430 \u0435 <b>10 \xD7 14 \u0441\u043C</b> \u2013 \u043A\u043E\u043B\u043A\u043E\u0442\u043E \u0447\u0435\u0442\u0432\u044A\u0440\u0442 \u043B\u0438\u0441\u0442 \u04104. \u041B\u0438\u043D\u0438\u0439\u043A\u0438\u0442\u0435 \u0441\u0430 \u0432 \u0441\u0430\u043D\u0442\u0438\u043C\u0435\u0442\u0440\u0438. \u041A\u0430\u0440\u0442\u0438\u0442\u0435 \u0438 \u043D\u0430 \u0442\u0440\u0438\u0442\u0435 \u0442\u0435\u0441\u0442\u0435\u0442\u0430 \u0441\u0430 \u0441 \u0435\u0434\u043D\u0430\u043A\u044A\u0432 \u0440\u0430\u0437\u043C\u0435\u0440.</p>
+      <p class="rs-note" data-rs="over" hidden>\u041A\u0430\u0440\u0442\u0430\u0442\u0430 \u0435 \u043F\u043E-\u0433\u043E\u043B\u044F\u043C\u0430 \u043E\u0442 \u0432\u0438\u0434\u0438\u043C\u0430\u0442\u0430 \u0447\u0430\u0441\u0442 \u043D\u0430 \u0435\u043A\u0440\u0430\u043D\u0430 \u2013 \u043F\u0440\u0435\u0432\u044A\u0440\u0442\u0435\u0442\u0435, \u0437\u0430 \u0434\u0430 \u044F \u0432\u0438\u0434\u0438\u0442\u0435 \u0446\u044F\u043B\u0430\u0442\u0430.</p>
+      <div class="rs-acts">
+        <button class="btn btn-primary" type="button" data-rs="order" hidden>\u041A\u044A\u043C \u043F\u043E\u0440\u044A\u0447\u043A\u0430\u0442\u0430 <span class="arrow">\u2192</span></button>
+        <button class="btn btn-ghost" type="button" data-rs="close">\u0417\u0430\u0442\u0432\u043E\u0440\u0438</button>
+      </div>
+    </div>
+    <div class="rs-stage"><div class="rs-grid"><span class="rs-cm">\u0441\u043C</span><div data-rs="top"></div><div data-rs="left"></div><div class="rs-card" role="img" data-rs="card"></div></div></div>
+  </section>
+</div>`,M=u||document,L=A("[data-realsize]",M).filter(t=>!t.dataset.rsOn);if(L.length){let t=null,e=y(),o="lit",i={},n="",r=a=>g(`[data-rs="${a}"]`,t),l=()=>{let a=v.w*e,c=v.h*e,h=r("card");r("top").innerHTML=C(v.w,e,!1),r("left").innerHTML=C(v.h,e,!0),Object.assign(h.style,{width:`${a}px`,height:`${c}px`,borderRadius:`${2.5*e}px`,backgroundImage:i[o]?`url("${i[o]}")`:"none"});let q=(x.find(([z])=>z===o)||x[0])[1];h.setAttribute("aria-label",`\u041A\u0430\u0440\u0442\u0430 \u043F\u043E ${q.toLowerCase()} \u0432 \u0440\u0435\u0430\u043B\u0435\u043D \u0440\u0430\u0437\u043C\u0435\u0440 \u2013 10 \xD7 14 \u0441\u043C`);for(let z of A("button",r("tabs")))z.setAttribute("aria-pressed",String(z.dataset.deck===o));r("over").hidden=!(a+70>innerWidth||c+70>innerHeight)},m=()=>{l(),t.scrollTop=0},s=()=>t.open&&t.close(),k=()=>{t=document.createElement("dialog"),t.className="rs-dlg",t.setAttribute("aria-label","\u041A\u0430\u0440\u0442\u0430\u0442\u0430 \u0432 \u0440\u0435\u0430\u043B\u0435\u043D \u0440\u0430\u0437\u043C\u0435\u0440"),t.innerHTML=W,(document.getElementById("ebf")||u||document.body).appendChild(t),g(".rs-x",t).addEventListener("click",s),r("close").addEventListener("click",s),r("tabs").addEventListener("click",c=>{let h=c.target.closest("button[data-deck]");h&&(o=h.dataset.deck,l())});let a=g("#porachka",M);a&&(r("order").hidden=!1,r("order").addEventListener("click",()=>{s(),a.scrollIntoView({behavior:"smooth",block:"start"})})),t.addEventListener("close",()=>{document.documentElement.style.overflow=n}),t.addEventListener("click",c=>{c.target===t&&s()}),addEventListener("resize",()=>{t.open&&l()})},p=a=>{t||k(),o=x.some(([c])=>c===a.dataset.realsize)?a.dataset.realsize:"lit",i={lit:a.dataset.rsLit,ezik:a.dataset.rsEzik,mat:a.dataset.rsMat};for(let c of A("button",r("tabs")))c.hidden=!i[c.dataset.deck];n=document.documentElement.style.overflow,document.documentElement.style.overflow="hidden",t.showModal(),e=U()||y(),m(),g(".rs-x",t).focus()};for(let a of L)a.dataset.rsOn="1",a.addEventListener("click",()=>p(a))}var R={plans:{m1:{title:"1 \u043C\u0435\u0441\u0435\u0446",months:1,price:990},m6:{title:"6 \u043C\u0435\u0441\u0435\u0446\u0430",months:6,price:2990},m12:{title:"1 \u0433\u043E\u0434\u0438\u043D\u0430",months:12,price:3990}},checkout:{m1:"/prilozhenie-trenazhor-za-nvo/poruchka-trenazhor-1",m6:"/prilozhenie-trenazhor-za-nvo/poruchka-trenazhor-6",m12:"/prilozhenie-trenazhor-za-nvo/poruchka-trenazhor-12"},app:"https://app.edubel.site/t/",store:"/",appPay:"https://app.edubel.site/dostap/",appPlans:{m1:"full-1m",m6:"full-6m",m12:"full-12m"}};var at={probna:{title:"\u041F\u0440\u043E\u0431\u043D\u0430 \u043C\u0430\u0442\u0443\u0440\u0430 \u041D\u0412\u041E \u2013 PDF",price:990,checkout:"/digitalni/poruchka-probna-matura"},probnaPrint:{title:"\u041F\u0440\u043E\u0431\u043D\u0430 \u043C\u0430\u0442\u0443\u0440\u0430 \u041D\u0412\u041E \u2013 \u043A\u043D\u0438\u0436\u043D\u0430",price:1490,checkout:"/digitalni/poruchka-probna-matura-knizhna"},karti90:{title:"90 \u0438\u043D\u0442\u0435\u0440\u0430\u043A\u0442\u0438\u0432\u043D\u0438 \u043A\u0430\u0440\u0442\u0438 \u043F\u043E \u043B\u0438\u0442\u0435\u0440\u0430\u0442\u0443\u0440\u0430",price:790,checkout:"/digitalni/poruchka-90-karti"},v200:{title:"200 \u0432\u044A\u043F\u0440\u043E\u0441\u0430 \u043F\u043E \u0411\u0415\u041B \u2013 \u0438\u043D\u0442\u0435\u0440\u0430\u043A\u0442\u0438\u0432\u043D\u043E \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435",price:790,checkout:"/digitalni/poruchka-200-vaprosa"},...Object.fromEntries(Object.entries(R.plans).map(([t,e])=>[`trn-${t}`,{title:`\u041D\u0412\u041E \u0442\u0440\u0435\u043D\u0430\u0436\u043E\u0440 \u2013 ${e.title}`,price:e.price,checkout:R.checkout[t]}]))};var O=[0,2490,3990,4990];var S={dzi:"/dzi-literatura/poruchka","lit-1":"/nvo/poruchka-literatura","lit-2":"/nvo/poruchka-literatura-2","ezik-1":"/karti-po-b-lgarski/poruchka-ezik","ezik-2":"/karti-po-b-lgarski/poruchka-ezik-2",duo:"/komplekt/poruchka-komplekt","mat-1":"/karti-po-matematika/poruchka-matematika",trio:"/karti-po-matematika/poruchka-3-testeta"};var T={"lit-1":2490,"ezik-1":2490,"lit-2":3990,"ezik-2":3990,duo:3990};var I=490,_=5e3;var P=u||document,d=t=>P.querySelector(t),w=t=>[...P.querySelectorAll(t)],f=window.EB_LANDING&&window.EB_LANDING.store||{},D=window.EB_LANDING&&window.EB_LANDING.prices||{},K={...S,...f.checkout||{}},J=f.delivery>0?Math.round(f.delivery*100):I,F=f.freeFrom>0?Math.round(f.freeFrom*100):_||0,B=t=>D[t]>0?Math.round(D[t]*100):T[t]??(t==="trio"?O[3]:0),b=t=>`${(t/100).toFixed(2).replace(".",",")}\xA0\u20AC`;for(let t of w("[data-p]")){let e=B(t.dataset.p);e&&(t.textContent=b(e))}var E=d("[data-order]");if(E){let t=d("[data-go]"),e=()=>{let o=E.querySelector('input[name="pkg"]:checked')||E.querySelector('input[name="pkg"]');if(!o)return;let i=o.value,n=B(i),r=F&&n>=F?0:J;d("[data-s-name]").textContent=o.dataset.name||"",d("[data-s-price]").textContent=b(n),d("[data-s-ship]").textContent=r?b(r):"\u0431\u0435\u0437\u043F\u043B\u0430\u0442\u043D\u0430",d("[data-s-total]").textContent=b(n+r),t&&K[i]&&(t.href=K[i]);for(let l of w("[data-bar-price]"))l.textContent=b(n);for(let l of w("[data-bar-name]"))l.textContent=o.dataset.name||""};E.addEventListener("change",e),e()}var $=d("#poruchka");for(let t of w('a[href="#poruchka"]'))t.addEventListener("click",e=>{$&&(e.preventDefault(),$.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"}))});var N=d("[data-bar]"),H=d("[data-first]");if(N&&H){let t=!1,e=()=>{t=!1;let o=H.getBoundingClientRect().bottom<0,i=$&&$.getBoundingClientRect(),n=i&&i.top<innerHeight*.75&&i.bottom>0;N.classList.toggle("on",o&&!n)};addEventListener("scroll",()=>{t||(t=!0,requestAnimationFrame(e))},{passive:!0}),e()}})();</script>
