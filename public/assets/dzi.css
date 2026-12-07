@@ -282,8 +282,8 @@
 .dzx-note::before{content:"";position:absolute;left:50%;top:-11px;width:86px;height:24px;transform:translateX(-50%) rotate(-3deg);background:rgba(240,226,180,.55);box-shadow:0 1px 3px rgba(0,0,0,.2)}
 .dzx-note:hover{transform:translateY(var(--py,0px)) rotate(0deg) scale(1.03)}
 .dzx-turn{max-width:860px;margin:clamp(54px,7vw,90px) auto 0;text-align:center}
-.dzx-pain-sec.dzx-l:has(+ .dzx-sec.dzx-l){padding-bottom:0}
-.dzx-pain-sec.dzx-l + .dzx-sec.dzx-l{padding-top:clamp(28px,3vw,44px)}
+.dzx .dzx-pain-sec.dzx-l:has(+ .dzx-sec.dzx-l){padding-bottom:0}
+.dzx .dzx-pain-sec.dzx-l + .dzx-sec.dzx-l{padding-top:clamp(28px,3vw,44px)}
 .dzx-turn-h{font:600 clamp(28px,3.3vw,44px)/1.2 var(--dz-serif);color:var(--head);text-wrap:balance}
 .dzx-turn-h em{font-style:italic;font-weight:500;color:var(--gold)}
 .dzx-turn .dzx-lede{max-width:700px;margin-inline:auto}
