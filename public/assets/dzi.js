@@ -8,8 +8,9 @@
 // [data-quiz] – one question of a self-check card: a tap on an answer shows if it is right and why
 //   (data-why), then „Опитай пак“ starts over.
 // [data-ring] – a ring of real cards in 3D: arrows, keys, drag; the card in front opens in the lightbox.
-// [data-tilt], [data-ped], [data-floats], .dzx-book, [data-rv] – tilt with a glare, the box on its stand,
-//   cards floating after the pointer, books that slide out, things that come in as they reach the screen.
+// [data-tilt], [data-ped], [data-floats], [data-par], .dzx-book, [data-rv] – tilt with a glare, the box on its
+//   stand, cards floating after the pointer, notebook pages at their own depth, books that slide out,
+//   things that come in as they reach the screen.
 // With "reduce motion" nothing moves on its own; everything still works.
 import { openLightbox } from "/assets/shop.js";
 
@@ -158,6 +159,25 @@ if (fine && !reduce) {
       });
     });
   }
+}
+
+/* ---------- notebook pages drift at their own depth as the page scrolls ---------- */
+const par = $$("[data-par]");
+if (par.length && !reduce) {
+  let ticking = false;
+  const move = () => {
+    ticking = false;
+    for (const el of par) {
+      const r = el.getBoundingClientRect();
+      if (r.bottom < -200 || r.top > innerHeight + 200) continue;
+      const off = r.top + r.height / 2 - innerHeight / 2;
+      // on a narrow screen the pages are one under another: they drift less, so they do not cover each other
+      const k = innerWidth < 700 ? 0.3 : 1;
+      el.style.setProperty("--py", `${(-off * Number(el.dataset.par) * k).toFixed(1)}px`);
+    }
+  };
+  addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(move); } }, { passive: true });
+  move();
 }
 
 /* ---------- books slide out on a tap (the mouse does it on hover) ---------- */
