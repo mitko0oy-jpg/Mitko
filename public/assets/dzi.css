@@ -428,7 +428,7 @@
 .dzx-btn .arrow{font-size:22px}
 
 /* ---------- a turning seal by the box ---------- */
-.dzx-seal{position:absolute;right:-4%;top:24%;width:clamp(92px,9.5vw,128px);transform:translateZ(230px) rotate(-8deg);filter:drop-shadow(0 16px 22px rgba(0,0,0,.45));pointer-events:none}
+.dzx-seal{position:absolute;right:1%;top:22%;width:clamp(92px,9.5vw,128px);transform:translateZ(230px) rotate(-8deg);filter:drop-shadow(0 16px 22px rgba(0,0,0,.45));pointer-events:none}
 .dzx-seal svg{display:block;width:100%;height:auto;overflow:visible}
 .dzx-seal-ring{transform-box:view-box;transform-origin:100px 100px;animation:dz-spin 28s linear infinite}
 
