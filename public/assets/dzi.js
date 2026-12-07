@@ -1,17 +1,172 @@
-// The ДЗИ page (edubel.bg/dzi-literatura): two small interactive blocks.
-// [data-anat] – a real card with its parts lit up: the list, the arrows (on phones) or a tap on the card
-//   picks a part; its data-face says on which side of the card it is, data-box where (left, top, width,
-//   height in % of the card).
+// The ДЗИ page (edubel.bg/dzi-literatura): its own 3D look and a few small interactive blocks.
+// [data-hero3d] – the box with real cards fanned out behind it; the whole scene turns a little after the
+//   pointer (on phones slowly on its own) and the fan opens more as the page scrolls.
+// canvas.dzx-dust – gold dust floating up, drawn only while it is on screen.
+// [data-anat] – a real card that turns over in 3D with its parts lit up: the list, the arrows (on phones)
+//   or a tap on the card picks a part; data-face says on which side it is, data-box where (left, top,
+//   width, height in % of the card).
 // [data-quiz] – one question of a self-check card: a tap on an answer shows if it is right and why
 //   (data-why), then „Опитай пак“ starts over.
+// [data-ring] – a ring of real cards in 3D: arrows, keys, drag; the card in front opens in the lightbox.
+// [data-tilt], [data-ped], [data-floats], .dzx-book, [data-rv] – tilt with a glare, the box on its stand,
+//   cards floating after the pointer, books that slide out, things that come in as they reach the screen.
+// With "reduce motion" nothing moves on its own; everything still works.
+import { openLightbox } from "/assets/shop.js";
+
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const fine = matchMedia("(pointer: fine)").matches;
 
+// run(fn) while the element is near the screen, stop when it leaves
+function whileVisible(el, start, stop) {
+  new IntersectionObserver((es) => es.forEach((e) => (e.isIntersecting ? start() : stop())), { rootMargin: "120px 0px" }).observe(el);
+}
+
+/* ---------- things come in as they reach the screen ---------- */
+const rv = $$("[data-rv]");
+if (reduce || !("IntersectionObserver" in window)) rv.forEach((el) => el.classList.add("in"));
+else {
+  const io = new IntersectionObserver((es) => {
+    for (const e of es) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+  }, { rootMargin: "0px 0px -10% 0px", threshold: 0.08 });
+  rv.forEach((el) => io.observe(el));
+}
+
+/* ---------- gold dust ---------- */
+for (const cv of $$("canvas.dzx-dust")) {
+  const ctx = cv.getContext("2d");
+  if (!ctx) continue;
+  const host = cv.parentElement;
+  let w = 0, h = 0, parts = [], run = false, raf = 0, mx = 0, my = 0;
+  const make = () => {
+    const big = Math.random() < 0.12;
+    return {
+      x: Math.random() * w, y: Math.random() * h,
+      r: big ? 10 + Math.random() * 28 : 0.6 + Math.random() * 1.9,
+      a: big ? 0.035 + Math.random() * 0.06 : 0.3 + Math.random() * 0.6,
+      vy: -(0.1 + Math.random() * 0.35) * (big ? 0.35 : 1),
+      vx: (Math.random() - 0.5) * 0.12,
+      ph: Math.random() * 6.283,
+      z: big ? 0.3 : 0.5 + Math.random() * 1.2,
+    };
+  };
+  const size = () => {
+    const r = cv.getBoundingClientRect();
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    w = r.width; h = r.height;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    parts = Array.from({ length: Math.round(clamp((w * h) / 15000, 28, 110)) }, make);
+  };
+  const draw = (t) => {
+    ctx.clearRect(0, 0, w, h);
+    for (const p of parts) {
+      if (!reduce) {
+        p.y += p.vy;
+        p.x += p.vx + Math.sin(t / 3200 + p.ph) * 0.08;
+        if (p.y < -50) { p.y = h + 50; p.x = Math.random() * w; }
+      }
+      const x = p.x + mx * p.z * 16, y = p.y + my * p.z * 10;
+      if (p.r > 4) {
+        const g = ctx.createRadialGradient(x, y, 0, x, y, p.r);
+        g.addColorStop(0, `rgba(246,227,174,${p.a})`);
+        g.addColorStop(1, "rgba(246,227,174,0)");
+        ctx.fillStyle = g;
+      } else ctx.fillStyle = `rgba(246,227,174,${(p.a * (0.55 + 0.45 * Math.sin(t / 900 + p.ph * 3))).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(x, y, p.r, 0, 6.283);
+      ctx.fill();
+    }
+  };
+  const loop = (t) => { draw(t); if (run) raf = requestAnimationFrame(loop); };
+  size();
+  if ("ResizeObserver" in window) new ResizeObserver(() => { size(); if (!run) draw(0); }).observe(cv);
+  if (reduce) { draw(0); continue; }
+  if (fine) host.addEventListener("pointermove", (e) => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; });
+  whileVisible(cv, () => { if (!run) { run = true; raf = requestAnimationFrame(loop); } }, () => { run = false; cancelAnimationFrame(raf); });
+}
+
+/* ---------- hero: the box and the fan of cards in 3D ---------- */
+for (const hero of $$("[data-hero3d]")) {
+  const scene = $(".dzx-scene", hero);
+  const rig = $(".dzx-rig", hero);
+  if (!scene || !rig) continue;
+  if (reduce) { scene.classList.add("open", "ready"); continue; }
+  // the fan opens once the box is in sight
+  const img = $(".dzx-box", scene);
+  const open = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+    scene.classList.add("open");
+    setTimeout(() => scene.classList.add("ready"), 1900);
+  }));
+  if (img && !img.complete) { img.addEventListener("load", open, { once: true }); setTimeout(open, 1500); } else open();
+  let tx = 0, ty = 0, cx = 0, cy = 0, run = false, raf = 0;
+  if (fine) {
+    hero.addEventListener("pointermove", (e) => { tx = (e.clientY / innerHeight - 0.5) * -12; ty = (e.clientX / innerWidth - 0.5) * 22; });
+    hero.addEventListener("pointerleave", () => { tx = 0; ty = 0; });
+  }
+  const loop = (t) => {
+    const r = hero.getBoundingClientRect();
+    const p = clamp(-r.top / Math.max(1, r.height));
+    const idle = fine ? Math.sin(t / 4200) * 3 : Math.sin(t / 2600) * 9;
+    cx += (tx + p * 10 - cx) * 0.06;
+    cy += (ty + idle - p * 18 - cy) * 0.06;
+    rig.style.setProperty("--rx", `${cx.toFixed(2)}deg`);
+    rig.style.setProperty("--ry", `${cy.toFixed(2)}deg`);
+    scene.style.setProperty("--sp", p.toFixed(3));
+    hero.style.setProperty("--hp", p.toFixed(3));
+    if (run) raf = requestAnimationFrame(loop);
+  };
+  whileVisible(hero, () => { if (!run) { run = true; raf = requestAnimationFrame(loop); } }, () => { run = false; cancelAnimationFrame(raf); });
+}
+
+/* ---------- tilt with a glare (number tiles, steps, trust tiles) ---------- */
+if (fine && !reduce) {
+  for (const el of $$("[data-tilt]")) {
+    const max = Number(el.dataset.tilt) || 9;
+    el.addEventListener("pointermove", (e) => {
+      const r = el.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      el.style.transform = `perspective(900px) rotateX(${((0.5 - y) * max).toFixed(2)}deg) rotateY(${((x - 0.5) * max).toFixed(2)}deg) translateZ(6px)`;
+      el.style.setProperty("--gx", `${(x * 100).toFixed(1)}%`);
+      el.style.setProperty("--gy", `${(y * 100).toFixed(1)}%`);
+    });
+    el.addEventListener("pointerleave", () => (el.style.transform = ""));
+  }
+  // the box on its stand turns after the pointer
+  for (const ped of $$("[data-ped]")) {
+    const inner = $(".dzx-ped-in", ped);
+    ped.addEventListener("pointermove", (e) => {
+      const r = ped.getBoundingClientRect();
+      inner.style.setProperty("--ry", `${(((e.clientX - r.left) / r.width - 0.5) * 22).toFixed(2)}deg`);
+      inner.style.setProperty("--rx", `${((0.5 - (e.clientY - r.top) / r.height) * 10).toFixed(2)}deg`);
+    });
+    ped.addEventListener("pointerleave", () => { inner.style.setProperty("--ry", "0deg"); inner.style.setProperty("--rx", "0deg"); });
+  }
+  // cards floating around the last call drift after the pointer, the nearer ones more
+  for (const box of $$("[data-floats]")) {
+    const cards = $$(".dzx-float", box);
+    box.addEventListener("pointermove", (e) => {
+      const r = box.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+      cards.forEach((c, i) => {
+        const k = 18 + i * 9;
+        c.style.setProperty("--px", `${(x * -k).toFixed(1)}px`);
+        c.style.setProperty("--py", `${(y * -k).toFixed(1)}px`);
+      });
+    });
+  }
+}
+
+/* ---------- books slide out on a tap (the mouse does it on hover) ---------- */
+for (const b of $$(".dzx-book")) b.addEventListener("click", () => b.classList.toggle("out"));
+
+/* ---------- one card up close ---------- */
 for (const box of $$("[data-anat]")) {
   const stage = $(".dz-stage", box);
-  const hl = $(".dz-hl", box);
-  const num = $(".dz-hl-n", box);
+  const tilt = $(".dz-tilt", box);
   const count = $(".dz-count", box);
   const zones = $$(".dz-z", box);
   const sides = $$(".dz-seg button", box);
@@ -22,9 +177,12 @@ for (const box of $$("[data-anat]")) {
     const z = zones[i];
     const [x, y, w, h] = boxOf(z);
     stage.dataset.now = z.dataset.face;
+    const hl = $(`.dz-face.${z.dataset.face} .dz-hl`, stage);
+    if (hl) {
+      Object.assign(hl.style, { left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` });
+      $(".dz-hl-n", hl).textContent = i + 1;
+    }
     for (const b of sides) b.setAttribute("aria-pressed", String(b.dataset.face === z.dataset.face));
-    Object.assign(hl.style, { left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` });
-    num.textContent = i + 1;
     zones.forEach((b, j) => {
       b.setAttribute("aria-pressed", String(j === i));
       b.closest("li").classList.toggle("on", j === i);
@@ -48,9 +206,21 @@ for (const box of $$("[data-anat]")) {
     });
     if (j >= 0) show(j);
   });
+  // the card leans after the pointer and the light slides over it
+  if (fine && !reduce && tilt) {
+    stage.addEventListener("pointermove", (e) => {
+      const r = stage.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      tilt.style.setProperty("--tx", `${((0.5 - y) * 10).toFixed(2)}deg`);
+      tilt.style.setProperty("--ty", `${((x - 0.5) * 12).toFixed(2)}deg`);
+      stage.style.setProperty("--shx", `${(140 - x * 160).toFixed(1)}%`);
+    });
+    stage.addEventListener("pointerleave", () => { tilt.style.setProperty("--tx", "0deg"); tilt.style.setProperty("--ty", "0deg"); });
+  }
   show(0);
 }
 
+/* ---------- the self-check question ---------- */
 for (const q of $$("[data-quiz]")) {
   const opts = $$(".dz-opts button", q);
   const fb = $(".dz-fb", q);
@@ -74,4 +244,81 @@ for (const q of $$("[data-quiz]")) {
     fb.hidden = true;
     again.hidden = true;
   });
+}
+
+/* ---------- the ring of cards ---------- */
+for (const ring of $$("[data-ring]")) {
+  const rot = $(".dzx-ring-rot", ring);
+  const stage = $(".dzx-ring-stage", ring);
+  const cards = $$(".dzx-ring-card", ring);
+  const faces = $$(".dzx-ring-face", ring);
+  const cap = $(".dzx-ring-cap", ring);
+  const n = cards.length;
+  // the lightbox shows a card with both of its sides: one entry per card, the first panel of each
+  const pairs = faces.filter((f) => f.dataset.side === "front");
+  let a = 0;
+  const idx = (v) => ((Math.round(v) % n) + n) % n;
+  function light(v) {
+    cards.forEach((c, i) => {
+      let d = (((i - v) % n) + n) % n;
+      if (d > n / 2) d -= n;
+      c.style.setProperty("--lit", (0.32 + 0.68 * Math.max(0, Math.cos((d * 2 * Math.PI) / n))).toFixed(3));
+      const front = Math.abs(d) < 0.5;
+      c.classList.toggle("front", front);
+      faces[i].tabIndex = front ? 0 : -1;
+    });
+  }
+  function set(v, snap) {
+    a = v;
+    rot.style.setProperty("--a", v.toFixed(3));
+    light(v);
+    if (snap) {
+      const f = faces[idx(v)];
+      cap.innerHTML = `${esc(f.dataset.title)}<small>${esc(f.dataset.cap)}</small>`;
+    }
+  }
+  const go = (d) => set(Math.round(a) + d, true);
+  $(".dzx-ring-prev", ring).addEventListener("click", () => go(-1));
+  $(".dzx-ring-next", ring).addEventListener("click", () => go(1));
+  ring.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
+    if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
+  });
+  let x0 = 0, a0 = 0, down = false, moved = false;
+  stage.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    down = true; moved = false; x0 = e.clientX; a0 = a;
+  });
+  addEventListener("pointermove", (e) => {
+    if (!down) return;
+    const dx = e.clientX - x0;
+    if (!moved && Math.abs(dx) > 8) { moved = true; ring.classList.add("drag"); }
+    if (moved) set(a0 - dx / (faces[0].getBoundingClientRect().width * 1.1 || 240), false);
+  });
+  const up = () => {
+    if (!down) return;
+    down = false;
+    if (moved) {
+      ring.classList.remove("drag");
+      set(Math.round(a), true);
+      // the click that ends a drag does not open a card
+      setTimeout(() => (moved = false), 0);
+    }
+  };
+  addEventListener("pointerup", up);
+  addEventListener("pointercancel", up);
+  faces.forEach((f, i) => f.addEventListener("click", () => {
+    if (moved) return;
+    if (i !== idx(a)) {
+      let d = (((i - a) % n) + n) % n;
+      if (d > n / 2) d -= n;
+      set(Math.round(a + d), true);
+      return;
+    }
+    const pair = pairs.findIndex((p) => p.dataset.front === f.dataset.front);
+    openLightbox(pairs, Math.max(0, pair));
+    // a back side opens turned over
+    if (f.dataset.side === "back") $("#lightbox .lb-side [data-side=back]")?.click();
+  }));
+  set(0, true);
 }

@@ -525,7 +525,7 @@ function renderLightbox() {
   flip.disabled = !hasBack;
   for (const b of $$(".lb-side button", lb)) b.setAttribute("aria-pressed", String(b.dataset.side === "front"));
 }
-function openLightbox(items, i, size = "") {
+export function openLightbox(items, i, size = "") {
   if (!lb) return;
   lb.classList.toggle("lb-half", size === "half");
   lbItems = items;
