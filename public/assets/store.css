@@ -115,6 +115,8 @@ dialog.cart.is-empty .cart-foot{display:none}
 .sfoot ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
 .sfoot a{color:inherit;text-decoration:none}
 .sfoot a:hover{color:var(--ink);text-decoration:underline}
+/* the buttons in the footer keep their own colours (the phone number was dark grey on green) */
+.sfoot a.btn-primary,.sfoot a.btn-primary:hover{color:var(--accent-ink);text-decoration:none}
 .sf-legal{margin:clamp(36px,5vw,56px) 0 0;padding-top:22px;border-top:1px solid var(--line);font-size:13.5px}
 @media (max-width:860px){.sf-top{grid-template-columns:1fr 1fr}.sf-brand{grid-column:1/-1}}
 

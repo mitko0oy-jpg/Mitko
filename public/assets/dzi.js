@@ -60,6 +60,8 @@ if (!reduce && "IntersectionObserver" in window) {
 /* ---------- expected delivery dates, and the dates in the plan to the exam ----------
    We send within 1–2 working days and the courier brings it the next working day: the cards
    arrive 2–3 working days from today. Weekends and Bulgarian public holidays do not count. */
+// the exam in Bulgarian and literature (МОН: 19 May 2027, 8:30)
+const EXAM_DATES = { 2027: new Date("2027-05-19T08:30:00+03:00") };
 const HOLIDAYS = new Set(["2026-12-24", "2026-12-25", "2026-12-28", "2027-01-01", "2027-03-03", "2027-04-30", "2027-05-03", "2027-05-04", "2027-05-06", "2027-05-24", "2027-09-06", "2027-09-22", "2027-12-24", "2027-12-27", "2027-12-28"]);
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const workday = (d) => d.getDay() % 6 !== 0 && !HOLIDAYS.has(ymd(d));
@@ -79,7 +81,7 @@ for (const el of $$("[data-eta]")) {
 for (const plan of $$("[data-plan]")) {
   // the exam is in May: this May until it is over, after that next May
   const examYear = today.getMonth() > 4 || (today.getMonth() === 4 && today.getDate() > 25) ? today.getFullYear() + 1 : today.getFullYear();
-  const examStart = new Date(examYear, 4, 15);
+  const examStart = EXAM_DATES[examYear] || new Date(examYear, 4, 15);
   // one card a day; if that would end too close to the exam, two or three a day
   let finish = addDays(to, 49);
   let pace = "";
@@ -89,7 +91,7 @@ for (const plan of $$("[data-plan]")) {
   set("arrive", `${day(from)} – ${day(to)}`);
   set("start", `От ${day(addDays(to, 1))}`);
   set("finish", `${pace}до ${day(finish)}`);
-  set("exam", `Май ${examYear}`);
+  set("exam", EXAM_DATES[examYear] ? `${EXAM_DATES[examYear].getDate()} май ${examYear}` : `Май ${examYear}`);
 }
 
 /* ---------- things come in as they reach the screen ---------- */
@@ -100,6 +102,29 @@ else {
     for (const e of es) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
   }, { rootMargin: "0px 0px -10% 0px", threshold: 0.08 });
   rv.forEach((el) => io.observe(el));
+}
+
+/* ---------- countdown to the exam (days in the hero and the bottom bar, tiles at the end) ---------- */
+{
+  const exam = EXAM_DATES[2027];
+  const pad = (n) => String(n).padStart(2, "0");
+  const boxes = $$("[data-countdown]");
+  const tick = () => {
+    const left = Math.max(0, exam - Date.now());
+    const s = Math.floor(left / 1000);
+    const v = { d: Math.floor(s / 86400), h: pad(Math.floor((s % 86400) / 3600)), m: pad(Math.floor((s % 3600) / 60)), s: pad(s % 60) };
+    for (const el of $$("[data-cd-days]")) el.textContent = v.d;
+    for (const box of boxes) for (const el of $$("[data-u]", box)) {
+      const t = String(v[el.dataset.u]);
+      if (el.textContent === t) continue;
+      el.textContent = t;
+      if (!reduce) { el.classList.remove("tick"); void el.offsetWidth; el.classList.add("tick"); }
+    }
+    // after the exam the countdown goes away
+    if (left === 0) for (const el of [...boxes, ...$$("[data-cd-chip]")]) el.hidden = true;
+  };
+  tick();
+  setInterval(tick, 1000);
 }
 
 /* ---------- gold dust ---------- */
@@ -294,9 +319,39 @@ for (const box of $$("[data-anat]")) {
     });
     if (j >= 0) show(j);
   });
-  // the card leans after the pointer and the light slides over it
+  // a magnifier follows the mouse over the card (computer only; the button turns it off and on)
+  const lens = $(".dz-lens", box);
+  const lupa = $(".dz-lupa", box);
+  let lensOn = fine && Boolean(lens);
+  const lensState = () => {
+    lupa?.setAttribute("aria-pressed", String(lensOn));
+    stage.classList.toggle("lensing", lensOn);
+    if (!lensOn) lens?.classList.remove("on");
+    if (lensOn && tilt) { tilt.style.setProperty("--tx", "0deg"); tilt.style.setProperty("--ty", "0deg"); }
+  };
+  if (lupa && !fine) lupa.hidden = true;
+  lupa?.addEventListener("click", () => { lensOn = !lensOn; lensState(); });
+  lensState();
+  if (lens) {
+    stage.addEventListener("pointermove", (e) => {
+      if (!lensOn || e.pointerType !== "mouse") return;
+      const r = stage.getBoundingClientRect();
+      const x = e.clientX - r.left, y = e.clientY - r.top;
+      const img = $(`.dz-face.${stage.dataset.now} img`, stage);
+      const z = Math.max(1.8, (img.naturalWidth || 867) / r.width);
+      const half = lens.offsetWidth / 2;
+      lens.style.backgroundImage = `url("${img.currentSrc || img.src}")`;
+      lens.style.backgroundSize = `${(r.width * z).toFixed(0)}px ${(r.height * z).toFixed(0)}px`;
+      lens.style.backgroundPosition = `${(half - x * z).toFixed(1)}px ${(half - y * z).toFixed(1)}px`;
+      lens.style.transform = `translate(${(x - half).toFixed(1)}px, ${(y - half).toFixed(1)}px)`;
+      lens.classList.add("on");
+    });
+    stage.addEventListener("pointerleave", () => lens.classList.remove("on"));
+  }
+  // the card leans after the pointer and the light slides over it (not while the magnifier is on)
   if (fine && !reduce && tilt) {
     stage.addEventListener("pointermove", (e) => {
+      if (lensOn) return;
       const r = stage.getBoundingClientRect();
       const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
       tilt.style.setProperty("--tx", `${((0.5 - y) * 10).toFixed(2)}deg`);
