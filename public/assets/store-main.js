@@ -3,3 +3,5 @@
 import "/assets/store.js";
 import "/assets/shop.js";
 import "/assets/real-size.js";
+// the ДЗИ page: the card with its parts and the self-check question (only where they are)
+import "/assets/dzi.js";
