@@ -533,8 +533,9 @@ dialog.rs-dlg::backdrop{background:rgba(14,16,22,.5)}
 .ln-razd .ln-razd-t{color:var(--cr-2);font-size:14.5px;line-height:1.45}
 @media (min-width:1100px){.ln-razd{grid-auto-flow:row;grid-template-columns:repeat(5,1fr);overflow:visible;max-width:1160px;margin:0 auto;padding:4px 18px 8px}.ln-razd+.ln-works-hint{display:none}}
 @media (min-width:1100px){.ln-razd.ln-razd-6{grid-template-columns:repeat(3,1fr);max-width:1000px}}
-/* the video in the first screen (8.12.2026): it plays by itself without sound; the captions are under it (the film
-   has its own titles over the picture), the button in its top corner turns the sound on */
+/* the video in the first screen (8.12.2026): it plays by itself without sound – the film has its own titles
+   over the picture, so there is no second line of captions under it; the button in its top corner turns the
+   sound on */
 .ln-stage.ln-stage-vid{height:auto;perspective:none}
 .ln-stage-vid::after{display:none}
 .ln-vid{position:relative;width:min(290px,78vw);margin:0 auto}

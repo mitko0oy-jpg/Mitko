@@ -1,5 +1,6 @@
-// The film in the first screen ([data-vid]: a <video> with data-src, its captions track, a [data-vid-cap] line
-// and a [data-vid-sound] button) – on the deck pages (lp.js) and on the home page (store-main.js).
+// The film in the first screen ([data-vid]: a <video> with data-src and a [data-vid-sound] button; a captions
+// track with a [data-vid-cap] line under the film is shown only where a page has that line – the films of
+// the decks have their own titles over the picture, so their pages have none) – on the deck pages (lp.js) and on the home page (store-main.js).
 // It starts by itself without sound once the page is shown (so it does not slow the first screen), only while
 // it is on the screen, with the captions under it. The button plays it from the start with the sound; if the
 // browser will not play it with sound, it goes on without sound and the button says so again.
