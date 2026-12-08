@@ -9,9 +9,9 @@
 |---|---|---|
 | `nachalo.html` | Начало – магазинът | `/` |
 | `literatura.html` | Карти по литература – от 8.12.2026 леката страница `public/magazin/lit-nova` (`lp.css`, `lp.js`; ефектите от ДЗИ – жива корица, разопаковане, картата отблизо с лупа, пръстен от карти – в `lp-fx.css`, `lp-fx.js`): без количката, изборът (1 тесте, 2 тестета, трите за 49,80 €) води направо към поръчката | `/nvo/karti-po-literatura` |
-| `balgarski-ezik.html` | Карти по български език | `/karti-po-b-lgarski` |
+| `balgarski-ezik.html` | Карти по български език – от 8.12.2026 страницата `public/magazin/ezik-nova` по модела на литературата, в свой вид (`lp-ezik.css`: тетрадка, червена химикалка, ръкописен шрифт Caveat) | `/karti-po-b-lgarski` |
 | `komplekt.html` | Комплект литература + език | `/komplekt` |
-| `matematika.html` | Карти по математика | `/karti-po-matematika` |
+| `matematika.html` | Карти по математика – от 8.12.2026 страницата `public/magazin/mat-nova` по модела на литературата, в свой вид (`lp-mat.css`: милиметрова хартия, Unbounded); снимките на картите са от ConvertBuilder | `/karti-po-matematika` |
 | `poruchka.html` | Поръчка с количката (само скрипт, без вид) – над елемента „Чекаут на количка“ | `/komplekt/poruchka` |
 | `produkti.html` | Всички продукти | `/produkti` |
 | `digitalni.html` | Дигитални продукти – PDF файловете и тренажора, плащане с карта (още не е в менюто) | `/digitalni-produkti` |

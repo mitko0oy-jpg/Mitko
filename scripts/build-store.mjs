@@ -30,9 +30,11 @@ const PAGES = [
   // from 8.12.2026 the literature page is the light one (public/magazin/lit-nova, lp.css + lp.js): no cart, the
   // choice goes straight to its order; the older store page public/magazin/literatura is no longer built
   { src: "magazin/lit-nova", out: "literatura.html", name: "Карти по литература", url: LINKS.lit },
-  { src: "magazin/balgarski-ezik", out: "balgarski-ezik.html", name: "Карти по български език", url: LINKS.ezik },
+  // from 8.12.2026 the language and math decks have pages on the model of the literature one, each in its own look
+  // (lp-ezik.css, lp-mat.css); the older magazin/balgarski-ezik and magazin/matematika are no longer built
+  { src: "magazin/ezik-nova", out: "balgarski-ezik.html", name: "Карти по български език", url: LINKS.ezik },
   { src: "magazin/komplekt", out: "komplekt.html", name: "Комплект: литература + език", url: LINKS.duo },
-  { src: "magazin/matematika", out: "matematika.html", name: "Карти по математика", url: LINKS.mat },
+  { src: "magazin/mat-nova", out: "matematika.html", name: "Карти по математика", url: LINKS.mat },
   { src: "magazin/produkti", out: "produkti.html", name: "Всички продукти", url: LINKS.produkti },
   { src: "magazin/digitalni", out: "digitalni.html", name: "Дигитални продукти", url: LINKS.digitalni, kind: "dig" },
   // the literature cards for the ДЗИ (12th grade): sold on their own, the button goes straight to their checkout
