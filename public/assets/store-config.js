@@ -167,7 +167,7 @@ export const COMPANY = "ДД Димитров 26 ЕООД · ЕИК 208651506";
 // regular price struck through.
 export const DECKS = {
   lit: { title: "Карти по литература", short: "Литература", sub: "40 карти · 22 творби за НВО", img: "kutiya-literatura.webp" },
-  ezik: { title: "Карти по български език", short: "Български език", sub: "45 карти · 20 правила + 20 теста", img: "kutiya-ezik.webp" },
+  ezik: { title: "Карти по български език", short: "Български език", sub: "40 карти · 20 правила + 20 теста", img: "kutiya-ezik.webp" },
   mat: { title: "Карти по математика", short: "Математика", sub: "50 карти · 5.–7. клас", img: "kutiya-matematika.webp", plain: true, isNew: true },
 };
 

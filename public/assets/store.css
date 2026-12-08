@@ -947,6 +947,18 @@ dialog.pv:not([open]){display:none}
   .shero-trio .trio-sample{order:6}
 }
 
+/* the film of the three decks in the first screen of the home page (8.12.2026): it plays by itself without
+   sound, the captions are under it, the button in its top corner turns the sound on (vid.js); on a phone it
+   comes after the offer and the order button */
+.hv{position:relative;width:min(420px,100%);margin:0 auto}
+.hv video{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:clamp(20px,2.4vw,28px);background:#20301F;box-shadow:0 50px 90px -40px rgba(70,40,10,.55),0 0 0 1px rgba(255,255,255,.6)}
+.hv-cap{display:flex;align-items:center;justify-content:center;min-height:46px;margin:10px 0 0;color:var(--ink);font-weight:600;font-size:15.5px;line-height:1.4;text-align:center;pointer-events:none}
+.hv.sound .hv-cap{visibility:hidden}
+.hv-sound{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:8px 12px;border:0;border-radius:999px;background:rgba(255,255,255,.95);color:#111;font-family:var(--sans);font-weight:800;font-size:14px;line-height:1;white-space:nowrap;box-shadow:0 10px 24px -10px rgba(0,0,0,.6);cursor:pointer}
+.hv-sound svg{width:18px;height:18px}
+.hv-sound:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@media (max-width:560px){.hv{width:min(320px,84vw)}.shero-trio .shero-media{margin-top:22px}}
+
 /* ---------- home: one real card from each deck, small and in one row; a tap opens it at half the screen ---------- */
 /* the page already keeps the menu height free (scroll-padding); this is for the offer bar above the menu */
 #primer,#predmeti,#produkti{scroll-margin-top:80px}

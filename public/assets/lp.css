@@ -545,5 +545,8 @@ dialog.rs-dlg::backdrop{background:rgba(14,16,22,.5)}
 .ln-vid-sound svg{width:18px;height:18px}
 .ln-vid-sound:focus-visible{outline:3px solid var(--gold-l);outline-offset:3px}
 .ln-stage-vid .ln-size{position:static;transform:none;margin:6px auto 0}
-@media (max-width:899px){.ln-stage-vid .ln-size{display:none}}
+@media (max-width:899px){.ln-stage-vid .ln-size{display:none}
+  /* on a phone the price and the order button stay in the first screen, the video comes right under them */
+  .ln-hero-vid{grid-template-areas:"top" "buy" "stage" "more"}
+  .ln-hero-vid .ln-stage-vid{margin-top:6px}}
 @media (min-width:900px){.ln-vid{width:min(440px,100%)}}
