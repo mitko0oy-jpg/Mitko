@@ -661,6 +661,10 @@ test("„Създай поръчка“: a customer who ordered before is found 
   assert.deepEqual(c.delivery, { courier: "speedy", type: "office", officeId: "414", officeName: "Пловдив – Велешки" });
   assert.equal(c.count, 1);
   assert.equal(c.orders[0].order_no, made.data.order_no);
+  // The orders list finds her by e-mail too (part of it, any letters); the missing-e-mail mark "@no.email" finds nothing.
+  const byMail = (await api("/api/orders?q=" + encodeURIComponent("GR@Example"))).data.orders;
+  assert.deepEqual(byMail.map((o) => o.order_no), [made.data.order_no]);
+  assert.equal((await api("/api/orders?q=no.email")).data.total, 0);
   // Part of the name or of the number gives a list to choose from; a new number gives nothing.
   assert.ok((await api("/api/orders/customer?q=гроздена")).data.customers.some((x) => x.key === "894217729"));
   assert.ok((await api("/api/orders/customer?q=0894%20217")).data.customers.some((x) => x.key === "894217729"));

@@ -112,7 +112,8 @@ function filters(u: URLSearchParams, withStage: boolean, skip: { product?: boole
     // "#5060" or "№ 5060" is the number 5060.
     params.push(search.replace(/^[#№\s]+/, ""));
     const exact = `$${params.length}`;
-    const or = [`lower(o.customer_name) LIKE ${p}`, `o.order_no = ${exact}`, `o.tracking_no = ${exact}`, `lower(o.city) LIKE ${p}`];
+    // also by e-mail (08.12.2026); the "…@no.email" ConvertBuilder writes for a missing one is not a match
+    const or = [`lower(o.customer_name) LIKE ${p}`, `o.order_no = ${exact}`, `o.tracking_no = ${exact}`, `lower(o.city) LIKE ${p}`, `(lower(o.email) LIKE ${p} AND o.email NOT ILIKE '%@no.email')`];
     if (digits.length >= 6) {
       params.push(`%${digits.slice(-9)}`);
       or.push(`regexp_replace(o.phone, '\\D', '', 'g') LIKE $${params.length}`);
