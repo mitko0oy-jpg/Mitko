@@ -7,7 +7,7 @@
 
 | Файл | Страница в ConvertBuilder | Адрес |
 |---|---|---|
-| `nachalo.html` | Начало – магазинът | `/` |
+| `nachalo.html` | Начало – от 8.12.2026 страницата `public/magazin/nachalo-nova`: пътешествие през трите тестета в 7 спирки (`lp.css`, `lp-home.css`, `lp-home.js`), с видеото и „Избери тестетата“ (`bundle.js`) горе и долу; старата `public/magazin/index.html` вече не се прави | `/` |
 | `literatura.html` | Карти по литература – от 8.12.2026 леката страница `public/magazin/lit-nova` (`lp.css`, `lp.js`; ефектите от ДЗИ – жива корица, разопаковане, картата отблизо с лупа, пръстен от карти – в `lp-fx.css`, `lp-fx.js`): без количката, изборът (1 тесте, 2 тестета, трите за 49,80 €) води направо към поръчката | `/nvo/karti-po-literatura` |
 | `balgarski-ezik.html` | Карти по български език – от 8.12.2026 страницата `public/magazin/ezik-nova` по модела на литературата, в свой вид (`lp-ezik.css`: тетрадка, червена химикалка, ръкописен шрифт Caveat) | `/karti-po-b-lgarski` |
 | `komplekt.html` | Комплект литература + език | `/komplekt` |
