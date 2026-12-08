@@ -560,23 +560,58 @@ dialog.rs-dlg::backdrop{background:rgba(14,16,22,.5)}
 /* the big promise in the first screen is longer than the old title: a little smaller on a computer (8.12.2026) */
 @media (min-width:900px){.ln-h1{font-size:clamp(44px,4.3vw,60px)}}
 
+/* the first screen (8.12.2026): how many families use the cards – above the price; the guarantee in words –
+   under the button, next to the promise in the title */
+.ln-proof,.ln-guar{display:flex;align-items:flex-start;gap:8px;margin:0;color:var(--cr-2);font-size:15px;line-height:1.35}
+.ln-proof{margin-bottom:10px;align-items:center}
+.ln-proof b,.ln-guar b{color:var(--cr)}
+.ln-proof svg{flex:none;width:30px;height:30px;padding:6px;border-radius:50%;background:rgba(255,255,255,.1);color:var(--gold-l)}
+.ln-guar{margin-top:10px;font-size:14.5px}
+.ln-guar svg{flex:none;width:19px;height:19px;margin-top:1px;color:var(--gold-l)}
+
 /* ---------- the transitions between the blocks (lp-seams.js, 8.12.2026) ----------
-   The edge of the next block comes up as an arc – a sheet with a gold edge rising over the block before – and
-   flattens into a line with a thin gold thread; the text of the block before sinks a little, the text of the
-   new one rises a little. All of it follows the scroll (scroll-driven animations; only transform and opacity,
-   so the phone draws them without redrawing the page). Without support for them, or with "reduce motion",
-   none of this exists: lp-seams.js adds nothing and these rules do not apply. At rest every shape is flat or
-   invisible, so nothing can stay over the text if an animation does not run. */
+   While the next block comes up the screen, its edge is a shape with a gold edge – a sheet rising over the block
+   before – that flattens into a straight line with a thin gold thread; the text of the block before sinks a
+   little, the text of the new one rises a little. Every edge of a page has its own shape (an arc, a slant, a
+   wave, a peak, a tab of an index card, stairs, a zigzag of cut paper …): lp-seams.js gives each a class
+   fx-v-<shape>. All of it follows the scroll (scroll-driven animations; only transform and opacity move, the
+   shapes themselves do not change, so a phone draws them without redrawing the page). Without support for
+   them, or with "reduce motion", none of this exists: lp-seams.js adds nothing and these rules do not apply.
+   At rest every shape is flat or invisible, so nothing can stay over the text if an animation does not run. */
 @media (prefers-reduced-motion:no-preference){
 @supports ((animation-timeline:view()) and (animation-range:entry)){
-  .fx-seam{position:absolute;left:0;right:0;bottom:0;height:var(--fx-h,clamp(24px,7vw,68px));z-index:4;pointer-events:none}
+  .fx-seam{position:absolute;left:0;right:0;bottom:0;height:calc(var(--fx-h,clamp(24px,7vw,68px))*1.42);z-index:4;pointer-events:none}
   .ln-hero>.fx-seam{--fx-h:clamp(18px,4vw,30px)}
-  .fx-dome{position:absolute;left:0;right:0;bottom:0;height:100%;border-radius:50% 50% 0 0/100% 100% 0 0;transform-origin:50% 100%;transform:scaleY(0);will-change:transform;animation:fx-flat linear backwards;animation-timeline:view();animation-range:entry 0% cover 46%}
-  .fx-dome-next{filter:drop-shadow(0 -6px 10px rgba(0,0,0,.16))}
-  .fx-dome-gold{height:142%;background:linear-gradient(180deg,var(--gold-xl,#F6E3AE),var(--gold-l,#E6C77E) 60%,var(--gold,#B8923A));animation-range:entry 0% cover 60%}
+  /* two layers of the same shape: the gold one is a little taller and flattens a little later – the gold edge */
+  .fx-dome{position:absolute;left:0;right:0;bottom:0;height:70.4%;transform-origin:50% 100%;transform:scaleY(0);will-change:transform;animation:fx-flat linear backwards;animation-timeline:view();animation-range:entry 0% cover 46%}
+  .fx-dome-gold{height:100%;background:linear-gradient(180deg,var(--gold-xl,#F6E3AE),var(--gold-l,#E6C77E) 60%,var(--gold,#B8923A));animation-range:entry 0% cover 60%}
   .fx-seam::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,transparent,var(--gold-l,#E6C77E) 22%,var(--gold-xl,#F6E3AE) 50%,var(--gold-l,#E6C77E) 78%,transparent);opacity:0;transform:scaleX(.12);animation:fx-thread linear both;animation-timeline:view();animation-range:entry 0% cover 55%}
   @keyframes fx-flat{from{transform:scaleY(1)}to{transform:scaleY(0)}}
+  @keyframes fx-flat-drift{from{transform:translateX(-52px) scaleY(1)}to{transform:translateX(0) scaleY(0)}}
   @keyframes fx-thread{from{opacity:0;transform:scaleX(.12)}to{opacity:.55;transform:scaleX(1)}}
+  /* the shapes */
+  .fx-v-arc .fx-dome{border-radius:50% 50% 0 0/100% 100% 0 0}
+  .fx-v-arc .fx-dome-next{filter:drop-shadow(0 -6px 10px rgba(0,0,0,.16))}
+  .fx-v-slantl .fx-dome{clip-path:polygon(0 0,100% 100%,0 100%)}
+  .fx-v-slantr .fx-dome{clip-path:polygon(100% 0,100% 100%,0 100%)}
+  .fx-v-peak .fx-dome{clip-path:polygon(0 100%,50% 0,100% 100%)}
+  .fx-v-vee .fx-dome{clip-path:polygon(0 0,50% 100%,100% 0,100% 100%,0 100%)}
+  .fx-v-valley .fx-dome{clip-path:polygon(0 100%,0% 0%,10% 36%,20% 64%,30% 84%,40% 96%,50% 100%,60% 96%,70% 84%,80% 64%,90% 36%,100% 0%,100% 100%)}
+  .fx-v-book .fx-dome{clip-path:polygon(0 100%,0% 85%,6% 55%,12% 30%,19% 10%,25% 0%,31% 6%,38% 22%,44% 45%,50% 70%,56% 45%,62% 22%,69% 6%,75% 0%,81% 10%,88% 30%,94% 55%,100% 85%,100% 100%)}
+  .fx-v-wave .fx-dome{clip-path:polygon(0 100%,0% 50%,5% 35.8%,10% 23%,15% 12.8%,20% 6.3%,25% 4%,30% 6.3%,35% 12.8%,40% 23%,45% 35.8%,50% 50%,55% 64.2%,60% 77%,65% 87.2%,70% 93.7%,75% 96%,80% 93.7%,85% 87.2%,90% 77%,95% 64.2%,100% 50%,100% 100%)}
+  .fx-v-wave2 .fx-dome{clip-path:polygon(0 100%,0% 50%,4% 72.2%,8% 88.8%,12% 95.9%,16% 91.6%,20% 77%,24% 55.8%,28% 33.1%,32% 14.6%,36% 4.8%,40% 6.3%,44% 18.5%,48% 38.6%,52% 61.4%,56% 81.5%,60% 93.7%,64% 95.2%,68% 85.4%,72% 66.9%,76% 44.2%,80% 23%,84% 8.4%,88% 4.1%,92% 11.2%,96% 27.8%,100% 50%,100% 100%)}
+  .fx-v-stairs .fx-dome{clip-path:polygon(0 100%,0 80%,20% 80%,20% 60%,40% 60%,40% 40%,60% 40%,60% 20%,80% 20%,80% 0,100% 0,100% 100%)}
+  .fx-v-sky .fx-dome{clip-path:polygon(0 100%,0 45%,12.5% 45%,12.5% 15%,25% 15%,25% 60%,37.5% 60%,37.5% 0,50% 0,50% 35%,62.5% 35%,62.5% 70%,75% 70%,75% 20%,87.5% 20%,87.5% 50%,100% 50%,100% 100%)}
+  /* cut paper: teeth and scallops of one size on any screen, sliding a little while they flatten */
+  .fx-v-zig,.fx-v-scal{overflow:clip}
+  .fx-v-zig .fx-dome,.fx-v-scal .fx-dome{left:-60px;right:-60px;animation-name:fx-flat-drift}
+  .fx-v-zig .fx-dome{--t:clamp(12px,3.4vw,22px);height:var(--t);-webkit-mask:conic-gradient(from 135deg at 50% 0,#000 90deg,#0000 0) 50% 100%/calc(var(--t)*2) var(--t) repeat-x;mask:conic-gradient(from 135deg at 50% 0,#000 90deg,#0000 0) 50% 100%/calc(var(--t)*2) var(--t) repeat-x}
+  .fx-v-scal .fx-dome{--t:clamp(11px,3vw,18px);height:var(--t);-webkit-mask:radial-gradient(circle var(--t) at 50% 100%,#000 96%,#0000 100%) 50% 100%/calc(var(--t)*2) var(--t) repeat-x;mask:radial-gradient(circle var(--t) at 50% 100%,#000 96%,#0000 100%) 50% 100%/calc(var(--t)*2) var(--t) repeat-x}
+  .fx-v-zig .fx-dome-gold,.fx-v-scal .fx-dome-gold{bottom:5px}
+  /* the tab of an index card */
+  .fx-v-tab .fx-dome-gold{display:none}
+  .fx-v-tab .fx-dome-next{left:50%;right:auto;width:min(44%,300px);margin-left:calc(min(44%,300px)/-2);height:62%;border-radius:16px 16px 0 0;box-shadow:0 0 0 2.5px var(--gold-l,#E6C77E),0 -8px 18px -8px rgba(0,0,0,.28)}
+  /* the text sinks and rises with its block */
   .fx-sec{view-timeline:--fx-sec block}
   .fx-sec>.ln-wrap{animation:fx-wrap linear both;animation-timeline:--fx-sec}
   .ln-hero.fx-sec>.ln-wrap{animation-name:fx-sink}

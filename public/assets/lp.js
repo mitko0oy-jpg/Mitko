@@ -21,6 +21,8 @@ const scope = ROOT || document;
 const $ = (s, r = scope) => r.querySelector(s);
 const $$ = (s, r = scope) => [...r.querySelectorAll(s)];
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// what is shown only until a date (data-until, e.g. the line for Christmas in the top strip) goes away after it
+for (const el of $$("[data-until]")) if (Date.now() > Date.parse(el.dataset.until)) el.remove();
 const L = window.EB_LANDING || {};
 const set = L.store || {};
 const own = L.prices || {};

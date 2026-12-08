@@ -2,9 +2,11 @@
 // While the next block comes up the screen, its edge is an arc – a sheet of paper with a gold edge rising over
 // the block before it – that flattens into a straight line by the middle of the screen and leaves a thin
 // gold thread. The text of the block before it sinks a little, the text of the new one rises a little.
+// Every edge of a page has its own shape (SHAPES below, in this order down the page): an arc, a slant, a zigzag
+// of cut paper, a peak, a wave, the tab of an index card, stairs … – no two edges of a page look the same.
 // It all follows the scroll itself (CSS scroll-driven animations, only transform and opacity), so it is
 // only an extra: without support for them, or with "reduce motion", nothing is added and the page is as
-// before. The arc is two shapes put at the bottom of the block before (not between the blocks: selectors
+// before. A shape is two layers put at the bottom of the block before (not between the blocks: selectors
 // that go by neighbours stay as they are). The inner one takes the background of the next block, moved so
 // that its glow goes on over the edge without a seam; the outer one is the gold edge.
 import { ROOT } from "/assets/eb-root.js";
@@ -22,6 +24,10 @@ const scrolls = () => {
 };
 
 const BLOCK = ".ln-hero, .ln-sec, .hm-world, .hm-june, .dzx-unbox, .ln-final";
+// the shapes of the edges, in the order they are given out down the page; those in PLAIN need a next block
+// of one plain colour (they slide sideways or are narrower than the page, so a glow would not line up)
+const SHAPES = ["arc", "slantl", "zig", "peak", "wave", "tab", "valley", "stairs", "scal", "slantr", "book", "sky", "vee", "wave2"];
+const PLAIN = new Set(["zig", "scal", "tab"]);
 const split = (s) => {
   const out = []; let depth = 0, cur = "";
   for (const ch of s) {
@@ -59,6 +65,7 @@ const edgeOf = (sec) => {
 if (can && scrolls()) {
   const blocks = [...root.querySelectorAll(BLOCK)].filter((el) => !el.parentElement.closest(BLOCK));
   const seams = [];
+  const used = new Set();
   blocks.forEach((sec, i) => {
     // the text sinks and rises with the block (not the long scene with the box, it moves by itself)
     if (!sec.matches(".dzx-unbox")) sec.classList.add("fx-sec");
@@ -67,8 +74,17 @@ if (can && scrolls()) {
     const seam = document.createElement("div");
     seam.className = "fx-seam";
     seam.setAttribute("aria-hidden", "true");
-    const same = edgeOf(prev).key === edgeOf(sec).key;
-    if (!same) seam.innerHTML = '<i class="fx-dome fx-dome-gold"></i><i class="fx-dome fx-dome-next"></i>';
+    const edge = edgeOf(sec);
+    const same = edgeOf(prev).key === edge.key;
+    if (!same) {
+      // the next shape that has not been used on this page (after the first screen always the small arc)
+      const fits = (v) => !used.has(v) && (!edge.image || !PLAIN.has(v));
+      if (!SHAPES.some(fits)) used.clear();
+      const shape = prev.matches(".ln-hero") ? "arc" : SHAPES.find(fits) || "arc";
+      used.add(shape);
+      seam.classList.add(`fx-v-${shape}`);
+      seam.innerHTML = '<i class="fx-dome fx-dome-gold"></i><i class="fx-dome fx-dome-next"></i>';
+    }
     prev.append(seam);
     sec.classList.add("fx-flush");
     if (!same) seams.push([seam.lastElementChild, sec]);

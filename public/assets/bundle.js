@@ -11,7 +11,7 @@
 // store.delivery, store.freeFrom) win, as everywhere else.
 import { ROOT } from "/assets/eb-root.js";
 import {
-  DECKS, DECK_KEYS, LADDER, PRICES, CHECKOUT, KASA, DELIVERY_FROM, FREE_SHIP_FROM, MAX_DECKS, TRIO_GIFT, CONTACT, comboKey,
+  DECKS, DECK_KEYS, LADDER, PRICES, CHECKOUT, KASA, DELIVERY_FROM, FREE_SHIP_FROM, MAX_DECKS, TRIO_GIFT, ORDER_GIFT, CONTACT, comboKey,
 } from "/assets/store-config.js";
 
 const L = window.EB_LANDING || {};
@@ -22,6 +22,9 @@ const kasa = set.kasa || KASA;
 const delivery = set.delivery > 0 ? Math.round(set.delivery * 100) : DELIVERY_FROM;
 const freeFrom = set.freeFrom > 0 ? Math.round(set.freeFrom * 100) : FREE_SHIP_FROM || 0;
 const giftNow = () => Boolean(TRIO_GIFT && Date.now() <= Date.parse(TRIO_GIFT.until));
+// what comes free with every order (ORDER_GIFT: the mock exam in Bulgarian, a PDF) and with the math deck
+// (the store adds the PDF with the solutions of its problems by itself) – said before the button
+const orderGift = Array.isArray(ORDER_GIFT) && ORDER_GIFT.length > 0;
 
 const eur = (c) => `${(c / 100).toFixed(2).replace(".", ",")} €`;
 const n = (c) => DECK_KEYS.reduce((s, k) => s + (c[k] || 0), 0);
@@ -74,6 +77,7 @@ function mount(box) {
       <p class="bx-names"></p>
       <p class="bx-price"><b></b><s></s><span class="bx-save"></span></p>
     </div>
+    <p class="bx-gift" hidden></p>
     <a class="${btnClass} bx-go" href="#"${"bundleFirst" in box.dataset ? " data-first" : ""}>
       <span class="bx-go-t"><span class="bx-go-l"></span><small>плащаш при получаване</small></span>${ICON.arrow}
     </a>
@@ -124,6 +128,11 @@ function mount(box) {
     $(".bx-save").hidden = !(was > p);
     const free = count && freeFrom && p >= freeFrom;
     $(".bx-ship").innerHTML = count ? `${ICON.truck}<span>${free ? "<b>Безплатна доставка</b>" : `Доставка от ${eur(delivery)}`} · преглед преди плащане</span>` : "";
+    // the gifts
+    const gift = $(".bx-gift");
+    const gifts = [orderGift && "пробен изпит по БЕЛ", c.mat > 0 && "решенията на задачите по математика"].filter(Boolean);
+    gift.hidden = !count || !gifts.length;
+    if (!gift.hidden) gift.innerHTML = `${ICON.gift}<span><b>${trio && giftNow() ? "Още подаръци" : gifts.length > 1 ? "Подаръци" : "Подарък"}:</b> ${gifts.join(" и ")} (PDF)</span>`;
     // the button
     $(".bx-go-l").textContent = count ? `Поръчай – ${eur(p)}` : "Избери тесте";
     if (key) { go.href = goOf(key); go.removeAttribute("aria-disabled"); }
