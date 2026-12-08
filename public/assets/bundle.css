@@ -32,7 +32,7 @@
 .bx-qty{display:none;align-items:center;justify-content:center;gap:4px;margin:2px 6px 8px}
 .bx-deck.on .bx-qty{display:flex}
 .bx-deck.on .bx-add{display:none}
-.bx-qty button{all:unset;box-sizing:border-box;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#fff;color:var(--bx-acc);box-shadow:inset 0 0 0 1.5px var(--bx-acc);cursor:pointer}
+.bx-qty button{all:unset;box-sizing:border-box;flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#fff;color:var(--bx-acc);box-shadow:inset 0 0 0 1.5px var(--bx-acc);cursor:pointer}
 .bx-qty button svg{width:15px;height:15px}
 .bx-qty button:disabled{opacity:.35;cursor:default}
 .bx-qty output{min-width:18px;text-align:center;font-weight:800;font-size:16px}
@@ -95,4 +95,24 @@
   .bx{padding:13px}
   .bx-pick b{font-size:13px}
   .bx-tiers span{font-size:14px}
+}
+/* a narrow picker (a small phone, or inside the order card of a deck page): the names stay inside the tiles
+   and the + / − buttons stay round and big enough for a thumb (8.12.2026) */
+.bx{container-type:inline-size}
+@container (max-width:345px){
+  .bx-decks{gap:6px}
+  .bx-pick{padding:9px 2px 3px}
+  .bx-pick b{font-size:13px;letter-spacing:-.015em}
+  .bx-pick small{font-size:12px}
+  .bx-qty{gap:2px;margin:2px 2px 8px}
+  .bx-qty button{width:29px;height:29px}
+  .bx-qty output{min-width:14px;font-size:15px}
+  .bx-add{margin:2px 4px 9px}
+  .bx-tiers span{font-size:14.5px}
+}
+/* (a container query measures the inside of the box, without its padding) */
+@container (max-width:265px){
+  .bx-pick{padding:9px 1px 3px}
+  .bx-pick b{font-size:11.5px}
+  .bx-add{font-size:12px}
 }

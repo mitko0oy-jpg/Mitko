@@ -106,6 +106,13 @@ if (piles) {
   }
 }
 
+/* ---------- the menu on a phone closes after a tap on a link or outside it ---------- */
+const menu = $(".hm-menu");
+if (menu) document.addEventListener("click", (e) => {
+  if (!menu.open) return;
+  if (!menu.contains(e.target) || e.target.closest(".hm-menu nav a")) menu.open = false;
+});
+
 /* ---------- the real cards turn over ---------- */
 for (const b of $$("[data-flip]")) b.addEventListener("click", () => b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")));
 
@@ -124,6 +131,9 @@ const follow = (box, count, price) => {
     $("span", b).textContent = on ? "В комплекта" : "Добави в комплекта";
   }
   const barName = $("[data-bar-name]"), barPrice = $("[data-bar-price]"), barGo = $("[data-bar-go]");
+  // the box in the bar: the first deck that is picked
+  const barImg = $("[data-bar] img"), firstKey = DECK_KEYS.find((k) => count[k]);
+  if (barImg && firstKey) { const src = barImg.getAttribute("src").replace(/kutiya-[a-z]+-mini\.webp/, DECKS[firstKey].img.replace(".webp", "-mini.webp")); if (src !== barImg.getAttribute("src")) barImg.setAttribute("src", src); }
   if (barName) barName.textContent = n ? (n === 3 && count.lit && count.ezik && count.mat ? "Трите тестета" : names) : "Избери тестетата";
   if (barPrice) barPrice.textContent = n ? eur(price) : "";
   if (barGo) barGo.setAttribute("href", n && href ? href : "#poruchka");

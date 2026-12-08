@@ -203,6 +203,9 @@
 }
 .hm-note{max-width:760px;margin:26px auto 0!important;padding:16px 18px;border-radius:16px;background:var(--green-soft);color:#1D4A33;font-size:17px;line-height:1.5;text-align:center}
 .hm-revs-note{max-width:760px;margin:14px auto 0}
+.hm-creds{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.hm-creds li{display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:var(--green-soft);color:#1D4A33;font-weight:700;font-size:14.5px}
+.hm-creds svg{width:16px;height:16px}
 
 /* ---------- the picture of June ---------- */
 .hm-june{position:relative;overflow:clip;padding:96px 0 104px;text-align:center;color:var(--cr);background:radial-gradient(700px 480px at 50% 40%,rgba(230,199,126,.16),rgba(230,199,126,0) 64%),linear-gradient(180deg,#0B1512,#08110E)}

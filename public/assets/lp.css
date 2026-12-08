@@ -553,6 +553,7 @@ dialog.rs-dlg::backdrop{background:rgba(14,16,22,.5)}
 
 /* "Избери тестетата" (bundle.js) in the order block at the end, under the heading (8.12.2026) */
 .ln-order-bx{margin:18px 0 0}
+@media (max-width:599px){.ln-order-bx{margin:18px -10px 0}}
 .ln-order-note{margin:12px 0 0!important;color:var(--cr-2);font-size:15px;line-height:1.45}
 .ln-price b{white-space:nowrap}
 /* the big promise in the first screen is longer than the old title: a little smaller on a computer (8.12.2026) */
