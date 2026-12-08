@@ -3258,10 +3258,23 @@ function renderUpsell() {
   $$('[data-ups-first]').forEach(e => { e.textContent = fmt(UPSELL.price); });
 
   const native = yes => document.querySelector(yes ? '.upsell-positive-action' : '.upsell-negative-action');
+  // Бутоните на ConvertBuilder са в страницата от самото начало, но работят едва когато той ги свърже
+  // (WebPlatform.onReady, с jQuery на елемента). Натискане преди това не прави нищо – страницата остава
+  // на „Момент…“ завинаги (8.12.2026). Затова чакаме връзката; без jQuery – поне готовия магазин.
+  const wired = el => {
+    const jq = window.jQuery;
+    if (!jq || !jq._data) return cbReady();
+    // обработчик точно за този бутон: на самия него или делегиран отгоре със селектор, който му пасва
+    for (let n = el; n; n = n.parentNode) {
+      const ev = jq._data(n, 'events');
+      if (ev && ev.click && ev.click.some(h => n === el ? !h.selector : (h.selector && el.matches(h.selector)))) return true;
+    }
+    return false;
+  };
   let pressed = false;
   function press(yes, auto) {
     const el = native(yes);
-    if (!el) { if (!auto) toast('Бутонът още се зарежда — опитай след секунда.', true); return; }
+    if (!el || !wired(el)) { if (!auto) toast('Бутонът още се зарежда — опитай след секунда.', true); return; }
     if (yes && stale()) { skip(); return; }
     if (pressed) return;
     pressed = true;
@@ -3286,7 +3299,28 @@ function renderUpsell() {
     else if (n < 60) setTimeout(() => hide(n + 1), 250);
   })(0);
 
-  const skip = () => { box.classList.add('is-skip'); (function go(k) { if (native(false)) press(false, true); else if (k < 40) setTimeout(() => go(k + 1), 250); })(0); };
+  // прескачане: „Не, благодаря“ на ConvertBuilder, щом е свързан (най-много 10 сек. чакане); ако страницата
+  // още е тук след 4 сек. – пак; след 3 опита клиентът вижда, че поръчката е приета, и бутон към „Благодарим“
+  let skipping = false;
+  const skip = () => {
+    if (skipping) return;
+    skipping = true;
+    box.classList.add('is-skip');
+    let tries = 0;
+    (function go(k) {
+      const el = native(false);
+      if (el && (wired(el) || k >= 40)) {
+        el.click();
+        if (++tries < 3) setTimeout(() => go(k), 4000);
+        else setTimeout(stuck, 4000);
+      } else if (k < 60) setTimeout(() => go(k + 1), 250);
+      else stuck();
+    })(0);
+  };
+  function stuck() {
+    const msg = $('.ups-skip-msg', box);
+    if (msg) msg.innerHTML = `✓ Поръчката ти е приета.<br><a class="btn btn-primary btn-lg" href="${esc(CONFIG.links.thanks || '/kasa/blagodarim')}" style="margin-top:18px">Продължи</a>`;
+  }
   // елементът се чете, щом е в страницата (обикновено веднага); дотогава „Да“ също проверява
   let stopped = false;
   (function watch(n) { if (stale()) { stopped = true; skip(); } else if (n < 20) setTimeout(() => watch(n + 1), 250); })(0);
