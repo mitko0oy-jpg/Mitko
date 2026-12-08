@@ -11,7 +11,7 @@ import "/assets/real-size.js";
 import "/assets/lp-fx.js";
 import "/assets/vid.js";
 // the transitions between the blocks (an extra where the browser can follow the scroll in CSS)
-import "/assets/lp-seams.js";
+// import "/assets/lp-seams.js"; // the bands between the blocks are off (8.12.2026): being replaced
 // the package made up in the first screen (before the bar at the bottom looks for [data-first])
 import "/assets/bundle.js";
 import { CHECKOUT, KASA, LADDER, PRICES, DELIVERY_FROM, FREE_SHIP_FROM } from "/assets/store-config.js";
