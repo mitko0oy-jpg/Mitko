@@ -221,17 +221,27 @@ export async function importMwPage(opts: { page: number; per?: number; tenant: s
   const d = await readPage(token, opts.tenant, opts.page, per);
   const rows: any[] = Array.isArray(d?.data) ? d.data : [];
   const out: ImportResult = { page: opts.page, lastPage: Number(d?.meta?.last_page) || opts.page, total: Number(d?.meta?.total) || 0, seen: rows.length, added: 0, skipped: {}, addedByStatus: {}, sample: [] };
+  const now = Date.now();
+  const list: (MwRow | null)[] = rows.map((o) => {
+    const shop = opts.stores[String(o?.store_id || "")];
+    return shop ? fromMw(o, shop, now) : null;
+  });
+  await addRows(list, out, opts, "Внесена от Middleware");
+  return out;
+}
+
+/** The rows that are not here yet are added (dry = only counted); `null` = a store we were not asked for. */
+async function addRows(list: (MwRow | null)[], out: { added: number; skipped: Record<string, number>; addedByStatus: Record<string, number>; sample: string[] }, opts: { dry: boolean; by: string; userId: number }, how: string) {
   const skip = (why: string) => (out.skipped[why] = (out.skipped[why] || 0) + 1);
   const rates = await getRates();
   const now = Date.now();
 
-  for (const o of rows) {
-    const shop = opts.stores[String(o?.store_id || "")];
-    if (!shop) {
+  for (const r of list) {
+    if (!r) {
       skip("друг магазин");
       continue;
     }
-    const r = fromMw(o, shop, now);
+    const shop = r.shop;
     // Already here: the shop's order (by its id or number), or this Middleware order from an earlier run.
     const here = await one<any>(
       r.from_shop
@@ -271,8 +281,148 @@ export async function importMwPage(opts: { page: number; per?: number; tenant: s
     out.added++;
     out.addedByStatus[r.status_bg] = (out.addedByStatus[r.status_bg] || 0) + 1;
     if (out.sample.length < 5) out.sample.push(`${r.order_no} ${r.customer_name} ${r.total} ${r.currency} ${r.status_bg}`);
-    await addEvent(Number(ins.id), "create", `Внесена от Middleware (№ ${r.mw_sn}, статус „${r.status_bg}“) – ${opts.by}`, { middleware: r.raw.middleware }, opts.userId);
+    await addEvent(Number(ins.id), "create", `${how} (№ ${r.mw_sn}, статус „${r.status_bg}“) – ${opts.by}`, { middleware: r.raw.middleware }, opts.userId);
   }
+}
+
+// ---- The same from Middleware's export file (CSV/Excel), now that its API is closed ----
+
+const CSV_STATUS: Record<string, string> = {
+  Чакаща: "pending",
+  Изпратена: "shipped",
+  Пренасочена: "redirected",
+  Завършена: "completed",
+  Върната: "returned",
+  Отказана: "cancelled",
+  Изоставена: "abandoned",
+};
+
+const SOFIA_PARTS = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Sofia", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+/** Sofia's offset from UTC (ms) at that moment. */
+function sofiaOffset(t: number): number {
+  const p: Record<string, number> = {};
+  for (const x of SOFIA_PARTS.formatToParts(new Date(t))) if (x.type !== "literal") p[x.type] = Number(x.value);
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(t / 1000) * 1000;
+}
+
+/** "2026-10-30 00:45:58" written in Sofia time (as the export has it) → ISO in UTC; null if empty or not a date. */
+export function sofiaTime(text: unknown): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(text || "").trim());
+  if (!m) return null;
+  const local = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
+  let t = local - 2 * 3600e3;
+  for (let i = 0; i < 2; i++) t = local - sofiaOffset(t);
+  return Number.isFinite(t) ? new Date(t).toISOString() : null;
+}
+
+const num = (v: unknown) => {
+  const n = Number(String(v ?? "").replace(",", ".").trim());
+  return Number.isFinite(n) ? n : 0;
+};
+
+/**
+ * One order from Middleware's export (the column names as in the file; `items` = its product rows:
+ * {name, var, qty, price, disc} – price is per piece) as an OrderDesk row. Pure – no database.
+ * The file has no ConvertBuilder id, so every order is keyed by its Middleware number (cb_id < 0);
+ * a shop order keeps the shop's number, so the „already here“ check finds it by that number.
+ */
+export function fromMwCsv(o: any, shop: string, now = Date.now()) {
+  const col = (k: string) => String(o?.[k] ?? "").trim();
+  const sn = Number(col("Поръчка #(Middleware)")) || 0;
+  const label = str(col("Поръчка #(Магазин)"), 40);
+  const fromShop = Boolean(label) && label !== "0";
+  const status = CSV_STATUS[col("Статус")] || "";
+  const abandoned = status === "abandoned";
+  const final = ["completed", "returned", "cancelled"].includes(status);
+  const courierText = `${col("Куриер")} ${col("Име на куриера")}`;
+  const carrier = mwCourier(courierText);
+  const addr = col("Адрес");
+  const kind = /^\s*До автомат/i.test(addr) ? "locker" : /^\s*До офис/i.test(addr) ? "office" : "address";
+  const delivery = mwDelivery({ address1: addr, for: kind, courier: courierText }, carrier);
+  const items = (Array.isArray(o?.items) ? o.items : [])
+    .filter((it: any) => str(it?.name, 200))
+    .map((it: any) => {
+      const qty = num(it?.qty) || 1;
+      const variant = str(it?.var, 100);
+      const name = str(it.name, 200) + (variant && !/^Title:\s*Default Title$/i.test(variant) ? ` – ${variant}` : "");
+      return { name: str(name, 200), qty, total: Math.max(0, round2(num(it?.price) * qty - num(it?.disc))) };
+    });
+  const subTotal = round2(items.reduce((a: number, i: any) => a + i.total, 0)) || round2(num(col("Цена")));
+  const shipping = round2(num(col("Цена на доставката")));
+  const total = round2(subTotal + shipping);
+  const trackingNo = str(col("Товарителница"), 60) || null;
+  const orderedAt = sofiaTime(col("Създаденa")) || new Date(now).toISOString();
+  const changedAt = sofiaTime(col("Обновенa")) || orderedAt;
+  const finalAt = final ? sofiaTime(col("Завършена")) || changedAt : null;
+  const sentAt = trackingNo ? sofiaTime(col("Изпратена")) || orderedAt : null;
+  const old = now - Date.parse(orderedAt) > 14 * 86400000;
+  const followed = Boolean(trackingNo) && (carrier === "speedy" || carrier === "econt");
+  // Put away what would otherwise look new or on the way for ever: old carts, and old orders still
+  // „waiting“ / „sent“ in Middleware that no courier here can follow.
+  const archive = (abandoned && (old || col("Архивирани поръчки") === "1")) || (!final && !abandoned && !followed && (old || col("Архивирани поръчки") === "1"));
+  return {
+    shop,
+    cb_id: -(MW_BASE + sn),
+    order_no: fromShop ? label : `MW${sn}`,
+    from_shop: fromShop,
+    mw_sn: sn,
+    ordered_at: orderedAt,
+    cb_status: abandoned ? "abandoned" : "pending",
+    mw_status: abandoned ? null : status || null,
+    customer_name: str(col("Име"), 200),
+    phone: str(col("Телефон"), 40),
+    email: str(col("Имейл"), 200),
+    country: str(col("Държава") || "BG", 40),
+    city: str(col("Град"), 120),
+    zip: str(col("Пощенски код"), 20),
+    address: str(addr, 400),
+    address2: str(col("Адрес 2"), 400),
+    shipping_name: shippingName(delivery),
+    delivery,
+    items,
+    currency: str(col("Валута") || "EUR", 3).toUpperCase(),
+    sub_total: subTotal,
+    shipping,
+    discount: 0,
+    total,
+    paid: /^(да|yes|1|true)$/i.test(col("Платена")),
+    payment_method: str(col("Начин на плащане") || "cod", 60),
+    courier: trackingNo ? carrier || delivery.courier || null : null,
+    tracking_no: trackingNo,
+    tracking_url: null as string | null,
+    sent_at: sentAt,
+    parcel_final: Boolean(trackingNo && final),
+    parcel_status: trackingNo && status === "completed" ? "delivered" : trackingNo && status === "returned" ? "returned" : null,
+    parcel_text: final ? `Middleware: ${STATUS_BG[status] || status}` : null,
+    parcel_at: finalAt,
+    delivered_at: status === "completed" ? finalAt : null,
+    confirmed: col("Портвърдени поръчки") === "Потвърдена" || col("Потвърдени поръчки") === "Потвърдена",
+    archive: Boolean(archive),
+    note: str(col("Бележка"), 1000) || null,
+    status_bg: STATUS_BG[status] || status,
+    raw: { middleware: { id: null, sn, label: label || null, external_id: null, status: status || null, store: col("Магазин") || null, file: true } },
+  };
+}
+
+/**
+ * Orders from Middleware's export file (parsed by the browser, up to 100 per call).
+ * `stores` = { "<store name in the file (column Магазин)>": "<our shop id>" }. dry = only count.
+ */
+export async function importMwRows(opts: { orders: any[]; stores: Record<string, string>; dry: boolean; by: string; userId: number }): Promise<ImportResult> {
+  const shops = await q<any>("SELECT id FROM shops WHERE company_id = $1", [companyId()]);
+  const own = new Set(shops.map((s) => String(s.id)));
+  for (const shop of Object.values(opts.stores)) if (!own.has(shop)) throw new Error(`Няма магазин „${shop}“ в тази фирма.`);
+  const orders = (Array.isArray(opts.orders) ? opts.orders : []).slice(0, MW_PER_PAGE);
+  const out: ImportResult = { page: 1, lastPage: 1, total: orders.length, seen: orders.length, added: 0, skipped: {}, addedByStatus: {}, sample: [] };
+  const now = Date.now();
+  const list = orders.map((o) => {
+    const shop = opts.stores[String(o?.["Магазин"] ?? "").trim()];
+    if (!shop) return null;
+    const r = fromMwCsv(o, shop, now);
+    return r.mw_sn > 0 ? r : null;
+  });
+  await addRows(list, out, opts, "Внесена от файла на Middleware");
   return out;
 }
 

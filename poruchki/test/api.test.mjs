@@ -2600,6 +2600,58 @@ test("Middleware: the one-time import adds only what is missing, once", async ()
   assert.match(bad.data.error?.message || bad.data.message || JSON.stringify(bad.data), /401/);
 });
 
+test("Middleware file: the export's orders are added once, with their dates, status and note; email on the order", async () => {
+  const row = (extra) => ({
+    "Поръчка #(Middleware)": "7001", "Поръчка #(Магазин)": "0", "Портвърдени поръчки": "Потвърдена", Магазин: "BeeVenom", Име: "Файлова Клиентка",
+    Имейл: "file@example.com", Телефон: "0888700100", Цена: "24.9", Валута: "EUR", "Начин на плащане": "cod", Платена: "", Статус: "Завършена",
+    Куриер: "Еконт", "Име на куриера": "Ekont", Товарителница: "1055200999001", "Цена на доставката": "3.9",
+    Адрес: "До офис econt[5960]: Гулянци -  Гулянци ул. Г.С. Раковски №15", "Адрес 2": "", Град: "Гулянци", "Пощенски код": "5960", Държава: "BG",
+    "Архивирани поръчки": "0", Създаденa: "2026-10-07 15:19:44", Обновенa: "2026-10-10 12:00:00", Завършена: "2026-10-10 11:00:00", Изпратена: "2026-10-08 10:00:00",
+    Бележка: "потв митко", items: [{ name: "BeeVenom Care Gel", var: "", qty: "1", price: "24.9", disc: "" }], ...extra,
+  });
+  const orders = [
+    row({}),
+    row({ "Поръчка #(Middleware)": "7002", Статус: "Изоставена", Товарителница: "", Бележка: "" }),
+    row({ "Поръчка #(Middleware)": "7003", Магазин: "Друг магазин" }),
+  ];
+  const stores = { BeeVenom: "bg" };
+  const dry = await api("/api/orders/import-mw-rows", { orders, stores, dry: true });
+  assert.equal(dry.status, 200, JSON.stringify(dry.data));
+  assert.equal(dry.data.added, 2);
+  assert.equal(dry.data.skipped["друг магазин"], 1);
+  assert.equal((await api("/api/orders?tab=&q=MW7001")).data.orders.length, 0, "the dry run writes nothing");
+
+  const run = await api("/api/orders/import-mw-rows", { orders, stores, dry: false });
+  assert.equal(run.data.added, 2, JSON.stringify(run.data));
+  assert.equal((await api("/api/orders/import-mw-rows", { orders, stores, dry: false })).data.added, 0, "a second run adds nothing");
+
+  const made = (await api("/api/orders?tab=&q=MW7001")).data.orders[0];
+  assert.ok(made);
+  assert.equal(made.stage, "delivered");
+  assert.equal(made.total, 28.8);
+  assert.equal(made.ordered_at, "2026-10-07T12:19:44.000Z");
+  assert.equal(made.note, "потв митко");
+  const d = (await api(`/api/orders/${made.id}`)).data;
+  assert.equal(d.source, "middleware");
+  assert.equal(d.email, "file@example.com");
+  assert.equal(d.delivery.officeId, "5960");
+  assert.ok(d.events.some((e) => /Внесена от файла на Middleware \(№ 7001/.test(e.text)));
+  const cart = (await api("/api/orders?tab=&archived=1&stage=abandoned")).data.orders.find((o) => o.order_no === "MW7002");
+  assert.ok(cart, "the old cart is put away");
+
+  // The email: given with a new order, changed in „Клиент и доставка“ and kept when the box is not sent.
+  const fresh = await api("/api/orders", { shop: "bg", name: "Имейл Тест", phone: "0888700200", email: "one@example.com", delivery: { courier: "speedy", type: "office", officeId: "594", officeName: "Исперих" }, items: [{ name: "Спрей", qty: 1, price: 0 }], shipping: 0 });
+  assert.equal(fresh.status, 200, JSON.stringify(fresh.data));
+  assert.equal((await api(`/api/orders/${fresh.data.id}`)).data.email, "one@example.com");
+  const ch = await api(`/api/orders/${fresh.data.id}/contact`, { name: "Имейл Тест", phone: "0888700200", email: "two@example.com", delivery: { courier: "speedy", type: "office", officeId: "594", officeName: "Исперих" } });
+  assert.equal(ch.status, 200, JSON.stringify(ch.data));
+  const after = (await api(`/api/orders/${fresh.data.id}`)).data;
+  assert.equal(after.email, "two@example.com");
+  assert.ok(after.events.some((e) => /имейл: two@example\.com/.test(e.text)));
+  await api(`/api/orders/${fresh.data.id}/contact`, { name: "Имейл Тест 2", phone: "0888700200", delivery: { courier: "speedy", type: "office", officeId: "594", officeName: "Исперих" } });
+  assert.equal((await api(`/api/orders/${fresh.data.id}`)).data.email, "two@example.com", "no email sent = the email stays");
+});
+
 test("invoices: data of the company first, draft from an order, issue with the next number, PDF, e-mail with the PDF, credit note, Excel", async () => {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(new Date());
   const shift = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);

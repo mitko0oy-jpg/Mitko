@@ -124,3 +124,99 @@ test("an order in leva keeps its currency", () => {
   assert.equal(r.currency, "BGN");
   assert.equal(r.total, 45);
 });
+
+// ---- Middleware's export file (CSV) ----
+import { fromMwCsv, sofiaTime } from "../netlify/lib/mw-import.mts";
+
+test("sofiaTime: the export's local time becomes UTC (summer and winter)", () => {
+  assert.equal(sofiaTime("2026-10-07 15:19:44"), "2026-10-07T12:19:44.000Z");
+  assert.equal(sofiaTime("2026-10-30 00:45:58"), "2026-10-29T22:45:58.000Z");
+  assert.equal(sofiaTime("2026-03-29 04:30:00"), "2026-03-29T01:30:00.000Z");
+  assert.equal(sofiaTime(""), null);
+  assert.equal(sofiaTime("утре"), null);
+});
+
+const csvRow = (extra) => ({
+  "Поръчка #(Middleware)": "4283",
+  "Поръчка #(Магазин)": "0",
+  "Портвърдени поръчки": "Потвърдена",
+  Магазин: "BeeVenom SL",
+  Име: "Marija Novak ",
+  Имейл: "m@example.com",
+  Телефон: "+38641234567",
+  Цена: "29.9",
+  Валута: "EUR",
+  "Начин на плащане": "cod",
+  Платена: "",
+  Статус: "Завършена",
+  Куриер: "Speedy",
+  "Име на куриера": "Speedy",
+  Товарителница: "63800000999",
+  "Цена на доставката": "4",
+  Адрес: "До офис speedy[594]: ИСПЕРИХ гр. Исперих [7400] ул. Ахинора No 6",
+  "Адрес 2": "",
+  Град: "Исперих",
+  "Пощенски код": "7400",
+  Държава: "BG",
+  "Архивирани поръчки": "0",
+  Създаденa: "2026-10-20 14:05:01",
+  Обновенa: "2026-10-24 10:00:00",
+  Завършена: "2026-10-23 16:00:00",
+  Изпратена: "2026-10-21 09:00:00",
+  Бележка: "потв митко",
+  items: [
+    { name: "BeeVenom Care Gel", var: "Title: Default Title", qty: "2", price: "12.45", disc: "" },
+    { name: "Подарък", var: "", qty: "1", price: "0", disc: "" },
+  ],
+  ...extra,
+});
+
+test("fromMwCsv: a delivered order made in Middleware", () => {
+  const r = fromMwCsv(csvRow({}), "sl", Date.parse("2026-12-08T12:00:00Z"));
+  assert.equal(r.order_no, "MW4283");
+  assert.equal(r.cb_id, -(MW_BASE + 4283));
+  assert.equal(r.from_shop, false);
+  assert.equal(r.ordered_at, "2026-10-20T11:05:01.000Z");
+  assert.equal(r.customer_name, "Marija Novak");
+  assert.equal(r.mw_status, "completed");
+  assert.deepEqual(r.items, [
+    { name: "BeeVenom Care Gel", qty: 2, total: 24.9 },
+    { name: "Подарък", qty: 1, total: 0 },
+  ]);
+  assert.equal(r.sub_total, 24.9);
+  assert.equal(r.shipping, 4);
+  assert.equal(r.total, 28.9);
+  assert.equal(r.delivery.type, "office");
+  assert.equal(r.delivery.courier, "speedy");
+  assert.equal(r.delivery.officeId, "594");
+  assert.equal(r.courier, "speedy");
+  assert.equal(r.tracking_no, "63800000999");
+  assert.equal(r.parcel_final, true);
+  assert.equal(r.parcel_status, "delivered");
+  assert.equal(r.delivered_at, "2026-10-23T13:00:00.000Z");
+  assert.equal(r.sent_at, "2026-10-21T06:00:00.000Z");
+  assert.equal(r.confirmed, true);
+  assert.equal(r.archive, false);
+  assert.equal(r.note, "потв митко");
+});
+
+test("fromMwCsv: a shop order keeps the shop's number; old open or abandoned ones are put away", () => {
+  const now = Date.parse("2026-12-08T12:00:00Z");
+  const shopOrder = fromMwCsv(csvRow({ "Поръчка #(Магазин)": "2137", Статус: "Чакаща", Товарителница: "", Куриер: "EuShipments", "Име на куриера": "euship", Адрес: "Hlavna 5" }), "sk", now);
+  assert.equal(shopOrder.order_no, "2137");
+  assert.equal(shopOrder.from_shop, true);
+  assert.equal(shopOrder.mw_status, "pending");
+  assert.equal(shopOrder.delivery.type, "address");
+  assert.equal(shopOrder.courier, null);
+  assert.equal(shopOrder.archive, true, "an October order still „waiting“ is archived");
+  const cart = fromMwCsv(csvRow({ Статус: "Изоставена", Товарителница: "" }), "sl", now);
+  assert.equal(cart.cb_status, "abandoned");
+  assert.equal(cart.mw_status, null);
+  assert.equal(cart.archive, true);
+  const fresh = fromMwCsv(csvRow({ Статус: "Изпратена", Създаденa: "2026-12-07 10:00:00" }), "sl", now);
+  assert.equal(fresh.mw_status, "shipped");
+  assert.equal(fresh.archive, false, "a fresh parcel the courier can follow stays");
+  const huf = fromMwCsv(csvRow({ Валута: "HUF", "Цена на доставката": "1700", items: [{ name: "Gél", qty: "1", price: "5990" }] }), "hu", now);
+  assert.equal(huf.currency, "HUF");
+  assert.equal(huf.total, 7690);
+});

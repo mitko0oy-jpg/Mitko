@@ -157,6 +157,7 @@ export async function editContact(id: number, input: any, userId: number | null,
   const changes: string[] = [];
   if (c.name !== o.customer_name) changes.push(`име: ${c.name}`);
   if (c.phone !== o.phone) changes.push(`телефон: ${c.phone}`);
+  if (c.email !== (o.email || "")) changes.push(c.email ? `имейл: ${c.email}` : "имейлът е изтрит");
   const before = o.delivery || {};
   if (c.delivery.courier !== before.courier || c.delivery.type !== before.type || (c.delivery.officeId || "") !== (before.officeId || "")) {
     changes.push(`доставка: ${shippingName(c)}${c.delivery.officeId ? ` № ${c.delivery.officeId}${c.delivery.officeName ? ` ${c.delivery.officeName}` : ""}` : ""}`);

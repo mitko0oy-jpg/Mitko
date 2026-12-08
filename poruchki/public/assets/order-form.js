@@ -55,7 +55,7 @@ export function openOrderForm({ mode, order, shops = [], productsLink = false })
     const read = () => {
       const f = d.querySelector("form");
       // f.elements, not f[k]: without a "before" field (office/automat), f.before is the browser's Element.before() and .value.trim() threw.
-      for (const k of ["name", "phone", "city", "zip", "address", "note", "before"]) if (f.elements[k]) st[k] = f.elements[k].value.trim();
+      for (const k of ["name", "phone", "email", "city", "zip", "address", "note", "before"]) if (f.elements[k]) st[k] = f.elements[k].value.trim();
       if (f.shop) st.shop = f.shop.value;
       if (f.shipping) st.shipping = Number(f.shipping.value) || 0;
       if (f.confirmed) st.confirmed = f.confirmed.checked;
@@ -80,6 +80,7 @@ export function openOrderForm({ mode, order, shops = [], productsLink = false })
             <label>Име<input type="text" name="name" value="${esc(st.name)}" required></label>
             <label>Телефон<input type="tel" name="phone" value="${esc(st.phone)}" required></label>
           </div>
+          <label>Имейл <span class="muted small">(по желание)</span><input type="email" name="email" value="${esc(st.email)}" placeholder="name@example.com" autocomplete="off"></label>
           ${mode === "new" ? `<div class="results" id="ofSug"></div><div id="ofCust">${custCard()}</div>` : ""}
           <div class="row">
             <div class="seg">${["speedy", "econt"].map((c) => `<button type="button" data-courier="${c}" class="${st.courier === c ? "on" : ""}">${COURIER[c]}</button>`).join("")}</div>
@@ -381,10 +382,17 @@ export function openOrderForm({ mode, order, shops = [], productsLink = false })
       const btn = d.querySelector("#ofSave");
       btn.disabled = true;
       const delivery = { courier: st.courier, type: st.type, ...(st.type !== "address" ? { officeId: st.officeId, officeName: st.officeName } : { before: st.before || "" }) };
-      const contact = { name: st.name, phone: st.phone, city: st.city, zip: st.zip, address: st.address, delivery };
+      // An order from the list may come without its email: an empty box then must not wipe the one it has.
+      const emailKnown = !order || Object.prototype.hasOwnProperty.call(order, "email");
+      const contact = { name: st.name, phone: st.phone, ...(st.email || emailKnown ? { email: st.email } : {}), city: st.city, zip: st.zip, address: st.address, delivery };
+      if (st.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(st.email)) {
+        d.querySelector("#ofErr").textContent = "Провери имейла.";
+        btn.disabled = false;
+        return;
+      }
       try {
         if (mode === "new") {
-          result = await api("/api/orders", { method: "POST", body: { shop: st.shop, ...contact, ...(st.email ? { email: st.email } : {}), items: st.items, shipping: st.shipping, note: st.note, confirmed: st.confirmed } });
+          result = await api("/api/orders", { method: "POST", body: { shop: st.shop, ...contact, items: st.items, shipping: st.shipping, note: st.note, confirmed: st.confirmed } });
         } else {
           await api(`/api/orders/${order.id}/contact`, { method: "POST", body: contact });
           result = true;

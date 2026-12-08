@@ -94,7 +94,7 @@ initStream({
       if (act === "sms" || act === "email") {
         if (await openMessage(act, c)) await load();
       } else if (act === "order") {
-        const r = await openOrderForm({ mode: "new", shops, order: { shop: c.shop, customer_name: c.name, phone: c.phone, city: c.city, address: c.address } });
+        const r = await openOrderForm({ mode: "new", shops, order: { shop: c.shop, customer_name: c.name, phone: c.phone, email: c.email || "", city: c.city, address: c.address } });
         if (r?.id) {
           await api(`/api/leads/${id}`, { method: "POST", body: { action: "ordered", orderId: r.id } });
           location.href = `/poruchka/?id=${r.id}`;
@@ -123,7 +123,7 @@ $("list").onclick = async (e) => {
     if (b.dataset.act === "sms" || b.dataset.act === "email") {
       if (await openMessage(b.dataset.act, l)) await load();
     } else if (b.dataset.act === "order") {
-      const r = await openOrderForm({ mode: "new", shops, order: { shop: l.shop, customer_name: l.name, phone: l.phone, city: l.city, address: l.address } });
+      const r = await openOrderForm({ mode: "new", shops, order: { shop: l.shop, customer_name: l.name, phone: l.phone, email: l.email || "", city: l.city, address: l.address } });
       if (r?.id) {
         await api(`/api/leads/${id}`, { method: "POST", body: { action: "ordered", orderId: r.id } });
         location.href = `/poruchka/?id=${r.id}`;

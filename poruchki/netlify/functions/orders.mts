@@ -15,7 +15,7 @@ import { officeDetails } from "../lib/waybills.mts";
 import { addEvent, editOrder, resetOrder } from "../lib/edit.mts";
 import { releaseDuplicate } from "../lib/duplicates.mts";
 import { askAgentToCall } from "../lib/agent.mts";
-import { importMwPage, updateMwPage } from "../lib/mw-import.mts";
+import { importMwPage, importMwRows, updateMwPage } from "../lib/mw-import.mts";
 import { STALE_SQL } from "../lib/stats.mts";
 import { addNote, archiveOrder, clearNote, cancelOrder, confirmOrder, createOrder, duplicateOrder, editContact, setStage, uncancelOrder, unconfirmOrder } from "../lib/manage.mts";
 
@@ -475,6 +475,19 @@ export default handle(async (req) => {
     const page = Math.max(1, Math.min(1000, Number(b?.page) || 1));
     try {
       return json(await importMwPage({ page, per: Number(b?.per) || 100, tenant: str(b?.tenant, 60), stores, dry: b?.dry !== false, by: user.name || user.email, userId: user.id }));
+    } catch (e: any) {
+      throw bad("import", e.message);
+    }
+  }
+  // The same from Middleware's export file (its API is closed): up to 100 orders per call, parsed by the browser
+  // (column names as in the file, `items` = the product rows); stores = { "<Магазин in the file>": "<our shop>" }.
+  if (req.method === "POST" && idStr === "import-mw-rows") {
+    const user = await requireUser(req, ["admin"]);
+    const b = await body(req, 1_000_000);
+    const stores: Record<string, string> = {};
+    for (const [k, v] of Object.entries(b?.stores && typeof b.stores === "object" ? b.stores : {})) stores[str(k, 100)] = str(v, 20);
+    try {
+      return json(await importMwRows({ orders: Array.isArray(b?.orders) ? b.orders : [], stores, dry: b?.dry !== false, by: user.name || user.email, userId: user.id }));
     } catch (e: any) {
       throw bad("import", e.message);
     }
