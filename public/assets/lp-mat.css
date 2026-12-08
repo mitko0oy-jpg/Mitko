@@ -112,3 +112,8 @@
 .mt-board .mt-ok{color:var(--green)}
 .mt-board .mt-ok::after{content:"✓";margin-left:10px;color:#11977F}
 .mt-board small{display:block;margin-top:10px;color:var(--muted);font:500 14.5px/1.4 var(--sans)}
+.dz-seg button[aria-pressed="true"],.dz-lupa[aria-pressed="true"],.dz-step button,.ln-lb-side button[aria-pressed="true"]{background:linear-gradient(180deg,#FFE58A,#FFC531);color:#141C33}
+.dz-hl-n,.dz-zones li.on .dz-n{background:linear-gradient(180deg,#FFE58A,#F2A900);color:#141C33;box-shadow:0 0 18px rgba(255,197,49,.45)}
+.dzx-l .dz-zones li.on .dz-z{background:linear-gradient(120deg,#FFF9E0,#FFFFFF);box-shadow:inset 0 0 0 2px #F2A900,0 24px 50px -26px rgba(20,28,51,.45)}
+.dz-lens{box-shadow:0 0 0 3px #FFD54A,0 0 0 7px rgba(16,26,58,.35)}
+.ub-dots i.on{background:#FFD54A}

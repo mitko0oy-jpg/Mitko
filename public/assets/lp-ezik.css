@@ -91,3 +91,8 @@
 .ez-razbor .dp{text-decoration-style:dashed}
 .ez-razbor span::after{content:attr(data-l);position:absolute;left:50%;top:100%;margin-top:14px;transform:translateX(-50%);white-space:nowrap;font:700 clamp(15px,4vw,19px)/1 var(--hand);color:var(--green)}
 .ez-razbor small{display:block;margin-top:40px;font-size:15px;color:var(--muted)}
+.dz-seg button[aria-pressed="true"],.dz-lupa[aria-pressed="true"],.dz-step button,.ln-lb-side button[aria-pressed="true"]{background:linear-gradient(180deg,#FFD6B4,#F59A5E);color:#2B1406}
+.dz-hl-n,.dz-zones li.on .dz-n{background:linear-gradient(180deg,#FFD6B4,#F07C3F);color:#2B1406;box-shadow:0 0 18px rgba(240,124,63,.4)}
+.dzx-l .dz-zones li.on .dz-z{background:linear-gradient(120deg,#FFF1E6,#FFFDF9);box-shadow:inset 0 0 0 2px #F07C3F,0 24px 50px -26px rgba(120,50,10,.45)}
+.dz-lens{box-shadow:0 0 0 3px #FFB27C,0 0 0 7px rgba(14,58,64,.35)}
+.ub-dots i.on{background:#FFB27C}
