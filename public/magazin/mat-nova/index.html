@@ -9,6 +9,7 @@
 <link rel="icon" href="/assets/icon-192.png">
 <link rel="stylesheet" href="/assets/lp.css">
 <link rel="stylesheet" href="/assets/lp-fx.css">
+<link rel="stylesheet" href="/assets/lp-mat.css">
 <script type="module" src="/assets/lp.js"></script>
 </head>
 <body data-deck="mat">
@@ -54,7 +55,8 @@
 
 <!-- 1. the product: what we give and why to take it -->
 <section class="ln-hero">
-  <canvas class="ln-dust" aria-hidden="true"></canvas>
+  <canvas class="ln-dust" aria-hidden="true" data-glyphs="π √ % x² ½ Σ ≈ ∠ △ ÷ = + − ∞ ⅓" data-color="255,213,74" data-font="Unbounded, Golos Text, sans-serif"></canvas>
+  <svg class="mt-geo" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="300" cy="430" r="270" stroke-dasharray="6 12"/><path d="M70 720L380 170l310 550z"/><path d="M380 170v550" stroke-dasharray="4 9"/><path d="M128 720a58 58 0 0 0-29-50"/><path d="M380 690h30v30"/><path d="M880 90h250M880 90v250M880 90l250 250"/><path d="M955 90a75 75 0 0 1-22 53"/><text x="140" y="690" fill="currentColor" stroke="none" font-size="36" font-style="italic">α</text><text x="960" y="160" fill="currentColor" stroke="none" font-size="30" font-style="italic">45°</text></svg>
   <div class="ln-wrap ln-hero-grid">
     <div class="ln-hero-top">
       <p class="ln-pill"><span>НВО</span>Карти по математика · 5., 6. и 7. клас</p>
@@ -237,6 +239,12 @@
       <h2 class="ln-h2">От правилото до решението. <em>На всяка карта.</em></h2>
       <p class="ln-lede">Детето не решава 400 задачи поред. Решава малко, но точно тези, в които греши, и ги среща отново, преди да ги е забравило.</p>
     </header>
+    <div class="mt-board" data-rv>
+      <p data-s="1">Цялото е x: 0,15 · x = 36</p>
+      <p data-s="2">x = 36 : 0,15 = 240</p>
+      <p data-s="3" class="mt-ok">Проверка: 240 · 0,15 = 36</p>
+      <small>Така е решена задачата „15% от едно число са 36“ на гърба на картата „Кое е 100%?“ – стъпка по стъпка, с проверка.</small>
+    </div>
     <ol class="ln-steps">
       <li data-rv><h3>Започва с теста</h3><p>Входящият тест е на карта 02: 12 задачи от целия материал. Всеки отговор казва коя карта да вземе. Така не губи време с това, което вече знае.</p></li>
       <li data-rv><h3>Припомня си правилото</h3><p>На лицето: правилото, полезното за решението и подсказка откъде да започне – за момента, в който не знае как.</p></li>
@@ -304,16 +312,16 @@
     </header>
   </div>
   <ul class="ln-works">
-    <li data-n="01"><b>Старт</b><span>Входящ тест и план за родителя</span></li>
-    <li data-n="02"><b>Числа и действия</b><span>Дроби, степени, модул</span></li>
-    <li data-n="03"><b>Проценти и пари</b><span>Отстъпки, ДДС, цени</span></li>
-    <li data-n="04"><b>Алгебра</b><span>Изрази и уравнения</span></li>
-    <li data-n="05"><b>Текстови задачи</b><span>Движение, работа, смеси</span></li>
-    <li data-n="06"><b>Геометрия</b><span>Ъгли, триъгълници, тела</span></li>
-    <li data-n="07"><b>Данни и вероятности</b><span>Диаграми, шанс, множества</span></li>
-    <li data-n="08"><b>Пълно решение</b><span>Как се записва за точки</span></li>
-    <li data-n="09"><b>Намери грешката</b><span>Типичните капани</span></li>
-    <li data-n="10"><b>Изпит</b><span>Време и проверка</span></li>
+    <li data-n="01"><svg class="mt-ico" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="10" width="36" height="46" rx="5"/><rect x="24" y="6" width="16" height="9" rx="3"/><path d="M21 27l4 4 7-8M21 42l4 4 7-8M37 29h7M37 44h7"/></svg><b>Старт</b><span>Входящ тест и план за родителя</span></li>
+    <li data-n="02"><svg class="mt-ico" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="32" cy="32" r="22"/><path d="M32 10a22 22 0 0 1 0 44z" fill="currentColor" fill-opacity=".3" stroke="none"/><path d="M32 10v44"/></svg><b>Числа и действия</b><span>Дроби, степени, модул</span></li>
+    <li data-n="03"><svg class="mt-ico" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 34L30 12h20v20L28 54z"/><circle cx="42" cy="20" r="3"/><path d="M23 41l12-12"/><circle cx="24" cy="31" r="2.6"/><circle cx="34" cy="41" r="2.6"/></svg><b>Проценти и пари</b><span>Отстъпки, ДДС, цени</span></li>
+    <li data-n="04"><svg class="mt-ico" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M32 12v38M22 54h20M12 20h40"/><path d="M12 20L5 36h14z"/><path d="M52 20l-7 16h14z"/><path d="M9 26l6 6M15 26l-6 6"/></svg><b>Алгебра</b><span>Изрази и уравнения</span></li>
+    <li data-n="05"><svg class="mt-ico" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="28" width="36" height="14" rx="4"/><path d="M20 28l5-8h14l5 8"/><circle cx="23" cy="44" r="4"/><circle cx="41" cy="44" r="4"/><path d="M3 31h7M1 37h9M44 54h14m-4-4l4 4-4 4"/></svg><b>Текстови задачи</b><span>Движение, работа, смеси</span></li>
+    <li data-n="06"><svg class="mt-ico" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 52L32 12l22 40z"/><path d="M20 52a10 10 0 0 0-5.2-8.8"/><path d="M32 12v40" stroke-dasharray="3 4"/><path d="M32 46h6v6"/></svg><b>Геометрия</b><span>Ъгли, триъгълници, тела</span></li>
+    <li data-n="07"><svg class="mt-ico" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 56h48"/><rect x="11" y="36" width="8" height="20"/><rect x="23" y="26" width="8" height="30"/><rect x="35" y="40" width="8" height="16"/><rect x="42" y="6" width="17" height="17" rx="3"/><circle cx="47" cy="11.5" r="1.3" fill="currentColor"/><circle cx="53.5" cy="17.5" r="1.3" fill="currentColor"/></svg><b>Данни и вероятности</b><span>Диаграми, шанс, множества</span></li>
+    <li data-n="08"><svg class="mt-ico" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="16" r="5"/><circle cx="13" cy="32" r="5"/><circle cx="13" cy="48" r="5"/><path d="M25 16h27M25 32h21M25 48h11"/><path d="M41 47l5 5 11-11"/></svg><b>Пълно решение</b><span>Как се записва за точки</span></li>
+    <li data-n="09"><svg class="mt-ico" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="27" cy="27" r="16"/><path d="M39 39l15 15"/><path d="M20 27h14"/></svg><b>Намери грешката</b><span>Типичните капани</span></li>
+    <li data-n="10"><svg class="mt-ico" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="32" cy="36" r="20"/><path d="M32 36V24M26 8h12M32 8v8M48 18l4-4"/></svg><b>Изпит</b><span>Време и проверка</span></li>
   </ul>
   <p class="ln-works-hint ln-wrap">Плъзни настрани, за да видиш всички →</p>
   <div class="ln-wrap">
@@ -515,7 +523,7 @@
 
 <!-- 15. the last screen -->
 <section class="ln-final">
-  <canvas class="ln-dust" aria-hidden="true"></canvas>
+  <canvas class="ln-dust" aria-hidden="true" data-glyphs="π √ % x² ½ Σ ≈ ∠ △ ÷ = + − ∞ ⅓" data-color="255,213,74" data-font="Unbounded, Golos Text, sans-serif"></canvas>
   <div class="ln-wrap ln-narrow">
     <img class="ln-final-box" src="/karti-nvo/media/mat-nova/kutiya.webp" alt="" width="440" height="576" loading="lazy">
     <h2 class="ln-h2">Не чакай последната седмица <em>преди НВО.</em></h2>

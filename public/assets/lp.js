@@ -135,23 +135,38 @@ else {
   rv.forEach((el) => io.observe(el));
 }
 
-/* ---------- gold dust in the dark parts, drawn only while on screen ---------- */
+/* ---------- gold dust in the dark parts, drawn only while on screen ----------
+   canvas[data-glyphs] floats the signs of the subject instead of dots (letters and commas for the language,
+   π, √, % for the math), in the colour of data-color ("r,g,b") and the font of data-font. */
 if (!reduce) for (const cv of $$("canvas.ln-dust")) {
   const ctx = cv.getContext("2d");
   if (!ctx) continue;
+  const glyphs = (cv.dataset.glyphs || "").split(" ").filter(Boolean);
+  const rgb = cv.dataset.color || "246,227,174";
+  const font = cv.dataset.font || "Literata, Georgia, serif";
   let w = 0, h = 0, dots = [], raf = 0, run = false;
   const size = () => {
     const r = cv.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 2);
     w = r.width; h = r.height; cv.width = w * k; cv.height = h * k; ctx.setTransform(k, 0, 0, k, 0, 0);
-    dots = Array.from({ length: Math.round(Math.min(60, (w * h) / 16000)) }, () => ({ x: Math.random() * w, y: Math.random() * h, r: 0.6 + Math.random() * 1.6, v: 0.12 + Math.random() * 0.35, a: Math.random() * 6.3 }));
+    const n = glyphs.length ? Math.round(Math.min(26, (w * h) / 34000)) : Math.round(Math.min(60, (w * h) / 16000));
+    dots = Array.from({ length: n }, () => ({
+      x: Math.random() * w, y: Math.random() * h, r: 0.6 + Math.random() * 1.6, v: 0.12 + Math.random() * 0.35, a: Math.random() * 6.3,
+      g: glyphs.length ? glyphs[Math.floor(Math.random() * glyphs.length)] : "", s: 16 + Math.random() * 22, t: (Math.random() - 0.5) * 0.5,
+    }));
   };
   const draw = () => {
     ctx.clearRect(0, 0, w, h);
     for (const d of dots) {
-      d.y -= d.v; d.a += 0.02; if (d.y < -4) { d.y = h + 4; d.x = Math.random() * w; }
-      ctx.globalAlpha = 0.35 + 0.35 * Math.sin(d.a);
-      ctx.fillStyle = "rgb(246,227,174)";
-      ctx.beginPath(); ctx.arc(d.x + Math.sin(d.a) * 4, d.y, d.r, 0, 6.283); ctx.fill();
+      d.y -= d.g ? d.v * 0.6 : d.v; d.a += 0.02; if (d.y < -40) { d.y = h + 30; d.x = Math.random() * w; }
+      ctx.fillStyle = `rgb(${rgb})`;
+      if (d.g) {
+        ctx.globalAlpha = 0.12 + 0.1 * Math.sin(d.a);
+        ctx.save(); ctx.translate(d.x + Math.sin(d.a) * 6, d.y); ctx.rotate(d.t);
+        ctx.font = `600 ${d.s.toFixed(0)}px ${font}`; ctx.fillText(d.g, 0, 0); ctx.restore();
+      } else {
+        ctx.globalAlpha = 0.35 + 0.35 * Math.sin(d.a);
+        ctx.beginPath(); ctx.arc(d.x + Math.sin(d.a) * 4, d.y, d.r, 0, 6.283); ctx.fill();
+      }
     }
     if (run) raf = requestAnimationFrame(draw);
   };

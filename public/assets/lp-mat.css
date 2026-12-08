@@ -1,0 +1,114 @@
+/* The math deck (magazin/mat-nova): its own look on top of lp.css – graph paper and a pencil. Deep navy with
+   a grid, teal and yellow from the box, violet for the offer, headings in the geometric Unbounded, π, √ and %
+   floating in the dark parts, a drawn shape for each section and a solved task written on the grid. */
+@font-face{font-family:Unbounded;font-style:normal;font-weight:400 900;font-display:swap;src:url(/fonts/unbounded-cyrillic.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Unbounded;font-style:normal;font-weight:400 900;font-display:swap;src:url(/fonts/unbounded-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"EB Hand";font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/caveat-cyrillic-700.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"EB Hand";font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/caveat-latin-700.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122,U+2212}
+:root{
+  --serif:Unbounded,"Golos Text",system-ui,sans-serif;
+  --hand:"EB Hand","Comic Sans MS",cursive;
+  --night:#101A3A; --night-2:#16234B; --deep:#1D2D5C;
+  --paper:#FFFFFF; --cream:#F2F6FB; --card:#FFFFFF;
+  --ink:#141C33; --muted:#54607A; --line:rgba(20,28,51,.12);
+  --green:#0E7C7B; --green-soft:#E0F2F1; --ok:#11977F;
+  --gold:#0E7C7B; --gold-l:#FFD54A; --gold-xl:#FFE694; --bur:#6D4FD8;
+  --cr:#F6F8FF; --cr-2:rgba(246,248,255,.8);
+  --em-dark:linear-gradient(100deg,#FFE27A,#FFC531 50%,#FFE27A);
+  --grid-d:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px) 0 0/28px 28px;
+}
+
+/* headings: geometric, a little smaller (Unbounded is wide); the important part in teal over a yellow marker */
+.ln-h1{font-size:clamp(28px,8vw,48px);letter-spacing:-.025em;line-height:1.1}
+@media (min-width:900px){.ln-hero-grid{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr)}}
+.ln-h2{font-size:clamp(25px,6.2vw,42px);letter-spacing:-.02em;line-height:1.15}
+.ln-h3,.ln-verdict,.ln-turn,.ln-revs q{letter-spacing:-.01em}
+.ln-verdict{font-size:clamp(19px,4.4vw,26px)}
+.ln-turn{font-size:18px}
+.ln-revs q{font-size:16px}
+.ln-h1 em,.ln-h2 em{font-style:normal;font-weight:700;background:linear-gradient(transparent 60%,rgba(255,197,49,.6) 60%,rgba(255,197,49,.6) 92%,transparent 92%);-webkit-background-clip:border-box;background-clip:border-box;color:var(--green);-webkit-text-fill-color:currentColor}
+.ln-h1 em,.ln-night .ln-h2 em,.ln-order .ln-h2 em,.ln-final .ln-h2 em,.dzx-unbox .ln-h2 em{background:none;color:#FFD54A}
+.ln-kick::before,.ln-kick::after{height:2px;background:repeating-linear-gradient(90deg,currentColor 0 5px,transparent 5px 9px);opacity:.8}
+.ln-night .ln-kick,.ln-order .ln-kick,.dzx-unbox .ln-kick{color:#FFD54A}
+
+/* the top: navy with a grid, a violet and a teal light */
+.ln-ann{background:#0B1228;border-bottom-color:rgba(255,213,74,.16)}
+.ln-head{background:#EEF2F8}
+.ln-hero{background:var(--grid-d),radial-gradient(900px 640px at 70% 30%,#24407A 0%,rgba(36,64,122,0) 62%),radial-gradient(700px 520px at 0% 100%,rgba(109,79,216,.38),rgba(109,79,216,0) 66%),linear-gradient(180deg,#0C1430 0%,#101A3A 100%)}
+.ln-pill{box-shadow:inset 0 0 0 1px rgba(255,213,74,.3)}
+.ln-stage::after{background:radial-gradient(closest-side,rgba(14,180,170,.45),rgba(14,180,170,0))}
+.ln-seal{background:radial-gradient(circle at 35% 30%,#8E6CF0,#5236B8);color:#fff;font-size:10.5px}
+.ln-seal b{font-family:var(--serif);font-size:22px}
+.ln-size,.ln-cheaper{box-shadow:inset 0 0 0 1px rgba(255,213,74,.3)}
+.ln-btn{background:linear-gradient(180deg,#FFE58A 0%,#FFC531 52%,#F2A900 100%);color:#141C33!important}
+.rs-acts .btn{background:linear-gradient(180deg,#FFE58A,#FFC531)}
+.ln-offer-link{background:linear-gradient(100deg,rgba(109,79,216,.92),rgba(109,79,216,.62));box-shadow:inset 0 0 0 1px rgba(255,230,148,.35)}
+.ln-why svg{background:rgba(255,213,74,.16)}
+.ln-stats li,.ln-works li,.ln-points li{box-shadow:inset 0 0 0 1px rgba(255,213,74,.2)}
+.ln-stats b{font-size:28px;background:none;-webkit-text-fill-color:#FFD54A;color:#FFD54A}
+.ln-ribbon-track{background:linear-gradient(180deg,#6D4FD8,#5236B8)}
+.ln-ribbon span{font:700 16px/1 var(--serif);font-style:normal;color:#FFF;text-transform:uppercase;letter-spacing:.02em}
+.ln-ribbon i{color:#FFD54A}
+
+/* the light parts: graph paper; the cream ones with dots */
+.ln-paper{background-color:#fff;background-image:linear-gradient(rgba(14,124,123,.075) 1px,transparent 1px),linear-gradient(90deg,rgba(14,124,123,.075) 1px,transparent 1px);background-size:26px 26px}
+.ln-cream{background-color:var(--cream);background-image:radial-gradient(rgba(20,28,51,.1) 1px,transparent 1.6px);background-size:22px 22px}
+.ln-night{background:var(--grid-d),radial-gradient(800px 500px at 80% 0%,#24407A 0%,rgba(36,64,122,0) 60%),var(--night)}
+.ln-note{background:#FFF6CC;font:italic 500 18px/30px var(--sans);rotate:-1deg;box-shadow:0 1px 0 rgba(0,0,0,.05),0 16px 30px -18px rgba(80,60,0,.45)}
+.ln-note:nth-child(even){background:#E3F4F2;rotate:1deg}
+.ln-note::before{display:none}
+.ln-note::after{background:rgba(109,79,216,.28)}
+.ln-note b{font:700 16px/26px var(--serif)}
+.ln-verdict em{color:var(--green)}
+.ln-turn{background:var(--night)}
+.ln-turn em{color:#FFD54A}
+.ln-ic{background:#ECE7FC;color:#6D4FD8}
+.ln-get-you{background:#F4F1FF;box-shadow:inset 0 0 0 2px #B9A8F2,0 18px 36px -28px rgba(80,60,180,.5)}
+.ln-get svg{background:#E0F2F1}
+.ln-plan::before{background:linear-gradient(#FFC531,#0E7C7B)}
+.ln-plan li::before{background:linear-gradient(180deg,#FFE58A,#FFC531);color:#141C33;font-size:20px}
+.ln-plan-d{background:#6D4FD8}
+.ln-sofa{background:#E3F4F2}
+.ln-vs-us{background:#EAF6F5}
+.ln-offer{background:radial-gradient(700px 420px at 50% 0%,rgba(255,197,49,.38),rgba(255,197,49,0) 70%),linear-gradient(180deg,#FFF7DA,#FFF0C2)}
+.ln-revs li::before{color:#FFC531}
+.ln-order{background:var(--grid-d),radial-gradient(700px 520px at 20% 40%,#24407A 0%,rgba(36,64,122,0) 62%),radial-gradient(600px 400px at 100% 100%,rgba(109,79,216,.3),rgba(109,79,216,0) 66%),var(--night)}
+.ln-order-pic::after{background:radial-gradient(closest-side,rgba(14,180,170,.45),rgba(14,180,170,0))}
+.ln-order-card{box-shadow:inset 0 0 0 1px rgba(255,213,74,.22),0 40px 80px -40px rgba(0,0,0,.7)}
+.ln-opt-best{background:#FFF8DC}
+.ln-opt:has(input:checked){box-shadow:inset 0 0 0 3px #F2A900,0 14px 30px -16px rgba(242,169,0,.8)}
+.ln-faq summary::after{box-shadow:inset 0 0 0 1.5px #0E7C7B}
+.ln-final{background:var(--grid-d),radial-gradient(700px 480px at 50% 20%,#24407A 0%,rgba(36,64,122,0) 62%),linear-gradient(180deg,#101A3A,#0B1228)}
+.ln-foot{background:#0B1228}
+.ln-steps li::before{background:#6D4FD8;font:700 18px/1 var(--serif)}
+.ln-science{background:var(--grid-d),var(--night)}
+.ln-science li{box-shadow:inset 0 0 0 1px rgba(255,213,74,.2)}
+.ln-science li b{font:700 15.5px/1.35 var(--serif);color:#FFD54A}
+.ln-science>h3{font-size:clamp(20px,4.6vw,26px)}
+.ln-science>h3 em{font-style:normal;color:#FFD54A}
+.ln-science .ln-kids{border-top-color:rgba(255,213,74,.2)}
+.ln-points b{font-size:22px;color:#FFD54A}
+.ln-points h3{font-size:16px}
+.ln-works li[data-n]::before{font-size:22px;color:#FFD54A}
+.ln-works b{font-size:15px}
+
+/* the effects (lp-fx.css) in the colours of the deck */
+.ln-fxd{--n0:#0B1228;--n1:#101A3A;--n2:#14204A;--n3:#1D2D5C;--gold:#FFD54A;--gold-2:#F2A900;--gold-3:#FFE694;--bur:#6D4FD8;--cream:#F6F8FF;--line-g:rgba(255,213,74,.24);--dz-serif:Unbounded,system-ui,sans-serif;--em:linear-gradient(100deg,#FFE27A,#FFC531);--dust:255,213,74}
+.dzx-unbox{background:var(--grid-d),var(--n1)}
+.dzx-l{--gold:#0E7C7B;--gold-3:#0A5F5E;--line-g:rgba(14,124,123,.28);--dust:14,124,123;--em:linear-gradient(100deg,#0E7C7B,#0A5F5E);--dz-serif:Unbounded,system-ui,sans-serif}
+
+/* a drawn shape for each section of the box */
+.mt-ico{display:block;width:64px;height:64px;margin:4px 6px 4px;color:#FFD54A}
+.ln-works li[data-n]{position:relative}
+.ln-works li[data-n]::before{position:absolute;top:12px;right:14px;padding:0;opacity:.75}
+
+/* the geometry drawn behind the box in the top */
+.mt-geo{position:absolute;inset:0;width:100%;height:100%;color:rgba(255,213,74,.22);pointer-events:none}
+
+/* a task solved on the grid, written by hand */
+.mt-board{position:relative;max-width:720px;margin:0 auto 34px;padding:22px 22px 24px 64px;border-radius:var(--r);background-color:#fff;background-image:linear-gradient(rgba(14,124,123,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(14,124,123,.12) 1px,transparent 1px);background-size:22px 22px;box-shadow:inset 0 0 0 1px var(--line),0 18px 34px -28px rgba(20,28,51,.5)}
+.mt-board p{margin:0;font:700 clamp(23px,5.6vw,32px)/1.5 var(--hand);color:#22305A}
+.mt-board p::before{content:attr(data-s);position:absolute;left:20px;display:grid;place-items:center;width:30px;height:30px;margin-top:6px;border-radius:50%;background:#6D4FD8;color:#fff;font:700 14px/1 var(--sans)}
+.mt-board .mt-ok{color:var(--green)}
+.mt-board .mt-ok::after{content:"✓";margin-left:10px;color:#11977F}
+.mt-board small{display:block;margin-top:10px;color:var(--muted);font:500 14.5px/1.4 var(--sans)}

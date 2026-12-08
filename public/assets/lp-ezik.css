@@ -1,0 +1,93 @@
+/* The Bulgarian-language deck (magazin/ezik-nova): its own look on top of lp.css – a school notebook and a
+   red pen. Deep teal ink, orange from the box, ruled paper with a red margin, the kickers and notes in
+   handwriting (Caveat), letters and commas floating in the dark parts, a sentence marked as in a grammar
+   lesson (subject – one line, predicate – two lines, object – dashes). */
+@font-face{font-family:"EB Hand";font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/caveat-cyrillic-700.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"EB Hand";font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/caveat-latin-700.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122,U+2212}
+:root{
+  --hand:"EB Hand","Comic Sans MS",cursive;
+  --night:#0E3A40; --night-2:#124850; --deep:#175A61;
+  --paper:#FFFBF4; --cream:#FBEFE2; --card:#FFFFFF;
+  --ink:#1D2B2E; --muted:#56646A; --line:rgba(29,43,46,.13);
+  --green:#1F7479; --green-soft:#E1F1EF; --ok:#1F8A6E;
+  --gold:#C24A1C; --gold-l:#FFB27C; --gold-xl:#FFD8BC; --bur:#D2452A;
+  --cr:#FFF8EF; --cr-2:rgba(255,248,239,.82);
+  --em-dark:linear-gradient(100deg,#FFD2B0 0%,#FF9F63 40%,#FFD2B0 70%,#FF9F63 100%);
+  --pen:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cpath d='M3 9c38-7 82 2 120-2s54-4 74 1' fill='none' stroke='%23D2452A' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  --pen-l:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cpath d='M3 9c38-7 82 2 120-2s54-4 74 1' fill='none' stroke='%23FF9F63' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* headings: the italic part underlined with the red pen */
+.ln-h1 em,.ln-h2 em{background:var(--pen) 0 100%/100% .3em no-repeat;-webkit-background-clip:border-box;background-clip:border-box;color:var(--bur);-webkit-text-fill-color:currentColor;padding-bottom:.08em}
+.ln-h1 em,.ln-night .ln-h2 em,.ln-order .ln-h2 em,.ln-final .ln-h2 em,.dzx-unbox .ln-h2 em{background-image:var(--pen-l);color:#FFB27C}
+.ln-kick{font:700 27px/1 var(--hand);letter-spacing:0;text-transform:none;color:var(--bur)}
+.ln-kick::before,.ln-kick::after{height:2px;border-radius:2px;opacity:.5}
+.ln-night .ln-kick,.ln-order .ln-kick,.dzx-unbox .ln-kick{color:var(--gold-l)}
+
+/* the top: deep teal like the ink, ruled like a notebook, orange light from the box */
+.ln-ann{background:#0A2A2E;border-bottom-color:rgba(255,178,124,.18)}
+.ln-head{background:#F8ECDD}
+.ln-hero{background:repeating-linear-gradient(180deg,transparent 0 41px,rgba(255,255,255,.035) 41px 42px),radial-gradient(900px 640px at 70% 30%,#1E6A70 0%,rgba(30,106,112,0) 62%),radial-gradient(700px 520px at 0% 100%,rgba(232,116,59,.38),rgba(232,116,59,0) 66%),linear-gradient(180deg,#0A2E33 0%,#0E3A40 100%)}
+.ln-pill{box-shadow:inset 0 0 0 1px rgba(255,178,124,.3)}
+.ln-stage::after{background:radial-gradient(closest-side,rgba(255,178,124,.45),rgba(255,178,124,0))}
+.ln-seal{background:radial-gradient(circle at 35% 30%,#2FA3A3,#176569);color:#FFF3E6;font:700 15px/1 var(--hand);rotate:8deg}
+.ln-seal b{font:700 32px/1 var(--hand);color:#fff}
+.ln-size,.ln-cheaper{box-shadow:inset 0 0 0 1px rgba(255,178,124,.3)}
+.ln-btn{background:linear-gradient(180deg,#FFD6B4 0%,#FFA368 52%,#F07C3F 100%);color:#2B1406!important}
+.rs-acts .btn{background:linear-gradient(180deg,#FFD6B4,#F59A5E)}
+.ln-offer-link{background:linear-gradient(100deg,rgba(210,69,42,.9),rgba(210,69,42,.6));box-shadow:inset 0 0 0 1px rgba(255,216,188,.35)}
+.ln-why svg{background:rgba(255,178,124,.16)}
+.ln-stats li,.ln-works li,.ln-points li{box-shadow:inset 0 0 0 1px rgba(255,178,124,.22)}
+.ln-stats b{font:700 40px/1 var(--hand);background:none;-webkit-text-fill-color:#FFB27C;color:#FFB27C}
+.ln-ribbon-track{background:linear-gradient(180deg,#E3672F,#C74A1F)}
+.ln-ribbon span{font:700 27px/1 var(--hand);color:#FFF3E6}
+.ln-ribbon i{color:#FFD8BC}
+
+/* the light parts: notebook paper (ruled; the red margin from a computer width on) */
+.ln-paper{background-color:var(--paper);background-image:repeating-linear-gradient(180deg,transparent 0 33px,rgba(47,130,170,.11) 33px 34px)}
+@media (min-width:900px){.ln-paper{background-image:linear-gradient(90deg,transparent 0 56px,rgba(210,69,42,.32) 56px 58px,transparent 58px),repeating-linear-gradient(180deg,transparent 0 33px,rgba(47,130,170,.11) 33px 34px)}}
+.ln-night{background:radial-gradient(800px 500px at 80% 0%,#1E6A70 0%,rgba(30,106,112,0) 60%),var(--night)}
+.ln-note{font:700 24px/32px var(--hand);color:#22313A}
+.ln-note::after{background:rgba(255,190,150,.75)}
+.ln-verdict em{color:var(--bur)}
+.ln-turn{background:var(--green)}
+.ln-turn em{color:#FFD8BC}
+.ln-ic{background:#FDE3D6}
+.ln-get-you{background:#FFF4EA;box-shadow:inset 0 0 0 2px #F4B48C,0 18px 36px -28px rgba(190,90,30,.5)}
+.ln-get svg{background:#FDE6D7}
+.ln-plan::before{background:linear-gradient(#FFA066,#E0622E)}
+.ln-plan li::before{background:linear-gradient(180deg,#FFD0A8,#F59A5E);color:#3A1A08;font:700 30px/1 var(--hand)}
+.ln-plan-d{background:var(--green)}
+.ln-sofa{background:#E4F1EF}
+.ln-vs-us{background:#EAF5F3}
+.ln-offer{background:radial-gradient(700px 420px at 50% 0%,rgba(255,178,124,.4),rgba(255,178,124,0) 70%),linear-gradient(180deg,#FCEBDD,#F8E1CC)}
+.ln-revs li::before{color:#F4B48C}
+.ln-order{background:radial-gradient(700px 520px at 20% 40%,#1E6A70 0%,rgba(30,106,112,0) 62%),radial-gradient(600px 400px at 100% 100%,rgba(232,116,59,.3),rgba(232,116,59,0) 66%),var(--night)}
+.ln-order-pic::after{background:radial-gradient(closest-side,rgba(255,178,124,.5),rgba(255,178,124,0))}
+.ln-order-card{box-shadow:inset 0 0 0 1px rgba(255,178,124,.25),0 40px 80px -40px rgba(0,0,0,.7)}
+.ln-opt-best{background:#FFF2E6}
+.ln-opt:has(input:checked){box-shadow:inset 0 0 0 3px #F07C3F,0 14px 30px -16px rgba(240,124,63,.8)}
+.ln-faq summary::after{box-shadow:inset 0 0 0 1.5px #F07C3F}
+.ln-final{background:repeating-linear-gradient(180deg,transparent 0 41px,rgba(255,255,255,.03) 41px 42px),radial-gradient(700px 480px at 50% 20%,#1E6A70 0%,rgba(30,106,112,0) 62%),linear-gradient(180deg,#0E3A40,#0A2A2E)}
+.ln-foot{background:#0A2A2E}
+.ln-steps li::before{background:var(--bur);font:700 26px/1 var(--hand)}
+.ln-science{background:var(--night)}
+.ln-science li{box-shadow:inset 0 0 0 1px rgba(255,178,124,.22)}
+.ln-science .ln-kids{border-top-color:rgba(255,178,124,.22)}
+.ln-science>h3 em{color:#FFB27C}
+
+/* the effects (lp-fx.css): the dark unboxing and the light card parts in the colours of the deck */
+.ln-fxd{--n0:#082528;--n1:#0E3A40;--n2:#113F45;--n3:#175A61;--gold:#FFB27C;--gold-2:#F07C3F;--gold-3:#FFD8BC;--bur:#D2452A;--cream:#FFF3E6;--line-g:rgba(255,178,124,.26);--em:linear-gradient(100deg,#FFD2B0,#FF9F63);--dust:255,178,124}
+.dzx-l{--gold:#C24A1C;--gold-3:#9E3B14;--line-g:rgba(194,74,28,.28);--dust:240,124,63;--em:linear-gradient(100deg,#D2452A,#C24A1C)}
+
+/* the pictures of the problems on the notes */
+.ln-note .ln-note-img{width:calc(100% + 54px);max-width:none;margin:-30px -20px 12px -34px;aspect-ratio:4/3;object-fit:cover;border-radius:4px 4px 0 0}
+
+/* a sentence marked as in a grammar lesson */
+.ez-razbor{max-width:760px;margin:0 auto 34px;padding:22px 12px 30px;border-radius:var(--r);background:#fff;box-shadow:inset 0 0 0 1px var(--line),0 18px 34px -28px rgba(60,40,10,.5);text-align:center}
+.ez-razbor p{margin:0;font:700 clamp(25px,6.9vw,46px)/1.25 var(--hand);color:#1D2B2E;white-space:nowrap}
+.ez-razbor span{position:relative;display:inline-block;text-decoration-line:underline;text-decoration-color:var(--bur);text-decoration-thickness:3px;text-underline-offset:9px}
+.ez-razbor .sk{text-decoration-style:double}
+.ez-razbor .dp{text-decoration-style:dashed}
+.ez-razbor span::after{content:attr(data-l);position:absolute;left:50%;top:100%;margin-top:14px;transform:translateX(-50%);white-space:nowrap;font:700 clamp(15px,4vw,19px)/1 var(--hand);color:var(--green)}
+.ez-razbor small{display:block;margin-top:40px;font-size:15px;color:var(--muted)}
