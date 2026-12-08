@@ -3,10 +3,12 @@
 // Prices, checkouts and delivery come from store-config.js; inside a ConvertBuilder block the settings in
 // window.EB_LANDING (prices, store.checkout, store.delivery, store.freeFrom) win.
 // Effects, all small and off with "reduce motion": the cards fan out of the box, gold dust in the dark
-// parts, the box turns a little after the mouse, things come in as they reach the screen, a card that
-// turns over, dates of delivery and of the plan, the bar at the bottom.
+// parts, the box turns a little after the mouse, things come in as they reach the screen, dates of delivery
+// and of the plan, the bar at the bottom. The bigger ones from the ДЗИ page (the living cover, the unboxing,
+// one card up close, the ring of cards) are in lp-fx.js.
 import { ROOT } from "/assets/eb-root.js";
 import "/assets/real-size.js";
+import "/assets/lp-fx.js";
 import { CHECKOUT, LADDER, PRICES, DELIVERY_FROM, FREE_SHIP_FROM } from "/assets/store-config.js";
 
 const scope = ROOT || document;
@@ -111,21 +113,6 @@ if (fan) {
     });
     stage.addEventListener("pointerleave", () => { fan.style.transform = ""; });
   }
-}
-
-/* ---------- the card that turns over ---------- */
-const flip = $("[data-flip]");
-if (flip) {
-  const btns = $$("[data-side]");
-  const parts = $(".ln-parts");
-  const side = (s) => {
-    flip.classList.toggle("back", s === "back");
-    for (const b of btns) b.setAttribute("aria-pressed", String(b.dataset.side === s));
-    if (parts) parts.dataset.on = s;
-  };
-  for (const b of btns) b.addEventListener("click", () => side(b.dataset.side));
-  flip.addEventListener("click", () => side(flip.classList.contains("back") ? "front" : "back"));
-  side("front");
 }
 
 /* ---------- things come in as they reach the screen ---------- */

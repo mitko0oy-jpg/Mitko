@@ -188,27 +188,8 @@ svg{flex:none}
 .ln-turn em{font-style:italic;color:var(--gold-xl)}
 
 /* one card up close */
-.ln-anat{display:grid;gap:30px;align-items:start}
-@media (min-width:900px){.ln-anat{grid-template-columns:420px 1fr;gap:64px;align-items:center;max-width:1000px;margin:0 auto}}
-.ln-switch{display:flex;gap:6px;width:max-content;margin:0 auto 18px;padding:5px;border-radius:999px;background:#EDE3CB}
-.ln-switch button{min-width:108px;min-height:46px;padding:0 18px;border:0;border-radius:999px;background:transparent;color:var(--ink);font:700 16.5px/1 var(--sans);cursor:pointer}
-.ln-switch button[aria-pressed="true"]{background:linear-gradient(180deg,#F8E4AA,#D9AE4E);box-shadow:0 6px 14px -8px rgba(140,100,20,.8)}
-.ln-flip{max-width:360px;margin:0 auto;perspective:1600px;cursor:pointer}
-.ln-flip-in{position:relative;aspect-ratio:720/1009;transform-style:preserve-3d;transition:transform .8s var(--ease)}
-.ln-flip.back .ln-flip-in{transform:rotateY(180deg)}
-.ln-face{position:absolute;inset:0;width:100%;height:100%;border-radius:12px;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 30px 50px -24px rgba(60,40,10,.6),0 2px 6px rgba(60,40,10,.18)}
-.ln-back{transform:rotateY(180deg)}
-.ln-cap{max-width:380px;margin:16px auto 6px;text-align:center;color:var(--muted);font-size:15px}
 .ln-link{display:flex;align-items:center;gap:8px;min-height:48px;margin:0 auto;padding:8px 14px;border:0;background:transparent;color:var(--green);font:700 16.5px/1.2 var(--sans);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 .ln-link svg{width:22px;height:22px}
-.ln-part{padding:20px 22px;border-radius:var(--r);background:var(--card);box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow .3s,opacity .3s}
-.ln-part+.ln-part{margin-top:14px}
-.ln-part h3{margin:0 0 10px;font:700 22px/1.2 var(--serif);color:var(--gold)}
-.ln-part ol{padding-left:22px}
-.ln-part li{margin:0 0 7px;font-size:17px;color:#2B3530}
-.ln-part li::marker{color:var(--gold);font-weight:800}
-.ln-parts[data-on="front"] .ln-part[data-part="front"],.ln-parts[data-on="back"] .ln-part[data-part="back"]{box-shadow:inset 0 0 0 2px #D9AE4E,0 18px 34px -24px rgba(140,100,20,.7)}
-.ln-parts[data-on="front"] .ln-part[data-part="back"],.ln-parts[data-on="back"] .ln-part[data-part="front"]{opacity:.62}
 
 /* what you get */
 .ln-gets{display:grid;gap:16px;max-width:1000px;margin:0 auto}
@@ -425,6 +406,6 @@ dialog.rs-dlg::backdrop{background:rgba(14,16,22,.5)}
   html{scroll-behavior:auto}
   .ln-ann-track,.ln-ribbon-track,.ln-btn::after,.ln-live::after{animation:none}
   .ln-ann{overflow-x:auto}
-  .ln-card,.ln-fan,.ln-flip-in,.ln-bar,.js [data-rv]{transition:none}
+  .ln-card,.ln-fan,.ln-bar,.js [data-rv]{transition:none}
   .js [data-rv]{opacity:1;transform:none}
 }

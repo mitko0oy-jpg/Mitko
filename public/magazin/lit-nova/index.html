@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#0A1D16">
 <link rel="icon" href="/assets/icon-192.png">
 <link rel="stylesheet" href="/assets/lp.css">
+<link rel="stylesheet" href="/assets/lp-fx.css">
 <script type="module" src="/assets/lp.js"></script>
 </head>
 <body data-deck="lit">
@@ -67,7 +68,7 @@
         <img class="ln-card c2" src="/karti-nvo/media/lit-nova/stani.webp" alt="" width="340" height="476">
         <img class="ln-card c3" src="/karti-nvo/media/lit-nova/serafim.webp" alt="" width="340" height="476">
         <img class="ln-card c4" src="/karti-nvo/media/lit-nova/vyatar.webp" alt="" width="340" height="476">
-        <img class="ln-box" src="/karti-nvo/media/lit-nova/kutiya-lit.webp" alt="Кутията с картите по литература за НВО" width="440" height="667" fetchpriority="high">
+        <img class="ln-box" src="/karti-nvo/media/lit-nova/kutiya-lit.webp" alt="Кутията с картите по литература за НВО" width="440" height="667" fetchpriority="high" data-depth="/karti-nvo/media/lit-nova/kutiya-lit-depth.webp">
       </div>
       <p class="ln-seal" aria-hidden="true"><b>22</b>творби<br>за НВО</p>
       <p class="ln-size"><svg><use href="#i-ruler"/></svg>Всяка карта е 10 × 14 см</p>
@@ -155,58 +156,81 @@
   </div>
 </section>
 
-<!-- 4. the solution: one card up close -->
+<!-- 4. the solution: everything in one box – the scene stays on screen while the page scrolls (lp-fx.js) -->
+<section class="dzx-unbox ln-fxd" id="kutiyata" data-unbox>
+  <div class="ub-pin">
+    <header class="ub-head">
+      <p class="ln-kick">Решението</p>
+      <h2 class="ln-h2">Литературата за НВО. <em>В&nbsp;една кутия.</em></h2>
+    </header>
+    <div class="ub-stage" aria-hidden="true">
+      <div class="ub-glow"></div>
+      <div class="ub-card ub-flip" data-c="0"><img src="/karti-nvo/media/literatura/serafim-litse.webp" alt="" width="720" height="1009" loading="lazy" decoding="async"><img class="bk" src="/karti-nvo/media/literatura/serafim-gryb.webp" alt="" width="720" height="1009" loading="lazy" decoding="async"></div>
+      <img class="ub-card" data-c="1" src="/karti-nvo/media/literatura/nemili-litse.webp" alt="" width="720" height="1009" loading="lazy" decoding="async">
+      <img class="ub-card" data-c="2" src="/karti-nvo/media/literatura/proshtavane-litse.webp" alt="" width="720" height="1009" loading="lazy" decoding="async">
+      <img class="ub-card" data-c="3" src="/karti-nvo/media/literatura/stani-litse.webp" alt="" width="720" height="1009" loading="lazy" decoding="async">
+      <img class="ub-card" data-c="4" src="/karti-nvo/media/literatura/vyatar-gryb.webp" alt="" width="720" height="1009" loading="lazy" decoding="async">
+      <img class="ub-card" data-c="5" src="/karti-nvo/media/literatura/karta1-vapros.webp" alt="" width="381" height="538" loading="lazy" decoding="async">
+      <img class="ub-card" data-c="6" src="/karti-nvo/media/literatura/karta1-otgovor.webp" alt="" width="381" height="538" loading="lazy" decoding="async">
+      <img class="ub-box" src="/karti-nvo/media/lit-nova/kutiya-lit.webp" alt="" width="440" height="667" loading="lazy" decoding="async">
+      <p class="ub-lab a"><b>27</b> карти с творбите</p>
+      <p class="ub-lab b"><b>13</b> карти с въпроси</p>
+    </div>
+    <ol class="ub-caps">
+      <li>Една кутия. <b>40 карти, отпред и отзад.</b></li>
+      <li><b>27 карти</b> с творбите – всичките 22 творби за НВО.</li>
+      <li><b>13 карти с въпроси</b> като на изпита – отговорът е на гърба.</li>
+      <li>Лице и гръб – <b>всичко за творбата на една карта.</b></li>
+    </ol>
+    <div class="ub-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  </div>
+</section>
+
+<!-- 5. one card up close: its parts light up, a magnifier on a computer (lp-fx.js) -->
 <section class="ln-sec ln-paper" id="karta">
   <div class="ln-wrap">
     <header class="ln-head2" data-rv>
-      <p class="ln-kick">Решението</p>
+      <p class="ln-kick">Една карта отблизо</p>
       <h2 class="ln-h2">Не трябва да учи повече. <em>Трябва да учи точното.</em></h2>
-      <p class="ln-lede">На изпита за всяка творба питат едни и същи неща: за какво е, кои са героите, какво иска да каже авторът, кой цитат е ключов. Събрахме точно тях – всяка творба има своя карта, която се прочита за 5 минути.</p>
+      <p class="ln-lede">На изпита за всяка творба питат едни и същи неща: за какво е, кои са героите, какво иска да каже авторът, кой цитат е ключов. Събрахме точно тях – всяка творба има своя карта, която се прочита за 5 минути. Натисни част от картата или ред от списъка, за да видиш какво има там.</p>
     </header>
-    <div class="ln-anat">
-      <div class="ln-flipbox" data-rv>
-        <div class="ln-switch" role="group" aria-label="Страна на картата">
-          <button type="button" data-side="front" aria-pressed="true">Отпред</button>
-          <button type="button" data-side="back" aria-pressed="false">Отзад</button>
+    <div class="dz-anat dzx-l" data-anat>
+      <figure class="dz-card">
+        <div class="dz-tools"><div class="dz-seg" role="group" aria-label="Страна на картата"><button type="button" data-face="f" aria-pressed="true">Лице</button><button type="button" data-face="b" aria-pressed="false">Гръб</button></div><button class="dz-lupa" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></svg>Лупа</button></div>
+        <div class="dz-stage" data-now="f">
+          <div class="dz-tilt"><div class="dz-flip">
+            <div class="dz-face f"><img src="/karti-nvo/media/literatura/serafim-litse.webp" alt="Картата „Серафим“ – лице" width="720" height="1009" loading="lazy"><span class="dz-hl" aria-hidden="true"><span class="dz-hl-n">1</span></span></div>
+            <div class="dz-face b"><img src="/karti-nvo/media/literatura/serafim-gryb.webp" alt="Картата „Серафим“ – гръб" width="720" height="1009" loading="lazy"><span class="dz-hl" aria-hidden="true"><span class="dz-hl-n">7</span></span></div>
+          </div></div>
+          <span class="dz-lens" aria-hidden="true"></span>
         </div>
-        <div class="ln-flip" data-flip>
-          <div class="ln-flip-in">
-            <img class="ln-face" src="/karti-nvo/media/literatura/serafim-litse.webp" alt="Картата „Серафим“ отпред" width="720" height="1009" loading="lazy">
-            <img class="ln-face ln-back" src="/karti-nvo/media/literatura/serafim-gryb.webp" alt="Картата „Серафим“ отзад" width="720" height="1009" loading="lazy">
-          </div>
-        </div>
-        <p class="ln-size ln-size-paper"><svg><use href="#i-ruler"/></svg>Размер на картата: 10 × 14 см</p>
-        <p class="ln-cap">„Серафим“ на Йордан Йовков – истинската карта. Натисни картата, за да я обърнеш.</p>
-        <button class="ln-link" type="button" data-realsize="lit" data-rs-lit="/karti-nvo/media/literatura/serafim-litse.webp"><svg><use href="#i-ruler"/></svg>Виж я в реален размер</button>
-      </div>
-      <div class="ln-parts" data-rv>
-        <div class="ln-part" data-part="front">
-          <h3>Отпред</h3>
-          <ol>
-            <li><b>Заглавие, автор и картинка</b> – помага да се запомни творбата.</li>
-            <li><b>За какво е творбата</b> – разказано кратко, важните думи са удебелени.</li>
-            <li><b>Цитатът</b>, който трябва да запомни.</li>
-            <li><b>Готов абзац</b>, на който да стъпи в тезата / задачата с разширен свободен отговор.</li>
-            <li><b>Основните идеи</b> – точка по точка.</li>
-          </ol>
-        </div>
-        <div class="ln-part" data-part="back">
-          <h3>Отзад</h3>
-          <ol>
-            <li><b>Кой разказва</b> или кой говори в стихотворението.</li>
-            <li><b>Героите</b> – кой какъв е, с цитати от текста.</li>
-            <li><b>Образите и символите.</b></li>
-            <li><b>Темата и посланието.</b></li>
-            <li><b>Как е подредена творбата</b> – за бързо ориентиране.</li>
-          </ol>
-        </div>
-        <a class="ln-btn ln-btn-sm" href="/nvo/poruchka-literatura" data-lit>Поръчай – <span data-p="lit-1">24,90 €</span><svg><use href="#i-arrow"/></svg></a>
-      </div>
+        <div class="dz-step"><button class="dz-prev" type="button" aria-label="Предишна част"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="dz-count">1 / 11</span><button class="dz-next" type="button" aria-label="Следваща част"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+        <figcaption>„Серафим“ на Йордан Йовков – истинската карта, 10&nbsp;×&nbsp;14&nbsp;см</figcaption>
+      </figure>
+      <ol class="dz-zones">
+        <li class="dz-h">Лице на картата</li>
+        <li><button class="dz-z" type="button" data-face="f" data-box="3,2,94,10.5" aria-pressed="true"><span class="dz-n">1</span><span class="dz-zt"><b>Заглавие и автор</b><span>Творбата и авторът, както ги питат на изпита.</span></span></button></li>
+        <li><button class="dz-z" type="button" data-face="f" data-box="4,13.5,32,32.5" aria-pressed="false"><span class="dz-n">2</span><span class="dz-zt"><b>Картина</b><span>Рисунка към творбата – помага творбата да се запомни.</span></span></button></li>
+        <li><button class="dz-z" type="button" data-face="f" data-box="36,14,61,32" aria-pressed="false"><span class="dz-n">3</span><span class="dz-zt"><b>Резюме</b><span>За какво е творбата, разказано кратко. Важните думи са удебелени.</span></span></button></li>
+        <li><button class="dz-z" type="button" data-face="f" data-box="4,47,93,10.5" aria-pressed="false"><span class="dz-n">4</span><span class="dz-zt"><b>Ключов цитат</b><span>Цитатът, който трябва да помни и да може да използва.</span></span></button></li>
+        <li><button class="dz-z" type="button" data-face="f" data-box="4,58.5,93,19.5" aria-pressed="false"><span class="dz-n">5</span><span class="dz-zt"><b>Теза – готов абзац</b><span>Абзац, на който да стъпи в тезата / задачата с разширен свободен отговор.</span></span></button></li>
+        <li><button class="dz-z" type="button" data-face="f" data-box="4,78.5,93,18.5" aria-pressed="false"><span class="dz-n">6</span><span class="dz-zt"><b>Ключови идеи</b><span>Основните идеи на творбата – точка по точка.</span></span></button></li>
+        <li class="dz-h">Гръб на картата</li>
+        <li><button class="dz-z" type="button" data-face="b" data-box="4,2.5,93,11" aria-pressed="false"><span class="dz-n">7</span><span class="dz-zt"><b>Повествователят</b><span>Кой разказва или кой говори в стихотворението.</span></span></button></li>
+        <li><button class="dz-z" type="button" data-face="b" data-box="4,14,93,26.5" aria-pressed="false"><span class="dz-n">8</span><span class="dz-zt"><b>Героите</b><span>Кой какъв е и как се променя – с думи от текста.</span></span></button></li>
+        <li><button class="dz-z" type="button" data-face="b" data-box="4,42.5,93,15.5" aria-pressed="false"><span class="dz-n">9</span><span class="dz-zt"><b>Образи и символи</b><span>Какво означават важните образи – палтото, името, парите.</span></span></button></li>
+        <li><button class="dz-z" type="button" data-face="b" data-box="4,60,93,19" aria-pressed="false"><span class="dz-n">10</span><span class="dz-zt"><b>Тема и послание</b><span>За какво е творбата и какво иска да каже авторът.</span></span></button></li>
+        <li><button class="dz-z" type="button" data-face="b" data-box="4,80.5,93,16.5" aria-pressed="false"><span class="dz-n">11</span><span class="dz-zt"><b>Композиция</b><span>Как е подредена творбата – от експозицията до развръзката.</span></span></button></li>
+      </ol>
+    </div>
+    <div class="ln-anat-more">
+      <button class="ln-link" type="button" data-realsize="lit" data-rs-lit="/karti-nvo/media/literatura/serafim-litse.webp"><svg><use href="#i-ruler"/></svg>Виж я в реален размер</button>
+      <a class="ln-btn ln-btn-sm" href="/nvo/poruchka-literatura" data-lit>Поръчай – <span data-p="lit-1">24,90 €</span><svg><use href="#i-arrow"/></svg></a>
     </div>
   </div>
 </section>
 
-<!-- 5. what you get, and why it is worth it -->
+<!-- 6. what you get, and why it is worth it -->
 <section class="ln-sec ln-cream">
   <div class="ln-wrap">
     <header class="ln-head2" data-rv>
@@ -244,7 +268,7 @@
   </div>
 </section>
 
-<!-- 6. all 22 works -->
+<!-- 7. all 22 works -->
 <section class="ln-sec ln-night">
   <div class="ln-wrap">
     <header class="ln-head2" data-rv>
@@ -280,7 +304,7 @@
   <p class="ln-works-hint ln-wrap">Плъзни настрани, за да видиш всички →</p>
 </section>
 
-<!-- 7. how the child learns: the plan with dates -->
+<!-- 8. how the child learns: the plan with dates -->
 <section class="ln-sec ln-paper">
   <div class="ln-wrap ln-two ln-two-top">
     <header data-rv>
@@ -302,7 +326,37 @@
   </div>
 </section>
 
-<!-- 8. why cards -->
+<!-- 9. the real cards in a ring: turn it, the card in front opens big with both sides (lp-fx.js) -->
+<section class="ln-sec ln-paper ln-ring-sec">
+  <div class="ln-wrap">
+    <header class="ln-head2" data-rv>
+      <p class="ln-kick">Разгледай картите</p>
+      <h2 class="ln-h2">Истинските карти. <em>Отблизо.</em></h2>
+      <p class="ln-lede">Завърти ги със стрелките или с плъзгане. Натисни картата отпред, за да я видиш на цял екран и да я обърнеш.</p>
+    </header>
+    <div class="dzx-ring dzx-l" data-ring tabindex="0" role="group" aria-roledescription="въртележка" aria-label="Истинските карти – лице и гръб">
+      <div class="dzx-ring-stage">
+        <div class="dzx-ring-rot">
+          <figure class="dzx-ring-card" style="--i:0"><button class="dzx-ring-face" type="button" data-side="front" data-title="„Серафим“ – Йордан Йовков" data-cap="Лице: резюме, цитат, теза, идеи" data-sub="Лице и гръб" data-front="/karti-nvo/media/literatura/serafim-litse.webp" data-back="/karti-nvo/media/literatura/serafim-gryb.webp" aria-label="„Серафим“ – Йордан Йовков – Лице: резюме, цитат, теза, идеи"><img src="/karti-nvo/media/literatura/serafim-litse.webp" alt="" width="720" height="1009" loading="lazy" decoding="async" draggable="false"><span class="dzx-ring-zoom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></svg></span></button></figure>
+          <figure class="dzx-ring-card" style="--i:1"><button class="dzx-ring-face" type="button" data-side="back" data-title="„Серафим“ – Йордан Йовков" data-cap="Гръб: повествовател, герои, символи, тема" data-sub="Лице и гръб" data-front="/karti-nvo/media/literatura/serafim-litse.webp" data-back="/karti-nvo/media/literatura/serafim-gryb.webp" aria-label="„Серафим“ – Йордан Йовков – Гръб: повествовател, герои, символи, тема" tabindex="-1"><img src="/karti-nvo/media/literatura/serafim-gryb.webp" alt="" width="720" height="1009" loading="lazy" decoding="async" draggable="false"><span class="dzx-ring-zoom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></svg></span></button></figure>
+          <figure class="dzx-ring-card" style="--i:2"><button class="dzx-ring-face" type="button" data-side="front" data-title="„Немили-недраги“ – Иван Вазов" data-cap="Лице: резюме, цитат, теза, идеи" data-sub="Лице и гръб" data-front="/karti-nvo/media/literatura/nemili-litse.webp" data-back="/karti-nvo/media/literatura/nemili-gryb.webp" aria-label="„Немили-недраги“ – Иван Вазов – Лице: резюме, цитат, теза, идеи" tabindex="-1"><img src="/karti-nvo/media/literatura/nemili-litse.webp" alt="" width="720" height="1009" loading="lazy" decoding="async" draggable="false"><span class="dzx-ring-zoom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></svg></span></button></figure>
+          <figure class="dzx-ring-card" style="--i:3"><button class="dzx-ring-face" type="button" data-side="back" data-title="„Немили-недраги“ – Иван Вазов" data-cap="Гръб: герои, образи, тема, композиция" data-sub="Лице и гръб" data-front="/karti-nvo/media/literatura/nemili-litse.webp" data-back="/karti-nvo/media/literatura/nemili-gryb.webp" aria-label="„Немили-недраги“ – Иван Вазов – Гръб: герои, образи, тема, композиция" tabindex="-1"><img src="/karti-nvo/media/literatura/nemili-gryb.webp" alt="" width="720" height="1009" loading="lazy" decoding="async" draggable="false"><span class="dzx-ring-zoom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></svg></span></button></figure>
+          <figure class="dzx-ring-card" style="--i:4"><button class="dzx-ring-face" type="button" data-side="front" data-title="Карта с въпроси" data-cap="Лице: задачата, като на изпита" data-sub="Въпросите отпред, отговорите отзад" data-front="/karti-nvo/media/literatura/karta1-vapros.webp" data-back="/karti-nvo/media/literatura/karta1-otgovor.webp" aria-label="Карта с въпроси – Лице: задачата, като на изпита" tabindex="-1"><img src="/karti-nvo/media/literatura/karta1-vapros.webp" alt="" width="381" height="538" loading="lazy" decoding="async" draggable="false"><span class="dzx-ring-zoom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></svg></span></button></figure>
+          <figure class="dzx-ring-card" style="--i:5"><button class="dzx-ring-face" type="button" data-side="back" data-title="Карта с въпроси" data-cap="Гръб: верните отговори" data-sub="Въпросите отпред, отговорите отзад" data-front="/karti-nvo/media/literatura/karta1-vapros.webp" data-back="/karti-nvo/media/literatura/karta1-otgovor.webp" aria-label="Карта с въпроси – Гръб: верните отговори" tabindex="-1"><img src="/karti-nvo/media/literatura/karta1-otgovor.webp" alt="" width="381" height="538" loading="lazy" decoding="async" draggable="false"><span class="dzx-ring-zoom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></svg></span></button></figure>
+          <figure class="dzx-ring-card" style="--i:6"><button class="dzx-ring-face" type="button" data-side="front" data-title="„На прощаване в 1868 г.“ – Христо Ботев" data-cap="Лице: резюме, цитат, теза, идеи" data-sub="Лице и гръб" data-front="/karti-nvo/media/literatura/proshtavane-litse.webp" data-back="/karti-nvo/media/literatura/proshtavane-gryb.webp" aria-label="„На прощаване в 1868 г.“ – Христо Ботев – Лице: резюме, цитат, теза, идеи" tabindex="-1"><img src="/karti-nvo/media/literatura/proshtavane-litse.webp" alt="" width="720" height="1009" loading="lazy" decoding="async" draggable="false"><span class="dzx-ring-zoom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></svg></span></button></figure>
+          <figure class="dzx-ring-card" style="--i:7"><button class="dzx-ring-face" type="button" data-side="back" data-title="„На прощаване в 1868 г.“ – Христо Ботев" data-cap="Гръб: лирическият говорител, образи, тема" data-sub="Лице и гръб" data-front="/karti-nvo/media/literatura/proshtavane-litse.webp" data-back="/karti-nvo/media/literatura/proshtavane-gryb.webp" aria-label="„На прощаване в 1868 г.“ – Христо Ботев – Гръб: лирическият говорител, образи, тема" tabindex="-1"><img src="/karti-nvo/media/literatura/proshtavane-gryb.webp" alt="" width="720" height="1009" loading="lazy" decoding="async" draggable="false"><span class="dzx-ring-zoom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></svg></span></button></figure>
+        </div>
+      </div>
+      <div class="dzx-ring-nav">
+        <button class="dzx-ring-prev" type="button" aria-label="Предишна карта"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <p class="dzx-ring-cap" aria-live="polite"></p>
+        <button class="dzx-ring-next" type="button" aria-label="Следваща карта"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10. why cards -->
 <section class="ln-sec ln-cream">
   <div class="ln-wrap">
     <header class="ln-head2" data-rv>
@@ -322,7 +376,7 @@
   </div>
 </section>
 
-<!-- 9. the three decks: the offer -->
+<!-- 11. the three decks: the offer -->
 <section class="ln-sec ln-offer" id="oferta">
   <div class="ln-wrap">
     <header class="ln-head2" data-rv>
@@ -351,7 +405,7 @@
   </div>
 </section>
 
-<!-- 10. who is behind the cards, what people say -->
+<!-- 12. who is behind the cards, what people say -->
 <section class="ln-sec ln-paper">
   <div class="ln-wrap">
     <div class="ln-author" data-rv>
@@ -379,7 +433,7 @@
   </div>
 </section>
 
-<!-- 11. the order -->
+<!-- 13. the order -->
 <section class="ln-sec ln-order" id="poruchka">
   <div class="ln-wrap ln-order-grid">
     <div class="ln-order-pic" aria-hidden="true">
@@ -407,7 +461,7 @@
   </div>
 </section>
 
-<!-- 12. questions -->
+<!-- 14. questions -->
 <section class="ln-sec ln-paper">
   <div class="ln-wrap ln-narrow">
     <header class="ln-head2" data-rv>
@@ -426,7 +480,7 @@
   </div>
 </section>
 
-<!-- 13. the last screen -->
+<!-- 15. the last screen -->
 <section class="ln-final">
   <canvas class="ln-dust" aria-hidden="true"></canvas>
   <div class="ln-wrap ln-narrow">
