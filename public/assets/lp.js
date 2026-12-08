@@ -83,6 +83,40 @@ for (const a of $$("[data-pick-two]")) a.addEventListener("click", () => {
   if (two && !two.checked) { two.checked = true; show(); }
 });
 
+/* ---------- the video in the first screen ----------
+   It starts by itself without sound once the page is shown (so it does not slow the first screen), only while
+   it is on the screen, with the captions over it. The button plays it from the start with the sound. */
+for (const box of $$("[data-vid]")) {
+  const v = $("video", box), cap = $(".ln-vid-cap", box), btn = $("[data-vid-sound]", box);
+  if (!v || !btn) continue;
+  const label = $("span", btn);
+  const tr = v.textTracks && v.textTracks[0];
+  if (tr && cap) {
+    tr.mode = "hidden";
+    tr.addEventListener("cuechange", () => {
+      const c = tr.activeCues && tr.activeCues[0];
+      cap.textContent = "";
+      if (c) { const s = document.createElement("span"); s.textContent = c.text.replace(/\s*\n\s*/g, " "); cap.append(s); }
+    });
+  }
+  const play = () => { if (!v.getAttribute("src")) v.src = v.dataset.src; const p = v.play(); if (p && p.catch) p.catch(() => {}); };
+  let seen = false;
+  const start = () => {
+    if (reduce) return;
+    if (!("IntersectionObserver" in window)) { seen = true; play(); return; }
+    new IntersectionObserver((es) => { for (const e of es) { seen = e.isIntersecting; if (seen) play(); else v.pause(); } }, { threshold: 0.35 }).observe(box);
+  };
+  if (document.readyState === "complete") setTimeout(start, 300);
+  else addEventListener("load", () => setTimeout(start, 300), { once: true });
+  const quiet = () => { v.muted = true; v.loop = true; box.classList.remove("sound"); if (label) label.textContent = "Пусни със звук"; };
+  btn.addEventListener("click", () => {
+    if (v.muted || v.paused) { v.muted = false; v.loop = false; v.currentTime = 0; box.classList.add("sound"); if (label) label.textContent = "Спри звука"; play(); }
+    else { quiet(); if (!reduce) play(); else v.pause(); }
+  });
+  // after the whole film with the sound, it goes on quietly
+  v.addEventListener("ended", () => { quiet(); if (!reduce && seen) play(); });
+}
+
 /* ---------- links to a part of the page ---------- */
 for (const a of $$('a[href^="#"]')) {
   const target = a.getAttribute("href").length > 1 && $(a.getAttribute("href"));

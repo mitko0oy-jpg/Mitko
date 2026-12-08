@@ -533,3 +533,17 @@ dialog.rs-dlg::backdrop{background:rgba(14,16,22,.5)}
 .ln-razd .ln-razd-t{color:var(--cr-2);font-size:14.5px;line-height:1.45}
 @media (min-width:1100px){.ln-razd{grid-auto-flow:row;grid-template-columns:repeat(5,1fr);overflow:visible;max-width:1160px;margin:0 auto;padding:4px 18px 8px}.ln-razd+.ln-works-hint{display:none}}
 @media (min-width:1100px){.ln-razd.ln-razd-6{grid-template-columns:repeat(3,1fr);max-width:1000px}}
+/* the video in the first screen (8.12.2026): it plays by itself without sound; the captions are under it (the film
+   has its own titles over the picture), the button in its top corner turns the sound on */
+.ln-stage.ln-stage-vid{height:auto;perspective:none}
+.ln-stage-vid::after{display:none}
+.ln-vid{position:relative;width:min(290px,78vw);margin:0 auto}
+.ln-vid video{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:20px;background:#111;box-shadow:0 30px 60px -28px rgba(0,0,0,.75),0 0 0 1px rgba(255,255,255,.12)}
+.ln-vid-cap{display:flex;align-items:center;justify-content:center;min-height:46px;margin:8px 0 0;color:var(--cr);font:600 15px/1.4 var(--sans);text-align:center;pointer-events:none}
+.ln-vid.sound .ln-vid-cap{visibility:hidden}
+.ln-vid-sound{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:8px 12px;border:0;border-radius:999px;background:rgba(255,255,255,.95);color:#111;font:800 14px/1 var(--sans);white-space:nowrap;box-shadow:0 10px 24px -10px rgba(0,0,0,.6);cursor:pointer}
+.ln-vid-sound svg{width:18px;height:18px}
+.ln-vid-sound:focus-visible{outline:3px solid var(--gold-l);outline-offset:3px}
+.ln-stage-vid .ln-size{position:static;transform:none;margin:6px auto 0}
+@media (max-width:899px){.ln-stage-vid .ln-size{display:none}}
+@media (min-width:900px){.ln-vid{width:min(440px,100%)}}
