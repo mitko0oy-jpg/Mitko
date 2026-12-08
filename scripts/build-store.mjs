@@ -32,7 +32,9 @@ const OUT = path.join(root, "landing/edubel-bg");
 
 // src: the page in public/; out: the block; name: shown in the block's first line and settings.
 const PAGES = [
-  { src: "magazin", out: "nachalo.html", name: "Начало (магазин)", url: LINKS.home },
+  // from 8.12.2026 the home page is the journey through the three decks (public/magazin/nachalo-nova, lp.css +
+  // lp-home.css + lp-home.js); the older store home page public/magazin/index.html is no longer built
+  { src: "magazin/nachalo-nova", out: "nachalo.html", name: "Начало", url: LINKS.home },
   // from 8.12.2026 the literature page is the light one (public/magazin/lit-nova, lp.css + lp.js): no cart, the
   // choice goes straight to its order; the older store page public/magazin/literatura is no longer built
   { src: "magazin/lit-nova", out: "literatura.html", name: "Карти по литература", url: LINKS.lit },
