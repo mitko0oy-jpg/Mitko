@@ -41,6 +41,8 @@ for (const el of $$("[data-was]")) { const c = was[el.dataset.was]; if (c) el.te
 for (const el of $$("[data-save]")) { const k = el.dataset.save; if (was[k]) el.textContent = eur(was[k] - price(k)); }
 for (const el of $$("[data-free]")) if (freeFrom) el.textContent = eur(freeFrom);
 for (const el of $$("[data-trio]")) if (checkout.trio) el.href = checkout.trio;
+// the discount of two and of three decks against buying them one by one: "−20%", "−33%"
+for (const el of $$("[data-off]")) { const k = el.dataset.off; if (was[k] && price(k)) el.textContent = `−${Math.round((1 - price(k) / was[k]) * 100)}%`; }
 
 /* ---------- the choice in the order block: only its own button follows it ----------
    Every other "order" button ([data-buy], on the literature page also [data-lit]) always goes to the order
@@ -65,6 +67,20 @@ show();
 for (const a of $$("[data-pick-trio]")) a.addEventListener("click", () => {
   const trio = pick && pick.querySelector('input[value="trio"]');
   if (trio && !trio.checked) { trio.checked = true; show(); }
+});
+// two decks: the parent picks the second one (the chips under the option); its key and name follow the pick
+const two = pick && pick.querySelector("input[data-two]");
+for (const chip of $$("[data-pair]")) chip.addEventListener("click", () => {
+  if (!two) return;
+  two.value = chip.dataset.pair;
+  two.dataset.name = chip.dataset.pairName;
+  two.checked = true;
+  for (const c of $$("[data-pair]")) c.setAttribute("aria-pressed", String(c === chip));
+  show();
+});
+// "Избери 2 тестета" in the offers: down to the choice, with two decks picked
+for (const a of $$("[data-pick-two]")) a.addEventListener("click", () => {
+  if (two && !two.checked) { two.checked = true; show(); }
 });
 
 /* ---------- links to a part of the page ---------- */

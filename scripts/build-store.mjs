@@ -12,6 +12,7 @@ import { build } from "esbuild";
 import { LINKS, LOCAL, CHECKOUT, DELIVERY_FROM, DIGITAL, PRICES, KASA, REGULAR as STORE_REGULAR } from "../public/assets/store-config.js";
 import { PACKAGES, REGULAR } from "../public/assets/shop-catalog.js";
 import { DOS } from "../public/assets/dosieta-config.js";
+import { cdnTip } from "./cdn-publish.mjs";
 import { TRN } from "../public/assets/trenazhor-config.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -20,7 +21,12 @@ const MEDIA_PATHS = "public/karti-nvo/media public/fonts public/assets/logo.png"
 const dirty = git(`status --porcelain -- ${MEDIA_PATHS}`);
 if (dirty) throw new Error(`Commit and push the media first:\n${dirty}`);
 const repo = git("remote get-url origin").match(/github\.com[/:]([^/]+\/[^/.]+)/)[1];
-const sha = git(`log -1 --format=%H -- ${MEDIA_PATHS}`);
+// The media load from the small commit on the branch edubel-cdn (scripts/cdn-publish.mjs): jsDelivr refuses,
+// now and then, files of a commit of the whole repository, which is over its 50 MB limit.
+const cdn = cdnTip();
+const same = cdn && MEDIA_PATHS.split(" ").every((p) => git(`rev-parse HEAD:${p}`) === git(`rev-parse ${cdn}:${p}`));
+if (!same) throw new Error("The media on edubel-cdn differ from these: run `node scripts/cdn-publish.mjs` first, then build again.");
+const sha = cdn;
 const CDN = `https://cdn.jsdelivr.net/gh/${repo}@${sha}/public`;
 const OUT = path.join(root, "landing/edubel-bg");
 

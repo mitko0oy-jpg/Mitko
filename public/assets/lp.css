@@ -451,3 +451,76 @@ dialog.rs-dlg::backdrop{background:rgba(14,16,22,.5)}
   .ln-vs-row>span{padding:10px 12px 14px;align-items:flex-start;font-size:14.5px}
   .ln-vs-top>span{padding-top:14px;padding-bottom:14px}
 }
+
+/* how the cards are used through the year: three moments, each in the words parents use (8.12.2026) */
+.ln-use{list-style:none;display:grid;gap:18px;max-width:1120px;margin:0 auto;padding:0}
+.ln-use>li{display:flex;flex-direction:column;gap:12px;padding:22px 20px 20px;border-radius:var(--r);background:var(--card);box-shadow:inset 0 0 0 1px var(--line),0 22px 40px -30px rgba(60,40,10,.55)}
+.ln-use-when{display:flex;align-items:center;gap:10px;margin:0;color:var(--gold);font:800 13px/1.2 var(--sans);letter-spacing:.12em;text-transform:uppercase}
+.ln-use-when span{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:var(--green);color:#fff;font:700 17px/1 var(--serif);letter-spacing:0}
+.ln-use h3{margin:0;font:700 clamp(21px,4.6vw,24px)/1.25 var(--serif);color:var(--ink)}
+.ln-use h3 em{font-style:italic;color:var(--gold)}
+.ln-use-say{margin:0;padding:12px 14px;border-radius:14px;background:var(--cream);color:var(--ink);font-size:16.5px;line-height:1.45;font-style:italic}
+.ln-use-say small{display:block;margin-bottom:4px;color:var(--muted);font:700 12.5px/1.2 var(--sans);font-style:normal;letter-spacing:.08em;text-transform:uppercase}
+.ln-use ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.ln-use ul li{position:relative;padding-left:26px;font-size:16.5px;line-height:1.45;color:#2B3530}
+.ln-use ul li::before{content:"";position:absolute;left:4px;top:.5em;width:9px;height:9px;border-radius:50%;background:var(--green)}
+.ln-use-out{margin:auto 0 0;padding-top:12px;border-top:1px dashed var(--line);color:var(--ok);font-weight:700;font-size:16.5px;line-height:1.45}
+.ln-use-note{max-width:760px;margin:22px auto 0;text-align:center;color:var(--muted);font-size:16.5px}
+@media (min-width:980px){.ln-use{grid-template-columns:repeat(3,1fr)}}
+/* why cards: what a card does, what the child gets, how it works, why a card */
+.ln-why4{max-width:1120px;margin:46px auto 0}
+.ln-why4 .ln-h3{margin-top:0}
+.ln-why4 ul{list-style:none;display:grid;gap:14px;margin:0;padding:0}
+.ln-why4 li{padding:18px 18px 20px;border-radius:18px;background:var(--cream);box-shadow:inset 0 0 0 1px var(--line)}
+.ln-why4 b{display:block;margin-bottom:6px;font:700 18.5px/1.3 var(--serif);color:var(--green)}
+.ln-why4 p{margin:0;font-size:16px;line-height:1.5;color:#2B3530}
+@media (min-width:700px){.ln-why4 ul{grid-template-columns:1fr 1fr}}
+@media (min-width:1100px){.ln-why4 ul{grid-template-columns:repeat(4,1fr)}}
+/* every topic, in the areas of the МОН programme: a checklist per area */
+.ln-topics{display:grid;gap:14px}
+.ln-topic{padding:12px 12px 18px;border-radius:18px;background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.03));box-shadow:inset 0 0 0 1px rgba(230,199,126,.22)}
+.ln-topic img{display:block;width:100%;aspect-ratio:3/1.4;object-fit:cover;border-radius:12px;margin-bottom:12px}
+.ln-topic-g{display:grid;place-items:center;width:56px;height:56px;margin:4px 4px 10px;color:var(--gold-l)}
+.ln-topic-g svg{width:52px;height:52px}
+.ln-topic h3{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 6px 10px;font:700 19px/1.25 var(--serif);color:var(--cr)}
+.ln-topic h3 small{flex:none;color:var(--gold-l);font:700 13px/1.2 var(--sans)}
+.ln-topic ul{list-style:none;display:grid;gap:7px;margin:0;padding:0 6px}
+.ln-topic li{position:relative;padding-left:26px;color:var(--cr-2);font-size:15.5px;line-height:1.4}
+.ln-topic li::before{content:"";position:absolute;left:2px;top:.22em;width:16px;height:16px;border-radius:50%;background:var(--gold-l) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.3l2.6 2.5L12 5.4' fill='none' stroke='%23101010' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
+.ln-topics-note{margin-top:18px;color:var(--cr-2);font-size:15.5px;text-align:center}
+@media (min-width:700px){.ln-topics{grid-template-columns:1fr 1fr}}
+@media (min-width:1060px){.ln-topics{grid-template-columns:repeat(3,1fr)}}
+/* the offers: two decks and the three, each with its discount */
+.ln-deals{display:grid;gap:22px;max-width:1040px;margin:0 auto}
+.ln-deal{position:relative;display:flex;flex-direction:column;gap:10px;padding:26px 22px 22px;border-radius:var(--r);background:var(--card);box-shadow:inset 0 0 0 1px var(--line),0 24px 44px -30px rgba(60,40,10,.6)}
+.ln-deal-best{background:#FFF8E4;box-shadow:inset 0 0 0 3px #D9AE4E,0 30px 60px -30px rgba(201,150,47,.75)}
+.ln-deal .ln-flag{left:22px;right:auto}
+.ln-off-big{position:absolute;top:16px;right:16px;display:grid;place-items:center;width:74px;height:74px;border-radius:50%;background:var(--bur);color:var(--gold-xl);font:800 22px/1 var(--sans);transform:rotate(-8deg);box-shadow:0 12px 24px -12px rgba(80,10,20,.9)}
+.ln-deal-boxes{display:flex;align-items:flex-end;justify-content:center;gap:6px;min-height:170px;padding-top:8px}
+.ln-deal-boxes img{width:auto;max-width:31%;max-height:170px;object-fit:contain;filter:drop-shadow(0 14px 14px rgba(60,40,10,.3))}
+.ln-deal-boxes i{align-self:center;color:var(--muted);font:700 30px/1 var(--sans);font-style:normal}
+.ln-deal h3{margin:4px 0 0;font:700 26px/1.2 var(--serif);color:var(--ink)}
+.ln-deal>p{margin:0;color:#2B3530;font-size:16.5px;line-height:1.5}
+.ln-deal-perks{list-style:none;display:grid;gap:8px;margin:2px 0 0;padding:0}
+.ln-deal-perks li{display:flex;align-items:flex-start;gap:9px;color:var(--ok);font-weight:700;font-size:16px;line-height:1.35}
+.ln-deal-perks svg{flex:none;width:20px;height:20px;margin-top:1px}
+.ln-deal .ln-deal-price{display:flex;align-items:baseline;gap:12px;margin:6px 0 0}
+.ln-deal-price b{font:700 40px/1 var(--serif);color:var(--bur)}
+.ln-deal-price s{color:var(--muted);font-size:19px}
+.ln-deal .ln-deal-save{color:var(--ok);font-weight:800}
+.ln-deal .ln-btn{margin-top:auto}
+.ln-btn-line{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.ln-btn-line::after{display:none}
+.ln-btn-line:hover{box-shadow:inset 0 0 0 2px var(--ink),0 14px 30px -18px rgba(0,0,0,.5)}
+@media (min-width:860px){.ln-deals{grid-template-columns:.9fr 1.1fr;align-items:stretch}}
+/* the choice in the order block, as in an online shop: 1, 2 or 3 decks, the discount by each, the second deck picked */
+.ln-off{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:var(--bur);color:var(--gold-xl);font:800 13px/1.4 var(--sans);vertical-align:2px}
+.ln-two-wrap{border-radius:18px;background:var(--card);box-shadow:inset 0 0 0 2px transparent,0 10px 24px -18px rgba(0,0,0,.6);transition:box-shadow .2s}
+.ln-two-wrap .ln-opt,.ln-two-wrap .ln-opt:has(input:checked){background:transparent;box-shadow:none}
+.ln-two-wrap:has(input:checked){box-shadow:inset 0 0 0 3px #D9AE4E,0 14px 30px -16px rgba(201,150,47,.8)}
+.ln-pair{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-6px 0 0;padding:0 16px 16px 58px;color:var(--muted);font-size:14.5px;font-weight:700}
+.ln-chip{min-height:40px;padding:8px 14px;border:0;border-radius:999px;background:var(--cream);color:var(--ink);font:700 15px/1.2 var(--sans);box-shadow:inset 0 0 0 1.5px var(--line);cursor:pointer}
+.ln-chip[aria-pressed="true"]{background:var(--green);color:#fff;box-shadow:none}
+.ln-chip:focus-visible{outline:3px solid var(--gold-l);outline-offset:2px}
+@media (max-width:420px){.ln-pair{padding-left:16px}}
+.ln-save{white-space:nowrap}

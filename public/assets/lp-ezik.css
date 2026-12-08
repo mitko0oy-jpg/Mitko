@@ -96,3 +96,9 @@
 .dzx-l .dz-zones li.on .dz-z{background:linear-gradient(120deg,#FFF1E6,#FFFDF9);box-shadow:inset 0 0 0 2px #F07C3F,0 24px 50px -26px rgba(120,50,10,.45)}
 .dz-lens{box-shadow:0 0 0 3px #FFB27C,0 0 0 7px rgba(14,58,64,.35)}
 .ub-dots i.on{background:#FFB27C}
+/* 8.12.2026: the new parts in the language look */
+.ln-use-when span,.ln-chip[aria-pressed="true"]{background:var(--bur)}
+.ln-two-wrap:has(input:checked),.ln-deal-best{box-shadow:inset 0 0 0 3px #F07C3F,0 14px 30px -16px rgba(240,124,63,.8)}
+.ln-deal-best{background:#FFF2E6}
+.ln-topic{box-shadow:inset 0 0 0 1px rgba(255,178,124,.22)}
+.ln-use-say{font:700 21px/1.3 var(--hand);font-style:normal}
