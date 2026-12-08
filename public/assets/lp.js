@@ -10,8 +10,8 @@ import { ROOT } from "/assets/eb-root.js";
 import "/assets/real-size.js";
 import "/assets/lp-fx.js";
 import "/assets/vid.js";
-// the transitions between the blocks (an extra where the browser can follow the scroll in CSS)
-// import "/assets/lp-seams.js"; // the bands between the blocks are off (8.12.2026): being replaced
+// the blocks as sheets over each other, and things coming in as they reach the screen
+import { motion } from "/assets/lp-motion.js";
 // the package made up in the first screen (before the bar at the bottom looks for [data-first])
 import "/assets/bundle.js";
 import { CHECKOUT, KASA, LADDER, PRICES, DELIVERY_FROM, FREE_SHIP_FROM } from "/assets/store-config.js";
@@ -154,15 +154,8 @@ if (fan) {
   }
 }
 
-/* ---------- things come in as they reach the screen ---------- */
-const rv = $$("[data-rv]");
-if (reduce || !("IntersectionObserver" in window)) rv.forEach((el) => el.classList.add("in"));
-else {
-  const io = new IntersectionObserver((es) => {
-    for (const e of es) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
-  }, { rootMargin: "0px 0px -8% 0px", threshold: 0.06 });
-  rv.forEach((el) => io.observe(el));
-}
+/* ---------- the blocks as sheets, and things coming in as they reach the screen (lp-motion.js) ---------- */
+motion(reduce);
 
 /* ---------- gold dust in the dark parts, drawn only while on screen ----------
    canvas[data-glyphs] floats the signs of the subject instead of dots (letters and commas for the language,

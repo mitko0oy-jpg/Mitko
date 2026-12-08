@@ -162,8 +162,17 @@ svg{flex:none}
 @media (min-width:900px){.ln-two{grid-template-columns:1fr 1fr;gap:64px;align-items:center}.ln-two-top{align-items:start}}
 
 /* reveal */
-.js [data-rv]{opacity:0;transform:translateY(18px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
+/* things come in as they reach the screen (lp-motion.js marks them and gives the ones that come together their
+   turns, --rv-d) – quickly and lightly, so the page reads without waiting: text rises a little and clears; a
+   heading (data-rv="t") rises from behind its own lower edge; a picture or a film (data-rv="m") settles from a
+   little bigger. When a thing is in, its mark is taken off. The blocks themselves do not change. */
+.js [data-rv]{opacity:0;transform:translateY(22px);transition:opacity .5s var(--ease) var(--rv-d,0s),transform .65s cubic-bezier(.16,1,.3,1) var(--rv-d,0s)}
+.js [data-rv="m"]{transform:scale(1.04);transition:opacity .55s var(--ease) var(--rv-d,0s),transform .9s cubic-bezier(.16,1,.3,1) var(--rv-d,0s)}
 .js [data-rv].in{opacity:1;transform:none}
+/* (a heading waits unseen but whole – a thing cut away to nothing is not noticed reaching the screen – and is cut
+   and moved only while it comes in) */
+.js [data-rv="t"].in{transition:none;animation:rv-title .7s cubic-bezier(.16,1,.3,1) var(--rv-d,0s) both}
+@keyframes rv-title{from{transform:translateY(100%);clip-path:inset(0 -6% 100% -6%)}to{transform:none;clip-path:inset(0 -6% 0 -6%)}}
 
 /* the child: notes */
 .ln-notes{display:grid;gap:16px;max-width:1040px;margin:0 auto}
@@ -407,7 +416,7 @@ dialog.rs-dlg::backdrop{background:rgba(14,16,22,.5)}
   .ln-ann-track,.ln-ribbon-track,.ln-btn::after,.ln-live::after{animation:none}
   .ln-ann{overflow-x:auto}
   .ln-card,.ln-fan,.ln-bar,.js [data-rv]{transition:none}
-  .js [data-rv]{opacity:1;transform:none}
+  .js [data-rv]{opacity:1;transform:none;clip-path:none}
 }
 
 /* the language and math pages: numbered parts in the dark gallery, the points of the exam, a box instead of a photo */
@@ -570,115 +579,3 @@ dialog.rs-dlg::backdrop{background:rgba(14,16,22,.5)}
 .ln-proof svg{flex:none;width:30px;height:30px;padding:6px;border-radius:50%;background:rgba(255,255,255,.1);color:var(--gold-l)}
 .ln-guar{margin-top:10px;font-size:14.5px}
 .ln-guar svg{flex:none;width:19px;height:19px;margin-top:1px;color:var(--gold-l)}
-
-/* ---------- the transitions between the blocks (lp-seams.js, 8.12.2026) ----------
-   Between two blocks there is a tall band (.fx-seam, at the end of the block before, in room that lp-seams.js
-   adds under its text – .fx-pre). While the band comes up the screen, three sheets rise in it one after another:
-   a dark one (burgundy next to a dark block), a gold one, and last the paper of the next block, each in the
-   shape of that edge – a wave that drifts sideways, a slant that slides in from the side, a peak, an arc like a
-   sunrise, big teeth of cut paper, cards that stand up one by one, books on a shelf, two doors that close, the
-   tabs of a card index … (fx-v-<scene>; no two edges of a page are the same). When they have settled, the edge
-   keeps its shape, with a gold and a dark line along it. The text of the next block comes in after the band –
-   it fades in and rises, grows, or slides in from a side (fx-in-1…4) – and the text of the block before sinks.
-   All of it follows the scroll (scroll-driven animations; only transform and opacity move, so a phone does not
-   redraw the page). Without support for them, or with "reduce motion", none of this exists: lp-seams.js adds
-   nothing and these rules do not apply. At rest a band covers no text: it lies in its own room. */
-@media (prefers-reduced-motion:no-preference){
-@supports ((animation-timeline:view()) and (animation-range:entry)){
-  /* (the class twice: stronger than the padding a block sets for itself in a later stylesheet; --fx-h, the height
-     of the band – about a quarter of the width of the screen – is set in whole pixels by lp-seams.js) */
-  .fx-pre.fx-pre{padding-bottom:calc(var(--fx-pb,0px) + var(--fx-h,96px) - var(--fx-lap,0px))}
-  /* the next block lies one pixel over the end of the block before, under the band: on screens where a pixel of
-     the page is not a whole number of screen pixels no hairline of the block before shows between them */
-  .fx-flush{margin-top:-1px}
-  .fx-seam{position:absolute;left:0;right:0;bottom:0;height:var(--fx-h,96px);z-index:4;overflow:clip;pointer-events:none;contain:layout style;view-timeline:--fx-seam block}
-  /* a sheet (.fx-l, the whole band, cut to the shape of the edge) or a piece (.fx-bit: a card, a book, a tab):
-     it comes from --fx-from to its place between --a and --b of the way of the band up the screen */
-  .fx-l,.fx-bit{position:absolute;transform-origin:50% 100%;animation:fx-go linear both;animation-timeline:--fx-seam;animation-range:cover var(--a,8%) cover var(--b,40%)}
-  /* (a sheet and a piece go 3px below the band, where the band cuts them: their own soft lower edge is never seen) */
-  .fx-l{inset:0 0 -3px;clip-path:var(--fx-shape,none);transform:translate(0,var(--o,0px))}
-  .fx-l-acc{--a:6%;--b:30%;--o:-7px;background:var(--fx-acc,#0A1D16)}
-  .fx-l-gold{--a:13%;--b:40%;--o:-4px;background:linear-gradient(180deg,var(--gold-xl,#F6E3AE),var(--gold-l,#E6C77E) 34%,var(--gold-2,#C9962F))}
-  .fx-l-next{--a:21%;--b:52%;--o:0px}
-  .fx-l-next,.fx-paint{background-color:var(--fx-next,#FBF6EA);background-image:var(--fx-next-img,none)}
-  @keyframes fx-go{from{transform:var(--fx-from,translate(0,104%))}to{transform:translate(0,var(--o,0px))}}
-
-  /* an arc, like a sunrise: it grows wider while it rises */
-  .fx-v-arc{--fx-shape:ellipse(76% 100% at 50% 100%)}
-  .fx-v-arc .fx-l{--fx-from:translate(0,104%) scale(.45,1)}
-  /* a slant: the sheets slide in from the two sides in turn */
-  .fx-v-slantl{--fx-shape:polygon(0 6%,100% 80%,100% 100%,0 100%)}
-  .fx-v-slantr{--fx-shape:polygon(0 80%,100% 6%,100% 100%,0 100%)}
-  .fx-v-slantl .fx-l-acc,.fx-v-slantl .fx-l-next,.fx-v-slantr .fx-l-gold{--fx-from:translate(-103%,0)}
-  .fx-v-slantr .fx-l-acc,.fx-v-slantr .fx-l-next,.fx-v-slantl .fx-l-gold{--fx-from:translate(103%,0)}
-  /* a peak: the first two sheets come from the two sides and meet */
-  .fx-v-peak{--fx-shape:polygon(0 100%,0 84%,50% 6%,100% 84%,100% 100%)}
-  .fx-v-peak .fx-l-acc{--fx-from:translate(-36%,104%)}
-  .fx-v-peak .fx-l-gold{--fx-from:translate(36%,104%)}
-  .fx-v-vee{--fx-shape:polygon(0 6%,50% 82%,100% 6%,100% 100%,0 100%)}
-  .fx-v-vee .fx-l{--fx-from:translate(0,104%) scale(1.7,1)}
-  .fx-v-valley{--fx-shape:polygon(0 100%,0% 8%,4.2% 19.2%,8.3% 29.4%,12.5% 38.6%,16.7% 46.9%,20.8% 54.2%,25% 60.5%,29.2% 65.8%,33.3% 70.2%,37.5% 73.6%,41.7% 76.1%,45.8% 77.5%,50% 78%,54.2% 77.5%,58.3% 76.1%,62.5% 73.6%,66.7% 70.2%,70.8% 65.8%,75% 60.5%,79.2% 54.2%,83.3% 46.9%,87.5% 38.6%,91.7% 29.4%,95.8% 19.2%,100% 8%,100% 100%)}
-  .fx-v-book{--fx-shape:polygon(0 100%,0% 62%,2.5% 48.6%,5% 39.6%,7.5% 32.1%,10% 25.8%,12.5% 20.4%,15% 15.9%,17.5% 12.5%,20% 10%,22.5% 8.5%,25% 8%,27.5% 8.5%,30% 10%,32.5% 12.5%,35% 15.9%,37.5% 20.4%,40% 25.8%,42.5% 32.1%,45% 39.6%,47.5% 48.6%,50% 62%,52.5% 48.6%,55% 39.6%,57.5% 32.1%,60% 25.8%,62.5% 20.4%,65% 15.9%,67.5% 12.5%,70% 10%,72.5% 8.5%,75% 8%,77.5% 8.5%,80% 10%,82.5% 12.5%,85% 15.9%,87.5% 20.4%,90% 25.8%,92.5% 32.1%,95% 39.6%,97.5% 48.6%,100% 62%,100% 100%)}
-  .fx-v-book .fx-l{--fx-from:translate(0,104%) scale(.6,1)}
-  /* waves and cut paper: the sheets are wider than the band and drift sideways, against each other, while they
-     rise (the glow of the next block stays in the middle part, the width of the band) */
-  .fx-v-wave .fx-l,.fx-v-wave2 .fx-l,.fx-v-zig .fx-l,.fx-v-scal .fx-l{left:-20%;right:-20%}
-  .fx-v-wave .fx-l-next,.fx-v-wave2 .fx-l-next,.fx-v-zig .fx-l-next,.fx-v-scal .fx-l-next{background-size:calc(100%/1.4) 100%;background-position:50% 0;background-repeat:no-repeat}
-  .fx-v-wave{--fx-shape:polygon(0 100%,0% 23.7%,2.5% 15.1%,5% 9.7%,7.5% 8%,10% 10.2%,12.5% 16%,15% 24.8%,17.5% 35.7%,20% 47.5%,22.5% 58.9%,25% 68.7%,27.5% 75.9%,30% 79.6%,32.5% 79.4%,35% 75.5%,37.5% 68.1%,40% 58.2%,42.5% 46.7%,45% 34.9%,47.5% 24.1%,50% 15.5%,52.5% 9.9%,55% 8%,57.5% 10%,60% 15.6%,62.5% 24.3%,65% 35.2%,67.5% 46.9%,70% 58.4%,72.5% 68.3%,75% 75.6%,77.5% 79.5%,80% 79.5%,82.5% 75.8%,85% 68.6%,87.5% 58.7%,90% 47.3%,92.5% 35.5%,95% 24.6%,97.5% 15.8%,100% 10.1%,100% 100%)}
-  .fx-v-wave2{--fx-shape:polygon(0 100%,0% 35.5%,1.8% 26.6%,3.6% 18.8%,5.4% 13.3%,7.1% 10.5%,8.9% 10.8%,10.7% 14.3%,12.5% 20.5%,14.3% 28.8%,16.1% 38.4%,17.9% 48.2%,19.6% 57.2%,21.4% 64.6%,23.2% 69.5%,25% 71.7%,26.8% 71%,28.6% 67.8%,30.4% 62.6%,32.1% 56.3%,33.9% 49.7%,35.7% 43.8%,37.5% 39.5%,39.3% 37.4%,41.1% 37.8%,42.9% 40.8%,44.6% 46%,46.4% 52.8%,48.2% 60.5%,50% 67.9%,51.8% 74.2%,53.6% 78.4%,55.4% 80.1%,57.1% 78.7%,58.9% 74.3%,60.7% 67.3%,62.5% 58.3%,64.3% 48.1%,66.1% 37.9%,67.9% 28.5%,69.6% 21%,71.4% 16.1%,73.2% 14.2%,75% 15.3%,76.8% 19.2%,78.6% 25.4%,80.4% 32.9%,82.1% 40.9%,83.9% 48.4%,85.7% 54.5%,87.5% 58.4%,89.3% 59.8%,91.1% 58.7%,92.9% 55.1%,94.6% 49.8%,96.4% 43.5%,98.2% 37.2%,100% 31.7%,100% 100%)}
-  .fx-v-wave .fx-l-acc,.fx-v-wave2 .fx-l-gold{--fx-from:translate(-12%,104%)}
-  .fx-v-wave .fx-l-gold,.fx-v-wave2 .fx-l-acc{--fx-from:translate(12%,104%)}
-  .fx-v-wave .fx-l-next{--fx-from:translate(-7%,104%)}
-  .fx-v-wave2 .fx-l-next{--fx-from:translate(7%,104%)}
-  .fx-v-zig .fx-l,.fx-v-scal .fx-l{top:24%;--t:clamp(20px,6.2vw,40px)}
-  .fx-v-zig .fx-l{-webkit-mask:conic-gradient(from 135deg at 50% 0,#000 90deg,#0000 0) 50% 0/calc(var(--t)*2) var(--t) repeat-x,linear-gradient(#000,#000) 0 calc(var(--t) - 1px)/100% 100% no-repeat;mask:conic-gradient(from 135deg at 50% 0,#000 90deg,#0000 0) 50% 0/calc(var(--t)*2) var(--t) repeat-x,linear-gradient(#000,#000) 0 calc(var(--t) - 1px)/100% 100% no-repeat}
-  .fx-v-scal .fx-l{-webkit-mask:radial-gradient(circle var(--t) at 50% 100%,#000 97%,#0000 100%) 50% 0/calc(var(--t)*2) var(--t) repeat-x,linear-gradient(#000,#000) 0 calc(var(--t) - 1px)/100% 100% no-repeat;mask:radial-gradient(circle var(--t) at 50% 100%,#000 97%,#0000 100%) 50% 0/calc(var(--t)*2) var(--t) repeat-x,linear-gradient(#000,#000) 0 calc(var(--t) - 1px)/100% 100% no-repeat}
-  .fx-v-zig .fx-l-acc,.fx-v-scal .fx-l-gold{--fx-from:translate(calc(var(--t)*-4),104%)}
-  .fx-v-zig .fx-l-gold,.fx-v-scal .fx-l-acc{--fx-from:translate(calc(var(--t)*4),104%)}
-  .fx-v-zig .fx-l-next{--fx-from:translate(calc(var(--t)*-2),104%)}
-  .fx-v-scal .fx-l-next{--fx-from:translate(calc(var(--t)*2),104%)}
-  /* cards that stand up one after another, in front of a straight dark and gold edge */
-  .fx-v-flip{--fx-shape:inset(34% 0 0 0);perspective:560px;perspective-origin:50% 100%}
-  .fx-strip{top:34%;bottom:-3px;left:calc(var(--k)*12.5%);width:calc(12.5% + .7px);--fx-from:rotateX(90deg);--a:calc(16% + var(--k)*3.3%);--b:calc(33% + var(--k)*3.3%);box-shadow:inset -1px 0 0 rgba(0,0,0,.05)}
-  /* books on a shelf: they rise one by one, each with a dark and a gold line on top */
-  .fx-bar{bottom:-3px;left:calc(var(--k)*100%/9);width:calc(100%/9 + .7px);height:var(--bh,80%);--a:calc(8% + var(--d)*3.6%);--b:calc(26% + var(--d)*3.6%);box-shadow:inset 0 3px 0 var(--fx-acc,#0A1D16),inset 0 7px 0 var(--gold-l,#E6C77E),inset -1px 0 0 rgba(0,0,0,.07)}
-  /* two doors that close */
-  .fx-door{right:auto;width:50.3%}
-  .fx-door-l{left:0;clip-path:polygon(0 6%,100% 80%,100% 100%,0 100%);--fx-from:translate(-103%,0)}
-  .fx-door-r{left:auto;right:0;clip-path:polygon(0 80%,100% 6%,100% 100%,0 100%);--fx-from:translate(103%,0)}
-  /* a card index: a straight edge, and three tabs that come up from behind it */
-  .fx-v-tabs{--fx-shape:inset(54% 0 0 0)}
-  .fx-v-tabs .fx-l-acc{--a:4%;--b:20%}
-  .fx-v-tabs .fx-l-gold{--a:8%;--b:26%}
-  .fx-v-tabs .fx-l-next{--a:12%;--b:32%}
-  .fx-tab{bottom:45%;border-radius:clamp(8px,2.4vw,14px) clamp(8px,2.4vw,14px) 0 0;--fx-from:translate(0,var(--fx-h,96px))}
-  .fx-tab::after{content:"";position:absolute;left:14%;right:36%;top:30%;height:4px;border-radius:2px;background:rgba(255,255,255,.5)}
-  .fx-tab-1{left:5%;width:28%;height:38%;background:var(--fx-acc,#0A1D16);--a:24%;--b:42%}
-  .fx-tab-2{left:36%;width:26%;height:28%;background:linear-gradient(180deg,var(--gold-xl,#F6E3AE),var(--gold-l,#E6C77E));--a:30%;--b:48%}
-  .fx-tab-2::after{background:rgba(0,0,0,.24)}
-  .fx-tab-3{left:65%;width:30%;height:50%;box-shadow:inset 0 0 0 3px var(--gold-l,#E6C77E);--a:36%;--b:55%}
-  .fx-tab-3::after{background:var(--gold-l,#E6C77E)}
-  /* two blocks of one colour: a gold line that grows from the middle, with a small diamond on it */
-  .fx-same{height:26px;overflow:visible}
-  .fx-same::before{content:"";position:absolute;left:8%;right:8%;top:12px;height:2px;background:linear-gradient(90deg,transparent,var(--gold-l,#E6C77E) 18%,var(--gold-xl,#F6E3AE) 50%,var(--gold-l,#E6C77E) 82%,transparent);animation:fx-line linear both;animation-timeline:--fx-seam;animation-range:cover 10% cover 46%}
-  .fx-same::after{content:"";position:absolute;left:50%;top:6px;width:14px;height:14px;margin-left:-7px;background:linear-gradient(135deg,var(--gold-xl,#F6E3AE),var(--gold-l,#E6C77E) 60%,var(--gold-2,#C9962F));box-shadow:0 0 0 5px var(--fx-next,#FBF6EA);transform:rotate(45deg);animation:fx-gem linear both;animation-timeline:--fx-seam;animation-range:cover 14% cover 50%}
-  @keyframes fx-line{from{transform:scaleX(0)}to{transform:none}}
-  @keyframes fx-gem{from{transform:rotate(-135deg) scale(0)}to{transform:rotate(45deg) scale(1)}}
-
-  /* what is in a block comes in after the band and sinks a little when the block leaves (all its parts that
-     lie in the flow of the page – .fx-part, marked by lp-seams.js – together, so they keep their places to
-     each other); the first screen only sinks */
-  .fx-sec{view-timeline:--fx-sec block;--fx-sink:28px}
-  .fx-sec:not(.ln-hero)>.fx-part{transform-origin:50% 0;animation:fx-wrap linear both;animation-timeline:--fx-sec}
-  .fx-in-2{--fx-in:translateY(44px) scale(.9)}
-  .fx-in-3{--fx-in:translate(-56px,34px)}
-  .fx-in-4{--fx-in:translate(56px,34px)}
-  .fx-in-3,.fx-in-4{overflow-x:clip}
-  .ln-hero.fx-sec{--fx-sink:20px}
-  .ln-hero.fx-sec>.ln-wrap{animation:fx-sink linear both;animation-timeline:--fx-sec}
-  @keyframes fx-wrap{entry 0%{transform:var(--fx-in,translateY(76px));opacity:0}entry 8%{opacity:0}entry 32%{opacity:1}entry 44%{transform:none;opacity:1}exit 0%{transform:none;opacity:1}exit 100%{transform:translateY(var(--fx-sink,28px));opacity:1}}
-  @keyframes fx-sink{exit 0%{transform:none}exit 100%{transform:translateY(var(--fx-sink,20px))}}
-  /* a block that hid what sticks out by becoming a scrolling box: clipped without one, so the timelines see the page */
-  .ln-offer{overflow:clip}
-}
-}

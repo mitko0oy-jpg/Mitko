@@ -264,11 +264,3 @@
   .hm-start-ic,.hm-next svg{animation:none}
   .hm-mini,.hm-flip-in{transition:none}
 }
-
-/* with the transitions between the blocks (lp-seams.js) the worlds of the decks rise as arcs like every other
-   block, so their own rounded top and overlap are off */
-@media (prefers-reduced-motion:no-preference){
-@supports ((animation-timeline:view()) and (animation-range:entry)){
-  .hm-world.fx-flush{margin-top:-1px;border-radius:0;box-shadow:none}
-}
-}
