@@ -67,9 +67,12 @@ const show = () => {
 if (pick) pick.addEventListener("change", show);
 show();
 // the red "3 decks for the price of 2" link: down to the choice, with the three decks picked
+// (with "Избери тестетата" in the order block – bundle.js – the three decks are picked there)
+const setBundle = (set) => document.dispatchEvent(new CustomEvent("eb-bundle", { detail: { set } }));
 for (const a of $$("[data-pick-trio]")) a.addEventListener("click", () => {
   const trio = pick && pick.querySelector('input[value="trio"]');
   if (trio && !trio.checked) { trio.checked = true; show(); }
+  setBundle({ lit: 1, ezik: 1, mat: 1 });
 });
 // two decks: the parent picks the second one (the chips under the option); its key and name follow the pick
 const two = pick && pick.querySelector("input[data-two]");
@@ -82,8 +85,11 @@ for (const chip of $$("[data-pair]")) chip.addEventListener("click", () => {
   show();
 });
 // "Избери 2 тестета" in the offers: down to the choice, with two decks picked
+// (in "Избери тестетата": the page's deck and a second one – language with literature, literature otherwise)
+const SECOND = { lit: "ezik", ezik: "lit", mat: "lit" };
 for (const a of $$("[data-pick-two]")) a.addEventListener("click", () => {
   if (two && !two.checked) { two.checked = true; show(); }
+  setBundle({ [DECK]: 1, [SECOND[DECK] || "ezik"]: 1 });
 });
 
 /* ---------- links to a part of the page ---------- */

@@ -550,3 +550,8 @@ dialog.rs-dlg::backdrop{background:rgba(14,16,22,.5)}
   .ln-hero-vid{grid-template-areas:"top" "buy" "stage" "more"}
   .ln-hero-vid .ln-stage-vid{margin-top:6px}}
 @media (min-width:900px){.ln-vid{width:min(440px,100%)}}
+
+/* "Избери тестетата" (bundle.js) in the order block at the end, under the heading (8.12.2026) */
+.ln-order-bx{margin:18px 0 0}
+.ln-order-note{margin:12px 0 0!important;color:var(--cr-2);font-size:15px;line-height:1.45}
+.ln-price b{white-space:nowrap}
