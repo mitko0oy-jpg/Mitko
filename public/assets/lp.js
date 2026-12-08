@@ -32,26 +32,29 @@ for (const el of $$("[data-save]")) { const k = el.dataset.save; if (was[k]) el.
 for (const el of $$("[data-free]")) if (freeFrom) el.textContent = eur(freeFrom);
 for (const el of $$("[data-trio]")) if (checkout.trio) el.href = checkout.trio;
 
-/* ---------- the choice: every order button follows it ---------- */
+/* ---------- the choice in the order block: only its own button follows it ----------
+   Every other "order" button ([data-lit]) always goes to the order of the literature cards. */
+for (const a of $$("[data-lit]")) if (checkout["lit-1"]) a.href = checkout["lit-1"];
 const pick = $("[data-pick]");
 const show = () => {
   const input = (pick && (pick.querySelector("input:checked") || pick.querySelector("input"))) || null;
   const key = input ? input.value : "lit-1";
   const p = price(key);
   const ship = freeFrom && p >= freeFrom ? 0 : delivery;
-  const name = (input && input.dataset.name) || "Карти по литература";
   const t = (s, v) => { for (const el of $$(s)) el.textContent = v; };
-  t("[data-s-name]", name);
+  t("[data-s-name]", (input && input.dataset.name) || "Карти по литература");
   t("[data-s-price]", eur(p));
   t("[data-s-ship]", ship ? eur(ship) : "безплатна");
   t("[data-s-total]", eur(p + ship));
-  t("[data-go-price]", eur(p));
-  t("[data-bar-price]", eur(p));
-  t("[data-bar-name]", name);
   for (const a of $$("[data-go]")) if (checkout[key]) a.href = checkout[key];
 };
 if (pick) pick.addEventListener("change", show);
 show();
+// the red "3 decks for the price of 2" link: down to the choice, with the three decks picked
+for (const a of $$("[data-pick-trio]")) a.addEventListener("click", () => {
+  const trio = pick && pick.querySelector('input[value="trio"]');
+  if (trio && !trio.checked) { trio.checked = true; show(); }
+});
 
 /* ---------- links to a part of the page ---------- */
 for (const a of $$('a[href^="#"]')) {
