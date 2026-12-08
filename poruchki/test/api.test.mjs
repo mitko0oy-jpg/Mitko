@@ -977,6 +977,15 @@ test("shops like Middleware: add a ConvertBuilder shop with its key, change it, 
   assert.equal(added.currency, "EUR");
   assert.ok(added.orders > 0, "orders pulled right after adding");
   assert.ok(!JSON.stringify(ok.data).includes("test-key"), "the key never goes back to the browser");
+  assert.equal(added.hook, true, "a new shop gets its webhook at once");
+  assert.ok(hooks.some((h) => h.target.endsWith(`/api/hooks/cb/${added.id}`)));
+  // „only the missing ones“ leaves the connected shops alone
+  const before = hooks.length;
+  const miss = await api("/api/settings/hooks", { missing: true });
+  assert.equal(miss.status, 200, JSON.stringify(miss.data));
+  assert.equal(miss.data.result[added.id], undefined, "already connected – not touched");
+  assert.equal(miss.data.result.bg, undefined);
+  assert.ok(hooks.length - before <= Object.keys(miss.data.result).length);
   // Change, sync, switch off.
   const ch = await api(`/api/shops/${added.id}`, { label: "Преименуван", note: "тест", active: false });
   const after = ch.data.shops.find((s) => s.id === added.id);

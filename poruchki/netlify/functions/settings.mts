@@ -1,7 +1,7 @@
 import type { Config } from "@netlify/functions";
-import { randomBytes } from "node:crypto";
 import { hashPassword, requireUser, validEmail, validUsername } from "../lib/auth.mts";
-import { cbSite, createWebhook, deleteWebhook, siteFor } from "../lib/cb.mts";
+import { cbSite, siteFor } from "../lib/cb.mts";
+import { connectHook, hookOrigin } from "../lib/cb-hooks.mts";
 import { COURIERS, isCourier } from "../lib/couriers.mts";
 import { one, q } from "../lib/db.mts";
 import { companyId, inCompany, ENV_COMPANY } from "../lib/tenant.mts";
@@ -124,19 +124,16 @@ export default handle(async (req) => {
   }
 
   // ConvertBuilder sends every new or changed order to us right away.
+  // { missing: true } – only the shops without a webhook (the others are not touched).
   if (what === "hooks") {
     const origin = new URL(req.url).origin;
-    if (!origin.startsWith("https://") && !/^http:\/\/localhost(:\d+)?$/.test(origin)) throw bad("https", "Връзката работи само на истинския адрес (https).");
+    if (!hookOrigin(origin)) throw bad("https", "Връзката работи само на истинския адрес (https).");
     const result: Record<string, string> = {};
     for (const shop of await ensureShops()) {
-      const site = await siteFor(shop.id);
-      if (!shop.active || !site) continue;
+      if (!shop.active || !(await siteFor(shop.id))) continue;
+      if (b.missing === true && shop.hook_id) continue;
       try {
-        if (shop.hook_id) await deleteWebhook(site, shop.hook_id).catch(() => null);
-        const secret = randomBytes(24).toString("hex");
-        const hook = await createWebhook(site, `${origin}/api/hooks/cb/${shop.id}`, secret);
-        const hookId = String(hook?.id || hook?.item?.id || "");
-        await q("UPDATE shops SET hook_id = $2, hook_secret = $3, hook_at = now() WHERE id = $1", [shop.id, hookId || "unknown", secret]);
+        await connectHook(shop.id, origin);
         result[shop.id] = "ok";
       } catch (e: any) {
         result[shop.id] = e.message;

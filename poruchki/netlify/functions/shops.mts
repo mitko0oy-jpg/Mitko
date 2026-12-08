@@ -10,6 +10,7 @@ import { cb, cbSite, type Site } from "../lib/cb.mts";
 import { one, q } from "../lib/db.mts";
 import { bad, body, handle, json, notFound, str, sub } from "../lib/http.mts";
 import { seal } from "../lib/secret.mts";
+import { connectHook, hookOrigin } from "../lib/cb-hooks.mts";
 import { ensureShops } from "../lib/shops.mts";
 import { runSync } from "../lib/sync.mts";
 import { courierInfo } from "../lib/track.mts";
@@ -116,6 +117,9 @@ export default handle(async (req) => {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'convertbuilder')`,
       [shopId, label, domain, region, currency, pos?.p || 1, companyId(), seal(key)],
     );
+    // Orders right away from now on (webhook), like the other shops; without it they come with the sync every 30 min.
+    const origin = new URL(req.url).origin;
+    if (hookOrigin(origin)) await connectHook(shopId, origin).catch((e) => console.error("hook", shopId, e?.message));
     // The first orders right away (older ones: Настройки → история).
     await runSync({ deadline: Date.now() + 15000, job: "sync-manual", onlyShop: shopId }).catch(() => null);
     return json({ id: shopId, shops: await list() });
