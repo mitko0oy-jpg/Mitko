@@ -129,12 +129,24 @@ function mount(box) {
     if (key) { go.href = goOf(key); go.removeAttribute("aria-disabled"); }
     else { go.removeAttribute("href"); go.setAttribute("aria-disabled", "true"); }
     box.dataset.key = key || "";
+    box.dispatchEvent(new CustomEvent("eb-bundle-change", { bubbles: true, detail: { key, count: { ...c }, price: p } }));
   };
 
   const full = () => {
     note = `Една поръчка е до ${MAX_DECKS} тестета. За повече се обади на <a href="tel:${CONTACT.tel}">${CONTACT.phone}</a>.`;
     box.classList.remove("bx-shake"); void box.offsetWidth; box.classList.add("bx-shake");
   };
+  // another part of the page sets the pick ("eb-bundle", detail {set: {lit, ezik, mat}} or {add: "lit"}),
+  // e.g. the "what happens at home" question or the "add to the set" buttons of the home page
+  document.addEventListener("eb-bundle", (e) => {
+    const d = e.detail || {};
+    if (d.from === box) return;
+    note = "";
+    if (d.set) for (const k of DECK_KEYS) c[k] = Math.max(0, Math.min(MAX_DECKS, d.set[k] || 0));
+    if (d.add && d.add in c && !c[d.add]) { if (n(c) >= MAX_DECKS) full(); else c[d.add] = 1; }
+    if (d.remove && d.remove in c) c[d.remove] = 0;
+    render();
+  });
   box.addEventListener("click", (e) => {
     const deck = e.target.closest(".bx-deck");
     if (!deck) return;
@@ -151,6 +163,8 @@ function mount(box) {
       else c[k] = 1;
     }
     render();
+    // the other pickers on the page show the same
+    document.dispatchEvent(new CustomEvent("eb-bundle", { detail: { set: { ...c }, from: box } }));
   });
   render();
 }
