@@ -42,7 +42,7 @@ for (const box of (ROOT || document).querySelectorAll("[data-vid]")) {
     });
   }
   // seen: on the screen now; heard: played to the end with the sound; waiting: the browser refused the sound
-  const film = { v, seen: false, heard: false, waiting: false };
+  const film = { v, seen: false, heard: false, waiting: false, inView: false };
   films.push(film);
   const src = () => { if (!v.getAttribute("src")) v.src = v.dataset.src; };
   const quiet = () => { v.muted = true; v.loop = true; box.classList.remove("sound"); if (label) label.textContent = "Пусни със звук"; };
@@ -77,8 +77,10 @@ for (const box of (ROOT || document).querySelectorAll("[data-vid]")) {
       if (!on) { v.pause(); return; }
       timer = setTimeout(() => { if (!film.seen) return; if (wantSound && !film.heard) playLoud(false); else playQuiet(); }, 350);
     };
-    if (!("IntersectionObserver" in window)) { show(true); return; }
-    new IntersectionObserver((es) => { for (const e of es) show(e.isIntersecting); }, { threshold: 0.35 }).observe(box);
+    // seen: on the screen and not under another block
+    film.look = () => { const on = film.inView && !covered(box); if (on !== film.seen) show(on); };
+    if (!("IntersectionObserver" in window)) { film.inView = true; film.look(); return; }
+    new IntersectionObserver((es) => { for (const e of es) { film.inView = e.isIntersecting; film.look(); } }, { threshold: 0.35 }).observe(box);
   };
   if (document.readyState === "complete") setTimeout(start, 300);
   else addEventListener("load", () => setTimeout(start, 300), { once: true });
@@ -89,6 +91,26 @@ for (const box of (ROOT || document).querySelectorAll("[data-vid]")) {
   // after the whole film with the sound, it goes on quietly
   v.addEventListener("ended", () => { film.heard = true; quiet(); if (!reduce && film.seen) playQuiet(); });
 }
+
+// A film can be on the screen and still not be seen: a block that has stopped while the next one comes over it
+// (lp-motion.js) keeps its film in place under that block. So while the page scrolls, a film on the screen is
+// checked at two points of its seen part: if something that is not the film lies on both, it is covered and stops.
+function covered(box) {
+  const r = box.getBoundingClientRect();
+  const top = Math.max(r.top, 0), bottom = Math.min(r.bottom, innerHeight);
+  if (bottom - top < 8) return false; // off the screen: the observer tells that
+  const x = r.left + r.width / 2;
+  for (const y of [top + (bottom - top) * 0.3, top + (bottom - top) * 0.7]) {
+    const el = document.elementFromPoint(x, y);
+    if (!el || box.contains(el)) return false;
+  }
+  return true;
+}
+let tick = 0;
+if (films.length) addEventListener("scroll", () => {
+  if (tick) return;
+  tick = requestAnimationFrame(() => { tick = 0; for (const f of films) if (f.inView && f.look) f.look(); });
+}, { passive: true });
 
 // the first touch of the page: the film on the screen that the browser kept silent gets its sound, from its start
 const unlock = (e) => {

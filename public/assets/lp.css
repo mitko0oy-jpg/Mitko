@@ -579,3 +579,18 @@ dialog.rs-dlg::backdrop{background:rgba(14,16,22,.5)}
 .ln-proof svg{flex:none;width:30px;height:30px;padding:6px;border-radius:50%;background:rgba(255,255,255,.1);color:var(--gold-l)}
 .ln-guar{margin-top:10px;font-size:14.5px}
 .ln-guar svg{flex:none;width:19px;height:19px;margin-top:1px;color:var(--gold-l)}
+
+/* ---------- a block stops, the next one comes over it (lp-motion.js, 9.12.2026) ----------
+   Nothing is drawn between the blocks and no block changes its look. When the end of a block is half-way up the
+   screen, the block stops there (.fx-hold: moved down exactly as far as the page is scrolled) and the next
+   block (.fx-over) comes up over it; a soft shade (.fx-shade) falls on the covered block. Only transform and
+   opacity, on the scroll itself; without support for it, or with "reduce motion", none of this applies. */
+@media (prefers-reduced-motion:no-preference){
+@supports ((animation-timeline:view()) and (animation-range:entry)){
+  .fx-hold{animation:fx-hold linear both;animation-timeline:view();animation-range:cover calc(100% - 50vh) cover 100%}
+  .fx-over{position:relative;z-index:1}
+  .fx-shade{position:absolute;left:0;right:0;bottom:0;height:60vh;z-index:6;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.28));opacity:0;animation:fx-shade linear both;animation-timeline:view();animation-range:cover calc(100% - 50vh) cover 100%}
+  @keyframes fx-hold{from{transform:none}to{transform:translateY(50vh)}}
+  @keyframes fx-shade{from{opacity:0}to{opacity:1}}
+}
+}
