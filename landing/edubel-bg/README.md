@@ -8,7 +8,7 @@
 | Файл | Страница в ConvertBuilder | Адрес |
 |---|---|---|
 | `nachalo.html` | Начало – магазинът | `/` |
-| `literatura.html` | Карти по литература | `/nvo/karti-po-literatura` |
+| `literatura.html` | Карти по литература – от 8.12.2026 леката страница `public/magazin/lit-nova` (`lp.css`, `lp.js`): без количката, изборът (1 тесте, 2 тестета, трите за 49,80 €) води направо към поръчката | `/nvo/karti-po-literatura` |
 | `balgarski-ezik.html` | Карти по български език | `/karti-po-b-lgarski` |
 | `komplekt.html` | Комплект литература + език | `/komplekt` |
 | `matematika.html` | Карти по математика | `/karti-po-matematika` |

@@ -27,9 +27,9 @@ const OUT = path.join(root, "landing/edubel-bg");
 // src: the page in public/; out: the block; name: shown in the block's first line and settings.
 const PAGES = [
   { src: "magazin", out: "nachalo.html", name: "Начало (магазин)", url: LINKS.home },
-  { src: "magazin/literatura", out: "literatura.html", name: "Карти по литература", url: LINKS.lit },
-  // the new light page of the literature deck (one column, no cart, the button goes straight to the order)
-  { src: "magazin/lit-nova", out: "literatura-nova.html", name: "Карти по литература (нова страница)", url: LINKS.lit },
+  // from 8.12.2026 the literature page is the light one (public/magazin/lit-nova, lp.css + lp.js): no cart, the
+  // choice goes straight to its order; the older store page public/magazin/literatura is no longer built
+  { src: "magazin/lit-nova", out: "literatura.html", name: "Карти по литература", url: LINKS.lit },
   { src: "magazin/balgarski-ezik", out: "balgarski-ezik.html", name: "Карти по български език", url: LINKS.ezik },
   { src: "magazin/komplekt", out: "komplekt.html", name: "Комплект: литература + език", url: LINKS.duo },
   { src: "magazin/matematika", out: "matematika.html", name: "Карти по математика", url: LINKS.mat },
