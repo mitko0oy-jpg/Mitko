@@ -269,6 +269,6 @@
    block, so their own rounded top and overlap are off */
 @media (prefers-reduced-motion:no-preference){
 @supports ((animation-timeline:view()) and (animation-range:entry)){
-  .hm-world.fx-flush{margin-top:0;border-radius:0;box-shadow:none}
+  .hm-world.fx-flush{margin-top:-1px;border-radius:0;box-shadow:none}
 }
 }
