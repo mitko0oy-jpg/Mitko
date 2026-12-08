@@ -559,3 +559,30 @@ dialog.rs-dlg::backdrop{background:rgba(14,16,22,.5)}
 .ln-price b{white-space:nowrap}
 /* the big promise in the first screen is longer than the old title: a little smaller on a computer (8.12.2026) */
 @media (min-width:900px){.ln-h1{font-size:clamp(44px,4.3vw,60px)}}
+
+/* ---------- the transitions between the blocks (lp-seams.js, 8.12.2026) ----------
+   The edge of the next block comes up as an arc – a sheet with a gold edge rising over the block before – and
+   flattens into a line with a thin gold thread; the text of the block before sinks a little, the text of the
+   new one rises a little. All of it follows the scroll (scroll-driven animations; only transform and opacity,
+   so the phone draws them without redrawing the page). Without support for them, or with "reduce motion",
+   none of this exists: lp-seams.js adds nothing and these rules do not apply. At rest every shape is flat or
+   invisible, so nothing can stay over the text if an animation does not run. */
+@media (prefers-reduced-motion:no-preference){
+@supports ((animation-timeline:view()) and (animation-range:entry)){
+  .fx-seam{position:absolute;left:0;right:0;bottom:0;height:var(--fx-h,clamp(24px,7vw,68px));z-index:4;pointer-events:none}
+  .ln-hero>.fx-seam{--fx-h:clamp(18px,4vw,30px)}
+  .fx-dome{position:absolute;left:0;right:0;bottom:0;height:100%;border-radius:50% 50% 0 0/100% 100% 0 0;transform-origin:50% 100%;transform:scaleY(0);will-change:transform;animation:fx-flat linear backwards;animation-timeline:view();animation-range:entry 0% cover 46%}
+  .fx-dome-next{filter:drop-shadow(0 -6px 10px rgba(0,0,0,.16))}
+  .fx-dome-gold{height:142%;background:linear-gradient(180deg,var(--gold-xl,#F6E3AE),var(--gold-l,#E6C77E) 60%,var(--gold,#B8923A));animation-range:entry 0% cover 60%}
+  .fx-seam::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,transparent,var(--gold-l,#E6C77E) 22%,var(--gold-xl,#F6E3AE) 50%,var(--gold-l,#E6C77E) 78%,transparent);opacity:0;transform:scaleX(.12);animation:fx-thread linear both;animation-timeline:view();animation-range:entry 0% cover 55%}
+  @keyframes fx-flat{from{transform:scaleY(1)}to{transform:scaleY(0)}}
+  @keyframes fx-thread{from{opacity:0;transform:scaleX(.12)}to{opacity:.55;transform:scaleX(1)}}
+  .fx-sec{view-timeline:--fx-sec block}
+  .fx-sec>.ln-wrap{animation:fx-wrap linear both;animation-timeline:--fx-sec}
+  .ln-hero.fx-sec>.ln-wrap{animation-name:fx-sink}
+  @keyframes fx-wrap{entry 0%{transform:translateY(var(--fx-rise,22px))}entry 70%,exit 0%{transform:none}exit 100%{transform:translateY(var(--fx-sink,20px))}}
+  @keyframes fx-sink{exit 0%{transform:none}exit 100%{transform:translateY(var(--fx-sink,20px))}}
+  /* a block that hid what sticks out by becoming a scrolling box: clipped without one, so the timelines see the page */
+  .ln-offer{overflow:clip}
+}
+}

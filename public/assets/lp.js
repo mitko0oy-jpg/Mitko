@@ -10,6 +10,8 @@ import { ROOT } from "/assets/eb-root.js";
 import "/assets/real-size.js";
 import "/assets/lp-fx.js";
 import "/assets/vid.js";
+// the transitions between the blocks (an extra where the browser can follow the scroll in CSS)
+import "/assets/lp-seams.js";
 // the package made up in the first screen (before the bar at the bottom looks for [data-first])
 import "/assets/bundle.js";
 import { CHECKOUT, KASA, LADDER, PRICES, DELIVERY_FROM, FREE_SHIP_FROM } from "/assets/store-config.js";
