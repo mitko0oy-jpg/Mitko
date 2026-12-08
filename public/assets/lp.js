@@ -99,7 +99,8 @@ for (const box of $$("[data-vid]")) {
       if (c) { const s = document.createElement("span"); s.textContent = c.text.replace(/\s*\n\s*/g, " "); cap.append(s); }
     });
   }
-  const play = () => { if (!v.getAttribute("src")) v.src = v.dataset.src; const p = v.play(); if (p && p.catch) p.catch(() => {}); };
+  // if the browser will not play it with sound, it goes on without sound and the button says so again
+    const play = () => { if (!v.getAttribute("src")) v.src = v.dataset.src; const p = v.play(); if (p && p.catch) p.catch(() => { if (!v.muted) { quiet(); play(); } }); };
   let seen = false;
   const start = () => {
     if (reduce) return;
