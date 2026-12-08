@@ -913,6 +913,7 @@ dialog.pv:not([open]){display:none}
 .to-ship{display:flex;align-items:center;gap:8px;margin-top:8px!important;font-size:16px;font-weight:700;color:#2E7D4F}
 .to-ship svg{flex:none;width:22px;height:22px}
 .shero-trio .hero-ctas{margin-top:22px}
+.trio-bx{max-width:540px;margin-top:22px}
 .trio-sample{display:inline-block;margin-top:16px;font-size:17px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 .trio-sample:hover{color:var(--accent)}
 .hero-trio{background:radial-gradient(70% 80% at 50% 60%,#FFF6E3,#EFE2C6 60%,#E2D0AA)}
@@ -941,6 +942,7 @@ dialog.pv:not([open]){display:none}
   .shero-trio .shero-copy{display:flex;flex-direction:column;align-items:flex-start}
   .shero-trio .shero-title{order:1}
   .shero-trio .trio-offer{order:2;align-self:stretch}
+  .shero-trio .trio-bx{order:2;align-self:stretch;margin-top:14px}
   .shero-trio .hero-ctas{order:3;align-self:stretch}
   .shero-trio .hero-sub{order:4;margin-top:18px}
   .shero-trio .trio-has{order:5}
@@ -1118,3 +1120,9 @@ dialog.rs-dlg::backdrop{background:rgba(14,16,22,.5)}
 .rs-ruler text{font-family:var(--sans);font-size:11px;font-weight:700;fill:var(--ink)}
 @media (max-width:860px){.rs-dlg .kicker{padding-right:60px}.rs-view{grid-template-columns:1fr}}
 
+
+/* „Всички продукти“: „Сглоби своя комплект“ (bundle.js) above the cards */
+.all-bx{display:grid;gap:18px;align-items:center;margin:8px 0 34px}
+.all-bx .all-h{margin-top:0}
+.all-bx .lede{margin:8px 0 0;max-width:46ch}
+@media (min-width:900px){.all-bx{grid-template-columns:minmax(0,1fr) minmax(0,520px);gap:48px}}

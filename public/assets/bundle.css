@@ -1,0 +1,98 @@
+/* "Избери тестетата" (bundle.js): the package made up in the first screen, as in a bundle app of a Shopify
+   store. A light card on every page: tiles for the three decks, the price steps, a line with what the next
+   deck brings, the sum and the order button. The colour follows the page (--bur on the deck pages, --accent
+   in the store). Big type and strong contrast: grandparents buy too. */
+.bx{--bx-acc:var(--bur,var(--accent,#C2410C));--bx-soft:#FBF3EA;--bx-ink:#18202B;--bx-muted:#59606B;--bx-line:rgba(24,32,43,.14);--bx-ok:#16703F;
+  position:relative;display:block;padding:16px;border-radius:22px;background:#FFFDF8;color:var(--bx-ink);text-align:left;
+  box-shadow:0 26px 60px -30px rgba(0,0,0,.55),0 0 0 1px var(--bx-line);font-family:var(--sans,system-ui,sans-serif)}
+@supports (color:color-mix(in srgb,red 10%,white)){.bx{--bx-soft:color-mix(in srgb,var(--bx-acc) 9%,#fff)}}
+.bx *{box-sizing:border-box}
+.bx p{margin:0}
+.bx-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bx-t{font-weight:800;font-size:18px;line-height:1.2;letter-spacing:-.01em}
+.bx-badge{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:var(--bx-acc);color:#fff;font-weight:800;font-size:13px;line-height:1;white-space:nowrap}
+.bx-badge svg{width:13px;height:13px}
+
+/* the three decks */
+.bx-decks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.bx-deck{position:relative;display:flex;flex-direction:column;border:2px solid var(--bx-line);border-radius:16px;background:#fff;transition:border-color .2s,background-color .2s,box-shadow .2s}
+.bx-deck.on{border-color:var(--bx-acc);background:var(--bx-soft);box-shadow:0 10px 22px -16px var(--bx-acc)}
+.bx-pick{all:unset;box-sizing:border-box;display:flex;flex:1;flex-direction:column;align-items:center;gap:1px;width:100%;padding:9px 5px 3px;text-align:center;color:var(--bx-ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.bx-pick:focus-visible,.bx-qty button:focus-visible{outline:3px solid var(--bx-acc);outline-offset:2px;border-radius:12px}
+.bx-img{display:flex;align-items:flex-end;justify-content:center;height:56px;margin-bottom:4px}
+.bx-img img{display:block;width:auto;height:100%;filter:drop-shadow(0 8px 8px rgba(0,0,0,.22));transition:transform .25s}
+.bx-deck.on .bx-img img{transform:translateY(-2px) scale(1.04)}
+.bx-pick b{display:flex;align-items:center;justify-content:center;min-height:2.3em;font-weight:800;font-size:14px;line-height:1.15}
+.bx-pick small{font-size:12.5px;font-weight:600;color:var(--bx-muted)}
+.bx-chk{position:absolute;top:7px;left:7px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:2px solid var(--bx-line);background:#fff;color:transparent;transition:background-color .2s,border-color .2s}
+.bx-chk svg{width:14px;height:14px}
+.bx-deck.on .bx-chk{border-color:var(--bx-acc);background:var(--bx-acc);color:#fff}
+.bx-add{display:flex;align-items:center;justify-content:center;gap:3px;margin:2px 8px 9px;padding:5px 0;border-radius:999px;background:var(--bx-soft);color:var(--bx-acc);font-weight:800;font-size:13px;line-height:1;cursor:pointer}
+.bx-add svg{width:13px;height:13px}
+.bx-qty{display:none;align-items:center;justify-content:center;gap:4px;margin:2px 6px 8px}
+.bx-deck.on .bx-qty{display:flex}
+.bx-deck.on .bx-add{display:none}
+.bx-qty button{all:unset;box-sizing:border-box;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#fff;color:var(--bx-acc);box-shadow:inset 0 0 0 1.5px var(--bx-acc);cursor:pointer}
+.bx-qty button svg{width:15px;height:15px}
+.bx-qty button:disabled{opacity:.35;cursor:default}
+.bx-qty output{min-width:18px;text-align:center;font-weight:800;font-size:16px}
+
+/* the price steps */
+.bx-tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0 0;padding:0;list-style:none;border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--bx-line);overflow:hidden}
+.bx-tiers li{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 4px 8px;text-align:center;transition:background-color .25s,color .25s}
+.bx-tiers li+li{box-shadow:inset 1.5px 0 0 var(--bx-line)}
+.bx-tiers b{font-weight:700;font-size:12.5px;line-height:1.2;color:var(--bx-muted)}
+.bx-tiers span{font-weight:800;font-size:15.5px;line-height:1.2}
+.bx-tiers em{font-style:normal;font-weight:800;font-size:12px;line-height:1.2;color:var(--bx-acc)}
+.bx-tiers em.bx-none::before{content:"\00a0"}
+.bx-tiers li.past{background:var(--bx-soft)}
+.bx-tiers li.on{background:var(--bx-acc);color:#fff}
+.bx-tiers li.on b,.bx-tiers li.on em{color:#fff}
+
+.bx-tip{min-height:2.8em;margin-top:10px!important;font-size:15px;line-height:1.4}
+.bx-tip.best{display:flex;align-items:flex-start;gap:6px}
+.bx-tip b{color:var(--bx-acc)}
+.bx-tip.best{color:var(--bx-ok)}
+.bx-tip.best b{color:var(--bx-ok)}
+.bx-tip svg{flex:none;width:20px;height:20px;margin-top:1px}
+.bx-tip.warn{color:#B42318}
+.bx-tip a{color:inherit;font-weight:800;white-space:nowrap}
+
+/* the sum */
+.bx-sum{margin-top:6px;padding-top:10px;border-top:1px dashed var(--bx-line)}
+.bx-names{font-size:14px;font-weight:600;line-height:1.35;color:var(--bx-muted)}
+.bx-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-top:2px!important}
+.bx-price b{font-weight:800;font-size:28px;line-height:1.1;letter-spacing:-.02em}
+.bx-price s{font-size:16px;color:var(--bx-muted)}
+.bx-save{align-self:center;padding:4px 10px;border-radius:999px;background:#E3F3E9;color:var(--bx-ok);font-weight:800;font-size:13.5px;line-height:1.1}
+
+/* the order button: the page's own (data-bundle-btn) or this one */
+.bx-go{margin-top:12px}
+.bx-go-own{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:62px;padding:10px 22px;border-radius:999px;background:var(--bx-acc);color:#fff!important;text-decoration:none!important;font-weight:800;font-size:19px;line-height:1.15;box-shadow:0 18px 36px -18px var(--bx-acc);transition:transform .2s,filter .2s}
+.bx-go-own:hover{filter:brightness(1.06)}
+.bx-go-own:active{transform:scale(.985)}
+.bx-go>svg{flex:none;width:24px;height:24px}
+.bx-go-t{display:flex;flex-direction:column;align-items:center;gap:3px}
+.bx-go-l{white-space:nowrap}
+.bx-go-t small{font-weight:600;font-size:13.5px;line-height:1.2;opacity:.82}
+.bx-go[aria-disabled]{opacity:.45;pointer-events:none}
+.bx-ship{margin-top:10px!important;font-size:14px;line-height:1.4;color:var(--bx-muted);text-align:center}
+.bx-ship svg{display:inline-block;width:18px;height:18px;margin-right:5px;vertical-align:-4px}
+.bx-ship b{color:var(--bx-ok)}
+
+.bx-shake{animation:bx-shake .4s}
+@keyframes bx-shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+@media (prefers-reduced-motion:reduce){.bx-shake{animation:none}.bx-deck.on .bx-img img{transform:none}}
+
+@media (min-width:900px){
+  .bx{padding:20px}
+  .bx-t{font-size:19px}
+  .bx-decks{gap:10px}
+  .bx-img{height:78px}
+  .bx-pick b{font-size:15px}
+}
+@media (max-width:370px){
+  .bx{padding:13px}
+  .bx-pick b{font-size:13px}
+  .bx-tiers span{font-size:14px}
+}
