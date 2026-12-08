@@ -9,7 +9,7 @@
 import { ROOT } from "/assets/eb-root.js";
 import "/assets/real-size.js";
 import "/assets/lp-fx.js";
-import { CHECKOUT, LADDER, PRICES, DELIVERY_FROM, FREE_SHIP_FROM } from "/assets/store-config.js";
+import { CHECKOUT, KASA, LADDER, PRICES, DELIVERY_FROM, FREE_SHIP_FROM } from "/assets/store-config.js";
 
 const scope = ROOT || document;
 (ROOT || document.documentElement).classList.add("js");
@@ -22,10 +22,18 @@ const own = L.prices || {};
 const checkout = { ...CHECKOUT, ...(set.checkout || {}) };
 const delivery = set.delivery > 0 ? Math.round(set.delivery * 100) : DELIVERY_FROM;
 const freeFrom = set.freeFrom > 0 ? Math.round(set.freeFrom * 100) : FREE_SHIP_FROM || 0;
+// The deck of the page (<body data-deck>, in a block on #ebl): lit, ezik or mat. Its one deck is "<deck>-1".
+const DECK = ((ROOT || document.body).dataset.deck || "lit").replace(/^hub$/, "lit");
+const ONE = `${DECK}-1`;
+// A package with no checkout of its own goes to the cart checkout of the store (KASA?p=<package>).
+const kasa = set.kasa || KASA;
+const go = (k) => checkout[k] || `${kasa}?p=${encodeURIComponent(k)}`;
 
 /* ---------- prices ---------- */
-const price = (k) => (own[k] > 0 ? Math.round(own[k] * 100) : PRICES[k] ?? (k === "trio" ? LADDER[3] : 0));
-const one = price("lit-1");
+// the number of decks in a package key: "trio" and "lit2-mat" 3, "duo", "lit-mat", "mat-2" 2, "mat-1" 1
+const decks = (k) => (k === "trio" ? 3 : /^\w+-\d$/.test(k) ? Number(k.slice(-1)) : /2-/.test(k) ? 3 : 2);
+const price = (k) => (own[k] > 0 ? Math.round(own[k] * 100) : PRICES[k] ?? LADDER[decks(k)] ?? 0);
+const one = price(ONE);
 const was = { duo: 2 * one, trio: 3 * one };
 const eur = (c) => `${(c / 100).toFixed(2).replace(".", ",")} €`;
 for (const el of $$("[data-p]")) { const c = price(el.dataset.p); if (c) el.textContent = eur(c); }
@@ -35,20 +43,21 @@ for (const el of $$("[data-free]")) if (freeFrom) el.textContent = eur(freeFrom)
 for (const el of $$("[data-trio]")) if (checkout.trio) el.href = checkout.trio;
 
 /* ---------- the choice in the order block: only its own button follows it ----------
-   Every other "order" button ([data-lit]) always goes to the order of the literature cards. */
-for (const a of $$("[data-lit]")) if (checkout["lit-1"]) a.href = checkout["lit-1"];
+   Every other "order" button ([data-buy], on the literature page also [data-lit]) always goes to the order
+   of the page's own deck. */
+for (const a of $$("[data-buy], [data-lit]")) a.href = go(ONE);
 const pick = $("[data-pick]");
 const show = () => {
   const input = (pick && (pick.querySelector("input:checked") || pick.querySelector("input"))) || null;
-  const key = input ? input.value : "lit-1";
+  const key = input ? input.value : ONE;
   const p = price(key);
   const ship = freeFrom && p >= freeFrom ? 0 : delivery;
   const t = (s, v) => { for (const el of $$(s)) el.textContent = v; };
-  t("[data-s-name]", (input && input.dataset.name) || "Карти по литература");
+  t("[data-s-name]", (input && input.dataset.name) || "");
   t("[data-s-price]", eur(p));
   t("[data-s-ship]", ship ? eur(ship) : "безплатна");
   t("[data-s-total]", eur(p + ship));
-  for (const a of $$("[data-go]")) if (checkout[key]) a.href = checkout[key];
+  for (const a of $$("[data-go]")) a.href = go(key);
 };
 if (pick) pick.addEventListener("change", show);
 show();
@@ -89,7 +98,8 @@ for (const plan of $$("[data-plan]")) {
   const put = (k, v) => { const el = $(`[data-d="${k}"]`, plan); if (el) el.textContent = v; };
   put("arrive", range);
   put("start", `От ${day(addDays(to, 1))}`);
-  put("finish", `До ${day(addDays(to, 14))}`);
+  // how many days after the cards arrive everything is done once (data-days, 14 if not given)
+  put("finish", `До ${day(addDays(to, Number(plan.dataset.days) || 14))}`);
 }
 
 /* ---------- the cards fan out of the box ---------- */

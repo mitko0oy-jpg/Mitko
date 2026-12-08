@@ -409,3 +409,45 @@ dialog.rs-dlg::backdrop{background:rgba(14,16,22,.5)}
   .ln-card,.ln-fan,.ln-bar,.js [data-rv]{transition:none}
   .js [data-rv]{opacity:1;transform:none}
 }
+
+/* the language and math pages: numbered parts in the dark gallery, the points of the exam, a box instead of a photo */
+.ln-works li[data-n]::before{content:attr(data-n);padding:4px 6px 2px;font:800 30px/1 var(--serif);color:var(--gold-l)}
+.ln-works li[data-n] span{color:var(--cr-2)}
+.ln-points{list-style:none;display:grid;gap:14px;max-width:1000px;margin:34px auto 0;padding:0 18px}
+.ln-points li{padding:18px 18px 20px;border-radius:18px;background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.03));box-shadow:inset 0 0 0 1px rgba(230,199,126,.22)}
+.ln-points b{display:block;font:800 26px/1.1 var(--serif);color:var(--gold-l)}
+.ln-points b small{font:700 15px/1 var(--sans);color:var(--cr-2);margin-left:6px}
+.ln-points h3{margin:8px 0 6px;font:700 19px/1.25 var(--serif);color:var(--cr)}
+.ln-points p{margin:0;color:var(--cr-2);font-size:15.5px}
+.ln-points p+p{margin-top:8px;color:var(--gold-l);font-weight:700}
+@media (min-width:760px){.ln-points{grid-template-columns:repeat(3,1fr)}}
+.ln-author img.ln-author-box{object-fit:contain;border-radius:0;box-shadow:none;filter:drop-shadow(0 18px 22px rgba(60,40,10,.35))}
+.ln-tip{margin-top:18px}
+/* the method: how a topic is learned, step by step, and why it works */
+.ln-steps{list-style:none;display:grid;gap:16px;max-width:1120px;margin:0 auto;padding:0;counter-reset:st}
+.ln-steps li{display:flex;flex-direction:column;gap:10px;padding:18px 18px 20px;border-radius:var(--r);background:var(--card);box-shadow:inset 0 0 0 1px var(--line),0 18px 34px -28px rgba(60,40,10,.5)}
+.ln-steps li::before{counter-increment:st;content:counter(st);display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--green);color:#fff;font:800 20px/1 var(--serif)}
+.ln-steps img{display:block;width:100%;height:auto;aspect-ratio:3/1;object-fit:cover;object-position:top left;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line)}
+.ln-steps h3{margin:0;font:700 20px/1.25 var(--serif);color:var(--ink)}
+.ln-steps p{margin:0;font-size:16.5px;line-height:1.5;color:#2B3530}
+@media (min-width:760px){.ln-steps{grid-template-columns:repeat(2,1fr)}}
+@media (min-width:1100px){.ln-steps{grid-template-columns:repeat(4,1fr)}}
+.ln-science{max-width:1120px;margin:30px auto 0;padding:26px 22px;border-radius:var(--r);background:var(--night);color:var(--cr)}
+.ln-science>h3{margin:0 0 6px;font:700 clamp(22px,5vw,30px)/1.2 var(--serif);color:var(--cr)}
+.ln-science>h3 em{font-style:italic;color:var(--gold-l)}
+.ln-science>p{margin:0 0 18px;color:var(--cr-2);font-size:16.5px}
+.ln-science ul{list-style:none;display:grid;gap:14px;margin:0;padding:0}
+.ln-science li{padding:16px 16px 18px;border-radius:16px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(230,199,126,.22)}
+.ln-science li b{display:block;margin-bottom:6px;font:700 18.5px/1.3 var(--serif);color:var(--gold-l)}
+.ln-science li p{margin:0;color:var(--cr-2);font-size:16px;line-height:1.5}
+.ln-science li small{display:block;margin-top:8px;color:rgba(252,246,232,.6);font-size:13.5px}
+.ln-science .ln-kids{margin:18px 0 0;padding-top:16px;border-top:1px solid rgba(230,199,126,.22);color:var(--cr);font-size:16.5px}
+@media (min-width:760px){.ln-science{padding:34px 34px 30px}.ln-science ul{grid-template-columns:repeat(3,1fr)}}
+/* the comparison on a phone: the question across the row, the two answers under it */
+@media (max-width:560px){
+  .ln-vs-row{grid-template-columns:1fr 1fr}
+  .ln-vs-row>span:first-child{grid-column:1/-1;padding:14px 12px 2px;font-size:15.5px}
+  .ln-vs-top>span:first-child{display:none}
+  .ln-vs-row>span{padding:10px 12px 14px;align-items:flex-start;font-size:14.5px}
+  .ln-vs-top>span{padding-top:14px;padding-bottom:14px}
+}

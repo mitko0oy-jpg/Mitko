@@ -115,12 +115,15 @@ if (!reduce) for (const img of $$("img[data-depth]")) {
    46–62 %: the box goes, the cards form two piles (27 with the works, 13 with questions) ·
    66–80 %: one card comes to the front · 82–96 %: it turns over. Where the host stops the section
    from staying (no position: sticky) or with "reduce motion", the scene plays once on a normal height. */
-const BOX = 667 / 440, CARD = 720 / 1009; // height / width of the box picture, width / height of a card
+// the proportions of a picture from its width and height attributes (the box: height / width; a card: width / height)
+const ratio = (img, w, h) => (img && img.getAttribute("width") && img.getAttribute("height") ? img.getAttribute(w) / img.getAttribute(h) : 0);
 for (const sec of $$("[data-unbox]")) {
   const pin = $(".ub-pin", sec);
   const stage = $(".ub-stage", sec);
   const box = $(".ub-box", stage);
   const cards = $$(".ub-card", stage).sort((a, b) => a.dataset.c - b.dataset.c);
+  const BOX = ratio(box, "height", "width") || 667 / 440;
+  const CARD = ratio(cards[0] && (cards[0].tagName === "IMG" ? cards[0] : $("img", cards[0])), "width", "height") || 720 / 1009;
   const labA = $(".ub-lab.a", stage), labB = $(".ub-lab.b", stage);
   const caps = $$(".ub-caps li", sec), dots = $$(".ub-dots i", sec);
   const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -228,6 +231,8 @@ for (const sec of $$("[data-unbox]")) {
 /* ---------- one card up close ---------- */
 for (const box of $$("[data-anat]")) {
   const stage = $(".dz-stage", box);
+  const ar = ratio($(".dz-face img", stage), "width", "height");
+  if (ar) stage.style.aspectRatio = String(ar);
   const tilt = $(".dz-tilt", box);
   const count = $(".dz-count", box);
   const zones = $$(".dz-z", box);
@@ -333,6 +338,11 @@ function openCard(list, at, side) {
   const img = $(".ln-lb-img", lb), t = $(".ln-lb-t", lb);
   const paint = () => {
     const f = list[i];
+    // a card shown with one side only (no data-back): no switch of sides
+    const two = Boolean(f.dataset.back) && f.dataset.back !== f.dataset.front;
+    if (!two) s = "front";
+    $(".ln-lb-side", lb).hidden = !two;
+    img.style.cursor = two ? "" : "default";
     img.src = s === "back" ? f.dataset.back : f.dataset.front;
     img.alt = `${f.dataset.title} – ${s === "back" ? "гръб" : "лице"}`;
     t.innerHTML = `${esc(f.dataset.title)}<small>${esc(f.dataset.sub || "")}</small>`;
@@ -340,7 +350,7 @@ function openCard(list, at, side) {
   };
   for (const b of $$(".ln-lb-side button", lb)) b.onclick = () => { s = b.dataset.s; paint(); };
   for (const b of $$(".ln-lb-nav button", lb)) b.onclick = () => { i = (i + Number(b.dataset.d) + list.length) % list.length; s = "front"; paint(); };
-  img.onclick = () => { s = s === "back" ? "front" : "back"; paint(); };
+  img.onclick = () => { if (!$(".ln-lb-side", lb).hidden) { s = s === "back" ? "front" : "back"; paint(); } };
   paint();
   if (!lb.open) lb.showModal();
 }
@@ -348,6 +358,8 @@ function openCard(list, at, side) {
 /* ---------- the ring of cards ---------- */
 for (const ring of $$("[data-ring]")) {
   const rot = $(".dzx-ring-rot", ring);
+  const ar = ratio($(".dzx-ring-card img", ring), "width", "height");
+  if (ar) rot.style.aspectRatio = String(ar);
   const stage = $(".dzx-ring-stage", ring);
   const cards = $$(".dzx-ring-card", ring);
   const faces = $$(".dzx-ring-face", ring);
