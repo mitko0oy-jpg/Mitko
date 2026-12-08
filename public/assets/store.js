@@ -180,9 +180,9 @@ const PHONE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const VIBER_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6c-5.2 0-8.6 2.7-8.6 7.6 0 2.8 1.1 4.8 3 6v3.5l3.1-2.6c.8.2 1.6.2 2.5.2 5.2 0 8.6-2.6 8.6-7.1S17.2 2.6 12 2.6z" fill="currentColor"/></svg>';
 const MENU = [
   ["lit", "Карти по литература", "Най-продавани · 22 творби в 40 карти", "kutiya-literatura.webp"],
-  ["ezik", "Карти по български език", "20 правила + 20 упражнения", "kutiya-ezik.webp"],
+  ["ezik", "Карти по български език", "20 правила + 20 теста", "kutiya-ezik.webp"],
   ["mat", "Карти по математика", "Ново · 50 карти за 5.–7. клас", "kutiya-matematika.webp"],
-  ["duo", "Комплект: литература + език", !FREE_FROM && FREE <= 2 ? "80 карти · безплатна доставка" : "80 карти · 2 кутии", "kutiya-ezik.webp"],
+  ["duo", "Комплект: литература + език", !FREE_FROM && FREE <= 2 ? "85 карти · безплатна доставка" : "85 карти · 2 кутии", "kutiya-ezik.webp"],
   ["dosieta", "Литературни досиета", "книга-игра · 24 досиета", "dosieta/korica-hd.webp"],
   ["trenazhor", "НВО тренажор", "200 задачи онлайн · 1, 6 или 12 месеца", "trener/m-hi.webp"],
   ["dzi", "Карти по литература за ДЗИ", "Ново · 12. клас · 27 творби в 50 карти", "dzi/kutiya-dzi.webp"],
