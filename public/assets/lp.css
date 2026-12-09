@@ -259,33 +259,6 @@ svg{flex:none}
 .ln-vs .yes{background:var(--ok);color:#fff}
 @media (max-width:520px){.ln-vs-row>span{flex-direction:column;align-items:flex-start;gap:6px;font-size:14.5px;padding:12px 9px}}
 @media (min-width:760px){.ln-vs-row>span{padding:16px 18px;font-size:16.5px}}
-/* what is sold today, deck by deck: a real table on a wide screen, small cards on a phone */
-.ln-mk{container-type:inline-size;max-width:880px;margin:0 auto;border-radius:var(--r);background:var(--card);box-shadow:inset 0 0 0 1px var(--line),0 22px 40px -30px rgba(60,40,10,.5);overflow:hidden}
-.ln-mk table{width:100%;margin:0;border:0;border-collapse:collapse;background:none;font-size:16.5px;line-height:1.35;color:var(--ink)}
-.ln-mk th,.ln-mk td{padding:16px 18px;border:0;border-top:1px solid var(--line);background:none;text-align:left;vertical-align:middle;font-weight:400}
-.ln-mk thead th{border-top:0;font:700 15px/1.2 var(--sans);color:var(--muted)}
-.ln-mk tbody th{width:32%;font-weight:800}
-.ln-mk td{color:var(--muted)}
-.ln-mk .ln-mk-p{width:1%;white-space:nowrap;text-align:right}
-.ln-mk td.ln-mk-p{font-weight:800;color:var(--ink)}
-.ln-mk-us{background:var(--green)}
-.ln-mk .ln-mk-us th,.ln-mk .ln-mk-us td{border-top-color:transparent;color:#fff}
-.ln-mk .ln-mk-us td.ln-mk-p{color:var(--gold-xl);font:700 24px/1 var(--serif)}
-.ln-mk ul{display:grid;gap:7px;margin:0;padding:0;list-style:none}
-.ln-mk li{display:flex;align-items:flex-start;gap:8px;font-weight:700}
-.ln-mk li svg{flex:none;width:18px;height:18px;margin-top:2px;color:var(--gold-xl)}
-@container (width < 620px){
-  .ln-mk table,.ln-mk tbody{display:block}
-  .ln-mk thead{display:none}
-  .ln-mk tr{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:14px 14px;border-top:1px solid var(--line)}
-  .ln-mk tbody tr:first-child{border-top:0}
-  .ln-mk th,.ln-mk td{display:block;width:auto;padding:0;border:0}
-  .ln-mk tbody th{grid-column:1;width:auto;font-size:16px}
-  .ln-mk .ln-mk-p{grid-column:2;grid-row:1;width:auto}
-  .ln-mk td:not(.ln-mk-p){grid-column:1/-1;font-size:15px}
-  .ln-mk .ln-mk-us{padding:18px 14px 20px;border-top:0}
-  .ln-mk .ln-mk-us td:not(.ln-mk-p){margin-top:6px;font-size:15.5px}
-}
 .ln-note-line{max-width:680px;margin:22px auto 0;text-align:center;color:var(--muted);font-size:16.5px}
 
 /* the offer */
@@ -466,6 +439,10 @@ dialog.rs-dlg::backdrop{background:rgba(14,16,22,.5)}
 .ln-steps img{display:block;width:100%;height:auto;aspect-ratio:3/1;object-fit:cover;object-position:top left;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line)}
 .ln-steps h3{margin:0;font:700 20px/1.25 var(--serif);color:var(--ink)}
 .ln-steps p{margin:0;font-size:16.5px;line-height:1.5;color:#2B3530}
+/* three things instead of four steps: one column on a phone, three in a row on a wide screen; the crops of the card are a bit taller */
+.ln-steps.ln-steps-3{grid-template-columns:1fr;max-width:1040px}
+.ln-steps-3 img{aspect-ratio:5/2}
+@media (min-width:860px){.ln-steps.ln-steps-3{grid-template-columns:repeat(3,1fr)}}
 @media (min-width:760px){.ln-steps{grid-template-columns:repeat(2,1fr)}}
 @media (min-width:1100px){.ln-steps{grid-template-columns:repeat(4,1fr)}}
 .ln-science{max-width:1120px;margin:30px auto 0;padding:26px 22px;border-radius:var(--r);background:var(--night);color:var(--cr)}
