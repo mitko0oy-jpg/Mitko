@@ -882,7 +882,7 @@ function renderLanding(p) {
         <span class="bv-pickr__count" aria-hidden="true"><b>1</b> от ${showcase.length}</span>
       </div>
       <div class="bv-pickr__side">
-        <div class="bv-pickr__tabs" role="tablist" aria-label="Съставките на балсама">${showcase.map((x, i) => `<button type="button" class="bv-pickr__tab${i ? '' : ' is-on'}" role="tab" id="bv-pk-t${i}" aria-selected="${i ? 'false' : 'true'}" aria-controls="bv-pk-p${i}" tabindex="${i ? -1 : 0}"${x.tone ? ` style="--tone:${x.tone}"` : ''}><span class="bv-pickr__n" aria-hidden="true">${i + 1}</span><span>${esc(x.n)}</span></button>`).join('')}</div>
+        <div class="bv-pickr__tabs" role="tablist" aria-label="Съставките на балсама">${showcase.map((x, i) => `<button type="button" class="bv-pickr__tab${i ? '' : ' is-on'}" role="tab" id="bv-pk-t${i}" aria-selected="${i ? 'false' : 'true'}" aria-controls="bv-pk-p${i}" tabindex="${i ? -1 : 0}"${x.tone ? ` style="--tone:${x.tone}"` : ''}><span class="bv-pickr__n" aria-hidden="true">${i + 1}</span><span>${esc(x.n)}</span>${ingSrc[i].tag ? `<i class="bv-pickr__role">${esc(ingSrc[i].tag)}</i>` : ''}</button>`).join('')}</div>
         ${showcase.map((x, i) => `<div class="bv-pickr__panel${i ? '' : ' is-on'}" role="tabpanel" id="bv-pk-p${i}" aria-labelledby="bv-pk-t${i}"${i ? ' hidden' : ''}>${ingSrc[i].tag ? `<span class="bv-pickr__tag">${esc(ingSrc[i].tag)}</span>` : ''}<h3>${esc(x.n)}</h3>${x.latin ? `<i class="bv-pickr__latin">${esc(x.latin)}</i>` : ''}${ingD.items[i][4] ? `<dl class="bv-pickr__facts">${ingD.items[i][4].map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : `<p>${esc(x.t)}</p>`}</div>`).join('')}
         ${ingD.hint ? `<p class="bv-pickr__hint"><span aria-hidden="true">👆</span> ${esc(ingD.hint)}</p>` : ''}
       </div>
@@ -937,13 +937,14 @@ function renderLanding(p) {
 
   // --- „Където кожата е суха“: плочки със снимки; натиснатата показва съвета си отдолу (винаги има отворена)
   const zo = d.zones;
+  const zonesBox = zo ? `<div class="bv-where__box" data-bv-where>
+      <div class="bv-where__grid" role="tablist" aria-label="Къде да ползваш балсама">${zo.items.map(([img, t, sh], i) => `<button type="button" class="bv-wtile${i ? '' : ' is-on'}" role="tab" id="bv-zo-t${i}" aria-selected="${i ? 'false' : 'true'}" aria-controls="bv-zo-p${i}" tabindex="${i ? -1 : 0}"><img src="${img}" alt="" width="720" height="720" loading="lazy" decoding="async"><span class="bv-wtile__cap"><b>${esc(t)}</b><i>${esc(sh)}</i></span><span class="bv-wtile__mark" aria-hidden="true">✓</span></button>`).join('')}</div>
+      ${zo.items.map(([, t, , tip], i) => `<div class="bv-where__panel${i ? '' : ' is-on'}" role="tabpanel" id="bv-zo-p${i}" aria-labelledby="bv-zo-t${i}"${i ? ' hidden' : ''}><b>${esc(t)}:</b> ${esc(tip)}</div>`).join('')}
+    </div>` : '';
   const zonesHtml = zo ? `
   <section class="bv-where"><div class="bv-wrap">
     <div class="bv-center"><span class="bv-eyebrow">${esc(zo.eyebrow)}</span><h2>${hTxt(zo.h2)}</h2>${zo.lead ? `<p class="bv-lead">${esc(zo.lead)}</p>` : ''}</div>
-    <div class="bv-where__box" data-bv-where>
-      <div class="bv-where__grid" role="tablist" aria-label="Къде да ползваш балсама">${zo.items.map(([img, t, sh], i) => `<button type="button" class="bv-wtile${i ? '' : ' is-on'}" role="tab" id="bv-zo-t${i}" aria-selected="${i ? 'false' : 'true'}" aria-controls="bv-zo-p${i}" tabindex="${i ? -1 : 0}"><img src="${img}" alt="" width="720" height="720" loading="lazy" decoding="async"><span class="bv-wtile__cap"><b>${esc(t)}</b><i>${esc(sh)}</i></span><span class="bv-wtile__mark" aria-hidden="true">✓</span></button>`).join('')}</div>
-      ${zo.items.map(([, t, , tip], i) => `<div class="bv-where__panel${i ? '' : ' is-on'}" role="tabpanel" id="bv-zo-p${i}" aria-labelledby="bv-zo-t${i}"${i ? ' hidden' : ''}><b>${esc(t)}:</b> ${esc(tip)}</div>`).join('')}
-    </div>
+    ${zonesBox}
     ${zo.dose ? `<div class="bv-pea bv-rv"><img src="${zo.dose.img}" alt="" width="720" height="720" loading="lazy" decoding="async"><div><b>${esc(zo.dose.t)}</b><p>${esc(zo.dose.s)}</p></div></div>` : ''}
     <div class="bv-sits-foot"><a class="bv-btn" href="${toOffers}">Избери пакет ${arr}</a></div>
   </div></section>` : '';
@@ -1067,10 +1068,77 @@ function renderLanding(p) {
     <a class="bv-btn" href="${toOffers}">Избери пакет</a>
   </div>`;
 
+  // --- премиум изглед (theme: 'lux' в landing-data.js): по-малко и по-спокойни раздели – тънки линии вместо кутии,
+  //     един акцент (синьото на балсама), без емоджита. Горната част, съставките, тестът, пакетите и въпросите са общите
+  //     блокове с друг вид (.lx в landing.css); разделите по-долу са само за този изглед и четат същите данни.
+  const lux = d.theme === 'lux';
+  const lxHead = (k, h2, lead, tag = 'h2') => `<header class="lx-head">${k ? `<p class="lx-kick">${esc(k)}</p>` : ''}<${tag}>${hTxt(h2)}</${tag}>${lead ? `<p class="lx-lead">${esc(lead)}</p>` : ''}</header>`;
+  const lxMore = t => `<p class="lx-more"><a class="lx-btn" href="${toOffers}">${esc(t)}</a></p>`;
+  const fl = d.feel;
+  const luxBody = () => `
+  <div class="lx-trust"><div class="bv-wrap"><ul>
+    <li><b>Плащаш при получаване</b><span>на куриера, без предплащане</span></li>
+    <li><b>1–2 работни дни</b><span>Еконт или Спиди, до офис или адрес</span></li>
+    <li><b>${days} дни гаранция</b><span>не си доволен – връщаме парите</span></li>
+    <li><b><a href="tel:${CONFIG.phoneHref}">${CONFIG.phone}</a></b><span>поръчка и по телефона</span></li>
+  </ul></div></div>
+  ${d.about ? `<section class="lx-about"><div class="bv-wrap"><dl>
+    <div><dt>${esc(d.about.what[0])}</dt><dd>${esc(d.about.what[1])}</dd></div>
+    <div><dt>${esc(d.about.good[0])}</dt><dd><ul>${d.about.good[1].map(x => `<li>${esc(x)}</li>`).join('')}</ul></dd></div>
+    <div><dt>${esc(d.about.who[0])}</dt><dd>${esc(d.about.who[1])}</dd></div>
+  </dl></div></section>` : ''}
+  ${sits ? `<section class="lx-problem"><div class="bv-wrap">
+    ${lxHead(sits.eyebrow, sits.h2, sits.lead)}
+    <ul class="lx-sits">${sits.items.map(([t]) => `<li>${esc(t)}</li>`).join('')}</ul>
+    ${st && st.tried ? `<div class="lx-tried">
+      ${lxHead('', st.h2, st.lead, 'h3')}
+      <ul class="lx-tried__list">${st.tried.map(([, t, why, img]) => `<li>${img ? `<img src="${img}" alt="" width="480" height="480" loading="lazy" decoding="async">` : ''}<div><b>${esc(t)}</b><span>${esc(why)}</span></div></li>`).join('')}</ul>
+    </div>` : ''}
+  </div></section>` : ''}
+  ${st && st.reveal ? `<section class="lx-truth"><div class="bv-wrap">
+    <h2 class="lx-truth__say">${(String(st.reveal.h3).match(/[^.!?]+[.!?]+/g) || [st.reveal.h3]).map(x => `<span>${esc(x.trim())}</span>`).join(' ')}</h2>
+    <div class="lx-truth__txt">${st.reveal.p.map(x => `<p>${esc(x)}</p>`).join('')}</div>
+  </div></section>` : ''}
+  ${st && st.tale ? `<section class="lx-origin"><div class="bv-wrap lx-split">
+    ${stImg ? `<figure class="lx-fig"><img src="${stImg}" alt="" width="900" height="900" loading="lazy" decoding="async"></figure>` : ''}
+    <div class="lx-split__txt">${lxHead(st.tale.eyebrow, st.tale.h2)}${st.tale.p.map(x => `<p>${esc(x)}</p>`).join('')}</div>
+  </div></section>` : ''}
+  ${ingsHtml}
+  ${fl ? `<section class="lx-feel"><div class="bv-wrap lx-split lx-split--rev">
+    <figure class="lx-fig lx-fig--swatch"><img src="${fl.img}" alt="Балсамът отблизо – гъст и бледосин" width="1344" height="752" loading="lazy" decoding="async"></figure>
+    <div class="lx-split__txt">${lxHead(fl.eyebrow, fl.h2, fl.lead)}
+      <dl class="lx-specs">${fl.specs.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+      ${lxMore('Избери пакет')}
+    </div>
+  </div></section>` : ''}
+  ${howD || zo ? `<section class="lx-ritual"><div class="bv-wrap">
+    <div class="lx-ritual__grid">
+      <div>
+        ${howD ? lxHead(howD.eyebrow, howD.h2, howD.lead) : ''}
+        <ol class="lx-steps">${steps.map(([h, t], i) => `<li><span class="lx-steps__n" aria-hidden="true">${i + 1}</span><div><b>${esc(h)}</b>${t ? `<span>${esc(t)}</span>` : ''}</div></li>`).join('')}</ol>
+        ${zo && zo.dose ? `<div class="lx-dose"><img src="${zo.dose.img}" alt="" width="720" height="720" loading="lazy" decoding="async"><div><b>${esc(zo.dose.t)}</b><span>${esc(zo.dose.s)}</span></div></div>` : ''}
+      </div>
+      ${zo ? `<div class="lx-where"><h3>${hTxt(zo.h2)}</h3>${zo.lead ? `<p class="lx-where__lead">${esc(zo.lead)}</p>` : ''}${zonesBox}</div>` : ''}
+    </div>
+  </div></section>` : ''}
+  ${tl ? `<section class="lx-expect"><div class="bv-wrap">
+    ${lxHead(tl.eyebrow, tl.h2, tl.lead)}
+    <ol class="lx-tl">${tl.items.map(([when, h, li]) => `<li><span class="lx-tl__when">${esc(when)}</span><b>${esc(h)}</b><ul>${li.map(x => `<li>${esc(x)}</li>`).join('')}</ul></li>`).join('')}</ol>
+    <p class="lx-small">Индивидуалното усещане и резултатите могат да се различават. Продуктът е за външна козметична употреба и не е лекарство.</p>
+  </div></section>` : ''}
+  ${fe ? `<section class="lx-honest"><div class="bv-wrap">
+    ${lxHead(fe.eyebrow, fe.h2, fe.lead)}
+    <dl class="lx-qa">${fe.items.map(([, q, a]) => `<div><dt>${esc(q)}</dt><dd>${esc(a)}</dd></div>`).join('')}</dl>
+    ${fe.notFor ? `<div class="lx-notfor"><h3>${esc(fe.notFor.h3)}</h3><ul>${fe.notFor.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+    ${fe.caution ? `<p class="lx-small">${esc(fe.caution)}</p>` : ''}
+  </div></section>` : ''}`;
+
   const root = $('#product');
   root.classList.add('bvp');
+  root.classList.toggle('lx', lux);
   root.removeAttribute('style'); delete root.dataset.shape; delete root.dataset.dark;
-  if (theme) { const v = themeVars(theme); Object.keys(v).forEach(k => root.style.setProperty(k, v[k])); root.dataset.shape = theme.shape; if (theme.dark) root.dataset.dark = '1'; }
+  // премиум изгледът има свои цветове (в landing.css) – цветовата тема на продукта не се слага върху него
+  if (theme && !lux) { const v = themeVars(theme); Object.keys(v).forEach(k => root.style.setProperty(k, v[k])); root.dataset.shape = theme.shape; if (theme.dark) root.dataset.dark = '1'; }
   const trustHtml = hero.slice(hero.indexOf('<div class="bv-trust">'));
   const ctxTop = { theme, packs, reviewsOn: !!(shots.length || reviews.length) };
   // гелът: горната част е като чуждите страници на BeeVenom (без отделния заглавен блок над нея)
@@ -1078,7 +1146,9 @@ function renderLanding(p) {
   const cmpHtml = typeof PATCH_COMPARE === 'object' && PATCH_COMPARE.some(x => x.id === p.id) ? `<div class="bv-wrap">${patchCompareHtml(p.id)}</div>` : '';
   // за студена аудитория (flow: 'cold') съставките и страховете идват преди числата и пакетите – първо обясняваме, после продаваме
   const cold = d.flow === 'cold';
-  root.innerHTML = GRAD + top + (p.id === 'gel' ? '' : trustHtml) + sitsHtml + storyHtml + (cold ? ingsHtml + fearsHtml : '') + eta + formula + why + cmpHtml + quizHtml + offers(offersId, packs ? `Избери своя комплект <em class="bv-accent">на изгодна цена</em>` : wellN ? `Колко месеца <em class="bv-accent">искаш да опиташ?</em>` : `${esc(p.shortName)} <em class="bv-accent">с доставка до 2 дни</em>`)
+  const offersTitle = packs ? `Избери своя комплект <em class="bv-accent">на изгодна цена</em>` : wellN ? `Колко месеца <em class="bv-accent">искаш да опиташ?</em>` : `${esc(p.shortName)} <em class="bv-accent">с доставка до 2 дни</em>`;
+  if (lux) root.innerHTML = GRAD + top + luxBody() + quizHtml + offers(offersId, offersTitle) + faq + final;
+  else root.innerHTML = GRAD + top + (p.id === 'gel' ? '' : trustHtml) + sitsHtml + storyHtml + (cold ? ingsHtml + fearsHtml : '') + eta + formula + why + cmpHtml + quizHtml + offers(offersId, offersTitle)
     + (cold ? '' : ingsHtml) + (d.ingBanner ? `<section class="bv-situ"><div class="bv-wrap"><figure class="bv-banner"><img src="${d.ingBanner}" alt="Активните съставки" loading="lazy" decoding="async"></figure></div></section>` : '') + (cold ? '' : fearsHtml) + zonesHtml + usesHtml + layersHtml + vs + howHtml + tlHtml + revHtml
     + (packs ? offers('bv-offers-2', `Вземи своя комплект <em class="bv-accent">още днес</em>`) : '')
     + faq + final;
@@ -1099,15 +1169,35 @@ function renderLanding(p) {
     if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
   bindAddButtons($('#related', root) || root);
+  if (lux) luxClean(root);
   bvEffects(root);
   if (p.id === 'gel') bvMotion(root);
 }
 
 /* ---------- ефектите (по beeevenom.eu) ---------- */
+// Премиум изгледът е без емоджита: чисти текста веднъж, а после и всичко, което скриптовете допишат (напр. реда за доставката).
+// Пипа само текстови възли – не и скриптовете с данни; ✓, −, € и цифрите остават (luxStrip в landing-data.js).
+function luxClean(root) {
+  if (typeof luxStrip !== 'function' || root.__lxClean) return;
+  root.__lxClean = true;
+  const skip = n => !n.parentNode || /^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName);
+  const fix = n => { if (skip(n)) return; const v = n.nodeValue, c = luxStrip(v); if (c !== v) n.nodeValue = c; };
+  const walk = el => {
+    if (el.nodeType === 3) return fix(el);
+    if (el.nodeType !== 1) return;
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) fix(n);
+  };
+  walk(root);
+  if ('MutationObserver' in window) new MutationObserver(ms => ms.forEach(m => { if (m.type === 'characterData') fix(m.target); else m.addedNodes.forEach(walk); })).observe(root, { subtree: true, childList: true, characterData: true });
+}
+
 function bvEffects(root) {
   root.classList.add('bv-js');
   const mm = q => !!(window.matchMedia && matchMedia(q).matches);
   const reduce = mm('(prefers-reduced-motion: reduce)'), fine = mm('(hover: hover) and (pointer: fine)');
+  // в премиум изгледа няма накланяне на картите и „падащи“ цени – само плавно показване
+  const calm = reduce || root.classList.contains('lx');
   const sticky = root.querySelector('.bvp-sticky');
 
   // очаквана доставка: 1–2 работни дни
@@ -1181,7 +1271,7 @@ function bvEffects(root) {
 
   // цената „пада“ от сбора на бройките до цената на комплекта
   $$('.bv-price b[data-from]', root).forEach(b => {
-    if (reduce) return;
+    if (calm) return;
     const to = parseFloat(b.textContent.replace(/[^\d,]/g, '').replace(',', '.')), from = parseFloat(b.getAttribute('data-from'));
     if (!(to > 0 && from > to)) return;
     new IntersectionObserver((es, ob) => { if (!es[0].isIntersecting) return; ob.disconnect();
@@ -1259,7 +1349,7 @@ function bvEffects(root) {
   });
 
   // картите се накланят леко след мишката
-  if (!reduce && fine) {
+  if (!calm && fine) {
     $$('.bv-pack, .bv-ben, .bv-ing, .bv-sit, .bv-hstep, .bv-step3, .bv-fear', root).forEach(c => {
       const tilt = c.classList.contains('bv-pack') ? 9 : 6;
       c.addEventListener('pointermove', e => {
@@ -1807,7 +1897,8 @@ function productTop(p, d, ctx) {
     </div>
     <div class="sp-buy">
       <nav class="sp-crumbs" aria-label="Път"><a href="${L.home}">Начало</a><span>/</span><a href="${L.products}?cat=${p.cat}">${esc(cat.name)}</a></nav>
-      <h1 class="sp-title">${esc(p.name)}</h1>
+      <h1 class="sp-title">${esc(d.title ? d.title[0] : p.name)}</h1>
+      ${d.title && d.title[1] ? `<p class="sp-sub">${esc(d.title[1])}</p>` : ''}
       ${tag ? `<p class="sp-tagline">${tag}</p>` : ''}
       ${reviewsOn ? '<a class="sp-rating" href="#bv-otzivi"><span class="bv-stars" aria-hidden="true">★★★★★</span> Истински отзиви от клиенти</a>' : ''}
       <div class="sp-price"><span class="xprice" data-sp-prev hidden></span><b data-sp-price></b><s data-sp-was></s><span class="sp-off" data-sp-off></span></div>

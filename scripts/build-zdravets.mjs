@@ -47,7 +47,7 @@ const LINKS = {
   "obshti-usloviya.html": "/obshti-usloviya",
   "poveritelnost.html": "/poveritelnost",
 };
-const FONTS = "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,600;0,700;1,500;1,600&family=Manrope:wght@500;600;700;800&display=swap";
+const FONTS = "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Manrope:wght@500;600;700;800&display=swap";
 
 /* ---------- styles: scope every selector to the block ---------- */
 function splitTop(list) {

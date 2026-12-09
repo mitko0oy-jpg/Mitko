@@ -1766,6 +1766,7 @@
 .bvp .bv-pickr__tab{display:flex;align-items:center;gap:10px;min-height:58px;padding:10px 12px;border:2px solid var(--line);border-radius:16px;background:var(--cream);color:var(--ink);font:inherit;font-weight:800;font-size:calc(var(--fs) * 0.9444);line-height:1.2;text-align:left;cursor:pointer;transition:background .2s ease,border-color .2s ease,color .2s ease,translate .2s ease,box-shadow .2s ease}
 .bvp .bv-pickr__tab:hover{border-color:var(--honey);translate:0 -2px}
 .bvp .bv-pickr__tab:focus-visible,.bvp .bv-quiz__opt:focus-visible,.bvp .bv-wtile:focus-visible,.bvp .bv-quiz__again:focus-visible{outline:3px solid var(--balm-d);outline-offset:3px}
+.bvp .bv-pickr__role{display:none}
 .bvp .bv-pickr__n{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#fff;border:2px solid var(--line);font-size:calc(var(--fs) * 0.8333);color:var(--muted)}
 .bvp .bv-pickr__tab.is-on{background:var(--night);border-color:var(--night);color:#fff;box-shadow:var(--shadow-l)}
 .bvp .bv-pickr__tab.is-on .bv-pickr__n{background:var(--tone,var(--honey));border-color:transparent;color:#fff}
@@ -1824,7 +1825,7 @@
 
 /* препоръчаният от теста пакет */
 .bvp .bv-pack--reco{border-color:var(--balm-d);box-shadow:0 0 0 6px rgba(43,108,163,.16),var(--shadow-l)}
-.bvp .bv-pack--reco::after{content:"✓ Препоръчан от теста";position:absolute;left:50%;bottom:-14px;translate:-50% 0;padding:6px 14px;border-radius:999px;background:var(--balm-d);color:#fff;font-size:calc(var(--fs) * 0.7778);font-weight:800;white-space:nowrap;z-index:3}
+.bvp .bv-pack--reco::after{content:"✓ Препоръчан от теста";position:absolute;inset:auto auto -14px 50%;opacity:1;translate:-50% 0;padding:6px 14px;border-radius:999px;background:var(--balm-d);color:#fff;font-size:calc(var(--fs) * 0.7778);font-weight:800;white-space:nowrap;z-index:3}
 
 /* „Където кожата е суха“ */
 .bvp .bv-where{background:#fff}
@@ -1865,4 +1866,337 @@
   .bvp .bv-pickr__pic,.bvp .bv-wtile img,.bvp .bv-wtile,.bvp .bv-step3{transition:none}
   .bvp .bv-pickr__panel.is-on,.bvp .bv-quiz__q.is-on,.bvp .bv-quiz__res:not([hidden]),.bvp .bv-where__panel.is-on{animation:none}
   .bvp .bv-tale__fig img{animation:none}
+}
+
+
+/* ============ Премиум изглед на балсама (.lx; theme: 'lux' в landing-data.js) – 10.12.2026 ============
+   Спокойна „аптекарска“ страница: хартия, лен и мастило, един акцент – синьото на самия балсам. Тънки линии вместо
+   кутии; без сенки, преливки, ленти, искри и емоджита; движи се само снимката на съставката. Всичко е под .bvp.lx,
+   затова другите продукти не се променят. Размерите следват A−/A+ (--fs). */
+.bvp.lx{
+  --lx-paper:#FBF8F3; --lx-linen:#F2ECE2; --lx-ink:#2B1E16; --lx-ink2:#4B3E35; --lx-dust:#6E6258; --lx-line:#DDD3C6;
+  --lx-balm:#9CCBEF; --lx-balm-d:#27608F; --lx-balm-50:#EDF5FB;
+  --lx-serif:"Lora",Georgia,"Times New Roman",serif;
+  /* общите блокове (горе, пакети, тест, въпроси) четат тези променливи и така приемат новите цветове */
+  --cream:var(--lx-paper); --paper:var(--lx-paper); --ink:var(--lx-ink); --ink-2:var(--lx-ink2); --muted:var(--lx-dust); --line:var(--lx-line);
+  --honey:var(--lx-balm-d); --honey-d:var(--lx-ink); --honey-50:var(--lx-linen); --honey-100:var(--lx-linen);
+  --red:var(--lx-ink); --red-d:var(--lx-ink); --green:var(--lx-balm-d); --green-50:var(--lx-balm-50);
+  --night:var(--lx-ink); --acc:var(--lx-ink); --acc-d:var(--lx-balm-d); --tint1:var(--lx-linen); --t1rgb:39,96,143;
+  --balm:var(--lx-balm); --balm-d:var(--lx-balm-d); --balm-50:var(--lx-balm-50);
+  --radius:10px; --radius-s:8px; --shadow:none; --shadow-l:none;
+  background:var(--lx-paper); color:var(--lx-ink);
+}
+/* буквите са в същите форми като в останалия сайт ("locl" 0) – съкратеното свойство font: иначе ги нулира */
+.bvp.lx,.bvp.lx *{font-feature-settings:"locl" 0!important}
+/* спокойно: нищо не пулсира, не блести и не се накланя */
+.bvp.lx *,.bvp.lx *::before,.bvp.lx *::after{animation:none!important}
+.bvp.lx .bv-wave,.bvp.lx .bv-floaters,.bvp.lx .bv-sparks,.bvp.lx .bv-hexes,.bvp.lx .bv-glare,.bvp.lx .bv-arr{display:none!important}
+.bvp.lx.bv-js .bv-rv{transform:none;filter:none;transition:opacity .6s ease;transition-delay:0s}
+.bvp.lx .bv-ico:empty,.bvp.lx .bv-quiz__opt span:empty,.bvp.lx .bv-pickr__hint span:empty,.bvp.lx .bv-note>span:empty{display:none}
+
+/* текст */
+.bvp.lx h1,.bvp.lx h2,.bvp.lx h3,.bvp.lx h4{font-family:var(--lx-serif);font-weight:500;letter-spacing:-.005em;color:var(--lx-ink)}
+.bvp.lx h2{font-size:clamp(30px,3.6vw,46px);line-height:1.14}
+.bvp.lx h3{font-size:calc(var(--fs) * 1.3);line-height:1.25}
+.bvp.lx em.bv-accent{font:inherit;font-style:normal;color:inherit;letter-spacing:inherit}
+.bvp.lx p{line-height:1.7}
+.bvp.lx .lx-kick,.bvp.lx .bv-eyebrow{display:block;margin:0 0 14px;padding:0;background:none;border-radius:0;font:italic 500 calc(var(--fs) * 1.05)/1.3 var(--lx-serif);letter-spacing:0;text-transform:none;color:var(--lx-balm-d)}
+.bvp.lx .lx-head{max-width:760px;margin:0 0 40px}
+.bvp.lx .lx-head h2,.bvp.lx .lx-head h3{margin:0}
+.bvp.lx .lx-head h3{font-size:clamp(24px,2.6vw,32px)}
+.bvp.lx .lx-lead,.bvp.lx .bv-lead{margin:16px 0 0;max-width:640px;font-size:calc(var(--fs) * 1.1);line-height:1.6;color:var(--lx-ink2)}
+.bvp.lx .bv-center{text-align:left;max-width:760px;margin:0 0 40px}
+.bvp.lx .bv-center .bv-lead{margin-left:0;margin-right:0}
+.bvp.lx .bv-center h2{margin:0}
+.bvp.lx .lx-small{margin:28px 0 0;max-width:760px;font-size:calc(var(--fs) * 0.8421);line-height:1.55;color:var(--lx-dust)}
+.bvp.lx .lx-more{margin:32px 0 0}
+
+/* раздели: хартия, отделени с тънка линия; „ленените“ са с плътен фон */
+.bvp.lx section{padding:0;background:var(--lx-paper)}
+.bvp.lx section>.bv-wrap{padding-top:92px;padding-bottom:92px;border-top:1px solid var(--lx-line)}
+.bvp.lx .lx-truth,.bvp.lx .bv-quiz,.bvp.lx .bv-offers,.bvp.lx .bv-final{background:var(--lx-linen)}
+.bvp.lx .lx-truth>.bv-wrap,.bvp.lx .lx-about>.bv-wrap,.bvp.lx .bv-quiz>.bv-wrap,.bvp.lx .bv-final>.bv-wrap,.bvp.lx .lx-origin>.bv-wrap,.bvp.lx .bv-faq>.bv-wrap,.bvp.lx .sp-top>.bv-wrap{border-top:0}
+
+/* бутони: мастилени, без блясък */
+.bvp.lx .bv-btn,.bvp.lx .lx-btn{display:inline-flex;align-items:center;justify-content:center;min-height:58px;padding:15px 32px;border-radius:999px;border:1.5px solid var(--lx-ink);background:var(--lx-ink);color:#fff;font:700 calc(var(--fs) * 1)/1.2 "Manrope",system-ui,sans-serif;text-decoration:none;box-shadow:none;transform:none;cursor:pointer;transition:background .2s ease,color .2s ease}
+.bvp.lx .bv-btn:hover{background:#463630;border-color:#463630;transform:none;box-shadow:none}
+.bvp.lx .lx-btn{background:transparent;color:var(--lx-ink)}
+.bvp.lx .lx-btn:hover{background:var(--lx-ink);color:#fff}
+.bvp.lx .bv-btn:focus-visible,.bvp.lx .lx-btn:focus-visible,.bvp.lx .bv-btn-ghost:focus-visible,.bvp.lx summary:focus-visible,.bvp.lx .sp-add:focus-visible{outline:3px solid var(--lx-balm-d);outline-offset:3px}
+.bvp.lx .bv-btn-ghost{min-height:58px;border:1.5px solid var(--lx-line);background:transparent;font-weight:700}
+.bvp.lx .bv-btn-ghost:hover{border-color:var(--lx-ink)}
+.bvp.lx .bv-btn::after{content:none!important}
+
+/* горната част (като в магазина) */
+.bvp.lx .sp-top{background:var(--lx-paper)}
+.bvp.lx .sp-top>.bv-wrap{padding-top:28px;padding-bottom:64px}
+.bvp.lx .sp-gallery__main{border-radius:8px;box-shadow:none;background:var(--lx-linen)}
+.bvp.lx .sp-gallery__nav{box-shadow:none;border:1px solid var(--lx-line);color:var(--lx-ink)}
+.bvp.lx .sp-gallery__thumbs button{border-radius:6px;border-width:2px;box-shadow:none}
+.bvp.lx .sp-gallery__thumbs button.on{border-color:var(--lx-ink)}
+.bvp.lx .sp-gallery__thumbs button:hover{transform:none}
+.bvp.lx .sp-title{margin:.35em 0 .25em;font:500 clamp(32px,3.5vw,48px)/1.08 var(--lx-serif);letter-spacing:-.012em}
+.bvp.lx .sp-sub{margin:0 0 16px;font-size:calc(var(--fs) * 0.95);line-height:1.5;color:var(--lx-dust)}
+.bvp.lx .sp-tagline{margin:0 0 14px;font:italic 500 calc(var(--fs) * 1.2)/1.4 var(--lx-serif);color:var(--lx-ink)}
+.bvp.lx .sp-tagline em{color:inherit;font-weight:inherit}
+.bvp.lx .sp-price b{font-weight:700;color:var(--lx-ink)}
+.bvp.lx .sp-off{background:transparent;color:var(--lx-ink);border:1px solid var(--lx-ink);font-weight:700}
+.bvp.lx .sp-short{line-height:1.65}
+.bvp.lx .sp-bullets{gap:9px}
+.bvp.lx .sp-bullets li{padding-left:22px;font-weight:600}
+.bvp.lx .sp-bullets li::before{content:"";top:.52em;width:9px;height:9px;background:var(--lx-balm)}
+.bvp.lx .sp-lbl{margin-top:26px;font:italic 500 calc(var(--fs) * 1.05)/1.3 var(--lx-serif);letter-spacing:0;text-transform:none;color:var(--lx-balm-d)}
+.bvp.lx .sp-opt{border:1px solid var(--lx-line);border-radius:8px;background:transparent;box-shadow:none}
+.bvp.lx .sp-opt:hover{border-color:var(--lx-ink)}
+.bvp.lx .sp-opt.on{border-color:var(--lx-ink);background:#fff;box-shadow:inset 0 0 0 1px var(--lx-ink)}
+.bvp.lx .sp-opt input{accent-color:var(--lx-ink)}
+.bvp.lx .sp-opt__flag{background:var(--lx-ink);letter-spacing:0;text-transform:none;font-weight:700;font-size:.74rem;padding:4px 12px}
+.bvp.lx .sp-opt__price em{background:transparent;color:var(--lx-balm-d);border:1px solid currentColor}
+.bvp.lx .sp-opt__ship,.bvp.lx .sp-opt__gift{color:var(--lx-balm-d)}
+.bvp.lx .sp-opt__ship{background:var(--lx-balm-50)}
+.bvp.lx .sp-add{min-height:58px;border-width:1.5px;background:transparent}
+.bvp.lx .sp-gift{background:var(--lx-balm-50);border:1px solid rgba(39,96,143,.28);border-radius:8px;color:var(--lx-ink)}
+.bvp.lx .sp-eta svg{stroke:var(--lx-balm-d)}
+.bvp.lx .sp-ghalf__o{border:1px solid var(--lx-line);border-radius:8px;background:var(--lx-paper)}
+.bvp.lx .sp-ghalf__o[aria-pressed="true"]{border-color:var(--lx-ink);box-shadow:inset 0 0 0 1px var(--lx-ink)}
+.bvp.lx .sp-ghalf__o img{border-radius:6px}
+.bvp.lx .sp-ghalf__p{color:var(--lx-ink)}
+.bvp.lx .zn-50{background:transparent;color:var(--lx-ink)!important;border:1px solid var(--lx-ink);font-weight:700}
+.bvp.lx .sp-badges span{padding:7px 14px;border-radius:999px;background:transparent;border:1px solid var(--lx-line);font-weight:600}
+/* „Описание“ повтаря текста точно над него – в този изглед започваме от „Съставки“ */
+.bvp.lx .sp-acc details:first-child{display:none}
+.bvp.lx .sp-acc summary{padding:18px 44px 18px 0;font:600 calc(var(--fs) * 1)/1.3 "Manrope",system-ui,sans-serif}
+.bvp.lx .sp-acc details>div{padding:0 0 18px}
+
+/* четирите обещания под горната част */
+.bvp.lx .lx-trust ul{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--lx-line)}
+.bvp.lx .lx-trust li{padding:22px 24px 24px 0}
+.bvp.lx .lx-trust li+li{padding-left:24px;border-left:1px solid var(--lx-line)}
+.bvp.lx .lx-trust b{display:block;font:600 calc(var(--fs) * 1.05)/1.3 var(--lx-serif)}
+.bvp.lx .lx-trust a{color:inherit;text-decoration:none}
+.bvp.lx .lx-trust span{display:block;margin-top:3px;font-size:calc(var(--fs) * 0.8421);line-height:1.4;color:var(--lx-dust)}
+
+/* какво е · за какво е добър · за кого е – три колони веднага под обещанията */
+.bvp.lx .lx-about>.bv-wrap{padding-top:64px;padding-bottom:72px}
+.bvp.lx .lx-about dl{display:grid;grid-template-columns:repeat(3,1fr);column-gap:56px;margin:0}
+.bvp.lx .lx-about dt{margin:0 0 12px;font:500 calc(var(--fs) * 1.5)/1.2 var(--lx-serif)}
+.bvp.lx .lx-about dd{margin:0;line-height:1.65;color:var(--lx-ink2)}
+.bvp.lx .lx-about li{position:relative;padding:4px 0 4px 20px;line-height:1.5}
+.bvp.lx .lx-about li::before{content:"";position:absolute;left:0;top:.72em;width:8px;height:8px;border-radius:50%;background:var(--lx-balm)}
+
+/* познато ли ти е + какво обикновено не стига */
+.bvp.lx .lx-sits{display:grid;grid-template-columns:repeat(3,1fr);column-gap:48px}
+.bvp.lx .lx-sits li{padding:18px 0;border-top:1px solid var(--lx-line);font-size:calc(var(--fs) * 1.05);line-height:1.45}
+.bvp.lx .lx-tried{margin-top:84px}
+.bvp.lx .lx-tried .lx-head{margin-bottom:30px}
+.bvp.lx .lx-tried__list{display:grid;grid-template-columns:repeat(3,1fr);gap:36px}
+.bvp.lx .lx-tried__list img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px}
+.bvp.lx .lx-tried__list b{display:block;margin:18px 0 6px;font:500 calc(var(--fs) * 1.3)/1.25 var(--lx-serif)}
+.bvp.lx .lx-tried__list span{display:block;line-height:1.6;color:var(--lx-ink2)}
+
+/* истината – едро и само */
+.bvp.lx .lx-truth>.bv-wrap{display:grid;gap:36px;padding-top:108px;padding-bottom:108px}
+.bvp.lx .lx-truth__say{margin:0;font-size:clamp(34px,5.2vw,68px);line-height:1.06;letter-spacing:-.02em}
+.bvp.lx .lx-truth__say span{display:block}
+.bvp.lx .lx-truth__txt{max-width:560px;font-size:calc(var(--fs) * 1.1);color:var(--lx-ink2)}
+.bvp.lx .lx-truth__txt p:last-child{margin:0}
+
+/* снимка + текст (произход, усещане) */
+.bvp.lx .lx-split{display:grid;gap:36px;align-items:center}
+.bvp.lx .lx-fig{margin:0}
+.bvp.lx .lx-fig img{display:block;width:100%;height:auto;border-radius:6px}
+.bvp.lx .lx-fig--swatch img{aspect-ratio:16/10;object-fit:cover}
+.bvp.lx .lx-split__txt>p{max-width:600px;color:var(--lx-ink2)}
+.bvp.lx .lx-split__txt .lx-head{margin-bottom:24px}
+.bvp.lx .lx-specs{margin:28px 0 0}
+.bvp.lx .lx-specs div{display:grid;grid-template-columns:132px 1fr;gap:16px;padding:16px 0;border-top:1px solid var(--lx-line)}
+.bvp.lx .lx-specs div:last-child{border-bottom:1px solid var(--lx-line)}
+.bvp.lx .lx-specs dt{font:italic 500 calc(var(--fs) * 1)/1.5 var(--lx-serif);color:var(--lx-balm-d)}
+.bvp.lx .lx-specs dd{margin:0;line-height:1.55}
+
+/* съставът – като аптекарски лист */
+.bvp.lx .bv-pickr{background:var(--lx-paper)}
+.bvp.lx .bv-pickr__box{margin-top:0}
+.bvp.lx .bv-pickr__stage{border-radius:8px;box-shadow:none;background:var(--lx-linen)}
+.bvp.lx .bv-pickr__pic{transform:none;transition:opacity .7s ease}
+.bvp.lx .bv-pickr__count{background:rgba(43,30,22,.72);font-weight:600}
+.bvp.lx .bv-pickr__tab{border:1px solid var(--lx-line);border-radius:8px;background:transparent;font-weight:600;box-shadow:none;translate:none}
+.bvp.lx .bv-pickr__tab:hover{border-color:var(--lx-ink);translate:none}
+.bvp.lx .bv-pickr__n{width:auto;min-width:22px;height:auto;border:0;background:none;font:italic 500 calc(var(--fs) * 1)/1 var(--lx-serif);color:var(--lx-dust)}
+.bvp.lx .bv-pickr__tab.is-on{background:var(--lx-ink);border-color:var(--lx-ink);color:#fff;box-shadow:none}
+.bvp.lx .bv-pickr__tab.is-on .bv-pickr__n{background:none;color:var(--lx-balm)}
+.bvp.lx .bv-pickr__panel{margin-top:26px;padding:0;border:0;border-radius:0;background:none;min-height:0}
+.bvp.lx .bv-pickr__panel.is-on{animation:lx-in .45s ease both!important}
+.bvp.lx .bv-pickr__tag{margin:0 0 6px;padding:0;border:0;border-radius:0;background:none;font:italic 500 calc(var(--fs) * 1)/1.3 var(--lx-serif);color:var(--lx-balm-d)}
+.bvp.lx .bv-pickr__panel h3{font-size:clamp(26px,2.8vw,34px)}
+.bvp.lx .bv-pickr__latin{margin-top:4px;font:italic 400 calc(var(--fs) * 1)/1.3 var(--lx-serif);color:var(--lx-dust)}
+.bvp.lx .bv-pickr__facts{gap:0;margin-top:20px}
+.bvp.lx .bv-pickr__facts div{gap:4px;padding:15px 0;border-left:0;border-top:1px solid var(--lx-line)}
+.bvp.lx .bv-pickr__facts div:last-child{border-bottom:1px solid var(--lx-line)}
+.bvp.lx .bv-pickr__facts dt{font:italic 500 calc(var(--fs) * 1)/1.5 var(--lx-serif);color:var(--lx-balm-d)}
+.bvp.lx .bv-pickr__facts dd{font-size:calc(var(--fs) * 1);line-height:1.55;color:var(--lx-ink)}
+.bvp.lx .bv-pickr__hint{font-weight:500}
+@keyframes lx-in{from{opacity:0}to{opacity:1}}
+
+/* ритуал: стъпките и зоните в един раздел */
+.bvp.lx .lx-ritual__grid{display:grid;gap:56px}
+.bvp.lx .lx-steps li{display:grid;grid-template-columns:46px 1fr;padding:18px 0;border-top:1px solid var(--lx-line)}
+.bvp.lx .lx-steps li:last-child{border-bottom:1px solid var(--lx-line)}
+.bvp.lx .lx-steps__n{font:italic 500 calc(var(--fs) * 1.6)/1.05 var(--lx-serif);color:var(--lx-balm-d)}
+.bvp.lx .lx-steps b{display:block;font-weight:700;font-size:calc(var(--fs) * 1.05);line-height:1.35}
+.bvp.lx .lx-steps li div span{display:block;margin-top:2px;line-height:1.55;color:var(--lx-ink2)}
+.bvp.lx .lx-dose{display:flex;align-items:center;gap:18px;margin-top:28px;padding:16px 20px 16px 16px;border-radius:8px;background:var(--lx-balm-50)}
+.bvp.lx .lx-dose img{flex:none;width:92px;height:92px;border-radius:50%;object-fit:cover}
+.bvp.lx .lx-dose b{display:block;font:500 calc(var(--fs) * 1.25)/1.25 var(--lx-serif)}
+.bvp.lx .lx-dose span{display:block;margin-top:4px;line-height:1.5;color:var(--lx-ink2)}
+.bvp.lx .lx-where h3{margin:0 0 6px;font-size:clamp(24px,2.6vw,32px)}
+.bvp.lx .lx-where__lead{margin:0 0 22px;color:var(--lx-dust)}
+.bvp.lx .bv-where__grid{margin-top:0;grid-template-columns:1fr 1fr;gap:12px}
+.bvp.lx .bv-wtile{border-radius:8px;box-shadow:none;translate:none;outline-width:3px;outline-offset:-3px;transition:outline-color .2s ease}
+.bvp.lx .bv-wtile img,.bvp.lx .bv-wtile:hover img,.bvp.lx .bv-wtile.is-on img{scale:1;filter:none;transition:none}
+.bvp.lx .bv-wtile.is-on{outline-color:var(--lx-balm);box-shadow:none;translate:none}
+.bvp.lx .bv-wtile__mark{background:var(--lx-balm);color:var(--lx-ink);transition:none}
+.bvp.lx .bv-wtile__cap{background:linear-gradient(transparent,rgba(43,30,22,.84))}
+.bvp.lx .bv-wtile__cap b{font:500 calc(var(--fs) * 1.25)/1.15 var(--lx-serif)}
+.bvp.lx .bv-where__panel{margin-top:18px;padding:18px 0 0;border:0;border-top:1px solid var(--lx-line);border-radius:0;background:none;color:var(--lx-ink2)}
+.bvp.lx .bv-where__panel.is-on{animation:lx-in .4s ease both!important}
+
+/* какво да очакваш – една линия с четири точки */
+.bvp.lx .lx-tl{display:grid;grid-template-columns:repeat(4,1fr);column-gap:36px;border-top:1px solid var(--lx-ink)}
+.bvp.lx .lx-tl>li{position:relative;padding-top:26px}
+.bvp.lx .lx-tl>li::before{content:"";position:absolute;left:0;top:-6px;width:11px;height:11px;border-radius:50%;background:var(--lx-balm);box-shadow:0 0 0 1px var(--lx-ink)}
+.bvp.lx .lx-tl__when{display:block;font:italic 500 calc(var(--fs) * 1)/1.3 var(--lx-serif);color:var(--lx-balm-d)}
+.bvp.lx .lx-tl>li>b{display:block;margin:8px 0 12px;font:500 calc(var(--fs) * 1.3)/1.25 var(--lx-serif)}
+.bvp.lx .lx-tl ul li{padding:3px 0;line-height:1.5;color:var(--lx-ink2)}
+
+/* честно: въпросите без заобикалки и за кого не е */
+.bvp.lx .lx-qa{display:grid;grid-template-columns:1fr 1fr;column-gap:64px;margin:0}
+.bvp.lx .lx-qa div{padding:24px 0;border-top:1px solid var(--lx-line)}
+.bvp.lx .lx-qa dt{margin:0 0 8px;font:500 calc(var(--fs) * 1.3)/1.25 var(--lx-serif)}
+.bvp.lx .lx-qa dd{margin:0;line-height:1.6;color:var(--lx-ink2)}
+.bvp.lx .lx-notfor{margin-top:44px;padding:30px 34px;border-radius:8px;background:var(--lx-linen)}
+.bvp.lx .lx-notfor h3{margin:0 0 12px}
+.bvp.lx .lx-notfor li{position:relative;padding:5px 0 5px 22px;line-height:1.55}
+.bvp.lx .lx-notfor li::before{content:"–";position:absolute;left:0;color:var(--lx-dust)}
+
+/* тестът */
+.bvp.lx .bv-quiz{background:var(--lx-linen)}
+.bvp.lx .bv-quiz__card{margin:0;max-width:760px;border:1px solid var(--lx-line);border-radius:10px;background:var(--lx-paper);box-shadow:none}
+.bvp.lx .bv-quiz__dots{justify-content:flex-start}
+.bvp.lx .bv-quiz__dots li{border-width:1px;background:transparent;font-weight:600;scale:1}
+.bvp.lx .bv-quiz__dots li+li::before{height:1px;margin-top:0}
+.bvp.lx .bv-quiz__dots li.is-done{background:var(--lx-balm-d);border-color:var(--lx-balm-d);color:#fff}
+.bvp.lx .bv-quiz__dots li.is-on{background:var(--lx-ink);border-color:var(--lx-ink);color:#fff;scale:1}
+.bvp.lx .bv-quiz__q.is-on,.bvp.lx .bv-quiz__res:not([hidden]){animation:lx-in .4s ease both!important}
+.bvp.lx .bv-quiz__q legend{text-align:left;font:500 clamp(24px,3vw,32px)/1.2 var(--lx-serif);letter-spacing:-.005em}
+.bvp.lx .bv-quiz__q legend small{font:italic 500 calc(var(--fs) * 1)/1.3 var(--lx-serif);color:var(--lx-balm-d)}
+.bvp.lx .bv-quiz__opt{min-height:64px;border:1px solid var(--lx-line);border-radius:8px;background:transparent}
+.bvp.lx .bv-quiz__opt b{font-weight:600}
+.bvp.lx .bv-quiz__opt:hover{border-color:var(--lx-ink);background:#fff;translate:none;box-shadow:none}
+.bvp.lx .bv-quiz__opt.is-picked{border-color:var(--lx-ink);background:#fff}
+.bvp.lx .bv-quiz__r img{border-radius:6px;box-shadow:none}
+.bvp.lx .bv-quiz__badge{padding:0;border-radius:0;background:none;font:italic 500 calc(var(--fs) * 1)/1.3 var(--lx-serif);color:var(--lx-balm-d)}
+.bvp.lx .bv-quiz__price b{font-weight:700;color:var(--lx-ink)}
+.bvp.lx .bv-quiz__again{margin-left:0;padding-left:0;font-weight:600}
+
+/* пакетите */
+.bvp.lx .bv-offers>.bv-wrap{border-top:1px solid var(--lx-line)}
+.bvp.lx .bv-packs{perspective:none;gap:24px;margin-top:0}
+.bvp.lx .bv-pack{border:1px solid var(--lx-line);border-radius:10px;background:var(--lx-paper);box-shadow:none;rotate:none!important}
+.bvp.lx .bv-pack::after,.bvp.lx .bv-pack--hot::before,.bvp.lx .bv-pack__media::after{content:none}
+.bvp.lx .bv-pack--hot,.bvp.lx .bv-pack--best{border-color:var(--lx-ink);box-shadow:inset 0 0 0 1px var(--lx-ink)}
+.bvp.lx .bv-pack--reco{border-color:var(--lx-balm-d);box-shadow:inset 0 0 0 2px var(--lx-balm-d)}
+.bvp.lx .bv-pack--reco::after{content:"✓ Препоръчан от теста";position:absolute;inset:auto auto -15px 50%;translate:-50% 0;opacity:1;padding:6px 16px;border-radius:999px;background:var(--lx-balm-d);color:#fff;font-size:calc(var(--fs) * 0.8);font-weight:700;white-space:nowrap;z-index:3}
+.bvp.lx .bv-ribbon,.bvp.lx .bv-ribbon--gold{top:-16px;background:var(--lx-ink);box-shadow:none;letter-spacing:0;text-transform:none;font-weight:700}
+.bvp.lx .bv-off,.bvp.lx.bv-js .bv-pack .bv-off{background:var(--lx-paper);color:var(--lx-ink);border:1px solid var(--lx-ink);box-shadow:none;transform:none;font-weight:700}
+.bvp.lx .bv-pack__media{background:var(--lx-linen)}
+.bvp.lx .bv-pack__one{background:var(--lx-linen);object-fit:cover}
+.bvp.lx .bv-pack li.bv-gift b{color:var(--lx-balm-d);text-transform:none;letter-spacing:0}
+.bvp.lx .bv-pack:hover .bv-pack__media .bv-loop{transform:none}
+.bvp.lx .bv-pack h3{font-size:calc(var(--fs) * 1.6)}
+.bvp.lx .bv-pack__sub{font-weight:500}
+.bvp.lx .bv-pack li::before{content:"";flex:none;width:7px;height:7px;margin-top:.52em;border-radius:50%;background:var(--lx-balm)}
+.bvp.lx .bv-pack li.bv-gift{background:var(--lx-balm-50);border:1px solid rgba(39,96,143,.28);border-radius:8px}
+.bvp.lx .bv-pack li.bv-gift::before{content:none}
+.bvp.lx .bv-pack li.bv-save{color:var(--lx-balm-d);font-weight:700}
+.bvp.lx .bv-price b{font-weight:700;color:var(--lx-ink)}
+.bvp.lx .bv-unit{color:var(--lx-balm-d)}
+.bvp.lx .bv-half{border:1px solid rgba(39,96,143,.3);border-radius:8px;background:var(--lx-balm-50);color:var(--lx-ink);font-weight:500}
+.bvp.lx .bv-half:first-letter{margin:0}
+.bvp.lx .bv-pay{justify-content:flex-start;font-weight:600;color:var(--lx-dust)}
+
+/* въпросите */
+.bvp.lx .bv-faq__wrap{max-width:860px;margin:0}
+.bvp.lx .bv-faq h3{margin:44px 0 6px;font:italic 500 calc(var(--fs) * 1.05)/1.3 var(--lx-serif);letter-spacing:0;text-transform:none;color:var(--lx-balm-d)}
+.bvp.lx details{margin:0;border:0;border-bottom:1px solid var(--lx-line);border-radius:0;background:none}
+.bvp.lx summary{padding:20px 48px 20px 0;font-weight:700}
+.bvp.lx summary::after{right:2px;width:auto;height:auto;border:0;background:none;font-size:calc(var(--fs) * 1.5);font-weight:400;color:var(--lx-ink)}
+.bvp.lx details>div{padding:0 0 20px}
+
+/* финалът и „още от нас“ */
+.bvp.lx .bv-final{text-align:center}
+.bvp.lx .bv-final__media::before{content:none}
+.bvp.lx .bv-final__media{margin-bottom:30px}
+.bvp.lx .bv-final__media img{border-radius:8px;box-shadow:none;filter:none}
+.bvp.lx .bv-final .bv-lead{margin-left:auto;margin-right:auto}
+.bvp.lx .bv-micro span::before{color:var(--lx-balm-d)}
+.bvp.lx .bv-more,.bvp.lx .bv-disclaimer{background:var(--lx-paper)}
+.bvp.lx .sp-sticky .bv-btn{min-height:52px;padding:12px 22px}
+
+@media (min-width:900px){
+  .bvp.lx .lx-truth>.bv-wrap{grid-template-columns:7fr 5fr;gap:72px;align-items:end}
+  .bvp.lx .lx-split{grid-template-columns:5fr 6fr;gap:80px}
+  .bvp.lx .lx-split--rev{grid-template-columns:6fr 5fr}
+  .bvp.lx .lx-split--rev .lx-fig{order:2}
+  .bvp.lx .lx-fig--swatch img{aspect-ratio:4/5}
+  .bvp.lx .bv-pickr__box{grid-template-columns:5fr 6fr;gap:72px}
+  .bvp.lx .bv-pickr__stage{aspect-ratio:1/1}
+  .bvp.lx .bv-pickr__tabs{grid-template-columns:1fr;gap:0;border-top:1px solid var(--lx-line)}
+  .bvp.lx .bv-pickr__tab{min-height:56px;padding:10px 14px;border:0;border-bottom:1px solid var(--lx-line);border-radius:0;font:500 calc(var(--fs) * 1.15)/1.2 var(--lx-serif)}
+  .bvp.lx .bv-pickr__tab:hover{background:rgba(156,203,239,.16)}
+  .bvp.lx .bv-pickr__role{display:block;margin-left:auto;font:italic 400 calc(var(--fs) * 0.95)/1.2 var(--lx-serif);color:var(--lx-dust)}
+  .bvp.lx .bv-pickr__tab.is-on .bv-pickr__role{color:#D9E9F6}
+  .bvp.lx .bv-pickr__tag{display:none}
+  .bvp.lx .bv-pickr__panel{min-height:384px}
+  .bvp.lx .bv-pickr__facts div,.bvp.lx .lx-specs div{grid-template-columns:150px 1fr;gap:20px}
+  .bvp.lx .lx-ritual__grid{grid-template-columns:5fr 6fr;gap:80px;align-items:start}
+  .bvp.lx .bv-quiz>.bv-wrap{display:grid;grid-template-columns:5fr 6fr;gap:80px;align-items:start}
+  .bvp.lx .bv-quiz .bv-center{margin:0}
+  .bvp.lx .bv-quiz__card{max-width:none}
+  .bvp.lx .bv-faq__wrap{display:grid;grid-template-columns:5fr 6fr;column-gap:80px;max-width:none}
+  .bvp.lx .bv-faq__wrap>*{grid-column:2}
+  .bvp.lx .bv-faq__wrap>.bv-center{grid-column:1;grid-row:1/span 60;align-self:start;position:sticky;top:120px;margin:0}
+  .bvp.lx .bv-faq__wrap>h3:first-of-type{margin-top:0}
+}
+@media (max-width:899px){
+  .bvp.lx section>.bv-wrap{padding-top:64px;padding-bottom:64px}
+  .bvp.lx .lx-truth>.bv-wrap{padding-top:72px;padding-bottom:72px}
+  .bvp.lx .sp-top>.bv-wrap{padding-top:14px;padding-bottom:44px}
+  .bvp.lx .lx-head,.bvp.lx .bv-center{margin-bottom:30px}
+  .bvp.lx .lx-trust ul{grid-template-columns:1fr 1fr}
+  .bvp.lx .lx-trust li{padding:16px 14px 16px 0}
+  .bvp.lx .lx-trust li+li{padding-left:0;border-left:0}
+  .bvp.lx .lx-trust li:nth-child(even){padding-left:16px;border-left:1px solid var(--lx-line)}
+  .bvp.lx .lx-trust li:nth-child(n+3){border-top:1px solid var(--lx-line)}
+  .bvp.lx .lx-about>.bv-wrap{padding-top:44px;padding-bottom:52px}
+  .bvp.lx .lx-about dl{grid-template-columns:1fr;row-gap:30px}
+  .bvp.lx .lx-sits{grid-template-columns:1fr}
+  .bvp.lx .lx-sits li{padding:15px 0}
+  .bvp.lx .lx-tried{margin-top:60px}
+  .bvp.lx .lx-tried__list{grid-template-columns:1fr;gap:0}
+  .bvp.lx .lx-tried__list li{display:grid;grid-template-columns:104px 1fr;gap:18px;align-items:start;padding:18px 0;border-top:1px solid var(--lx-line)}
+  .bvp.lx .lx-tried__list img{aspect-ratio:1/1}
+  .bvp.lx .lx-tried__list b{margin-top:0}
+  .bvp.lx .lx-specs div{grid-template-columns:1fr;gap:2px}
+  .bvp.lx .lx-tl{grid-template-columns:1fr;border-top:0;border-left:1px solid var(--lx-ink);margin-left:6px}
+  .bvp.lx .lx-tl>li{padding:0 0 30px 26px}
+  .bvp.lx .lx-tl>li:last-child{padding-bottom:0}
+  .bvp.lx .lx-tl>li::before{left:-6px;top:6px}
+  .bvp.lx .lx-qa{grid-template-columns:1fr}
+  .bvp.lx .lx-notfor{padding:24px 22px}
+  .bvp.lx .lx-dose img{width:76px;height:76px}
+}
+@media (prefers-reduced-motion:reduce){
+  .bvp.lx .bv-pickr__pic,.bvp.lx.bv-js .bv-rv{transition:none}
+  .bvp.lx .bv-pickr__panel.is-on,.bvp.lx .bv-where__panel.is-on,.bvp.lx .bv-quiz__q.is-on,.bvp.lx .bv-quiz__res:not([hidden]){animation:none!important}
 }

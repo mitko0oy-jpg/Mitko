@@ -308,3 +308,17 @@ test("built produkt block carries the premium sections and switches them on only
   assert.match(html, /luxClean\(root\)/);
   assert.match(html, /\.bvp\.lx /); // стиловете са само под .lx – другите продукти не се променят
 });
+
+test("about: what it is, what it is good for and who it is for – as premium brands open their product pages", () => {
+  const a = L.about || {};
+  assert.deepEqual([a.what && a.what[0], a.good && a.good[0], a.who && a.who[0]], ["Какво е", "За какво е добър", "За кого е"]);
+  assert.match(a.what[1], /без вода/); assert.match(a.what[1], /телешка лой/);
+  assert.ok(Array.from(a.good[1]).length >= 3 && Array.from(a.good[1]).length <= 4);
+  assert.match(a.who[1], /суха/); assert.match(a.who[1], /зряла/); assert.match(a.who[1], /мазна кожа/); // и за кого не е
+  assert.deepEqual(strings(a).filter((x) => zn.luxStrip(x) !== x), []);
+});
+
+test("built produkt block carries the about block", () => {
+  execFileSync("node", ["scripts/build-zdravets.mjs"], { cwd: root, stdio: "pipe" });
+  assert.ok(fs.readFileSync(path.join(root, "landing/zdravets/produkt.html"), "utf8").includes('class="lx-about'));
+});
