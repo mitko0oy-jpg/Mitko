@@ -2,6 +2,7 @@
 // Данните са обикновени скриптове за браузър (глобални const), затова се зареждат в node:vm.
 // Пуска се самостоятелно: node --test test/zdravets-ghk.test.mjs
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -68,4 +69,11 @@ test("no banned word in any ghk string", () => {
   const all = strings([name, shortName, use, size, short, bullets, ingredients, usage, L]);
   const bad = all.filter((s) => banned.test(s));
   assert.deepEqual(bad, []);
+});
+
+test("built produkt block carries the story and fears renderers", () => {
+  execFileSync("node", ["scripts/build-zdravets.mjs"], { cwd: root, stdio: "pipe" });
+  const html = fs.readFileSync(path.join(root, "landing/zdravets/produkt.html"), "utf8");
+  assert.match(html, /class="bv-story/);
+  assert.match(html, /class="bv-fears/);
 });

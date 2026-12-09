@@ -736,6 +736,26 @@ function renderLanding(p) {
     <div class="bv-sits-foot"><a class="bv-btn" href="${toOffers}">${esc(sits.cta)} ${arr}</a><a class="bv-btn-ghost" href="tel:${CONFIG.phoneHref}">📞 Поръчай по телефона: ${CONFIG.phone}</a></div>
   </div></section>` : '';
 
+  // --- „Защо старото не стига“ + историята на продукта + формулата в 3 стъпки (само където има данни: story в landing-data.js)
+  //     tried: [иконка, какво си пробвала, защо не стига]; reveal: истинската причина; tale: кратка история; steps: [заглавие, съставки, обяснение]
+  const st = d.story;
+  const stImg = st && st.tale && st.tale.img ? (typeof st.tale.img === 'function' ? st.tale.img() : st.tale.img) : '';
+  const storyHtml = st ? `
+  <section class="bv-story"><div class="bv-wrap">
+    <div class="bv-center"><span class="bv-eyebrow">${esc(st.eyebrow)}</span><h2>${hTxt(st.h2)}</h2>${st.lead ? `<p class="bv-lead">${esc(st.lead)}</p>` : ''}</div>
+    <ul class="bv-tried">${st.tried.map(([ic, t, why], i) => `<li class="bv-tried__item bv-rv" style="--bv-d:${(i * .1).toFixed(2)}s"><span class="bv-tried__ic" aria-hidden="true">${ic}</span><div><b>${esc(t)}</b><span>${esc(why)}</span></div><span class="bv-tried__x" aria-hidden="true">✕</span></li>`).join('')}</ul>
+    ${st.reveal ? `<div class="bv-reveal bv-rv"><h3>${esc(st.reveal.h3)}</h3>${st.reveal.p.map(x => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
+  </div></section>
+  ${st.tale ? `<section class="bv-story bv-story--tale"><div class="bv-wrap">
+    <div class="bv-tale${stImg ? '' : ' bv-tale--plain'}">
+      <div class="bv-tale__txt"><span class="bv-eyebrow">${esc(st.tale.eyebrow)}</span><h2>${hTxt(st.tale.h2)}</h2>${st.tale.p.map(x => `<p>${esc(x)}</p>`).join('')}</div>
+      ${stImg ? `<figure class="bv-tale__fig bv-rv"><img src="${stImg}" alt="" width="600" height="600" loading="lazy" decoding="async"></figure>` : ''}
+    </div>
+    ${st.steps ? `<div class="bv-center bv-steps3-head"><h3>${hTxt(st.stepsH)}</h3></div>
+    <ol class="bv-steps3">${st.steps.map(([h, ing, t], i) => `<li class="bv-step3 bv-rv" style="--bv-d:${(i * .12).toFixed(2)}s"><span class="bv-step3__n" aria-hidden="true">${i + 1}</span><h4>${esc(h)}</h4><p class="bv-step3__ing">${esc(ing)}</p><p>${esc(t)}</p></li>`).join('')}</ol>` : ''}
+    <div class="bv-sits-foot"><a class="bv-btn" href="${toOffers}">${esc(st.cta || 'Избери пакет')} ${arr}</a></div>
+  </div></section>` : ''}` : '';
+
   // --- „Един крем. Много приложения“ (по старата страница на крема): иконка, заглавие, кратко обяснение
   const uses = d.uses;
   const usesHtml = uses ? `
@@ -862,6 +882,16 @@ function renderLanding(p) {
         <div class="bv-ing__body">${tag ? `<span class="bv-ing__tag${main ? ' bv-ing__tag--main' : ''}">${esc(tag)}</span>` : ''}<h3>${esc(n)}</h3><p>${esc(t)}</p></div>
         <span class="bv-glare" aria-hidden="true"></span>
       </article>`).join('')}</div>
+  </div></section>` : '';
+
+  // --- „А не е ли…“ – страховете преди покупка, за кого не е и предупрежденията (само където има данни: fears в landing-data.js)
+  const fe = d.fears;
+  const fearsHtml = fe ? `
+  <section class="bv-fears"><div class="bv-wrap">
+    <div class="bv-center"><span class="bv-eyebrow">${esc(fe.eyebrow)}</span><h2>${hTxt(fe.h2)}</h2>${fe.lead ? `<p class="bv-lead">${esc(fe.lead)}</p>` : ''}</div>
+    <div class="bv-fears__grid bv-fears__grid--n${fe.items.length}">${fe.items.map(([ic, q, a], i) => `<article class="bv-fear bv-rv" style="--bv-d:${(i * .1).toFixed(2)}s"><span class="bv-fear__ic" aria-hidden="true">${ic}</span><h3>${esc(q)}</h3><p>${esc(a)}</p></article>`).join('')}</div>
+    ${fe.notFor ? `<div class="bv-notfor bv-rv"><h3>${esc(fe.notFor.h3)}</h3><ul>${fe.notFor.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+    ${fe.caution ? `<div class="bv-note bv-fears__note"><span>💡</span><span>${esc(fe.caution)}</span></div>` : ''}
   </div></section>` : '';
 
   // --- как е направен пластирът (трите слоя и къде да го залепиш)
@@ -992,8 +1022,8 @@ function renderLanding(p) {
   // гелът: горната част е като чуждите страници на BeeVenom (без отделния заглавен блок над нея)
   const top = p.id === 'gel' ? pdpTop(p, d, ctxTop) : productTop(p, d, ctxTop);
   const cmpHtml = typeof PATCH_COMPARE === 'object' && PATCH_COMPARE.some(x => x.id === p.id) ? `<div class="bv-wrap">${patchCompareHtml(p.id)}</div>` : '';
-  root.innerHTML = GRAD + top + (p.id === 'gel' ? '' : trustHtml) + sitsHtml + eta + formula + why + cmpHtml + offers(offersId, packs ? `Избери своя комплект <em class="bv-accent">на изгодна цена</em>` : wellN ? `Колко месеца <em class="bv-accent">искаш да опиташ?</em>` : `${esc(p.shortName)} <em class="bv-accent">с доставка до 2 дни</em>`)
-    + ingsHtml + (d.ingBanner ? `<section class="bv-situ"><div class="bv-wrap"><figure class="bv-banner"><img src="${d.ingBanner}" alt="Активните съставки" loading="lazy" decoding="async"></figure></div></section>` : '') + usesHtml + layersHtml + vs + howHtml + tlHtml + revHtml
+  root.innerHTML = GRAD + top + (p.id === 'gel' ? '' : trustHtml) + sitsHtml + storyHtml + eta + formula + why + cmpHtml + offers(offersId, packs ? `Избери своя комплект <em class="bv-accent">на изгодна цена</em>` : wellN ? `Колко месеца <em class="bv-accent">искаш да опиташ?</em>` : `${esc(p.shortName)} <em class="bv-accent">с доставка до 2 дни</em>`)
+    + ingsHtml + (d.ingBanner ? `<section class="bv-situ"><div class="bv-wrap"><figure class="bv-banner"><img src="${d.ingBanner}" alt="Активните съставки" loading="lazy" decoding="async"></figure></div></section>` : '') + fearsHtml + usesHtml + layersHtml + vs + howHtml + tlHtml + revHtml
     + (packs ? offers('bv-offers-2', `Вземи своя комплект <em class="bv-accent">още днес</em>`) : '')
     + faq + final;
   bindTop(root, p);
