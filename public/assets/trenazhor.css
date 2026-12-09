@@ -108,7 +108,8 @@ body[data-deck="trn"] .kicker{color:var(--accent)}
 .gticks{display:grid;gap:10px;margin:22px 0 0;padding:0;list-style:none;font-weight:600}
 .gticks li{display:flex;gap:10px;align-items:center}
 .gticks svg{flex:none;width:22px;height:22px;padding:4px;border-radius:50%;background:rgba(255,194,61,.18);color:var(--gold)}
-@media (max-width:900px){.tgame-in{grid-template-columns:1fr}}
+/* minmax(0,…): a bare 1fr grows to the row of heroes (974px) and the text runs off a phone screen */
+@media (max-width:900px){.tgame-in{grid-template-columns:minmax(0,1fr)}}
 
 /* access with a code */
 .access{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.6vw,18px)}
