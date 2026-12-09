@@ -743,16 +743,17 @@ function renderLanding(p) {
   const storyHtml = st ? `
   <section class="bv-reason"><div class="bv-wrap">
     <div class="bv-center"><span class="bv-eyebrow">${esc(st.eyebrow)}</span><h2>${hTxt(st.h2)}</h2>${st.lead ? `<p class="bv-lead">${esc(st.lead)}</p>` : ''}</div>
-    <ul class="bv-tried">${st.tried.map(([ic, t, why], i) => `<li class="bv-tried__item bv-rv" style="--bv-d:${(i * .1).toFixed(2)}s"><span class="bv-tried__ic" aria-hidden="true">${ic}</span><div><b>${esc(t)}</b><span>${esc(why)}</span></div><span class="bv-tried__x" aria-hidden="true">✕</span></li>`).join('')}</ul>
+    <ul class="bv-tried">${st.tried.map(([ic, t, why, img], i) => `<li class="bv-tried__item bv-rv${img ? ' bv-tried__item--pic' : ''}" style="--bv-d:${(i * .14).toFixed(2)}s">${img ? `<img class="bv-tried__pic" src="${img}" alt="" width="480" height="480" loading="lazy" decoding="async">` : `<span class="bv-tried__ic" aria-hidden="true">${ic}</span>`}<div><b>${esc(t)}</b><span>${esc(why)}</span></div><span class="bv-tried__x" aria-hidden="true">✕</span></li>`).join('')}</ul>
     ${st.reveal ? `<div class="bv-reveal bv-rv"><h3>${esc(st.reveal.h3)}</h3>${st.reveal.p.map(x => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
   </div></section>
-  ${st.tale ? `<section class="bv-reason bv-reason--tale"><div class="bv-wrap">
+  ${st.tale ? `<section class="bv-reason bv-reason--tale">${floaters()}<div class="bv-wrap">
     <div class="bv-tale${stImg ? '' : ' bv-tale--plain'}">
       <div class="bv-tale__txt"><span class="bv-eyebrow">${esc(st.tale.eyebrow)}</span><h2>${hTxt(st.tale.h2)}</h2>${st.tale.p.map(x => `<p>${esc(x)}</p>`).join('')}</div>
       ${stImg ? `<figure class="bv-tale__fig bv-rv"><img src="${stImg}" alt="" width="600" height="600" loading="lazy" decoding="async"></figure>` : ''}
     </div>
     ${st.steps ? `<div class="bv-center bv-steps3-head"><h3>${hTxt(st.stepsH)}</h3></div>
-    <ol class="bv-steps3">${st.steps.map(([h, ing, t], i) => `<li class="bv-step3 bv-rv" style="--bv-d:${(i * .12).toFixed(2)}s"><span class="bv-step3__n" aria-hidden="true">${i + 1}</span><h4>${esc(h)}</h4><p class="bv-step3__ing">${esc(ing)}</p><p>${esc(t)}</p></li>`).join('')}</ol>` : ''}
+    <ol class="bv-steps3" data-bv-steps>${st.steps.map(([h, ing, t, img], i) => `<li class="bv-step3">${img ? `<figure class="bv-step3__pic">${bvMedia(img, '', 600, 480, '')}</figure>` : ''}<div class="bv-step3__body"><span class="bv-step3__n" aria-hidden="true">${i + 1}</span><h4>${esc(h)}</h4><p class="bv-step3__ing">${esc(ing)}</p><p>${esc(t)}</p></div></li>`).join('')}</ol>
+    <div class="bv-steps3__dots" aria-hidden="true">${st.steps.map((_, i) => `<i${i ? '' : ' class="is-on"'}></i>`).join('')}<span>плъзни</span></div>` : ''}
     <div class="bv-sits-foot"><a class="bv-btn" href="${toOffers}">${esc(st.cta || 'Избери пакет')} ${arr}</a></div>
   </div></section>` : ''}` : '';
 
@@ -869,7 +870,25 @@ function renderLanding(p) {
   const ingSrc = ingD ? ingD.items.map(([n, tag, t, m]) => ({ n, tag, t, m })) : ings.map(([n, t]) => ({ n, t, tag: p.wellness || p.ingPlain ? '' : ingCard(n)[1], m: null }));
   let showcase = ingSrc.length > 1 ? ingSrc.map((x, i) => { const inf = ingInfo(x.n) || {}; return { n: x.n, tag: i ? x.tag : '', latin: inf.latin || '', tone: inf.tone || '', t: (!i && !ingD && inf.mt) || inf.t || x.t, facts: inf.facts, media: x.m || inf.img || ingCard(x.n)[2] }; }) : null;
   if (showcase && showcase.some(x => !x.media)) showcase = null;
-  const ingsHtml = showcase ? ingShowcase(p, showcase, ingMeta, ingD ? hTxt(ingD.h2) : '') : ingItems.length ? `
+  // „Пипни съставка“: голяма снимка и по един бутон за съставка; избраната се вижда отдясно (на телефон – отдолу).
+  // Бутоните са табове (стрелките ги сменят), текстът на избраната съставка винаги е на екрана.
+  const pickOn = !!(showcase && ingD && ingD.mode === 'pick');
+  const pickHtml = pickOn ? `
+  <section class="bv-pickr" id="bv-sastav"><div class="bv-wrap">
+    <div class="bv-center"><span class="bv-eyebrow">${esc(ingD.eyebrow || 'Какво съдържа?')}</span><h2>${hTxt(ingD.h2)}</h2>${ingD.lead ? `<p class="bv-lead">${esc(ingD.lead)}</p>` : ''}</div>
+    <div class="bv-pickr__box" data-bv-pickr>
+      <div class="bv-pickr__stage">
+        ${showcase.map((x, i) => `<figure class="bv-pickr__pic${i ? '' : ' is-on'}">${bvMedia(x.media, x.n, 600, 480, '')}</figure>`).join('')}
+        <span class="bv-pickr__count" aria-hidden="true"><b>1</b> от ${showcase.length}</span>
+      </div>
+      <div class="bv-pickr__side">
+        <div class="bv-pickr__tabs" role="tablist" aria-label="Съставките на балсама">${showcase.map((x, i) => `<button type="button" class="bv-pickr__tab${i ? '' : ' is-on'}" role="tab" id="bv-pk-t${i}" aria-selected="${i ? 'false' : 'true'}" aria-controls="bv-pk-p${i}" tabindex="${i ? -1 : 0}"${x.tone ? ` style="--tone:${x.tone}"` : ''}><span class="bv-pickr__n" aria-hidden="true">${i + 1}</span><span>${esc(x.n)}</span></button>`).join('')}</div>
+        ${showcase.map((x, i) => `<div class="bv-pickr__panel${i ? '' : ' is-on'}" role="tabpanel" id="bv-pk-p${i}" aria-labelledby="bv-pk-t${i}"${i ? ' hidden' : ''}>${ingSrc[i].tag ? `<span class="bv-pickr__tag">${esc(ingSrc[i].tag)}</span>` : ''}<h3>${esc(x.n)}</h3>${x.latin ? `<i class="bv-pickr__latin">${esc(x.latin)}</i>` : ''}<p>${esc(x.t)}</p></div>`).join('')}
+        ${ingD.hint ? `<p class="bv-pickr__hint"><span aria-hidden="true">👆</span> ${esc(ingD.hint)}</p>` : ''}
+      </div>
+    </div>
+  </div></section>` : '';
+  const ingsHtml = pickOn ? pickHtml : showcase ? ingShowcase(p, showcase, ingMeta, ingD ? hTxt(ingD.h2) : '') : ingItems.length ? `
   <section id="bv-sastav"><div class="bv-wrap">
     <div class="bv-center">
       <span class="bv-eyebrow">${esc(ingMeta && ingMeta.eyebrow ? ingMeta.eyebrow : 'Какво съдържа?')}</span>
@@ -892,6 +911,41 @@ function renderLanding(p) {
     <div class="bv-fears__grid bv-fears__grid--n${fe.items.length}">${fe.items.map(([ic, q, a], i) => `<article class="bv-fear bv-rv" style="--bv-d:${(i * .1).toFixed(2)}s"><span class="bv-fear__ic" aria-hidden="true">${ic}</span><h3>${esc(q)}</h3><p>${esc(a)}</p></article>`).join('')}</div>
     ${fe.notFor ? `<div class="bv-notfor bv-rv"><h3>${esc(fe.notFor.h3)}</h3><ul>${fe.notFor.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
     ${fe.caution ? `<div class="bv-note bv-fears__note"><span>💡</span><span>${esc(fe.caution)}</span></div>` : ''}
+  </div></section>` : '';
+
+  // --- тест „За моята кожа ли е?“: по един въпрос на екран, накрая – препоръчан пакет (quizPick в landing-data.js).
+  //     Резултатът за всеки пакет е нарисуван предварително; заглавието и текстът се попълват след последния отговор.
+  const qz = d.quiz;
+  const qzPacks = qz && packs ? qz.packs.map(k => packs.find(x => x.key === k)).filter(Boolean) : [];
+  const quizHtml = qz && qzPacks.length === qz.packs.length ? `
+  <section class="bv-quiz"${qz.bg ? ` style="--quiz-bg:url('${qz.bg}')"` : ''}>${floaters()}<div class="bv-wrap">
+    <div class="bv-center"><span class="bv-eyebrow">${esc(qz.eyebrow)}</span><h2>${hTxt(qz.h2)}</h2>${qz.lead ? `<p class="bv-lead">${esc(qz.lead)}</p>` : ''}</div>
+    <div class="bv-quiz__card" data-bv-quiz="${esc(p.id)}">
+      <ol class="bv-quiz__dots" aria-hidden="true">${qz.questions.map((_, i) => `<li${i ? '' : ' class="is-on"'}>${i + 1}</li>`).join('')}<li>✓</li></ol>
+      ${qz.questions.map((q, i) => `<fieldset class="bv-quiz__q${i ? '' : ' is-on'}"${i ? ' hidden' : ''}><legend><small>Въпрос ${i + 1} от ${qz.questions.length}</small>${esc(q.q)}</legend><div class="bv-quiz__opts">${q.options.map(([ic, l], j) => `<button type="button" class="bv-quiz__opt" data-a="${j}"><span aria-hidden="true">${ic}</span><b>${esc(l)}</b></button>`).join('')}</div></fieldset>`).join('')}
+      <div class="bv-quiz__res" hidden aria-live="polite">
+        ${qzPacks.map(k => `<div class="bv-quiz__r" data-pack="${esc(k.key)}" hidden>
+          <img src="${PACK_IMG[k.key] ? znM(PACK_IMG[k.key]) : productLook(p).img}" alt="${esc(k.label)}" width="346" height="277" loading="lazy" decoding="async">
+          <div><span class="bv-quiz__badge">Нашата препоръка</span><h3 data-title></h3><p data-text></p>
+          <p class="bv-quiz__price"><b>${fmt(k.price)}</b><span>${esc(k.label)}${k.flag ? ` · ${esc(k.flag.toLowerCase())}` : ''}</span></p>
+          <a class="bv-btn" href="${toOffers}" data-bv-reco="${esc(k.key)}">${esc(qz.cta || 'Виж този пакет')} ${arr}</a></div>
+        </div>`).join('')}
+        <button type="button" class="bv-quiz__again">↺ ${esc(qz.again || 'Започни отначало')}</button>
+      </div>
+    </div>
+  </div></section>` : '';
+
+  // --- „Където кожата е суха“: плочки със снимки; натиснатата показва съвета си отдолу (винаги има отворена)
+  const zo = d.zones;
+  const zonesHtml = zo ? `
+  <section class="bv-where"><div class="bv-wrap">
+    <div class="bv-center"><span class="bv-eyebrow">${esc(zo.eyebrow)}</span><h2>${hTxt(zo.h2)}</h2>${zo.lead ? `<p class="bv-lead">${esc(zo.lead)}</p>` : ''}</div>
+    <div class="bv-where__box" data-bv-where>
+      <div class="bv-where__grid" role="tablist" aria-label="Къде да ползваш балсама">${zo.items.map(([img, t, sh], i) => `<button type="button" class="bv-wtile${i ? '' : ' is-on'}" role="tab" id="bv-zo-t${i}" aria-selected="${i ? 'false' : 'true'}" aria-controls="bv-zo-p${i}" tabindex="${i ? -1 : 0}"><img src="${img}" alt="" width="720" height="720" loading="lazy" decoding="async"><span class="bv-wtile__cap"><b>${esc(t)}</b><i>${esc(sh)}</i></span><span class="bv-wtile__mark" aria-hidden="true">✓</span></button>`).join('')}</div>
+      ${zo.items.map(([, t, , tip], i) => `<div class="bv-where__panel${i ? '' : ' is-on'}" role="tabpanel" id="bv-zo-p${i}" aria-labelledby="bv-zo-t${i}"${i ? ' hidden' : ''}><b>${esc(t)}:</b> ${esc(tip)}</div>`).join('')}
+    </div>
+    ${zo.dose ? `<div class="bv-pea bv-rv"><img src="${zo.dose.img}" alt="" width="720" height="720" loading="lazy" decoding="async"><div><b>${esc(zo.dose.t)}</b><p>${esc(zo.dose.s)}</p></div></div>` : ''}
+    <div class="bv-sits-foot"><a class="bv-btn" href="${toOffers}">Избери пакет ${arr}</a></div>
   </div></section>` : '';
 
   // --- как е направен пластирът (трите слоя и къде да го залепиш)
@@ -1022,8 +1076,8 @@ function renderLanding(p) {
   // гелът: горната част е като чуждите страници на BeeVenom (без отделния заглавен блок над нея)
   const top = p.id === 'gel' ? pdpTop(p, d, ctxTop) : productTop(p, d, ctxTop);
   const cmpHtml = typeof PATCH_COMPARE === 'object' && PATCH_COMPARE.some(x => x.id === p.id) ? `<div class="bv-wrap">${patchCompareHtml(p.id)}</div>` : '';
-  root.innerHTML = GRAD + top + (p.id === 'gel' ? '' : trustHtml) + sitsHtml + storyHtml + eta + formula + why + cmpHtml + offers(offersId, packs ? `Избери своя комплект <em class="bv-accent">на изгодна цена</em>` : wellN ? `Колко месеца <em class="bv-accent">искаш да опиташ?</em>` : `${esc(p.shortName)} <em class="bv-accent">с доставка до 2 дни</em>`)
-    + ingsHtml + (d.ingBanner ? `<section class="bv-situ"><div class="bv-wrap"><figure class="bv-banner"><img src="${d.ingBanner}" alt="Активните съставки" loading="lazy" decoding="async"></figure></div></section>` : '') + fearsHtml + usesHtml + layersHtml + vs + howHtml + tlHtml + revHtml
+  root.innerHTML = GRAD + top + (p.id === 'gel' ? '' : trustHtml) + sitsHtml + storyHtml + eta + formula + why + cmpHtml + quizHtml + offers(offersId, packs ? `Избери своя комплект <em class="bv-accent">на изгодна цена</em>` : wellN ? `Колко месеца <em class="bv-accent">искаш да опиташ?</em>` : `${esc(p.shortName)} <em class="bv-accent">с доставка до 2 дни</em>`)
+    + ingsHtml + (d.ingBanner ? `<section class="bv-situ"><div class="bv-wrap"><figure class="bv-banner"><img src="${d.ingBanner}" alt="Активните съставки" loading="lazy" decoding="async"></figure></div></section>` : '') + fearsHtml + zonesHtml + usesHtml + layersHtml + vs + howHtml + tlHtml + revHtml
     + (packs ? offers('bv-offers-2', `Вземи своя комплект <em class="bv-accent">още днес</em>`) : '')
     + faq + final;
   bindTop(root, p);
@@ -1134,9 +1188,77 @@ function bvEffects(root) {
     }, { rootMargin: '0px 0px -12% 0px' }).observe(b.closest('.bv-pack') || b);
   });
 
+  // „Пипни съставка“ и „Където кожата е суха“: бутоните са табове – натискане или стрелки сменят снимката и текста.
+  // Съставките се сменят сами през няколко секунди, докато човек не пипне нещо (и само докато блокът се вижда).
+  const tabsOf = (box, tabSel, panelSel, onShow) => {
+    const tabs = $$(tabSel, box), panels = $$(panelSel, box);
+    const show = (i, focus) => {
+      tabs.forEach((t, j) => { const on = j === i; t.classList.toggle('is-on', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); t.tabIndex = on ? 0 : -1; });
+      panels.forEach((pn, j) => { const on = j === i; pn.hidden = !on; pn.classList.toggle('is-on', on); });
+      if (focus) tabs[i].focus();
+      if (onShow) onShow(i);
+    };
+    let touched = false;
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => { touched = true; show(i); });
+      t.addEventListener('keydown', e => {
+        const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!d) return; e.preventDefault(); touched = true; show((i + d + tabs.length) % tabs.length, true);
+      });
+    });
+    return { show, n: tabs.length, touched: () => touched, current: () => tabs.findIndex(t => t.classList.contains('is-on')) };
+  };
+  $$('[data-bv-pickr]', root).forEach(box => {
+    const pics = $$('.bv-pickr__pic', box), count = $('.bv-pickr__count b', box);
+    const tb = tabsOf(box, '.bv-pickr__tab', '.bv-pickr__panel', i => { pics.forEach((f, j) => f.classList.toggle('is-on', j === i)); if (count) count.textContent = i + 1; });
+    if (reduce) return;
+    let timer = 0;
+    const stop = () => { clearInterval(timer); timer = 0; };
+    box.addEventListener('pointerdown', stop); box.addEventListener('keydown', stop);
+    new IntersectionObserver(es => {
+      stop();
+      if (es[0].isIntersecting && !tb.touched()) timer = setInterval(() => { if (tb.touched()) return stop(); tb.show((tb.current() + 1) % tb.n); }, 3600);
+    }, { threshold: .45 }).observe(box);
+  });
+  $$('[data-bv-where]', root).forEach(box => tabsOf(box, '.bv-wtile', '.bv-where__panel'));
+
+  // тестът „За моята кожа ли е?“: отговор → следващ въпрос → препоръчан пакет, който се отбелязва и при пакетите
+  $$('[data-bv-quiz]', root).forEach(card => {
+    const quiz = (LANDING[card.getAttribute('data-bv-quiz')] || {}).quiz;
+    if (!quiz || typeof quizPick !== 'function') return;
+    const qs = $$('.bv-quiz__q', card), dots = $$('.bv-quiz__dots li', card), res = $('.bv-quiz__res', card);
+    const answers = [];
+    const step = i => {
+      qs.forEach((q, j) => { q.hidden = j !== i; q.classList.toggle('is-on', j === i); });
+      dots.forEach((dt, j) => { dt.classList.toggle('is-on', j === i); dt.classList.toggle('is-done', j < i); });
+      res.hidden = i < qs.length;
+    };
+    const mark = key => $$('.bv-pack', root).forEach(pk => pk.classList.toggle('bv-pack--reco', !!key && !!pk.querySelector(`[data-bv-key="${key}"], [data-bv-pick="${key}"]`)));
+    qs.forEach((q, i) => $$('.bv-quiz__opt', q).forEach(b => b.addEventListener('click', () => {
+      answers[i] = +b.getAttribute('data-a');
+      $$('.bv-quiz__opt', q).forEach(o => o.classList.toggle('is-picked', o === b));
+      if (i + 1 < qs.length) { step(i + 1); const nx = $('.bv-quiz__opt', qs[i + 1]); if (nx) nx.focus({ preventScroll: true }); return; }
+      const r = quizPick(quiz, answers);
+      $$('.bv-quiz__r', res).forEach(el => { const on = el.getAttribute('data-pack') === r.pack; el.hidden = !on; if (on) { $('[data-title]', el).textContent = r.title; $('[data-text]', el).textContent = r.text; } });
+      step(qs.length); mark(r.pack);
+    })));
+    $('.bv-quiz__again', card).addEventListener('click', () => { answers.length = 0; $$('.bv-quiz__opt', card).forEach(o => o.classList.remove('is-picked')); mark(''); step(0); });
+  });
+
+  // формулата в 3 стъпки: на компютър светват една след друга, на телефон се плъзгат и точките показват коя е на екрана
+  $$('[data-bv-steps]', root).forEach(list => {
+    const items = $$('.bv-step3', list), dots = $$('i', list.nextElementSibling || list);
+    if (!reduce) {
+      list.classList.add('bv-steps3--seq');
+      new IntersectionObserver((es, ob) => { if (!es[0].isIntersecting) return; ob.disconnect(); items.forEach((it, i) => setTimeout(() => { it.classList.add('is-on'); list.style.setProperty('--on', i + 1); }, 250 + i * 650)); }, { threshold: .3 }).observe(list);
+    }
+    let tick = 0;
+    list.addEventListener('scroll', () => { if (tick) return; tick = requestAnimationFrame(() => { tick = 0; const w = items[0].offsetWidth + 14, i = Math.max(0, Math.min(items.length - 1, Math.round(list.scrollLeft / w))); dots.forEach((dt, j) => dt.classList.toggle('is-on', j === i)); }); }, { passive: true });
+  });
+
   // картите се накланят леко след мишката
   if (!reduce && fine) {
-    $$('.bv-pack, .bv-ben, .bv-ing, .bv-sit, .bv-hstep', root).forEach(c => {
+    $$('.bv-pack, .bv-ben, .bv-ing, .bv-sit, .bv-hstep, .bv-step3, .bv-fear', root).forEach(c => {
       const tilt = c.classList.contains('bv-pack') ? 9 : 6;
       c.addEventListener('pointermove', e => {
         const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;

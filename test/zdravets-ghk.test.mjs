@@ -214,3 +214,15 @@ test("new pictures are files that exist in the repository's media folder", () =>
   assert.ok(files.size >= 10, `only ${files.size} repo pictures referenced`);
   for (const f of files) assert.ok(fs.existsSync(path.join(root, "landing/zdravets/media", f)), `missing ${f}`);
 });
+
+test("built produkt block carries the picker, the quiz and the zones", () => {
+  execFileSync("node", ["scripts/build-zdravets.mjs"], { cwd: root, stdio: "pipe" });
+  const html = fs.readFileSync(path.join(root, "landing/zdravets/produkt.html"), "utf8");
+  // bv-zones и bv-dose вече са заети (зоните на пластирите, етикетът за доза) – блокът със снимките е bv-where, дозата е bv-pea
+  for (const c of ["bv-pickr", "bv-quiz", "bv-where"]) assert.match(html, new RegExp(`<section class="${c}`));
+  assert.doesNotMatch(html, /<section class="bv-zones"><div class="bv-wrap">\s*<div class="bv-center"><span class="bv-eyebrow">\$\{esc\(zo\.eyebrow/);
+  assert.doesNotMatch(html, /class="bv-dose bv-rv"/);
+  assert.match(html, /data-bv-pickr/);
+  assert.match(html, /data-bv-quiz/);
+  assert.match(html, /data-bv-where/);
+});
