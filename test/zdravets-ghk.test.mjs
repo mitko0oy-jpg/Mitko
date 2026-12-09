@@ -20,7 +20,7 @@ function loadZdravets() {
     location: { pathname: "/ghk-balsam", search: "", hash: "" },
   });
   ctx.window = ctx;
-  vm.runInContext(`${src}\n;globalThis.__zn = { PRODUCTS, PACKS, GIFT_HALF, CONFIG, LANDING, ingCard, ingInfo };`, ctx);
+  vm.runInContext(`${src}\n;globalThis.__zn = { PRODUCTS, PACKS, GIFT_HALF, CONFIG, LANDING, ingCard, ingInfo, quizPick: typeof quizPick === 'function' ? quizPick : null };`, ctx);
   return ctx.__zn;
 }
 
@@ -97,7 +97,7 @@ const pictureOf = ([n, , , m]) => m || (zn.ingInfo(n) || {}).img || zn.ingCard(n
 
 test("every showcase card resolves a picture", () => {
   const items = Array.from((L.ings || {}).items || []);
-  assert.equal(items.length, 5); // жожобата и витамин Е са в една карта – за витамин Е няма снимка
+  assert.equal(items.length, 6);
   items.forEach((it) => assert.ok(pictureOf(it), `no picture: ${it[0]}`));
 });
 
@@ -143,4 +143,74 @@ test("the story block does not reuse bv-story, the class of the review cards", (
   assert.doesNotMatch(js, /<section class="bv-story/);
   const css = fs.readFileSync(path.join(ASSETS, "landing.css"), "utf8");
   assert.doesNotMatch(css, /\.bv-story--tale|\.bv-story\{background:#fff\}/);
+});
+
+/* ---------- втора стъпка: интерактивната версия ---------- */
+
+test("the ingredient picker has six cards with six different pictures", () => {
+  const ings = L.ings || {};
+  assert.equal(ings.mode, "pick");
+  const pics = Array.from(ings.items || [], (it) => JSON.stringify(pictureOf(it)));
+  assert.equal(pics.length, 6);
+  assert.equal(new Set(pics).size, 6);
+  assert.ok(ings.hint);
+});
+
+const quiz = L.quiz || {};
+const pick = (a) => zn.quizPick(quiz, a);
+
+test("quiz has three questions with three big options each", () => {
+  assert.equal((quiz.questions || []).length, 3);
+  for (const q of quiz.questions) { assert.ok(q.q); assert.equal(q.options.length, 3); }
+});
+
+test("quizPick: the pinned cases", () => {
+  assert.equal(pick([0, 0, 0]).pack, "ghk1");
+  assert.equal(pick([1, 1, 0]).pack, "ghk2");
+  assert.equal(pick([2, 2, 0]).pack, "ghk3");
+  const a = pick([2, 0, 2]); assert.equal(a.pack, "ghk1"); assert.equal(a.oily, true);
+  const b = pick([2, 2, 2]); assert.equal(b.pack, "ghk3"); assert.equal(b.oily, true);
+});
+
+test("quizPick: every answer gives a pack the shop sells, with a title and a text", () => {
+  const keys = Array.from(zn.PACKS.ghk, (k) => k.key);
+  for (let a = 0; a < 3; a++) for (let f = 0; f < 3; f++) for (let s = 0; s < 3; s++) {
+    const r = pick([a, f, s]);
+    assert.ok(keys.includes(r.pack), `[${a},${f},${s}] → ${r.pack}`);
+    assert.ok(r.title && r.text);
+    assert.equal(r.oily, s === 2);
+  }
+});
+
+test("quizPick: oily skin is told the balm is not for the face and is sized as hands, elbows and heels", () => {
+  for (let f = 0; f < 3; f++) {
+    const r = pick([2, f, 2]);
+    assert.equal(r.pack, pick([1, f, 0]).pack);
+    assert.match(r.text, /за лицето/i);
+    assert.match(r.text, /мазна/i);
+  }
+  assert.doesNotMatch(pick([2, 2, 0]).text, /мазна/i);
+});
+
+test("zones: four tiles with pictures and tips, and the pea-sized dose", () => {
+  const z = L.zones || {};
+  const items = Array.from(z.items || []);
+  assert.equal(items.length, 4);
+  for (const [img, title, short, tip] of items) { assert.match(String(img), /^https:\/\/cdn\.jsdelivr\.net\/.+\.webp$/); assert.ok(title && short && tip); }
+  assert.match(String((z.dose || {}).img), /ghk-dose\.webp$/);
+  assert.match(String((z.dose || {}).t), /грахово зърно/i);
+});
+
+test("every tried thing and every step of the formula has a picture", () => {
+  const s = L.story || {};
+  for (const t of s.tried || []) assert.match(String(t[3]), /\.webp$/);
+  for (const t of s.steps || []) assert.match(String(t[3]), /\.webp$/);
+  assert.match(String(typeof s.tale.img === "function" ? s.tale.img() : s.tale.img), /ghk-tale\.webp$/);
+});
+
+test("new pictures are files that exist in the repository's media folder", () => {
+  const all = strings([L.story, L.zones, L.quiz, L.ings]).concat(Array.from((L.ings || {}).items || [], (it) => String(pictureOf(it))));
+  const files = new Set(all.map((u) => (/\/landing\/zdravets\/media\/((?:ghk|ing)-[a-z0-9-]+\.webp)/.exec(u) || [])[1]).filter(Boolean));
+  assert.ok(files.size >= 10, `only ${files.size} repo pictures referenced`);
+  for (const f of files) assert.ok(fs.existsSync(path.join(root, "landing/zdravets/media", f)), `missing ${f}`);
 });
