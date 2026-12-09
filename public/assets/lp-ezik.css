@@ -59,7 +59,6 @@
 .ln-plan li::before{background:linear-gradient(180deg,#FFD0A8,#F59A5E);color:#3A1A08;font:700 30px/1 var(--hand)}
 .ln-plan-d{background:var(--green)}
 .ln-sofa{background:#E4F1EF}
-.ln-vs-us{background:#EAF5F3}
 .ln-offer{background:radial-gradient(700px 420px at 50% 0%,rgba(255,178,124,.4),rgba(255,178,124,0) 70%),linear-gradient(180deg,#FCEBDD,#F8E1CC)}
 .ln-revs li::before{color:#F4B48C}
 .ln-order{background:radial-gradient(700px 520px at 20% 40%,#1E6A70 0%,rgba(30,106,112,0) 62%),radial-gradient(600px 400px at 100% 100%,rgba(232,116,59,.3),rgba(232,116,59,0) 66%),var(--night)}
