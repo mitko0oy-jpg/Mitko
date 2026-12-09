@@ -77,3 +77,62 @@ test("built produkt block carries the story and fears renderers", () => {
   assert.match(html, /class="bv-story/);
   assert.match(html, /class="bv-fears/);
 });
+
+/* ---------- дългата страница (LANDING.ghk) ---------- */
+
+test("LANDING.ghk has every section of the design", () => {
+  for (const k of ["h1", "sits", "story", "formula", "bens", "ings", "fears", "vs", "how", "tl", "faq"]) assert.ok(L[k], `missing ${k}`);
+});
+
+test("tagline is the hook question", () => {
+  assert.equal(Array.from(L.h1 || []).join(""), "Мажеш крем, а след час кожата пак се стяга?");
+});
+
+test("formula stats are 6 съставки · 60 г · дните гаранция · 0 € предплащане", () => {
+  const nums = Array.from((L.formula || {}).stats || [], (x) => x[0]);
+  assert.deepEqual(nums, ["6", "60 г", String(zn.CONFIG.guaranteeDays), "0 €"]);
+});
+
+const pictureOf = ([n, , , m]) => m || (zn.ingInfo(n) || {}).img || zn.ingCard(n)[2];
+
+test("every showcase card resolves a picture", () => {
+  const items = Array.from((L.ings || {}).items || []);
+  assert.equal(items.length, 5); // жожобата и витамин Е са в една карта – за витамин Е няма снимка
+  items.forEach((it) => assert.ok(pictureOf(it), `no picture: ${it[0]}`));
+});
+
+test("the showcase names all six label ingredients", () => {
+  const text = strings((L.ings || {}).items || []).join(" ");
+  for (const re of [/телешка лой/i, /мед от манука/i, /жожоба/i, /витамин е/i, /ghk-cu/i, /метиленово синьо/i]) assert.match(text, re);
+});
+
+test("Мед от манука and Меден пептид resolve different pictures", () => {
+  const honey = pictureOf(["Мед от манука"]), peptide = pictureOf(["Меден пептид GHK-Cu"]);
+  assert.ok(honey && peptide);
+  assert.notEqual(JSON.stringify(honey), JSON.stringify(peptide));
+  assert.match(JSON.stringify(honey), /ing-med\b/);
+});
+
+test("story has three tried things, the reveal and three steps", () => {
+  const s = L.story || {};
+  assert.equal((s.tried || []).length, 3);
+  assert.ok(s.reveal && s.reveal.h3);
+  assert.equal((s.steps || []).length, 3);
+});
+
+test("fears answer smell, greasiness and the blue colour, and say who it is not for", () => {
+  const f = L.fears || {};
+  const qs = Array.from(f.items || [], (x) => x[1]).join(" | ");
+  assert.match(qs, /мирише/i);
+  assert.match(qs, /мазно/i);
+  assert.match(qs, /посинее|син/i);
+  assert.ok(f.notFor && f.notFor.items.length >= 2);
+  assert.match(String(f.caution), /малък участък/);
+});
+
+test("the page says the jar is glass and how the skin feels after", () => {
+  const all = strings([ghk.short, ghk.bullets, L]).join(" ");
+  assert.match(all, /стъклен буркан/i);
+  assert.match(all, /кадифе/i);
+  assert.match(all, /не остават мазни/i);
+});
