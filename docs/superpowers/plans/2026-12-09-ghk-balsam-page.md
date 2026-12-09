@@ -88,3 +88,50 @@
 - [ ] **Step 3: Read the page once top to bottom** in the screenshots: every number against the spec's facts, no leftover „4 съставки“.
 - [ ] **Step 4: Commit the build and push** `git -c push.negotiate=true push -u origin claude/ghk-balsam-page`. `version.txt` stays as it is.
 - [ ] **Step 5: Show Mitko** desktop and phone screenshots and wait for his „да“ before any live step.
+
+---
+
+## Part 2: interactive version (spec section „Втора стъпка“)
+
+Media is already on the branch (commit `64ac30b`, 12 webp files in `landing/zdravets/media/`); pages reference it through
+`znG(file)` pinned to that commit.
+
+### Task 5: Data – pictures, six ingredient cards, quiz logic, zones
+
+**Files:** `zdravets/src/assets/landing-data.js`, `test/zdravets-ghk.test.mjs`
+
+**Interfaces – produces:**
+- `znG(file: string): string` – jsDelivr URL at the media commit.
+- `quizPick(quiz, answers: number[3]): { pack: 'ghk1'|'ghk2'|'ghk3', oily: boolean, title: string, text: string }` –
+  `answers = [area 0..2, frequency 0..2, skin 0..2]`; oily skin (`skin === 2`) counts „лице и тяло“ as „ръце, лакти и пети“;
+  `area + frequency`: 0–1 → `ghk1`, 2 → `ghk2`, 3–4 → `ghk3`.
+- `LANDING.ghk.ings = { mode: 'pick', hint, items: 6 × [name, tag, text, picture] }`
+- `LANDING.ghk.quiz = { eyebrow, h2, lead, bg, questions: 3 × { q, options: 3 × [emoji, label] }, results: { ghk1, ghk2, ghk3: { title, text } }, oily: string }`
+- `LANDING.ghk.zones = { eyebrow, h2, lead, items: 4 × [picture, title, short, tip], dose: { img, t, s } }`
+- `story.tried` items gain a 4th element (picture); `story.steps` items gain a 4th element (picture).
+
+- [ ] Tests first: six showcase cards each with a picture and `mode === 'pick'`; `quizPick` table (all 27 answers give a pack
+      that exists in `PACKS.ghk`; the five pinned cases below; oily never recommends for the face); zones has four items with
+      pictures and a dose; every `tried` and step has a picture; no banned word (existing test covers the new strings).
+      Pinned: `[0,0,0]→ghk1`, `[1,1,0]→ghk2`, `[2,2,0]→ghk3`, `[2,0,2]→ghk1 oily`, `[2,2,2]→ghk3 oily`.
+- [ ] Run – fail. Implement. Run – pass. Commit.
+
+### Task 6: Renderers, behaviour and styles
+
+**Files:** `zdravets/src/assets/landing.js`, `zdravets/src/assets/landing.css`, `test/zdravets-ghk.test.mjs`
+
+- Sections: `.bv-pickr` (replaces the showcase when `ings.mode === 'pick'`), `.bv-quiz` (before the first offers),
+  `.bv-zones` (after `.bv-fears`); `.bv-tried__item` gets a picture and a stamp that lands when the card scrolls in;
+  `.bv-steps3` gets pictures, a sequential „light up“ and, under 860 px, a swipe row with dots.
+- Behaviour in `bvEffects(root)`: picker (tabs: click and arrow keys, `aria-selected`, picture cross-fade), quiz (state in
+  the DOM, result panel per pack rendered up-front, „Започни отначало“, recommended pack card gets `.bv-pack--reco`),
+  zones (`aria-expanded`, one open at a time), steps dots. Tilt list gains the new cards.
+- [ ] Test first: built `produkt.html` carries `bv-pickr`, `bv-quiz`, `bv-zones`. Run – fail. Implement. Run – pass. Commit.
+
+### Task 7: Build, render check, preview
+
+- [ ] Build; Playwright at 1280 and 390: no page errors; order `… bv-why → bv-quiz → bv-offers → bv-pickr → bv-fears → bv-zones → bv-vs …`;
+      click through: each ingredient button changes the panel title and picture; the quiz with answers `[2,2,0]` shows the
+      3-pack result and marks that pack card; a zone tile opens; no horizontal scroll at 390; `/gel-za-stavi` has none of the
+      new sections; with reduced motion everything is visible without animation.
+- [ ] Commit, push the preview branch (never `version.txt`), refresh the preview tab, show Mitko.
