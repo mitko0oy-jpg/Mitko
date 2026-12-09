@@ -74,7 +74,7 @@ test("no banned word in any ghk string", () => {
 test("built produkt block carries the story and fears renderers", () => {
   execFileSync("node", ["scripts/build-zdravets.mjs"], { cwd: root, stdio: "pipe" });
   const html = fs.readFileSync(path.join(root, "landing/zdravets/produkt.html"), "utf8");
-  assert.match(html, /class="bv-story/);
+  assert.match(html, /<section class="bv-reason/);
   assert.match(html, /class="bv-fears/);
 });
 
@@ -135,4 +135,12 @@ test("the page says the jar is glass and how the skin feels after", () => {
   assert.match(all, /стъклен буркан/i);
   assert.match(all, /кадифе/i);
   assert.match(all, /не остават мазни/i);
+});
+
+test("the story block does not reuse bv-story, the class of the review cards", () => {
+  // .bv-story е картата с отзив (с кавички около всеки абзац) – блокът с историята е .bv-reason
+  const js = fs.readFileSync(path.join(ASSETS, "landing.js"), "utf8");
+  assert.doesNotMatch(js, /<section class="bv-story/);
+  const css = fs.readFileSync(path.join(ASSETS, "landing.css"), "utf8");
+  assert.doesNotMatch(css, /\.bv-story--tale|\.bv-story\{background:#fff\}/);
 });

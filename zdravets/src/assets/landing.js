@@ -741,12 +741,12 @@ function renderLanding(p) {
   const st = d.story;
   const stImg = st && st.tale && st.tale.img ? (typeof st.tale.img === 'function' ? st.tale.img() : st.tale.img) : '';
   const storyHtml = st ? `
-  <section class="bv-story"><div class="bv-wrap">
+  <section class="bv-reason"><div class="bv-wrap">
     <div class="bv-center"><span class="bv-eyebrow">${esc(st.eyebrow)}</span><h2>${hTxt(st.h2)}</h2>${st.lead ? `<p class="bv-lead">${esc(st.lead)}</p>` : ''}</div>
     <ul class="bv-tried">${st.tried.map(([ic, t, why], i) => `<li class="bv-tried__item bv-rv" style="--bv-d:${(i * .1).toFixed(2)}s"><span class="bv-tried__ic" aria-hidden="true">${ic}</span><div><b>${esc(t)}</b><span>${esc(why)}</span></div><span class="bv-tried__x" aria-hidden="true">✕</span></li>`).join('')}</ul>
     ${st.reveal ? `<div class="bv-reveal bv-rv"><h3>${esc(st.reveal.h3)}</h3>${st.reveal.p.map(x => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
   </div></section>
-  ${st.tale ? `<section class="bv-story bv-story--tale"><div class="bv-wrap">
+  ${st.tale ? `<section class="bv-reason bv-reason--tale"><div class="bv-wrap">
     <div class="bv-tale${stImg ? '' : ' bv-tale--plain'}">
       <div class="bv-tale__txt"><span class="bv-eyebrow">${esc(st.tale.eyebrow)}</span><h2>${hTxt(st.tale.h2)}</h2>${st.tale.p.map(x => `<p>${esc(x)}</p>`).join('')}</div>
       ${stImg ? `<figure class="bv-tale__fig bv-rv"><img src="${stImg}" alt="" width="600" height="600" loading="lazy" decoding="async"></figure>` : ''}
