@@ -20,7 +20,7 @@ function loadZdravets() {
     location: { pathname: "/ghk-balsam", search: "", hash: "" },
   });
   ctx.window = ctx;
-  vm.runInContext(`${src}\n;globalThis.__zn = { PRODUCTS, PACKS, GIFT_HALF, CONFIG, LANDING, ingCard, ingInfo, quizPick: typeof quizPick === 'function' ? quizPick : null };`, ctx);
+  vm.runInContext(`${src}\n;globalThis.__zn = { PRODUCTS, PACKS, GIFT_HALF, CONFIG, LANDING, ingCard, ingInfo, quizPick: typeof quizPick === 'function' ? quizPick : null, luxStrip: typeof luxStrip === 'function' ? luxStrip : null };`, ctx);
   return ctx.__zn;
 }
 
@@ -262,4 +262,49 @@ test("built produkt block can show the ingredient facts and the cold order", () 
   const html = fs.readFileSync(path.join(root, "landing/zdravets/produkt.html"), "utf8");
   assert.match(html, /class="bv-pickr__facts"/);
   assert.match(html, /d\.flow === 'cold'/);
+});
+
+/* ---------- премиум изглед и нова структура (theme: 'lux') ---------- */
+
+test("the balm page uses the premium theme and a short title for people who see it for the first time", () => {
+  assert.equal(L.theme, "lux");
+  const t = Array.from(L.title || []);
+  assert.equal(t.length, 2);
+  assert.equal(t[0], "Балсам за суха и зряла кожа");
+  assert.doesNotMatch(t[0], /GHK|метиленово/i); // непознатите имена са в реда под заглавието
+  for (const w of [/телешка лой/, /мед от манука/, /GHK-Cu/, /метиленово синьо/]) assert.match(t[1], w);
+});
+
+test("feel: texture, smell, after-feel, colour and jar, in Mitko's words", () => {
+  const f = L.feel || {};
+  assert.deepEqual(Array.from(f.specs || [], (x) => x[0]), ["Текстура", "Мирис", "След нанасяне", "Цвят", "Опаковка"]);
+  assert.ok(/ghk-texture\.webp$/.test(f.img || ""), "feel shows the balm itself");
+  const txt = strings(f).join(" ");
+  for (const w of [/почти без мирис/i, /кадиф/i, /не остават мазни/i, /не оставя цвят/i, /стъклен буркан/i, /60 г/]) assert.match(txt, w);
+});
+
+test("luxStrip removes emoji and keeps marks, prices and letters", () => {
+  assert.equal(typeof zn.luxStrip, "function");
+  assert.equal(zn.luxStrip("💶 Наложен платеж"), "Наложен платеж");
+  assert.equal(zn.luxStrip("🛡️ 30 дни гаранция"), "30 дни гаранция");
+  assert.equal(zn.luxStrip("🎁 + още 1 продукт по избор с −50%"), "+ още 1 продукт по избор с −50%");
+  assert.equal(zn.luxStrip("👩‍🔬 тест"), "тест");
+  const kept = "✓ ✕ ★ → 39,90 € −38% © ™ „Лой“ – 1–2 дни";
+  assert.equal(zn.luxStrip(kept), kept);
+});
+
+test("the premium page has no emoji in the texts it writes itself", () => {
+  // общите блокове (пакети, горна част) се чистят при показване; тук – само новите раздели и заглавията им
+  const own = strings([L.title, L.feel]);
+  assert.deepEqual(own.filter((x) => zn.luxStrip(x) !== x), []);
+});
+
+test("built produkt block carries the premium sections and switches them on only for theme lux", () => {
+  execFileSync("node", ["scripts/build-zdravets.mjs"], { cwd: root, stdio: "pipe" });
+  const html = fs.readFileSync(path.join(root, "landing/zdravets/produkt.html"), "utf8");
+  for (const c of ["lx-trust", "lx-problem", "lx-truth", "lx-origin", "lx-feel", "lx-ritual", "lx-expect", "lx-honest"]) assert.ok(html.includes(`class="${c}`), `missing ${c}`);
+  assert.match(html, /d\.theme === 'lux'/);
+  assert.match(html, /classList\.toggle\('lx'/);
+  assert.match(html, /luxClean\(root\)/);
+  assert.match(html, /\.bvp\.lx /); // стиловете са само под .lx – другите продукти не се променят
 });

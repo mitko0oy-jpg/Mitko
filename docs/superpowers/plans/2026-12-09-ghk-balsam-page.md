@@ -135,3 +135,34 @@ Media is already on the branch (commit `64ac30b`, 12 webp files in `landing/zdra
       3-pack result and marks that pack card; a zone tile opens; no horizontal scroll at 390; `/gel-za-stavi` has none of the
       new sections; with reduced motion everything is visible without animation.
 - [ ] Commit, push the preview branch (never `version.txt`), refresh the preview tab, show Mitko.
+
+---
+
+## Part 4 – премиум изглед и нова структура (`theme: 'lux'`)
+
+**Spec:** „Четвърта стъпка“ в `docs/superpowers/specs/2026-12-09-ghk-balsam-page-design.md`.
+
+**Constraints:** само балсамът получава `.lx`; общите блокове (productTop, landingOffers, тест, съставки, въпроси) запазват
+разметката и `data-` връзките си; текст ≥ 18 px, бутони ≥ 56 px; при „намалено движение“ – без анимации; без емоджита в `.lx`.
+
+**Review focus:** (1) страницата на гела и другите продукти да не получат `.lx` и да изглеждат както преди; (2) бутоните
+„Купи сега“, „Добави в количката“ и „Избирам този пакет“ да работят и да се виждат; (3) премахването на емоджита да не
+пипа ✓, −, €, цифри и JSON-а с пакетите; (4) 360–390 px без хоризонтален скрол; (5) A−/A+ (`--fs`) да уголемява и новите раздели.
+
+### Task 8: Data – `theme`, `title`, `feel`
+**Files:** `zdravets/src/assets/landing-data.js`, `test/zdravets-ghk.test.mjs`
+- Produces: `LANDING.ghk.theme === 'lux'`; `LANDING.ghk.title = [h1, sub]`; `LANDING.ghk.feel = { eyebrow, h2, img, specs: 5 × [label, text] }`
+  (Текстура, Мирис, След нанасяне, Цвят, Опаковка); `luxStrip(s: string): string` – маха емоджита, пази ✓ ✕ − € © ™.
+- [ ] Tests first → fail → implement → pass → commit.
+
+### Task 9: Renderer + styles
+**Files:** `zdravets/src/assets/landing.js`, `zdravets/src/assets/landing.css`, `scripts/build-zdravets.mjs` (тегла на Lora), `test/…`
+- `productTop` чете `d.title`; `renderLanding`: `root.classList.toggle('lx', lux)`; раздели `lx-trust`, `lx-problem`, `lx-truth`,
+  `lx-origin`, `lx-feel`, `lx-ritual`, `lx-expect`, `lx-honest`; редът по спецификацията; `luxClean(root)`; без накланяне и броене в `.lx`.
+- [ ] Test first: built `produkt.html` носи класовете и `d.theme === 'lux'`. Fail → implement → pass → commit.
+
+### Task 10: Build, render check, preview
+- [ ] Playwright 1280 / 390 / reduced motion: no page errors; order `sp-top > lx-problem > lx-truth > lx-origin > bv-pickr > lx-feel >
+      lx-ritual > lx-expect > lx-honest > bv-quiz > bv-offers > bv-faq > bv-final`; no emoji in `#product` text; picker, quiz, zones work;
+      buy buttons present; overflowX 0; min tap ≥ 48; gel page has no `.lx`.
+- [ ] Commit, push the preview branch (never `version.txt`), refresh the preview tab, phone picture for Mitko.
