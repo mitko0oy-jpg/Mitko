@@ -226,3 +226,40 @@ test("built produkt block carries the picker, the quiz and the zones", () => {
   assert.match(html, /data-bv-quiz/);
   assert.match(html, /data-bv-where/);
 });
+
+/* ---------- трета стъпка: за студена аудитория – всичко се обяснява от нулата ---------- */
+
+test("every ingredient explains what it is, its role in the balm and what it does", () => {
+  const items = Array.from((L.ings || {}).items || []);
+  for (const it of items) {
+    const rows = Array.from(it[4] || [], (r) => Array.from(r));
+    assert.deepEqual(rows.map((r) => r[0]), ["Какво е", "Роля в балсама", "Какво прави"], it[0]);
+    rows.forEach((r) => assert.ok(r[1] && r[1].length > 20, `${it[0]} / ${r[0]}`));
+  }
+});
+
+test("methylene blue: role and function are explained, with the label's wording", () => {
+  const it = Array.from(L.ings.items).find((x) => /метиленово синьо/i.test(x[0]));
+  const text = strings(it[4]).join(" ");
+  assert.match(text, /антиоксидант/i);
+  assert.match(text, /влиянията на средата/i);
+  assert.match(text, /малко количество/i);
+  assert.match(text, /не оставя цвят/i);
+  const faq = Array.from(L.faq).find((x) => /метиленово синьо/i.test(x[0]));
+  assert.match(faq[1], /антиоксидант/i);
+  assert.match(faq[1], /малко количество/i);
+});
+
+test("the page is ordered for a cold audience and the first lines explain the balm from zero", () => {
+  assert.equal(L.flow, "cold");
+  assert.match(ghk.short, /едно време/);
+  assert.match(ghk.short, /60 г/);
+  assert.doesNotMatch(ghk.short, /GHK-Cu/); // непознатото име се обяснява по-надолу, не в първото изречение
+});
+
+test("built produkt block can show the ingredient facts and the cold order", () => {
+  execFileSync("node", ["scripts/build-zdravets.mjs"], { cwd: root, stdio: "pipe" });
+  const html = fs.readFileSync(path.join(root, "landing/zdravets/produkt.html"), "utf8");
+  assert.match(html, /class="bv-pickr__facts"/);
+  assert.match(html, /d\.flow === 'cold'/);
+});

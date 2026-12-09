@@ -883,7 +883,7 @@ function renderLanding(p) {
       </div>
       <div class="bv-pickr__side">
         <div class="bv-pickr__tabs" role="tablist" aria-label="Съставките на балсама">${showcase.map((x, i) => `<button type="button" class="bv-pickr__tab${i ? '' : ' is-on'}" role="tab" id="bv-pk-t${i}" aria-selected="${i ? 'false' : 'true'}" aria-controls="bv-pk-p${i}" tabindex="${i ? -1 : 0}"${x.tone ? ` style="--tone:${x.tone}"` : ''}><span class="bv-pickr__n" aria-hidden="true">${i + 1}</span><span>${esc(x.n)}</span></button>`).join('')}</div>
-        ${showcase.map((x, i) => `<div class="bv-pickr__panel${i ? '' : ' is-on'}" role="tabpanel" id="bv-pk-p${i}" aria-labelledby="bv-pk-t${i}"${i ? ' hidden' : ''}>${ingSrc[i].tag ? `<span class="bv-pickr__tag">${esc(ingSrc[i].tag)}</span>` : ''}<h3>${esc(x.n)}</h3>${x.latin ? `<i class="bv-pickr__latin">${esc(x.latin)}</i>` : ''}<p>${esc(x.t)}</p></div>`).join('')}
+        ${showcase.map((x, i) => `<div class="bv-pickr__panel${i ? '' : ' is-on'}" role="tabpanel" id="bv-pk-p${i}" aria-labelledby="bv-pk-t${i}"${i ? ' hidden' : ''}>${ingSrc[i].tag ? `<span class="bv-pickr__tag">${esc(ingSrc[i].tag)}</span>` : ''}<h3>${esc(x.n)}</h3>${x.latin ? `<i class="bv-pickr__latin">${esc(x.latin)}</i>` : ''}${ingD.items[i][4] ? `<dl class="bv-pickr__facts">${ingD.items[i][4].map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : `<p>${esc(x.t)}</p>`}</div>`).join('')}
         ${ingD.hint ? `<p class="bv-pickr__hint"><span aria-hidden="true">👆</span> ${esc(ingD.hint)}</p>` : ''}
       </div>
     </div>
@@ -1076,8 +1076,10 @@ function renderLanding(p) {
   // гелът: горната част е като чуждите страници на BeeVenom (без отделния заглавен блок над нея)
   const top = p.id === 'gel' ? pdpTop(p, d, ctxTop) : productTop(p, d, ctxTop);
   const cmpHtml = typeof PATCH_COMPARE === 'object' && PATCH_COMPARE.some(x => x.id === p.id) ? `<div class="bv-wrap">${patchCompareHtml(p.id)}</div>` : '';
-  root.innerHTML = GRAD + top + (p.id === 'gel' ? '' : trustHtml) + sitsHtml + storyHtml + eta + formula + why + cmpHtml + quizHtml + offers(offersId, packs ? `Избери своя комплект <em class="bv-accent">на изгодна цена</em>` : wellN ? `Колко месеца <em class="bv-accent">искаш да опиташ?</em>` : `${esc(p.shortName)} <em class="bv-accent">с доставка до 2 дни</em>`)
-    + ingsHtml + (d.ingBanner ? `<section class="bv-situ"><div class="bv-wrap"><figure class="bv-banner"><img src="${d.ingBanner}" alt="Активните съставки" loading="lazy" decoding="async"></figure></div></section>` : '') + fearsHtml + zonesHtml + usesHtml + layersHtml + vs + howHtml + tlHtml + revHtml
+  // за студена аудитория (flow: 'cold') съставките и страховете идват преди числата и пакетите – първо обясняваме, после продаваме
+  const cold = d.flow === 'cold';
+  root.innerHTML = GRAD + top + (p.id === 'gel' ? '' : trustHtml) + sitsHtml + storyHtml + (cold ? ingsHtml + fearsHtml : '') + eta + formula + why + cmpHtml + quizHtml + offers(offersId, packs ? `Избери своя комплект <em class="bv-accent">на изгодна цена</em>` : wellN ? `Колко месеца <em class="bv-accent">искаш да опиташ?</em>` : `${esc(p.shortName)} <em class="bv-accent">с доставка до 2 дни</em>`)
+    + (cold ? '' : ingsHtml) + (d.ingBanner ? `<section class="bv-situ"><div class="bv-wrap"><figure class="bv-banner"><img src="${d.ingBanner}" alt="Активните съставки" loading="lazy" decoding="async"></figure></div></section>` : '') + (cold ? '' : fearsHtml) + zonesHtml + usesHtml + layersHtml + vs + howHtml + tlHtml + revHtml
     + (packs ? offers('bv-offers-2', `Вземи своя комплект <em class="bv-accent">още днес</em>`) : '')
     + faq + final;
   bindTop(root, p);

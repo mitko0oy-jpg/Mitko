@@ -1775,10 +1775,16 @@
 .bvp .bv-pickr__panel h3{font-size:calc(var(--fs) * 1.444);margin:0}
 .bvp .bv-pickr__latin{display:block;margin-top:2px;color:var(--muted);font-size:calc(var(--fs) * 0.8889)}
 .bvp .bv-pickr__panel p{margin:10px 0 0;color:var(--ink-2);font-size:calc(var(--fs) * 1.056);line-height:1.55}
+.bvp .bv-pickr__facts{margin:14px 0 0;display:grid;gap:12px}
+.bvp .bv-pickr__facts div{display:grid;gap:2px;padding-left:14px;border-left:3px solid var(--tone-l,var(--honey))}
+.bvp .bv-pickr__facts dt{font-size:calc(var(--fs) * 0.7778);font-weight:800;color:var(--acc-d,#8A4B00)}
+.bvp .bv-pickr__facts dd{margin:0;color:var(--ink-2);font-size:calc(var(--fs) * 1);line-height:1.5}
 .bvp .bv-pickr__hint{margin:12px 2px 0;color:var(--muted);font-size:calc(var(--fs) * 0.8889);font-weight:700}
 @keyframes bv-qin{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
 @media (min-width:900px){
-  .bvp .bv-pickr__box{grid-template-columns:1.05fr .95fr;gap:40px;align-items:center}
+  .bvp .bv-pickr__box{grid-template-columns:.95fr 1.05fr;gap:40px;align-items:start}
+  .bvp .bv-pickr__stage{position:sticky;top:96px}
+  .bvp .bv-pickr__panel{min-height:330px}
 }
 
 /* тест „За моята кожа ли е?“ */
