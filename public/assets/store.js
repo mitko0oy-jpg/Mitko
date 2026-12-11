@@ -4,9 +4,11 @@
 // block, moves the fixed bars under <body>.
 // The cart holds decks in any mix: up to three they are one package (the old five of shop-catalog.js
 // and the mixes of store-config.js) and "Към поръчката" opens that package's checkout. Past three only
-// with all three kinds (the trio): then every other deck costs CFG.EXTRA_DECK.price more (up to CFG.CART_MAX).
+// with all three kinds (the trio): every whole set of the three costs the trio price and every deck past
+// the whole sets CFG.EXTRA_DECK.price (up to CFG.CART_MAX decks) – the rule is in sets.js.
 import { PACKAGES, PLAIN, REGULAR, setRegular, euro } from "/assets/shop-catalog.js";
 import * as CFG from "/assets/store-config.js";
+import { setsPrice, setsQuery } from "/assets/sets.js";
 import { ROOT } from "/assets/eb-root.js";
 import { payInApp } from "/assets/trn-pay.js";
 
@@ -100,31 +102,19 @@ let notice = "";
 const save = () => {
   try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch {}
 };
-// Past three decks (all three kinds): the package is the trio – one of each kind – and the rest are
-// the extra decks ("more").
-function split(c = cart) {
-  const base = Object.fromEntries(KEYS.map((k) => [k, 0]));
-  const more = Object.fromEntries(KEYS.map((k) => [k, c[k] || 0]));
-  let n = 0;
-  for (const k of KEYS) if (more[k] && n < MAX_DECKS) (base[k]++, more[k]--, n++);
-  while (n < MAX_DECKS && KEYS.some((k) => more[k])) {
-    const k = [...KEYS].sort((a, b) => more[b] - more[a] || KEYS.indexOf(a) - KEYS.indexOf(b))[0];
-    base[k]++, more[k]--, n++;
-  }
-  return { base, more };
-}
-const pkgOf = (c = cart) => CFG.comboKey(count(c) > MAX_DECKS ? split(c).base : c);
-// the extra decks of a cart past three, one key per deck: ["lit", "lit", "ezik"]
-const moreOf = (c = cart) => (count(c) > MAX_DECKS ? KEYS.flatMap((k) => Array(split(c).more[k]).fill(k)) : []);
-// what the decks of a cart cost together (the package and the extra decks)
-const decksPrice = (c = cart) => (pkgOf(c) ? PACKAGES[pkgOf(c)].price + moreOf(c).length * EXTRA_DECK.price : 0);
-// a package with a checkout of its own goes there; any other mix goes to the store's cart checkout
-// with an extra or extra decks in the order, every package goes to the cart checkout, which adds them
-const checkoutOf = (pkg, xs = [], more = []) => {
-  if (!xs.length && !more.length) return CHECKOUT[pkg] || `${KASA}?p=${encodeURIComponent(pkg)}`;
-  const q = [`p=${encodeURIComponent(pkg)}`];
+// Past three decks (all three kinds) the cart is "big": whole sets of the trio and the decks past them
+// (sets.js). Its package is the trio.
+const big = (c = cart) => count(c) > MAX_DECKS;
+const pkgOf = (c = cart) => (big(c) ? "trio" : CFG.comboKey(c));
+// what the decks of a cart cost together: the package, or the whole sets and the extra decks
+const decksPrice = (c = cart) => (big(c) ? setsPrice(c, PACKAGES.trio.price) : pkgOf(c) ? PACKAGES[pkgOf(c)].price : 0);
+// A package with a checkout of its own goes there; any other mix goes to the store's cart checkout.
+// With an extra in the order, or with a big cart (bigCart: its sets and extra decks go in the address),
+// every package goes to the cart checkout, which adds them.
+const checkoutOf = (pkg, xs = [], bigCart = null) => {
+  if (!xs.length && !bigCart) return CHECKOUT[pkg] || `${KASA}?p=${encodeURIComponent(pkg)}`;
+  const q = [bigCart ? setsQuery(bigCart) : `p=${encodeURIComponent(pkg)}`];
   if (xs.length) q.push(`x=${xs.map(encodeURIComponent).join(",")}`);
-  if (more.length) q.push(`d=${more.map(encodeURIComponent).join(",")}`);
   return `${KASA}?${q.join("&")}`;
 };
 const single = (k) => PACKAGES[`${k}-1`];
@@ -301,6 +291,12 @@ cartDlg.addEventListener("click", (e) => {
     setQty(deck, cart[deck] + Number(d));
     return;
   }
+  // one more whole set of the three kinds
+  if (e.target.closest("[data-up-set]")) {
+    const next = { ...cart, ...Object.fromEntries(KEYS.map((k) => [k, cart[k] + 1])) };
+    if (fits(next)) { cart = next; notice = ""; save(); render(); }
+    return;
+  }
   const up = e.target.closest("[data-up]");
   if (up) {
     setQty(up.dataset.up, cart[up.dataset.up] + 1);
@@ -332,7 +328,6 @@ function render() {
   // counted from the regular prices (the struck-through ones on the lines, in the shop and in the order),
   // so the saving here is the same as the "−45%" and "спестяваш" everywhere else on the site
   const sub = KEYS.reduce((s, k) => s + cart[k] * Math.max(single(k).was || 0, single(k).price), 0);
-  const more = moreOf();
   const decks = decksPrice();
   const disc = p ? sub - decks : 0;
 
@@ -389,12 +384,17 @@ function render() {
       })
       .join("");
   } else if (n && allKinds() && n < CART_MAX) {
-    // the trio in the cart: every next deck (for a classmate or a friend) at the extra-deck price
+    // the trio in the cart: one more whole set at the trio price, or single decks (for a classmate or a
+    // friend) at the extra-deck price. Every button says what it really adds to the sum: the deck that
+    // makes a whole second set costs more than a single extra deck.
+    const plus = (k) => ({ ...cart, [k]: cart[k] + 1 });
+    const oneSet = { ...cart, ...Object.fromEntries(KEYS.map((k) => [k, cart[k] + 1])) };
     up.innerHTML = `<div class="up up-more">
-      <p class="up-k">Още тестета · за съученик или приятел</p>
-      <b>Всяко следващо тесте – само ${euro(EXTRA_DECK.price)}</b>
-      <small>вместо ${euro(single("lit").price)} · добавете колкото ви трябват</small>
-      <div class="up-more-b">${KEYS.map((k) => `<button class="btn btn-dark btn-sm" type="button" data-up="${k}">+ ${esc(DECKS[k].short)}</button>`).join("")}</div>
+      <p class="up-k">Още тестета · за второ дете, съученик или приятел</p>
+      ${fits(oneSet) ? `<b>Още един комплект от трите – ${euro(PACKAGES.trio.price)}</b>
+      <div class="up-more-b"><button class="btn btn-dark btn-sm" type="button" data-up-set>+ Комплект от трите · ${euro(decksPrice(oneSet) - decks)}</button></div>` : ""}
+      <small>Отделно тесте към комплекта – ${euro(EXTRA_DECK.price)} вместо ${euro(single("lit").price)}:</small>
+      <div class="up-more-b">${KEYS.filter((k) => fits(plus(k))).map((k) => `<button class="btn btn-dark btn-sm" type="button" data-up="${k}">+ ${esc(DECKS[k].short)} · ${euro(decksPrice(plus(k)) - decks)}</button>`).join("")}</div>
     </div>`;
   } else if (n >= MAX_DECKS && n < CART_MAX) {
     // three decks of two kinds: the missing kind makes the trio, and then every next deck is the extra-deck price
@@ -453,7 +453,7 @@ function render() {
   $(".s-ship", cartDlg).textContent = free ? "Безплатна" : `от ${euro(DELIVERY_FROM)}`;
   $(".s-tot", cartDlg).textContent = p ? euro(decks + xSum()) : euro(0);
   const go = $(".cart-go", cartDlg);
-  go.href = pkg ? checkoutOf(pkg, xsOf(), more) : "#";
+  go.href = pkg ? checkoutOf(pkg, xsOf(), big() ? cart : null) : "#";
   go.toggleAttribute("aria-disabled", !pkg);
   const note = $(".cart-notice", cartDlg);
   note.hidden = !notice;
@@ -520,7 +520,7 @@ for (const pdp of $$("[data-pdp]")) {
   // more decks go only with the trio, through the cart: say so under the sets where the trio is one of them
   const fs = $(".opts", pdp);
   if (fs && CART_MAX > MAX_DECKS && opts.some((o) => o.value === "trio") && !$(".opts-more", pdp))
-    fs.insertAdjacentHTML("afterend", `<p class="opts-more">${ICON.plus}<span><b>Нужни са ви повече тестета?</b> Към комплекта с трите вида карти всяко следващо тесте е само ${euro(EXTRA_DECK.price)} – добавете ги в количката.</span></p>`);
+    fs.insertAdjacentHTML("afterend", `<p class="opts-more">${ICON.plus}<span><b>Нужни са ви повече тестета?</b> Втори комплект от трите вида карти е също ${euro(PACKAGES.trio.price)}, а отделно тесте към комплекта – ${euro(EXTRA_DECK.price)}. Добавете ги в количката.</span></p>`);
   const picked = () => opts.find((o) => o.checked)?.value || opts[0]?.value;
   const buybar = $(".buybar");
   function update() {
