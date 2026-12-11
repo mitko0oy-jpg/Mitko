@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="/assets/shop.css">
 <link rel="stylesheet" href="/assets/shop-hub.css">
 <link rel="stylesheet" href="/assets/store.css">
+<link rel="stylesheet" href="/assets/promo-bar.css">
 <script src="/assets/shop-boot.js"></script>
 <script type="module" src="/assets/store-main.js"></script>
 </head>
@@ -24,6 +25,11 @@
 <main id="main" data-page="duo" data-media="/karti-nvo/media/" data-logo="/assets/logo.png">
 <section class="pdp" id="porachka" data-pdp>
   <div class="container">
+<!-- the dated offer, under the fixed menu of the store: gone by itself after data-promo-until (promo-bar.js) -->
+<div class="pb pb-in" data-promo-until="2026-12-18T23:59:59+02:00">
+<p class="pb-t"><b>Допълнително намаление до 18.12:</b> едно тесте за <b class="pb-now">24,90&nbsp;€</b> с включените подаръци <span class="pb-was">Тестето беше <s>39,90&nbsp;€</s>, после <s>27,90&nbsp;€</s></span></p>
+<div class="pb-timer" data-promo-timer aria-hidden="true"></div>
+</div>
     <nav class="crumbs" aria-label="Път"><a href="/magazin/" data-store="home">Магазин</a><span aria-hidden="true">/</span><span>Комплект: литература + език</span></nav>
     <div class="pdp-grid">
       <div class="gal">

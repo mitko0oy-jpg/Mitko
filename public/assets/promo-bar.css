@@ -1,0 +1,20 @@
+/* The dated offer on top of the card pages (promo-bar.js): what it is, until when, and a countdown.
+   <div class="pb" data-promo-until="2026-12-18T23:59:59+02:00"> … <div data-promo-timer></div></div>
+   After that moment the bar is gone by itself. Big type and strong contrast (grandparents buy too);
+   the numbers have a fixed width, so nothing jumps as they tick. */
+.pb{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 22px;padding:10px 14px;background:#7F1D2B;color:#fff;text-align:center;font-family:inherit;line-height:1.3}
+.pb[hidden]{display:none}
+.pb p{margin:0;color:inherit}
+.pb-t{font-size:16.5px;font-weight:600}
+.pb-t b{font-weight:800}
+.pb-now{color:#FFE9A8;white-space:nowrap}
+.pb-was{display:block;font-size:14px;font-weight:500;color:#F6DADF}
+.pb-was s{white-space:nowrap}
+.pb-timer{display:flex;align-items:center;gap:6px}
+.pb-timer:empty{display:none}
+.pb-timer i{font-style:normal;font-size:14px;font-weight:700;margin-right:2px}
+.pb-timer span{display:flex;flex-direction:column;align-items:center;min-width:44px;padding:4px 5px 3px;border-radius:9px;background:#fff;color:#18202B;font-weight:800;font-size:19px;line-height:1.05;font-variant-numeric:tabular-nums}
+.pb-timer small{margin-top:1px;font-size:11px;font-weight:700;line-height:1.1;color:#4B5563}
+/* inside a page's column (the store pages, whose menu is fixed over the top): a card, not an edge-to-edge bar */
+.pb-in{margin:0 0 18px;border-radius:16px}
+@media (min-width:900px){.pb{gap:6px 28px;padding:9px 20px}.pb-t{font-size:17px}.pb-was{display:inline;margin-left:8px}}

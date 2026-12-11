@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="/assets/lp.css">
 <link rel="stylesheet" href="/assets/lp-home.css">
 <link rel="stylesheet" href="/assets/bundle.css">
+<link rel="stylesheet" href="/assets/promo-bar.css">
 <script type="module" src="/assets/lp-home.js"></script>
 </head>
 <body data-deck="hub">
@@ -45,6 +46,11 @@
 <nav class="hm-dots" data-dots aria-label="Частите на страницата"></nav>
 
 <!-- the bar on top: the offer and the main promises -->
+<!-- the dated offer: gone by itself after data-promo-until (promo-bar.js) -->
+<div class="pb" data-promo-until="2026-12-18T23:59:59+02:00">
+<p class="pb-t"><b>Допълнително намаление до 18.12:</b> едно тесте за <b class="pb-now">24,90&nbsp;€</b> с включените подаръци <span class="pb-was">Тестето беше <s>39,90&nbsp;€</s>, после <s>27,90&nbsp;€</s></span></p>
+<div class="pb-timer" data-promo-timer aria-hidden="true"></div>
+</div>
 <div class="ln-ann" aria-label="Условия">
   <div class="ln-ann-track">
     <span><svg><use href="#i-gift"/></svg><b>Трите тестета с −33%</b> + подарък</span>

@@ -9,3 +9,5 @@ import "/assets/vid.js";
 import "/assets/bundle.js";
 // the ДЗИ page: the card with its parts and the self-check question (only where they are)
 import "/assets/dzi.js";
+// the dated offer on top (with its countdown), where a page has one
+import "/assets/promo-bar.js";
