@@ -63,7 +63,7 @@ export function readMarks(text: string) {
 /* ---------- the pupil's saved state ---------- */
 // Shape (written by public/assets/trener.js):
 // { name, avatar, hist: [{m, d, p, n, s, w: [ids], a?: {read:[p,n], lang:[p,n], lit:[p,n]}}], mist: {id: {n, ok, d}},
-//   resetAt, resets: {module: ts}, at }
+//   resetAt, resets: {module: ts}, at, klas: 5|6|7 (0 = всичко, null = not chosen yet), upto: "auto"|"all" }
 const ID = /^[a-z0-9-]{1,24}$/;
 const MIN_TS = Date.UTC(2026, 0, 1);
 const LOG_MAX = 3000;
@@ -74,8 +74,11 @@ const ts = (v: unknown) => {
 };
 
 export function cleanState(s: any) {
-  const out: any = { name: "", avatar: "", hist: [], mist: {}, dos: {}, resetAt: 0, resets: {}, at: 0, log: [], diag: {} };
+  const out: any = { name: "", avatar: "", hist: [], mist: {}, dos: {}, resetAt: 0, resets: {}, at: 0, log: [], diag: {}, klas: null, upto: "auto" };
   if (!s || typeof s !== "object") return out;
+  // The class the pupil chose (tasks up to what the class has covered by today, by the MON program) – or all.
+  out.klas = [0, 5, 6, 7].includes(s.klas) ? s.klas : null;
+  out.upto = s.upto === "all" ? "all" : "auto";
   out.name = typeof s.name === "string" ? s.name.trim().slice(0, 40) : "";
   // The picture the child chose (Erčo or a hero from the game), by its file name.
   out.avatar = typeof s.avatar === "string" && ID.test(s.avatar) ? s.avatar : "";
@@ -144,7 +147,8 @@ export function mergeState(a: any, b: any) {
   const log = [...seen.values()].sort((x, y) => x[0] - y[0]).slice(-LOG_MAX);
   const diag: Record<string, number> = {};
   for (const k of ["bel", "math"]) { const v = Math.max(a.diag[k] || 0, b.diag[k] || 0); if (v > resetAt) diag[k] = v; }
-  return { name: newer.name, avatar: newer.avatar, hist, mist: newer.mist, dos: newer.dos, resetAt, resets, at: Math.max(a.at, b.at), log, diag };
+  const klas = newer.klas ?? (b.at >= a.at ? a : b).klas;
+  return { name: newer.name, avatar: newer.avatar, hist, mist: newer.mist, dos: newer.dos, resetAt, resets, at: Math.max(a.at, b.at), log, diag, klas, upto: newer.upto };
 }
 
 // "iPhone · Safari", "Android · Chrome" – just enough for the family to recognise its devices.
@@ -209,6 +213,8 @@ export function tierBank(data: any, tier: string, subject: string | null, drafts
       subject,
       modules: (data.modules || []).filter((m: any) => !modOk(m)).map((m: any) => ({ id: m.id, title: m.title, area: m.area, sec: m.sec, desc: m.desc, n: count(m.id) })),
       math: data.math ? (data.math.cards || []).filter((c: any) => !mathOk(c.n)).map((c: any) => c.n) : [],
+      // How many tasks of each unit of the program are locked (the grade sections show them with 🔒).
+      units: (data.questions || []).filter((q: any) => q.u && !ok.has(q.m)).reduce((o: any, q: any) => ((o[q.u] = (o[q.u] || 0) + 1), o), {}),
       dossiers: !game && data.dossiers ? (data.dossiers.dossiers || []).length : 0,
       mock: !(tier === "std" && subject === "bel"),
     },

@@ -18,6 +18,14 @@ function stable(v: any): string {
   return JSON.stringify(v);
 }
 
+// The units of the MON program for the trainer's grade sections: {id, g: 5–7, s: lit|lang|math, t, grp, mo: school month 1–10, n}.
+function okUnits(v: any) {
+  if (!Array.isArray(v)) return null;
+  const wrong = v.find((u: any) => !u || !/^[a-z0-9-]{2,16}$/.test(String(u.id)) || ![5, 6, 7].includes(u.g) || !u.t || !(u.mo >= 1 && u.mo <= 10));
+  if (wrong) throw bad("bank", `Тема ${wrong.id}: id (до 16 знака), клас 5–7, заглавие и месец 1–10.`);
+  return v;
+}
+
 // Operator API used by Claude from the command line. Protected by the ADMIN_TOKEN header.
 export default handle(async (req, ctx) => {
   try {
@@ -243,7 +251,9 @@ export default handle(async (req, ctx) => {
     const skills = Array.isArray(b.skills) ? b.skills : null;
     // The texts for the retelling (задача 26) with their checking data (events, details), also optional.
     const retell = Array.isArray(b.retell) ? b.retell.filter((r: any) => r && /^[a-z0-9-]{3,24}$/.test(String(r.id)) && Array.isArray(r.text)) : null;
-    const row = await one("INSERT INTO trener_bank (data) VALUES ($1) RETURNING id", [JSON.stringify({ passages: b.passages, questions, modules: b.modules || null, dossiers, math, skills, retell })]);
+    // The units of the MON program by class (each task names its unit in "u"): the grade sections 5–7, also optional.
+    const units = okUnits(b.units);
+    const row = await one("INSERT INTO trener_bank (data) VALUES ($1) RETURNING id", [JSON.stringify({ passages: b.passages, questions, modules: b.modules || null, dossiers, math, skills, retell, units })]);
     return json({ ok: true, id: Number(row.id), questions: questions.length, dossiers: dossiers ? dossiers.dossiers.length : 0, mathCards: math ? math.cards.length : 0 });
   }
 
@@ -252,7 +262,7 @@ export default handle(async (req, ctx) => {
   if (parts[0] === "trener-bank-add") {
     const mods = Array.isArray(b.modules) ? b.modules : [];
     const add = Array.isArray(b.questions) ? b.questions : [];
-    if ((!mods.length || !add.length) && !Array.isArray(b.retell)) throw bad("bank", "Дай модули и задачи (или текстове за преразказ).");
+    if ((!mods.length || !add.length) && !Array.isArray(b.retell) && !Array.isArray(b.units)) throw bad("bank", "Дай модули и задачи (или текстове за преразказ, или темите по класове).");
     const ids = new Set(mods.map((m: any) => String(m.id || "")));
     if ([...ids].some((id) => !/^[a-z0-9-]{2,40}$/.test(id))) throw bad("bank", "id на модул: малки латински букви, цифри и тире.");
     const stray = add.filter((x: any) => !ids.has(String(x.m)));
@@ -272,7 +282,9 @@ export default handle(async (req, ctx) => {
     const okRetell = Array.isArray(b.retell) ? b.retell.filter((r: any) => r && /^[a-z0-9-]{3,24}$/.test(String(r.id)) && Array.isArray(r.text) && Array.isArray(r.events)) : null;
     if (okRetell && okRetell.length !== b.retell.length) throw bad("bank", "Текст за преразказ: id (малки латински, цифри, тире, до 24), text и events като списъци.");
     const retell = okRetell ? [...(d.retell || []).filter((x: any) => !okRetell.some((y: any) => y.id === x.id)), ...okRetell] : d.retell || null;
-    const next = { ...d, modules: [...keepMods, ...mods], questions: [...keepQs, ...add], passages: { ...(d.passages || {}), ...(b.passages || {}) }, skills, retell };
+    // A given list of units replaces the whole list.
+    const units = b.units ? okUnits(b.units) : d.units || null;
+    const next = { ...d, modules: [...keepMods, ...mods], questions: [...keepQs, ...add], passages: { ...(d.passages || {}), ...(b.passages || {}) }, skills, retell, units };
     const row = await one("INSERT INTO trener_bank (data) VALUES ($1) RETURNING id", [JSON.stringify(next)]);
     return json({ ok: true, id: Number(row.id), modules: next.modules.length, questions: next.questions.length, added: add.length, retell: (next.retell || []).length });
   }

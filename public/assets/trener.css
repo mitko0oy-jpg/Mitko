@@ -811,3 +811,30 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .rt-kind{font:700 12px/1 var(--sans);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);background:var(--band);border-radius:999px;padding:4px 8px}
 .rt-lead{margin:-4px 0 4px}
 #rtClock:empty{display:none}
+
+/* Classes 5–7: the first choice, the switch and the units of the program (Klas in trener.js) */
+.kl-pick{display:grid;gap:10px;padding:18px;border-radius:22px;background:var(--paper);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--violet) 40%,transparent),0 10px 24px -18px var(--shadow)}
+.kl-pick h2{font-size:clamp(21px,5vw,26px)}
+.kl-pick p{color:var(--muted);font-size:15px}
+.kl-btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.kl-btns .btn{justify-content:center}
+.klas .sec-t small{font:600 15px/1 var(--sans);color:var(--muted)}
+.kl-sw{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:5px;background:var(--paper);border-radius:18px;box-shadow:0 1px 0 var(--edge),0 10px 24px -18px var(--shadow)}
+.kl-sw button{min-width:0;min-height:42px;padding:0 4px;border:0;border-radius:13px;background:transparent;font:800 14.5px/1 var(--sans);color:var(--muted)}
+.kl-sw button[aria-pressed="true"]{background:var(--violet);color:#fff;box-shadow:0 3px 0 var(--violet-d)}
+.kl-note{font-size:14.5px;color:var(--muted)}
+.kl-g .mtiles{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.mtile.ut{min-height:96px}
+.mtile.ut .stars{margin-top:auto}
+.mtile.soon.ut{min-height:0}
+.mtile.soon.ut .no{font:700 11.5px/1 var(--sans)}
+.kl-prev{display:grid;gap:14px;padding:12px 14px;border-radius:18px;background:var(--band)}
+.kl-prev summary{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px;cursor:pointer;list-style:none}
+.kl-prev summary::-webkit-details-marker{display:none}
+.kl-prev summary b{font:800 16px/1.2 var(--display);color:var(--ink)}
+.kl-prev summary b::before{content:"▸ ";color:var(--violet)}
+.kl-prev[open] summary b::before{content:"▾ "}
+.kl-prev summary small{color:var(--muted);font-size:13px}
+.kl-prev[open]{padding-bottom:16px}
+.mod.later{opacity:.72}
+.mod.later .mod-art img{filter:grayscale(.7)}

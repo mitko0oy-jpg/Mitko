@@ -114,7 +114,7 @@ const KEY = "edubel-nvo-trener-v1";
 /* ---------- saved progress ---------- */
 // Standalone file: this browser only. On the site: a copy in this browser, synced to the server with the code.
 let canSave = true;
-const blank = () => ({ v: 1, name: "", avatar: "", hist: [], mist: {}, dos: {}, resetAt: 0, resets: {}, at: 0, log: [], diag: {} });
+const blank = () => ({ v: 1, name: "", avatar: "", hist: [], mist: {}, dos: {}, resetAt: 0, resets: {}, at: 0, log: [], diag: {}, klas: null, upto: "auto" });
 const ls = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
@@ -122,7 +122,7 @@ const ls = {
 };
 function normState(o) {
   if (!o || typeof o !== "object" || !Array.isArray(o.hist)) return blank();
-  return { ...blank(), ...o, v: 1, name: o.name || "", avatar: typeof o.avatar === "string" ? o.avatar : "", mist: o.mist || {}, dos: o.dos && typeof o.dos === "object" ? o.dos : {}, resets: o.resets || {}, log: Array.isArray(o.log) ? o.log : [], diag: o.diag && typeof o.diag === "object" ? o.diag : {} };
+  return { ...blank(), ...o, v: 1, name: o.name || "", avatar: typeof o.avatar === "string" ? o.avatar : "", mist: o.mist || {}, dos: o.dos && typeof o.dos === "object" ? o.dos : {}, resets: o.resets || {}, log: Array.isArray(o.log) ? o.log : [], diag: o.diag && typeof o.diag === "object" ? o.diag : {}, klas: [0, 5, 6, 7].includes(o.klas) ? o.klas : null, upto: o.upto === "all" ? "all" : "auto" };
 }
 function loadLocal() {
   try {
@@ -300,7 +300,7 @@ function fmtDur(sec) { const m = Math.floor(sec / 60), s = sec % 60; return m ? 
 const fmtClock = (sec) => `${Math.floor(sec / 60)}:${two(sec % 60)}`;
 const pl = (n, one, many) => (n === 1 ? one : many);
 const norm = (s) => String(s ?? "").toLowerCase().replace(/[„“"”«»'’`.!?;:]/g, "").replace(/\s*-\s*/g, "-").replace(/\s+/g, " ").trim();
-const modTitle = (m) => (m === "mock" ? "Пробна матура" : MOD[m] ? MOD[m].title : /^prz-/.test(m) ? `Преразказ: „${((BANK && BANK.retell) || []).find((r) => `prz-${r.id}` === m)?.title || "текст"}“` : m);
+const modTitle = (m) => (m === "mock" ? "Пробна матура" : MOD[m] ? MOD[m].title : /^u-/.test(m) && Klas.unit(m.slice(2)) ? `${Klas.unit(m.slice(2)).g}. клас · ${Klas.unit(m.slice(2)).t}` : /^prz-/.test(m) ? `Преразказ: „${((BANK && BANK.retell) || []).find((r) => `prz-${r.id}` === m)?.title || "текст"}“` : m);
 
 const attemptsOf = (m) => S.hist.filter((h) => h.m === m);
 const lastOf = (m) => { const a = attemptsOf(m); return a.length ? a[a.length - 1] : null; };
@@ -321,7 +321,7 @@ function forecast() {
 }
 // The modules that give the most NVO points for the work: weight of the module on the exam × share still to win.
 function nextSteps() {
-  return MODULES.filter(isNvo).map((m) => {
+  return MODULES.filter((m) => isNvo(m) && visOf(m.id).length).map((m) => {
     const h = lastOf(m.id);
     const per = AREAS[m.area].w / MODULES.filter((x) => x.area === m.area).length;
     const p = h ? pct(h.p, h.n) : null;
@@ -531,6 +531,113 @@ const ERCHO = [
    the child is in each skill (newer answers weigh more) and when each task comes back for review (1, 3, 7, 16, 35
    days, back to the start after a mistake). The entry test gives the first map; „Планът за днес“ then mixes review,
    the two skills that give most on the NVO and two from the rest. Practice here does not go to the gradebook. */
+/* ---------- classes 5–7: every task belongs to a unit of the MON program (bank.units: id, g, s lit|lang|math, t, grp, mo, n) ----------
+   The pupil chooses a class once (S.klas, kept with the code; 0 = всичко). Then the board shows that class's units, and
+   everything that picks tasks (modules, today's plan, the entry test, the skill map) takes only what the class has most
+   likely covered by today: all earlier classes, plus this class up to the current school month (mo: 1 = септември …
+   10 = юни) – unless „всичко за класа“ is on (S.upto = "all"). The months come from the publishers' yearly plans. */
+const MONTHS = ["", "септември", "октомври", "ноември", "декември", "януари", "февруари", "март", "април", "май", "юни"];
+const Klas = (() => {
+  let list = [], by = {}, tasksBy = {}, forBank = null;
+  function load() {
+    if (forBank === BANK) return;
+    forBank = BANK;
+    list = BANK && Array.isArray(BANK.units) ? BANK.units.slice().sort((a, b) => a.g - b.g || (a.n || 0) - (b.n || 0)) : [];
+    by = Object.fromEntries(list.map((u) => [u.id, u]));
+    tasksBy = {};
+    if (BANK) for (const q of BANK.questions) if (q.u && MOD[q.m]) (tasksBy[q.u] || (tasksBy[q.u] = [])).push(q);
+  }
+  const on = () => { load(); return list.length > 0; };
+  const k = () => (on() && [5, 6, 7].includes(S.klas) ? S.klas : 0);
+  const chosen = () => !on() || [0, 5, 6, 7].includes(S.klas);
+  const auto = () => S.upto !== "all";
+  // The school month: септември = 1 … юни = 10; in the summer the whole year counts as covered.
+  const month = (d = new Date()) => { const m = d.getMonth(); return m >= 8 ? m - 7 : m <= 5 ? m + 5 : 10; };
+  const unit = (id) => (load(), by[id] || null);
+  const tasks = (id) => (load(), tasksBy[id] || []);
+  const lockedN = (id) => (LOCK() && LOCK().units && LOCK().units[id]) || 0;
+  const open = (u) => !!u && (!k() || u.g < k() || (u.g === k() && (!auto() || u.mo <= month())));
+  // A task without a unit counts as 7th-grade material (the NVO).
+  const seen = (q) => !k() || (q.u && unit(q.u) ? open(unit(q.u)) : k() === 7);
+  const key = () => `${k()}:${auto() ? month() : "all"}`;
+  // Why a module has nothing open yet: "за 7. клас" or "от януари".
+  function later(qs) {
+    const us = qs.map((q) => unit(q.u)).filter(Boolean);
+    if (!us.length) return "за 7. клас";
+    const g = Math.min(...us.map((u) => u.g));
+    return g > k() ? `за ${g}. клас` : `от ${MONTHS[Math.min(...us.filter((u) => u.g === g).map((u) => u.mo))]}`;
+  }
+  const subjOf = (u) => (u.s === "math" ? "math" : "bel");
+  const units = (math, g) => (load(), list.filter((u) => subjOf(u) === (math ? "math" : "bel") && (!g || u.g === g) && (tasks(u.id).length || lockedN(u.id))));
+  const color = (u) => (u.s === "lit" ? "var(--lit)" : u.s === "lang" ? "var(--lang)" : "var(--sky)");
+
+  function tile(u) {
+    const qs = tasks(u.id), lk = lockedN(u.id), n = qs.length + lk, nt = `${n} ${pl(n, "задача", "задачи")}`;
+    if (!open(u)) return `<div class="mtile soon ut" style="--c:${color(u)}"><span class="no">от ${MONTHS[u.mo]}</span><b>${esc(u.t)}</b><small>${nt}</small></div>`;
+    if (!qs.length) return `<button class="mtile locked ut" style="--c:${color(u)}" data-act="parentShow"><b>${esc(u.t)}</b><small>🔒 ${nt} · ${lockedWhere()}</small></button>`;
+    const id = `u-${u.id}`, last = lastOf(id);
+    return `<button class="mtile ut ${last ? "played" : ""}" style="--c:${color(u)}" data-act="unit" data-u="${esc(u.id)}" id="${id}"><b>${esc(u.t)}</b>
+      <small>${qs.length} ${pl(qs.length, "задача", "задачи")}${lk ? ` · 🔒 още ${lk}` : ""}</small>${starRow(starsOf(id), "sm")}</button>`;
+  }
+  function groups(us) {
+    const out = [], seenG = new Set();
+    for (const u of us) {
+      const g = `${u.s === "math" ? "" : u.s}|${u.grp || ""}`;
+      if (seenG.has(g)) continue;
+      seenG.add(g);
+      const inG = us.filter((x) => `${x.s === "math" ? "" : x.s}|${x.grp || ""}` === g);
+      out.push(`<div class="part kl-g" style="--c:${color(u)}"><div class="part-hd"><h3>${esc(u.grp || (u.s === "lit" ? "Литература" : u.s === "lang" ? "Български език" : "Математика"))}</h3>${u.s !== "math" ? `<span class="part-s">${u.s === "lit" ? "литература" : "български език"}</span>` : ""}</div><div class="mtiles">${inG.map(tile).join("")}</div></div>`);
+    }
+    return out.join("");
+  }
+  const count = (us) => us.reduce((s, u) => s + tasks(u.id).length + lockedN(u.id), 0);
+  function switcher() {
+    return `<div class="kl-sw" role="group" aria-label="Клас">${[5, 6, 7, 0].map((g) => `<button data-act="klas" data-k="${g}" aria-pressed="${S.klas === g}">${g ? `${g}. клас` : "Всичко"}</button>`).join("")}</div>`;
+  }
+  // The first time: which class? (It can be changed any time.)
+  function chooser() {
+    return `<section class="kl-pick" id="klas" aria-labelledby="klT"><h2 id="klT">В кой клас си?</h2>
+      <p>Тренажорът ще ти дава задачи по това, което вече сте взели в училище – по програмата на МОН. Можеш да го смениш по всяко време.</p>
+      <div class="kl-btns">${[5, 6, 7].map((g) => `<button class="btn" data-act="klas" data-k="${g}">${g}. клас</button>`).join("")}<button class="btn line" data-act="klas" data-k="0">Всичко за НВО</button></div></section>`;
+  }
+  function section(math) {
+    if (!on() || !units(math).length) return "";
+    if (!chosen()) return chooser();
+    const K = k(), subj = math ? "математика" : "литература и език";
+    let h = `<section class="parts klas" id="klas" aria-labelledby="klT"><div class="sec-hd"><h2 class="sec-t" id="klT">${K ? `${K}. клас` : "Задачи по класове"}<small> · ${subj}</small></h2></div>${switcher()}`;
+    if (K) {
+      h += `<p class="kl-note">${auto() ? `Отворено е взетото до ${MONTHS[month()]} – по програмата на МОН и учебниците. Ако в клас сте по-напред, <button class="link" data-act="upto">отвори всичко за ${K}. клас</button>.` : `Отворено е всичко за ${K}. клас. <button class="link" data-act="upto">Покажи само взетото досега</button>`}</p>`;
+      h += groups(units(math, K));
+      for (const g of [5, 6].filter((x) => x < K)) {
+        const us = units(math, g);
+        if (us.length) h += `<details class="kl-prev"><summary><b>Преговор: ${g}. клас</b><small>${us.length} ${pl(us.length, "тема", "теми")} · ${count(us)} задачи</small></summary>${groups(us)}</details>`;
+      }
+    } else {
+      for (const g of [5, 6, 7]) {
+        const us = units(math, g);
+        if (us.length) h += `<details class="kl-prev"><summary><b>${g}. клас</b><small>${us.length} ${pl(us.length, "тема", "теми")} · ${count(us)} задачи</small></summary>${groups(us)}</details>`;
+      }
+    }
+    return h + `</section>`;
+  }
+  // A unit's practice: up to 15 tasks, the ones not solved yet first; a reading text keeps its questions together.
+  function start(id) {
+    const u = unit(id), qs = tasks(id);
+    if (!u || !qs.length) return home("klas");
+    const done = new Set((S.log || []).map((e) => e[1]));
+    const grp = {};
+    for (const q of qs) (grp[q.p || q.id] || (grp[q.p || q.id] = [])).push(q);
+    const fresh = (g) => g.some((q) => !done.has(q.id));
+    const out = [];
+    for (const g of shuffle(Object.values(grp)).sort((a, b) => fresh(b) - fresh(a))) {
+      if (out.length >= 12 && out.length + g.length > 15) break;
+      out.push(...g);
+    }
+    newSess("unit", `u-${id}`, `${u.g}. клас · ${u.t}`, out);
+  }
+  return { on, k, chosen, seen, key, later, unit, tasks, section, start, month };
+})();
+
 const DAY = 864e5;
 const PRACTICE = ["mist", "plan", "skill", "diag"];
 const Skills = (() => {
@@ -540,9 +647,9 @@ const Skills = (() => {
   const LV = { none: "още не е решавано", weak: "за упражнение", mid: "почти", good: "сигурно" };
   const all = () => (BANK && Array.isArray(BANK.skills) ? BANK.skills : []);
   const isM = (sk) => /^m-/.test(sk.sec || "");
-  let tasksBy = null, tasksFor = null;
+  let tasksBy = null, tasksFor = null, tasksKey = "";
   function tasksOf(id) {
-    if (tasksFor !== BANK) { tasksBy = {}; tasksFor = BANK; for (const q of BANK.questions) if (q.sk && MOD[q.m]) (tasksBy[q.sk] || (tasksBy[q.sk] = [])).push(q); }
+    if (tasksFor !== BANK || tasksKey !== Klas.key()) { tasksBy = {}; tasksFor = BANK; tasksKey = Klas.key(); for (const q of BANK.questions) if (q.sk && MOD[q.m] && Klas.seen(q)) (tasksBy[q.sk] || (tasksBy[q.sk] = [])).push(q); }
     return tasksBy[id] || [];
   }
   const avail = (math) => all().filter((sk) => isM(sk) === !!math && tasksOf(sk.id).length);
@@ -592,7 +699,7 @@ const Skills = (() => {
   function buildPlan(math) {
     const st = stats(), now = Date.now(), t0 = today0(), used = new Set(), out = [];
     const add = (q) => { if (q && !used.has(q.id) && out.length < 12) { used.add(q.id); out.push(q); } };
-    const mine = (q) => q && q.sk && MOD[q.m] && qMath(q) === !!math;
+    const mine = (q) => q && q.sk && MOD[q.m] && qMath(q) === !!math && Klas.seen(q);
     Object.entries(st.box).filter(([id, b]) => mine(Q[id]) && b.due <= now && b.last < t0).sort((a, b) => a[1].due - b[1].due).slice(0, 4).forEach(([id]) => add(Q[id]));
     const focus = avail(math).map((sk) => ({ sk, v: (sk.w || 1) * (1 - (score(sk.id) ?? 0.5)) })).sort((a, b) => b.v - a.v).slice(0, 2).map((x) => x.sk);
     const fresh = (q) => (!st.box[q.id] ? 2 : st.box[q.id].last < now - 2 * DAY ? 1 : 0);
@@ -842,8 +949,8 @@ function home(scrollTo) {
     if (mCard(n)) return mathCard(n);
     scrollTo = `mt-${n}`; // a card that is not in the app yet: show where it will be
   }
-  const M = mathOn();
-  const nvoCount = BANK.questions.filter((q) => MOD[q.m] && isNvo(MOD[q.m])).length;
+  const M = mathOn(), K = Klas.k(), nvoOn = !K || K === 7;
+  const nvoCount = BANK.questions.filter((q) => MOD[q.m] && !isMath(MOD[q.m]) && MOD[q.m].area !== "cards").length;
   const cardCount = BANK.questions.filter((q) => MOD[q.m] && MOD[q.m].area === "cards").length;
   const f = forecast();
   const mist = mistIds(false).length;
@@ -852,7 +959,7 @@ function home(scrollTo) {
   const tip = tips[Math.floor(Date.now() / 3.6e6) % tips.length];
   const mx = M ? mathNext() : null;
   let h = `<header class="top">
-      <div class="topbar"><img class="logo" src="${LOGO}" alt="Еду БЕЛ" width="44" height="44"><span class="eyebrow">${M ? "Математика за НВО" : "НВО по БЕЛ · 7. клас"}</span>
+      <div class="topbar"><img class="logo" src="${LOGO}" alt="Еду БЕЛ" width="44" height="44"><span class="eyebrow">${M ? (K && K < 7 ? `Математика · ${K}. клас` : "Математика за НВО") : K && K < 7 ? `БЕЛ · ${K}. клас` : "НВО по БЕЛ · 7. клас"}</span>
         <span class="tb-btns"><button class="iconbtn" data-act="theme" aria-label="${Theme.dark() ? "Светла тема" : "Нощна смяна (тъмна тема)"}" title="${Theme.dark() ? "Светла тема" : "Нощна смяна"}">${Theme.dark() ? "☀️" : "🌙"}</button><button class="iconbtn" data-act="sound" aria-pressed="${FX.on}" aria-label="${FX.on ? "Изключи звука" : "Включи звука"}" title="${FX.on ? "Изключи звука" : "Включи звука"}">${FX.on ? "🔊" : "🔇"}</button>${AUDIO ? `<button class="iconbtn ${FX.on ? "" : "dim"}" data-act="voice" aria-pressed="${Voice.on}" aria-label="${Voice.on ? "Ерчо да мълчи" : "Ерчо да говори"}" title="${Voice.on ? "Ерчо говори – докосни, за да мълчи" : "Ерчо мълчи – докосни, за да говори"}">${Voice.on ? "🗣️" : "🤐"}</button>` : ""}</span></div>
       ${hasMath() ? `<div class="subj" role="group" aria-label="Предмет"><button data-act="subj" data-s="bel" aria-pressed="${!M}">${pic("i-lit1", "sj-i", "", true)}<span>БЕЛ</span></button><button data-act="subj" data-s="math" aria-pressed="${M}">${pic("mt-geo", "sj-i", "", true)}<span>Математика</span></button></div>` : ""}
       <section class="hero ${M ? "long" : ""}" aria-labelledby="heroT">
@@ -864,18 +971,20 @@ function home(scrollTo) {
           <p class="xp-t"><b>${lv.x} XP</b> · още ${lv.to - lv.x} до ниво ${lv.L + 1}</p>
         </div>
         <div class="hero-art"><button class="hero-say" data-act="hello" aria-label="${AUDIO ? "Чуй Ерчо" : "Какво казва Ерчо"}">${avatarPic("hero-m", true)}</button><p class="bubble" aria-live="polite">${esc(tip)}</p></div>
-        <div class="hero-go">${Skills.heroButton(M) || (M ? (mx ? `<button class="btn gold big" data-act="mcard" data-n="${mx.c.n}"><span>▶</span> ${mx.again ? "Упражни пак" : "Започни"}: карта ${mx.c.n}</button>` : "") : nx ? `<button class="btn gold big" data-act="start" data-m="${nx.m.id}"><span>▶</span> ${nx.p === null ? "Започни" : "Продължи"}: ${esc(nx.m.title)}</button>` : LOCK() && LOCK().mock ? `<button class="btn gold big" data-act="parentShow"><span>🔓</span> Още задачи – покажи на родител</button>` : `<button class="btn gold big" data-act="mock"><span>▶</span> Пробна матура</button>`)}</div>
+        <div class="hero-go">${!Klas.chosen() ? `<button class="btn gold big" data-act="go-klas"><span>▶</span> Избери класа</button>` : Skills.heroButton(M) || (M ? (mx ? `<button class="btn gold big" data-act="mcard" data-n="${mx.c.n}"><span>▶</span> ${mx.again ? "Упражни пак" : "Започни"}: карта ${mx.c.n}</button>` : "") : nx ? `<button class="btn gold big" data-act="start" data-m="${nx.m.id}"><span>▶</span> ${nx.p === null ? "Започни" : "Продължи"}: ${esc(nx.m.title)}</button>` : LOCK() && LOCK().mock ? `<button class="btn gold big" data-act="parentShow"><span>🔓</span> Още задачи – покажи на родител</button>` : !nvoOn ? `<button class="btn gold big" data-act="go-klas"><span>▶</span> Задачи за ${K}. клас</button>` : `<button class="btn gold big" data-act="mock"><span>▶</span> Пробна матура</button>`)}</div>
       </section>
       <div class="facts">${M ? `<span>${BANK.math.cards.length} ${pl(BANK.math.cards.length, "карта", "карти")}</span><span>${BANK.questions.filter(qMath).length} задачи</span><span>Решен пример и капани</span><span>Оценки 2–6</span>`
-        : `<span>${nvoCount} задачи</span>${cardCount ? `<span>${cardCount} карти</span>` : ""}${BANK.dossiers ? `<span>${BANK.dossiers.dossiers.length} досиета</span>` : ""}<span>Оценки 2–6</span>${LOCK() && LOCK().mock ? "" : "<span>Пробна матура</span>"}`}</div>
+        : `<span>${nvoCount} задачи</span>${cardCount ? `<span>${cardCount} карти</span>` : ""}${BANK.dossiers ? `<span>${BANK.dossiers.dossiers.length} досиета</span>` : ""}<span>Оценки 2–6</span>${LOCK() && LOCK().mock || !nvoOn ? "" : "<span>Пробна матура</span>"}`}</div>
     </header>`;
   if (!canSave) h += `<p class="warnbox">Този браузър не позволява да се пазят данни (например в личен прозорец). Можеш да решаваш, но оценките ще изчезнат, когато затвориш страницата.</p>`;
   if (ONLINE && Online.flash) { h += `<p class="okbox" role="status">${esc(Online.flash)}</p>`; Online.flash = ""; }
   if (ONLINE && Online.offline) h += `<p class="warnbox">Няма връзка с интернет. Можеш да решаваш – оценките ще се запишат, когато връзката се върне.</p>`;
   if (ONLINE) h += Update.banner() + Online.levelBanner();
+  if (!Klas.chosen()) h += Klas.section(M);
   h += Skills.panel(M);
+  if (Klas.chosen()) h += Klas.section(M);
   if (M) h += mathBoard();
-  else h += forecastPanel(f, mist) + Retell.section() + Game.card() + modulesSection() + soonSection();
+  else h += (nvoOn ? forecastPanel(f, mist) : mistPanel(mist)) + Retell.section() + Game.card() + modulesSection() + soonSection();
   h += badgesSection();
   h += gradebook();
   if (ONLINE) h += Online.accessSection();
@@ -935,6 +1044,11 @@ function forecastPanel(f, mist) {
   return h;
 }
 
+function mistPanel(mist) {
+  return `<section class="fc"><div class="fc-actions"><button class="tool alt" data-act="mist" ${mist ? "" : "disabled"}>${pic("i-mist", "tool-i")}<span class="tool-t"><b>Улики за преразглеждане${mist ? ` · ${mist}` : ""}</b><span>${mist ? "Задачите, в които си сгрешил. Реши ги вярно 2 пъти и изчезват." : "Тук ще се събират задачите, в които сгрешиш. Грешката е улика."}</span></span></button></div>
+    <p class="small muted">Прогнозата за НВО и пробната матура са в 7. клас (избери „7. клас“ или „Всичко“ горе).</p></section>`;
+}
+
 function spark(m) {
   const a = attemptsOf(m).slice(-8);
   if (a.length < 2) return "";
@@ -945,6 +1059,12 @@ function spark(m) {
     <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3" fill="var(--pen)"/></svg>`;
 }
 
+// A module with nothing the class has covered yet: shown, with when it opens.
+function laterTile(m, all, what) {
+  return `<article class="mod later" id="mod-${m.id}"><span class="mod-art">${pic(modImg(m))}</span>
+    <div class="body"><h3>${esc(m.title)}</h3><p>${esc(m.desc || "")}</p><div class="meta"><span>${all} ${what}</span><span class="lockt">🔜 ${esc(Klas.later(ofMod(m.id)))}</span></div></div>
+    <div class="side nog"><button class="btn sm line" data-act="go-klas">Смени класа</button></div></article>`;
+}
 function modulesSection() {
   let h = `<section class="parts" id="modules"><h2 class="sec-t">Модули</h2>`;
   for (const k in ALL_AREAS) {
@@ -953,12 +1073,13 @@ function modulesSection() {
     const ms = MODULES.filter((x) => x.area === k), got = ms.reduce((s, m) => s + starsOf(m.id), 0);
     h += `<div class="part" style="--c:${ALL_AREAS[k].c}"><div class="part-hd"><h3>${ALL_AREAS[k].t}</h3><span class="part-s">${AREAS[k] ? "като " : ""}${ALL_AREAS[k].nvo}</span>${ms.length ? `<span class="part-st" aria-label="${got} от ${ms.length * 3} звезди">★ ${got}/${ms.length * 3}</span>` : ""}</div><div class="mods">`;
     for (const m of ms) {
-      const n = ofMod(m.id).length, last = lastOf(m.id), best = bestOf(m.id), cnt = attemptsOf(m.id).length;
+      const all = ofMod(m.id).length, n = visOf(m.id).length, last = lastOf(m.id), best = bestOf(m.id), cnt = attemptsOf(m.id).length;
       const g = last ? gradeOf(pct(last.p, last.n)) : null;
+      if (!n) { h += laterTile(m, all, k === "cards" ? "карти" : "задачи"); continue; }
       h += `<article class="mod ${last ? "played" : ""}" id="mod-${m.id}">
         <span class="mod-art">${pic(modImg(m))}</span>
         <div class="body"><h3>${esc(m.title)}</h3><p>${esc(m.desc)}</p>
-          <div class="meta">${starRow(starsOf(m.id))}<span>${n} ${k === "cards" ? "карти" : "задачи"}</span>${last ? `<span>Последно: ${fmtDate(last.d)} · ${last.p}/${last.n}</span><span>Най-добро: ${best.p}/${best.n}</span>` : `<span>Още не е решаван</span>`}${spark(m.id)}</div>
+          <div class="meta">${starRow(starsOf(m.id))}<span>${n < all ? `${n} от ${all}` : n} ${k === "cards" ? "карти" : "задачи"}${n < all ? (S.upto === "all" ? " · за твоя клас" : " · взетото досега") : ""}</span>${last ? `<span>Последно: ${fmtDate(last.d)} · ${last.p}/${last.n}</span><span>Най-добро: ${best.p}/${best.n}</span>` : `<span>Още не е решаван</span>`}${spark(m.id)}</div>
           ${cnt ? `<div><button class="link" data-act="resetModAsk" data-m="${m.id}">Нулирай модула</button></div>` : ""}</div>
         <div class="side ${g ? "" : "nog"}">${g ? gradeBadge(g, "sm") : ""}
           <button class="btn sm ${last ? "line" : ""}" data-act="start" data-m="${m.id}">${last ? "Реши пак" : "Играй"}</button></div>
@@ -1172,11 +1293,12 @@ function mathTasks() {
   if (!ms.length && !lk.length) return "";
   let h = `<section class="parts" id="mtasks"><h2 class="sec-t">Задачи като на НВО</h2><div class="part" style="--c:var(--sky)"><div class="mods">`;
   for (const m of ms) {
-    const n = ofMod(m.id).length, last = lastOf(m.id), best = bestOf(m.id), cnt = attemptsOf(m.id).length;
+    const all = ofMod(m.id).length, n = visOf(m.id).length, last = lastOf(m.id), best = bestOf(m.id), cnt = attemptsOf(m.id).length;
     const g = last ? gradeOf(pct(last.p, last.n)) : null;
+    if (!n) { h += laterTile(m, all, "задачи"); continue; }
     h += `<article class="mod ${last ? "played" : ""}" id="mod-${m.id}"><span class="mod-art">${pic(modImg(m))}</span>
       <div class="body"><h3>${esc(m.title)}${m.draft ? ` <span class="soon-tag">Чернова</span>` : ""}</h3><p>${esc(m.desc || "")}</p>
-        <div class="meta">${starRow(starsOf(m.id))}<span>${n} ${pl(n, "задача", "задачи")}</span>${last ? `<span>Последно: ${fmtDate(last.d)} · ${last.p}/${last.n}</span><span>Най-добро: ${best.p}/${best.n}</span>` : `<span>Още не е решаван</span>`}${spark(m.id)}</div>
+        <div class="meta">${starRow(starsOf(m.id))}<span>${n < all ? `${n} от ${all}` : n} ${pl(n, "задача", "задачи")}${n < all ? (S.upto === "all" ? " · за твоя клас" : " · взетото досега") : ""}</span>${last ? `<span>Последно: ${fmtDate(last.d)} · ${last.p}/${last.n}</span><span>Най-добро: ${best.p}/${best.n}</span>` : `<span>Още не е решаван</span>`}${spark(m.id)}</div>
         ${cnt ? `<div><button class="link" data-act="resetModAsk" data-m="${m.id}">Нулирай модула</button></div>` : ""}</div>
       <div class="side ${g ? "" : "nog"}">${g ? gradeBadge(g, "sm") : ""}<button class="btn sm ${last ? "line" : ""}" data-act="start" data-m="${m.id}">${last ? "Реши пак" : "Реши"}</button></div>
       <div class="zone" id="zone-${m.id}" hidden></div></article>`;
@@ -1241,15 +1363,17 @@ function newSess(kind, m, title, qs) {
   renderQ();
 }
 // Reading questions stay together with their text; passages come in random order.
+const visOf = (m) => (/^mk-/.test(m) ? ofMod(m) : ofMod(m).filter(Klas.seen));
 function moduleQs(m) {
-  if (/^ms-/.test(m)) return shuffle(BANK.questions.filter((q) => MOD[q.m] && MOD[q.m].sec === m.slice(3))).slice(0, 15);
-  const qs = ofMod(m);
+  if (/^ms-/.test(m)) return shuffle(BANK.questions.filter((q) => MOD[q.m] && MOD[q.m].sec === m.slice(3) && Klas.seen(q))).slice(0, 15);
+  const qs = visOf(m).length ? visOf(m) : ofMod(m);
   if (!qs.some((q) => q.p)) return shuffle(qs);
   const groups = {};
   for (const q of qs) (groups[q.p || "_"] = groups[q.p || "_"] || []).push(q);
   return shuffle(Object.values(groups)).flat();
 }
 function startModule(m) { newSess("module", m, MOD[m].title, moduleQs(m)); }
+const startUnit = (id) => Klas.start(id);
 function startMistakes(ids) {
   const list = (ids && ids.length ? ids : mistIds()).filter((id) => Q[id]).slice(0, 20);
   if (!list.length) return home();
@@ -1525,7 +1649,7 @@ function finish(timeUp) {
   const sec = Math.min(Math.round((Date.now() - s.t0) / 1000), s.kind === "mock" ? MOCK_MIN * 60 : Infinity);
   const practice = PRACTICE.includes(s.kind);
   const prev = practice ? null : lastOf(s.m);
-  const before = { lv: level(), badges: earned(), stars: s.kind === "module" ? starsOf(s.m) : 0 };
+  const before = { lv: level(), badges: earned(), stars: s.kind === "module" || s.kind === "unit" ? starsOf(s.m) : 0 };
   let rec = null;
   if (s.kind === "diag") {
     S.diag = { ...(S.diag || {}), [s.subj]: Date.now() };
@@ -1563,19 +1687,19 @@ function result(r) {
   const praise = g === 6 ? "Отлично представяне. Това е ниво НВО." : g === 5 ? "Много добре. Още малко и стигаш шестицата." : g === 4 ? "Добра основа. Прегледай уликите по-долу и реши пак." : g === 3 ? "Има какво да се упражни. Прочети обясненията и опитай отново." : "Не се отказвай. Прочети обясненията, упражни грешките и реши модула пак.";
   const b = r.before || {}, lv = level(), xpGot = b.lv ? lv.x - b.lv.x : 0, up = b.lv && lv.L > b.lv.L;
   const newB = b.badges ? badgeList().filter((x) => earned().has(x.id) && !b.badges.has(x.id)) : [];
-  const stars = s.kind === "module" ? starsOf(s.m) : 0, thisStars = g >= 6 ? 3 : g === 5 ? 2 : g === 4 ? 1 : 0;
+  const stars = s.kind === "module" || s.kind === "unit" ? starsOf(s.m) : 0, thisStars = g >= 6 ? 3 : g === 5 ? 2 : g === 4 ? 1 : 0;
   const pose = mascot(g === 6 ? "trophy" : g === 5 ? "yay" : g === 4 ? "hi" : "think");
   let h = `<div class="qbar"><button class="back" data-act="home">← Табло</button><span class="qtitle">${esc(s.title)}</span><span></span></div>
     <section class="res g${g}">
       <div class="res-art">${pic(pose, "res-m", "", true)}<div class="medal" role="img" aria-label="Оценка ${GW[g]} ${g}"><b>${g}</b><small>${GW[g]}</small></div></div>
       <div class="info"><span class="eyebrow">${PRACTICE.includes(s.kind) ? "Упражнение · не влиза в бележника" : `Записано в бележника · ${fmtDate(r.rec.d, true)}`}</span>
         <h1>${esc(s.title)}</h1>
-        ${s.kind === "module" || s.kind === "mock" ? starRow(thisStars, "big pop") : ""}
+        ${s.kind === "module" || s.kind === "mock" || s.kind === "unit" ? starRow(thisStars, "big pop") : ""}
         <p class="score">${p} от ${n} ${pl(n, "точка", "точки")} · ${pc(pct(p, n))}</p>
         <p class="muted small">${r.timeUp ? "Времето изтече и матурата се предаде сама. " : ""}Време: ${fmtDur(r.sec)}</p>
         ${delta}<p>${praise}</p></div>
       ${xpGot > 0 ? `<div class="res-xp"><span class="xp-plus">+${xpGot} XP</span>${up ? `<span class="lvup">Ново ниво ${lv.L}: <b>${esc(lv.name)}</b></span>` : `<span class="muted small">Ниво ${lv.L} · още ${lv.to - lv.x} XP до следващото</span>`}<div class="xp"><i style="width:${Math.max(3, Math.round(((lv.x - lv.from) / (lv.to - lv.from)) * 100))}%"></i></div></div>` : ""}
-      ${s.kind === "module" && stars > (b.stars || 0) ? `<p class="res-new">Нов рекорд в модула: ${starRow(stars)}</p>` : ""}
+      ${(s.kind === "module" || s.kind === "unit") && stars > (b.stars || 0) ? `<p class="res-new">Нов рекорд ${s.kind === "unit" ? "в темата" : "в модула"}: ${starRow(stars)}</p>` : ""}
       ${newB.length ? `<div class="res-badges"><b>${newB.length === 1 ? "Нова значка!" : "Нови значки!"}</b>${newB.map((x) => `<span class="nb"><i aria-hidden="true">${x.e}</i>${esc(x.t)}</span>`).join("")}</div>` : ""}
     </section>`;
   if (s.kind === "mock") {
@@ -1587,7 +1711,7 @@ function result(r) {
     h += `</div></section>`;
   }
   const mc = s.kind === "module" && isMath(MOD[s.m]) && /^mk-\d+$/.test(s.m) ? +s.m.slice(3) : 0;
-  h += `<div class="row">${mc ? `<button class="btn" data-act="mcard" data-n="${mc}">← Към картата</button><button class="btn line" data-act="start" data-m="${s.m}">Реши пак</button>` : s.kind === "module" ? `<button class="btn" data-act="start" data-m="${s.m}">Реши модула пак</button>` : s.kind === "mock" ? `<button class="btn" data-act="mock">Нова пробна матура</button>` : ""}
+  h += `<div class="row">${mc ? `<button class="btn" data-act="mcard" data-n="${mc}">← Към картата</button><button class="btn line" data-act="start" data-m="${s.m}">Реши пак</button>` : s.kind === "module" ? `<button class="btn" data-act="start" data-m="${s.m}">Реши модула пак</button>` : s.kind === "unit" ? `<button class="btn" data-act="unit" data-u="${esc(s.m.slice(2))}">Още задачи по темата</button><button class="btn line" data-act="go-klas">Други теми</button>` : s.kind === "mock" ? `<button class="btn" data-act="mock">Нова пробна матура</button>` : ""}
     ${wrongIdx.length ? `<button class="btn gold" data-act="mistThese">Упражни ${wrongIdx.length} ${pl(wrongIdx.length, "грешка", "грешки")}</button>` : ""}
     ${s.kind === "plan" ? `<button class="btn" data-act="plan">Още един план</button>` : ""}<button class="btn line" data-act="home">Към таблото</button></div>`;
   if (s.kind === "plan" || s.kind === "skill") h += Skills.changes(s);
@@ -1663,6 +1787,10 @@ const ACT = {
   "go-badges": () => document.getElementById("badges")?.scrollIntoView({ behavior: "smooth", block: "start" }),
   avatar: (b) => { const y = scrollY; S.avatar = b.dataset.a; save(); if (ONLINE) Online.soon(); FX.pop(); home(); document.querySelector("#badges .avpick")?.setAttribute("open", ""); scrollTo(0, y); },
   start: (b) => startModule(b.dataset.m),
+  unit: (b) => startUnit(b.dataset.u),
+  klas: (b) => { S.klas = +b.dataset.k; save(); FX.pop(); home("klas"); },
+  upto: () => { S.upto = S.upto === "all" ? "auto" : "all"; save(); FX.pop(); home("klas"); },
+  "go-klas": () => home("klas"),
   mock: () => (LOCK() && LOCK().mock ? Online.parentShow() : startMock()),
   mist: () => startMistakes(mistIds(mathOn())),
   mistThese: () => startMistakes(lastWrong),
@@ -1755,6 +1883,7 @@ function restart() {
   else if (sess.kind === "diag") Skills.startDiag(sess.subj === "math");
   else if (sess.kind === "skill") Skills.startSkill(sess.skillId);
   else if (sess.kind === "module") startModule(sess.m);
+  else if (sess.kind === "unit") startUnit(sess.m.slice(2));
   else if (sess.kind === "mock") startMock();
   else startMistakes(mistIds(mathOn()));
 }

@@ -731,6 +731,39 @@ test("personal trainer: skills travel with the bank, the log of answers merges, 
   assert.deepEqual(r.state.diag, {});
 });
 
+test("classes 5–7: units travel with the bank, locked tasks counted by unit, the chosen class kept with the code", async () => {
+  const t = client();
+  const units = [{ id: "b5-01", g: 5, s: "lit", t: "Мит", grp: "Митове", mo: 1, n: 1 }, { id: "b6-14", g: 6, s: "lang", t: "Местоимения", grp: "Части на речта", mo: 5, n: 14 }];
+  const mods = [{ id: "pravopis", area: "lang", title: "Правопис", desc: "" }, { id: "pd5-lit", area: "klas", title: "5. клас · Литература", desc: "" }];
+  const questions = [];
+  for (const [m, u] of [["pravopis", "b6-14"], ["pd5-lit", "b5-01"]]) for (let i = 0; i < 6; i++) questions.push({ id: `${m}-${i}`, m, u, sk: "b-x", t: "mc", q: `Въпрос ${i}`, o: ["а", "б", "в", "г"], a: 0, why: "Обяснение, достатъчно дълго за водния знак на кода." });
+  await admin("trener-bank", { passages: {}, questions, modules: mods, units });
+  // A unit list that does not fit is refused.
+  const bad = await admin("trener-bank-add", { units: [{ id: "x", g: 9, t: "", mo: 0 }] });
+  assert.equal(bad.error, "bank", "a unit without class, title or month is refused");
+  const full = (await admin("trener-codes", { count: 1, batch: `kl-${run}` })).codes[0];
+  const start = (await admin("trener-codes", { count: 1, batch: `kl-s-${run}`, tier: "start" })).codes[0];
+  const d1 = "e1".repeat(24), d2 = "e2".repeat(24);
+  let r = await t("trener/open", { code: full, device: d1 });
+  assert.deepEqual(r.bank.units.map((u) => u.id), ["b5-01", "b6-14"]);
+  assert.equal(r.bank.questions.find((q) => q.id === "pd5-lit-0").u, "b5-01");
+  // Старт: pravopis is open, the class modules are not – the board shows their units with 🔒 and the count.
+  r = await t("trener/open", { code: start, device: d1 });
+  assert.ok(!r.bank.questions.some((q) => q.m === "pd5-lit"));
+  assert.deepEqual(r.bank.locked.units, { "b5-01": 6 });
+  // The class and „всичко“ are kept with the code; the newer state wins on another device.
+  const now = Date.now();
+  r = await t("trener/save", { code: full, device: d1, state: { hist: [], klas: 6, upto: "all", at: now - 1000 } });
+  assert.equal(r.state.klas, 6);
+  assert.equal(r.state.upto, "all");
+  await t("trener/open", { code: full, device: d2 });
+  r = await t("trener/save", { code: full, device: d2, state: { hist: [], klas: 7, at: now } });
+  assert.equal(r.state.klas, 7);
+  assert.equal(r.state.upto, "auto");
+  r = await t("trener/save", { code: full, device: d1, state: { hist: [], klas: 12, at: now + 10 } });
+  assert.equal(r.state.klas, 7, "a class that does not exist is not kept");
+});
+
 test("the retelling: texts by level, the checking data stays on the server, the check by criteria and the daily limit", async () => {
   const t = client();
   const cur = await admin("trener-bank");
