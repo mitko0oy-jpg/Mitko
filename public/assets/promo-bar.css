@@ -8,8 +8,6 @@
 .pb-t{font-size:16.5px;font-weight:600}
 .pb-t b{font-weight:800}
 .pb-now{color:#FFE9A8;white-space:nowrap}
-.pb-was{display:block;font-size:14px;font-weight:500;color:#F6DADF}
-.pb-was s{white-space:nowrap}
 .pb-timer{display:flex;align-items:center;gap:6px}
 .pb-timer:empty{display:none}
 .pb-timer i{font-style:normal;font-size:14px;font-weight:700;margin-right:2px}
@@ -17,4 +15,4 @@
 .pb-timer small{margin-top:1px;font-size:11px;font-weight:700;line-height:1.1;color:#4B5563}
 /* inside a page's column (the store pages, whose menu is fixed over the top): a card, not an edge-to-edge bar */
 .pb-in{margin:0 0 18px;border-radius:16px}
-@media (min-width:900px){.pb{gap:6px 28px;padding:9px 20px}.pb-t{font-size:17px}.pb-was{display:inline;margin-left:8px}}
+@media (min-width:900px){.pb{gap:6px 28px;padding:9px 20px}.pb-t{font-size:17px}}

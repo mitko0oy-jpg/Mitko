@@ -37,3 +37,27 @@ test("one day and one hour are said in the singular", () => {
   assert.deepEqual(cells({ days: 1, hours: 1, minutes: 1, seconds: 1 }), [["01", "ден"], ["01", "час"], ["01", "мин"], ["01", "сек"]]);
   assert.deepEqual(cells({ days: 0, hours: 2, minutes: 0, seconds: 0 })[0], ["00", "дни"]);
 });
+
+// 11.12.2026, Митко: „махни това“ – реда „Тестето беше 39,90 €, после 27,90 €“. Лентата казва офертата и колко остава.
+import fs from "node:fs";
+const PAGES = ["lit-nova", "ezik-nova", "mat-nova", "nachalo-nova", "komplekt"];
+const barOf = (html) => (html.match(/<div class="pb[^>]*data-promo-until[\s\S]*?<div class="pb-timer"[^>]*><\/div>\s*<\/div>/) || [""])[0];
+
+test("the bar says the offer and until when – not what the deck cost before", () => {
+  for (const p of PAGES) {
+    const bar = barOf(fs.readFileSync(new URL(`../public/magazin/${p}/index.html`, import.meta.url), "utf8"));
+    assert.ok(bar, `${p}: no offer bar`);
+    assert.match(bar, /Допълнително намаление до 18\.12/, p);
+    assert.match(bar, /24,90/, p);
+    assert.doesNotMatch(bar, /pb-was|Тестето беше|39,90|27,90/, p);
+  }
+  assert.doesNotMatch(fs.readFileSync(new URL("../public/assets/promo-bar.css", import.meta.url), "utf8"), /pb-was/);
+});
+
+test("the built blocks carry the same bar", () => {
+  for (const b of ["literatura", "balgarski-ezik", "matematika", "nachalo", "komplekt"]) {
+    const bar = barOf(fs.readFileSync(new URL(`../landing/edubel-bg/${b}.html`, import.meta.url), "utf8"));
+    assert.ok(bar, `${b}: no offer bar in the built block`);
+    assert.doesNotMatch(bar, /pb-was|Тестето беше|39,90|27,90/, b);
+  }
+});
