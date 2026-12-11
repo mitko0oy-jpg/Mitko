@@ -46,6 +46,42 @@ test("parcel contents like Middleware: every product x quantity, gifts marked, n
   assert.equal(parcelContents([{ name: "Български език и Литература", qty: 2, total: 44.9 }]), "Български език и Литература x2", "„за“ only as a word");
 });
 
+test("Speedy prints only the first line of the contents (about 47 characters): the decks and the book fit in it", async () => {
+  const { parcelContents } = await import("../netlify/lib/waybills.mts");
+  const decks = { name: "Литература + Български език + Математика", qty: 1, total: 49.8, sku: "klbm-3-pre" };
+  const pdfs = [
+    { name: "Ключ с верните отговори", qty: 1, total: 0, sku: "kvo_v0", digital: true },
+    { name: "Решения на задачите по математика (PDF)", qty: 1, total: 0, sku: "rzm_v1", digital: true },
+    { name: "Подарък: 100 въпроса и задачи – интерактивен PDF (математика, БЕЛ)", qty: 1, total: 0, digital: true },
+    { name: "Подарък: Пробен изпит по БЕЛ – ноември (PDF)", qty: 1, total: 0, digital: true },
+  ];
+  const bump = { name: "Книга-игра „Литературни досиета“ – черно-бяла, спирала", qty: 1, total: 9.9, sku: "ld-cb-spirala-bump" };
+  const upsell = { name: "Литературни досиета – черно-бяла спирала (ъпсел)", qty: 1, total: 9.9, sku: "ld-cb-spirala-ups" };
+  const speedy = (items) => draftFor(order({ items }), DEF).contents;
+
+  // Order 145 of 11.12.2026: the label showed „Литература + Български език + Математика,“ and nothing about the book.
+  assert.equal(speedy([decks, ...pdfs, bump]), "Лит. + Бълг. език + Мат., Книга Лит. досиета");
+  assert.equal(speedy([decks, ...pdfs, upsell]), "Лит. + Бълг. език + Мат., Лит. досиета");
+  // The book as a gift (order 7883): „подар.“ is dropped when that is what makes it fit.
+  assert.equal(speedy([decks, { ...bump, total: 0 }]), "Лит. + Бълг. език + Мат., Книга Лит. досиета");
+  assert.equal(speedy([{ name: "Литература + Български език", qty: 1, total: 39.9 }, bump]), "Лит. + Бълг. език, Книга Лит. досиета");
+  for (const items of [[decks, ...pdfs, bump], [decks, ...pdfs, upsell], [decks, { ...bump, total: 0 }]]) assert.ok(speedy(items).length <= 45, speedy(items));
+  // What fits the line anyway stays as it is written in the shop.
+  assert.equal(speedy([{ name: "Български език и Литература", qty: 2, total: 44.9 }]), "Български език и Литература x2");
+  assert.equal(speedy([{ name: "Карти по литература", qty: 1, total: 24.9 }, { name: "Карти по математика", qty: 1, total: 15 }]), "Карти по литература, Карти по математика");
+  // Econt prints the whole description on its label: full names there.
+  const econt = draftFor(order({ delivery: { type: "office", courier: "econt", officeId: "1152" }, shipping_name: "До офис на Еконт", items: [decks, ...pdfs, bump] }), DEF).contents;
+  assert.equal(econt, "Литература + Български език + Математика, Книга-игра „Литературни досиета“ – черно-бяла, спирала");
+  // Too long even so: as before (whole products, „и още N“ at Speedy's 100 characters) – the other shops' texts do not change.
+  const boyka = [
+    { name: "5 гела за стави BeeVenom", qty: 1, total: 34.9 },
+    { name: "Подарък: 12 пластира за стави и мускули", qty: 3, total: 0 },
+    { name: "Bee Venom пластири с пчелна отрова – −50% към поръчка над 34,90 €", qty: 1, total: 4.95 },
+    { name: "Хиалуронов крем за стави – специална цена към поръчка", qty: 1, total: 7.9 },
+  ];
+  assert.equal(parcelContents(boyka, 100, 45), "5 гела стави, 12 пласт. стави x3 подар., пласт. пч.отрова, Хиалур. крем стави");
+});
+
 test("draft from an order: office, COD = total, contents = products", () => {
   const d = draftFor(order(), DEF);
   assert.equal(d.courier, "speedy");

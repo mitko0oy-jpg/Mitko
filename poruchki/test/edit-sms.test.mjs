@@ -1,7 +1,7 @@
 // Order corrections, product list from the shops, SMS texts.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cleanItems, describe } from "../netlify/lib/edit.mts";
+import { cleanItems, describe, keepDigital } from "../netlify/lib/edit.mts";
 import { productRows } from "../netlify/lib/products.mts";
 import { fillTemplate, gsmSafe, shopName, smsNumber, smsParts, toLatin } from "../netlify/lib/sms.mts";
 
@@ -11,6 +11,28 @@ test("items: quantity × unit price, checks", () => {
   assert.throws(() => cleanItems([{ name: "", qty: 1, price: 1 }]), /име/);
   assert.throws(() => cleanItems([{ name: "А", qty: 0, price: 1 }]), /бройката/);
   assert.throws(() => cleanItems([{ name: "А", qty: 1, price: -1 }]), /цената/);
+});
+
+test("a correction keeps what is digital: the browser sends only name, quantity and price", () => {
+  // Order 149 of 11.12.2026: after „Редактирай“ the PDFs were written on the waybill as gifts and pushed the book out („… и още 4“).
+  const shop = [
+    { name: "Литература + Български език + Математика", qty: 1, total: 49.8, sku: "klbm-3-pre" },
+    { name: "Ключ с верните отговори", qty: 1, total: 0, sku: "kvo_v0", digital: true },
+    { name: "Подарък: Пробен изпит по БЕЛ – ноември (PDF)", qty: 1, total: 0, digital: true },
+    { name: "Книга-игра „Литературни досиета“ – черно-бяла, спирала", qty: 1, total: 9.9, sku: "ld-cb-spirala-bump" },
+    { name: "Литературни досиета – черно-бяла спирала (ъпсел)", qty: 1, total: 9.9, sku: "ld-cb-spirala-ups" },
+  ];
+  const sent = cleanItems(shop.slice(0, 4).map((i) => ({ name: i.name, qty: i.qty, price: i.total, sku: i.sku })));
+  assert.deepEqual(sent.map((i) => i.digital), [undefined, undefined, undefined, undefined], "the browser does not say it");
+  const kept = keepDigital(sent, shop);
+  assert.deepEqual(kept.map((i) => Boolean(i.digital)), [false, true, true, false]);
+  assert.deepEqual(kept[1], { name: "Ключ с верните отговори", qty: 1, total: 0, sku: "kvo_v0", digital: true });
+  // By SKU first (the name may be retyped), by name when there is no SKU; an earlier correction that lost the mark is mended from the shop's own lines.
+  assert.equal(keepDigital([{ name: "Ключ", qty: 1, total: 0, sku: "kvo_v0" }], shop)[0].digital, true);
+  assert.equal(keepDigital([{ name: "подарък: пробен изпит по БЕЛ – ноември (PDF)", qty: 2, total: 0 }], [], shop)[0].digital, true);
+  assert.equal(keepDigital([{ name: "Ключ с верните отговори", qty: 1, total: 0, sku: "kvo_v0" }], [{ name: "Ключ с верните отговори", qty: 1, total: 0, sku: "kvo_v0" }], shop)[0].digital, true);
+  // A new product and a physical one are not touched.
+  assert.deepEqual(keepDigital([{ name: "Спрей", qty: 1, total: 12.9 }], shop, null, undefined), [{ name: "Спрей", qty: 1, total: 12.9 }]);
 });
 
 test("what changed, in words", () => {

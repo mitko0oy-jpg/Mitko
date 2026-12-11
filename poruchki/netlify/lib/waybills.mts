@@ -125,7 +125,7 @@ export function draftFor(o: OrderRow, def: Defaults): Draft {
     phone: o.phone || "",
     cod: o.paid ? 0 : round2(Number(o.total)),
     weight: def[courier].weight,
-    contents: parcelContents(o.items || [], contentsMax(courier)) || `Поръчка ${o.order_no}`,
+    contents: parcelContents(o.items || [], contentsMax(courier), contentsLine(courier)) || `Поръчка ${o.order_no}`,
     obpd: def.speedy.obpd,
     before: type === "address" ? cleanBefore(d.before) : "",
   };
@@ -133,6 +133,12 @@ export function draftFor(o: OrderRow, def: Defaults): Draft {
 
 /** Speedy takes up to 100 characters for the contents; Econt's description is longer. */
 const contentsMax = (courier: string) => (courier === "econt" ? 200 : 100);
+/**
+ * Speedy's A6 label prints only the first line of the contents: 41 and 47 characters were printed whole on real labels
+ * (11.12.2026), the next word was not – „Литература + Български език + Математика,“ and nothing about the book in the same parcel.
+ * Econt prints the whole description on several lines (0 = no such line).
+ */
+const contentsLine = (courier: string) => (courier === "econt" ? 0 : 45);
 
 // Short names for the waybill, so every product fits (Speedy: 100 characters). Cyrillic needs its own word edges.
 const W = (s: string) => new RegExp(`(?<![\\p{L}\\d])${s}(?![\\p{L}])`, "giu");
@@ -145,9 +151,21 @@ const SHORT: [RegExp, string][] = [
   [W("хиалуронов(?:а|о)?"), "Хиалур."],
   [W("за"), ""],
 ];
-export function shortName(name: string) {
+// Shorter still, only when the text does not fit the one line Speedy prints: the school subjects and the book of Еду Бел.
+// The black-and-white spiral book is the usual one (the colour one keeps its „цветно“).
+const COMPACT: [RegExp, string][] = [
+  [/\s*\(ъпсел\)/giu, ""],
+  [/\s+[–—-]\s+черно-бял[аои],?\s*\(?спирала\)?/giu, ""],
+  [W("книга-игра"), "Книга"],
+  [/[„“”"]/gu, ""],
+  [W("литературни"), "Лит."],
+  [W("литература"), "Лит."],
+  [W("български език"), "Бълг. език"],
+  [W("математика"), "Мат."],
+];
+export function shortName(name: string, compact = false) {
   let s = String(name || "");
-  for (const [re, to] of SHORT) s = s.replace(re, to);
+  for (const [re, to] of compact ? [...COMPACT, ...SHORT] : SHORT) s = s.replace(re, to);
   return s.replace(/\s+/g, " ").trim();
 }
 
@@ -156,20 +174,30 @@ export function shortName(name: string) {
  * every product with „x2“ when more than one, gifts marked „подар.“, no digital products (PDFs are not sent),
  * no shop offer words after a dash („… – −50% към поръчка над 34,90 €“), short words („пласт.“, „пч.отрова“).
  * Too long: whole products only, then „и още N“.
+ * `line` = how many characters of it the courier's label really prints (Speedy: one line); see `contentsLine`.
  */
-export function parcelContents(items: any[], max = 100) {
+export function parcelContents(items: any[], max = 100, line = 0) {
   const all = (items || []).filter((i: any) => String(i?.name || "").trim());
   const physical = all.some((i: any) => !i.digital) ? all.filter((i: any) => !i.digital) : all;
-  const parts = physical
-    .map((i: any) => {
-      let name = String(i.name).replace(/\s+[–—-]\s+[^–—]*(%|цена|поръчка|отстъпка|промо|намален)[^–—]*$/iu, "").trim();
-      const gift = /^Подарък(?![\p{L}])/iu.test(name) || !(Number(i.total) > 0);
-      name = shortName(name.replace(/^Подарък\s*:?\s*/i, ""));
-      const qty = Number(i.qty) || 1;
-      // A line called only „Подарък“ says nothing about what is in the box.
-      return name ? `${name}${qty > 1 ? ` x${qty}` : ""}${gift ? " подар." : ""}` : "";
-    })
-    .filter(Boolean);
+  const write = (compact: boolean, gifts: boolean) =>
+    physical
+      .map((i: any) => {
+        let name = String(i.name).replace(/\s+[–—-]\s+[^–—]*(%|цена|поръчка|отстъпка|промо|намален)[^–—]*$/iu, "").trim();
+        const gift = /^Подарък(?![\p{L}])/iu.test(name) || !(Number(i.total) > 0);
+        name = shortName(name.replace(/^Подарък\s*:?\s*/i, ""), compact);
+        const qty = Number(i.qty) || 1;
+        // A line called only „Подарък“ says nothing about what is in the box.
+        return name ? `${name}${qty > 1 ? ` x${qty}` : ""}${gift && gifts ? " подар." : ""}` : "";
+      })
+      .filter(Boolean);
+  let parts = write(false, true);
+  // Only one line is printed (`line`): shorter words when the text does not fit it, and without „подар.“ when that is what
+  // makes every product fit – whoever packs reads the label.
+  if (line > 0 && parts.join(", ").length > line) {
+    parts = write(true, true);
+    const bare = write(true, false);
+    if (parts.join(", ").length > line && bare.join(", ").length <= line) parts = bare;
+  }
   let text = parts.join(", ");
   if (text.length <= max) return text;
   for (let n = parts.length - 1; n > 0; n--) {

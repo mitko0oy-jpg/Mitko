@@ -13,7 +13,7 @@ export async function addEvent(orderId: number, kind: string, text: string, info
   await q("INSERT INTO order_events (order_id, kind, text, info, user_id, who) VALUES ($1, $2, $3, $4, $5, $6)", [orderId, kind, text.slice(0, 1000), JSON.stringify(info), userId, who]);
 }
 
-export type Item = { name: string; qty: number; total: number; sku?: string };
+export type Item = { name: string; qty: number; total: number; sku?: string; digital?: true };
 
 export function cleanItems(input: unknown): Item[] {
   if (!Array.isArray(input) || !input.length) throw fail("Поръчката трябва да има поне един продукт.");
@@ -27,6 +27,30 @@ export function cleanItems(input: unknown): Item[] {
     if (!(price >= 0 && price <= 100000)) throw fail(`Провери цената на „${name}“.`);
     const sku = String(raw?.sku ?? "").trim().slice(0, 60);
     return { name, qty, total: round2(qty * price), ...(sku ? { sku } : {}) };
+  });
+}
+
+/**
+ * A correction comes (from the browser, the phone agent, the API) with name, quantity and price only. What the shop sold as
+ * digital – a PDF: not packed, not on the waybill, its own VAT – stays digital: the mark is taken from the same line of the
+ * order before the correction or of the shop's own order (`known`), by SKU, else by name.
+ * Without it the PDFs were written on the waybill as gifts and pushed the real products out („… и още 4“, order 149, 11.12.2026).
+ */
+export function keepDigital(items: Item[], ...known: unknown[]): Item[] {
+  const key = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+  const bySku = new Map<string, boolean>();
+  const byName = new Map<string, boolean>();
+  for (const list of known) {
+    for (const k of Array.isArray(list) ? list : []) {
+      const digital = Boolean(k?.digital);
+      if (key(k?.sku)) bySku.set(key(k.sku), bySku.get(key(k.sku)) || digital);
+      if (key(k?.name)) byName.set(key(k.name), byName.get(key(k.name)) || digital);
+    }
+  }
+  return items.map((i) => {
+    const sku = key(i.sku);
+    const digital = sku && bySku.has(sku) ? bySku.get(sku) : byName.get(key(i.name));
+    return digital ? { ...i, digital: true as const } : i;
   });
 }
 
@@ -49,7 +73,7 @@ export function describe(before: { items: Item[]; shipping: number; discount: nu
 }
 
 async function load(id: number) {
-  const o = await one<any>("SELECT id, items, sub_total, shipping, discount, total, fx, cb_total, tracking_no, tracking_source, waybill, edit FROM orders WHERE id = $1", [id]);
+  const o = await one<any>("SELECT id, items, cb_items, sub_total, shipping, discount, total, fx, cb_total, tracking_no, tracking_source, waybill, edit FROM orders WHERE id = $1", [id]);
   if (!o) throw new HttpError(404, "not_found", "Няма такава поръчка.");
   for (const k of ["sub_total", "shipping", "discount", "total", "fx", "cb_total"]) o[k] = Number(o[k]);
   return o;
@@ -64,7 +88,7 @@ function waybillWarning(o: any, total: number) {
 
 export async function editOrder(id: number, input: any, userId: number | null, who: string | null = null) {
   const o = await load(id);
-  const items = cleanItems(input?.items);
+  const items = keepDigital(cleanItems(input?.items), o.items, o.cb_items);
   const shipping = round2(Number(input?.shipping));
   const discount = round2(Number(input?.discount ?? 0));
   if (!(shipping >= 0 && shipping <= 1000)) throw fail("Провери цената за доставка.");

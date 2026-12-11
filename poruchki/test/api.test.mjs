@@ -3114,3 +3114,54 @@ test("OrderDesk → shop: waybill, cancel, status by hand, „✕ Откажи�
   assert.equal(putsFor(170).length, before, "the same thing is not sent twice");
 });
 
+
+test("a corrected order keeps its PDFs digital: the book is on the Speedy waybill, the PDFs are not; earlier corrections are mended", async () => {
+  const pg = (await import("pg")).default;
+  const { readFileSync } = await import("node:fs");
+  const db = new pg.Client({ connectionString: dbUrl });
+  await db.connect();
+  // Like EduBel's order 149 of 11.12.2026: three decks, four PDFs with them, and the book twice (order bump + upsell).
+  orders.push(order(180, 0, "pending", {
+    shippingAddress: { name: "", phone: "0888100180", city: "Пловдив", address: "До офис speedy[414]: ПЛОВДИВ - ВЕЛЕШКИ ул. Авксентий Велешки 31" },
+    shippingName: "Доставка до офис на Спиди",
+    items: [
+      { name: "Литература + Български език + Математика", quantity: 1, total: 49.8, sku: "klbm-3-pre" },
+      { name: "Ключ с верните отговори", quantity: 1, total: 0, sku: "kvo_v0", shippingRequired: false },
+      { name: "Решения на задачите по математика (PDF)", quantity: 1, total: 0, sku: "rzm_v1", type: "digital" },
+      { name: "Подарък: 100 въпроса и задачи – интерактивен PDF (математика, БЕЛ)", quantity: 1, total: 0, sku: "100v-podarak-1", shippingRequired: false },
+      { name: "Подарък: Пробен изпит по БЕЛ – ноември (PDF)", quantity: 1, total: 0, sku: "pi-noe-1", shippingRequired: false },
+      { name: "Книга-игра „Литературни досиета“ – черно-бяла, спирала", quantity: 1, total: 9.9, sku: "ld-cb-spirala-bump" },
+      { name: "Литературни досиета – черно-бяла спирала (ъпсел)", quantity: 1, total: 9.9, sku: "ld-cb-spirala-ups" },
+    ],
+    subTotal: 69.6, shippingAmount: 0, total: 69.6,
+  }));
+  assert.equal((await api("/api/settings/sync", {})).status, 200);
+  const o = (await api("/api/orders?q=5180&shop=bg")).data.orders.find((x) => x.order_no === "5180");
+  const contents = async () => (await api(`/api/waybills/draft?order=${o.id}`)).data.draft.contents;
+  const digital = async () => (await api(`/api/orders/${o.id}`)).data.items.map((i) => Boolean(i.digital));
+
+  // „Редактирай“ sends the lines as the browser has them – name, quantity, price, SKU: the second book is taken out.
+  const lines = (await api(`/api/orders/${o.id}`)).data.lines;
+  const sent = lines.filter((l) => l.sku !== "ld-cb-spirala-ups").map((l) => ({ name: l.name, qty: l.qty, price: l.price, sku: l.sku }));
+  const r = await api(`/api/orders/${o.id}/edit`, { items: sent, shipping: 0 });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.total, 59.7);
+  assert.deepEqual(await digital(), [false, true, true, true, true, false], "the PDFs are still digital");
+  assert.equal(await contents(), "Лит. + Бълг. език + Мат., Книга Лит. досиета");
+
+  // A correction made before the fix saved the PDFs as things to pack – the waybill said „… и още 4“ and not a word about the book.
+  await db.query("UPDATE orders SET items = (SELECT jsonb_agg(a.i - 'digital' ORDER BY a.n) FROM jsonb_array_elements(items) WITH ORDINALITY a(i, n)) WHERE id = $1", [o.id]);
+  assert.deepEqual(await digital(), [false, false, false, false, false, false]);
+  assert.match(await contents(), /и още 4$/);
+  assert.doesNotMatch(await contents(), /досиета/);
+  // The migration puts the marks back from the shop's own lines.
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  await db.query(readFileSync(path.join(here, "../netlify/database/migrations/20261211120000_edit_keeps_digital.sql"), "utf8"));
+  assert.deepEqual(await digital(), [false, true, true, true, true, false]);
+  assert.equal(await contents(), "Лит. + Бълг. език + Мат., Книга Лит. досиета");
+  // An order that was never corrected is not touched by it.
+  const other = (await db.query("SELECT count(*)::int AS n FROM orders WHERE edit IS NULL AND items @> '[{\"digital\": true}]'::jsonb")).rows[0].n;
+  await db.query(readFileSync(path.join(here, "../netlify/database/migrations/20261211120000_edit_keeps_digital.sql"), "utf8"));
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM orders WHERE edit IS NULL AND items @> '[{\"digital\": true}]'::jsonb")).rows[0].n, other);
+  await db.end();
+});
