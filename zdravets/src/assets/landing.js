@@ -463,14 +463,15 @@ function renderSmile(p, s) {
     ['💶', 'Трябва ли да плащам предварително?', 'Не. Плащаш с наложен платеж – на куриера при получаване. Не въвеждаш данни за карта в сайта.'],
     ['🚚', 'Доставка', ship]
   ];
-  const ings = (p.ingredients || []).map(([full, desc], i) => { const x = (s.ings || [])[i] || [full, desc]; return { full, short: x[0], t: x[1], img: ingPhoto(full) }; });
+  // третият елемент в s.ings е по избор: { role – ролята с две думи, deep – текст за голямата карта, facts – три факта }
+  const ings = (p.ingredients || []).map(([full, desc], i) => { const x = (s.ings || [])[i] || [full, desc]; const m = x[2] || {}; return { full, short: x[0], t: x[1], role: m.role || '', deepT: m.deep || '', facts: m.facts || null, img: ingPhoto(full) }; });
   const life = znM(`life-${p.id}.webp`);
   const photo = (f, alt) => /^https?:/.test(f) ? `<img src="${f}" alt="${esc(alt)}" loading="lazy" decoding="async">`
     : patchPhoto(p, f.startsWith('sit-') ? znSit(f.match(/(\d+)/)[1]) : f.startsWith('how-wellness-1b') || f.startsWith('how-wellness-2b') ? znUse2(f) : znUse(f), alt, 640, 480);
   const mech = s.mech;
   const mechImg = mi.how || mi.layers ? smShop(mi.how || mi.layers) : s.mechImg || '';
   // съставките отблизо: снимка, латинско име, какво е (ING_INFO); без снимка за някоя – разделът не се показва
-  const deep = ings.map(x => { const inf = ingInfo(x.full) || {}; return { n: x.short, latin: inf.latin || '', tone: inf.tone || '', t: inf.mt || inf.t || x.t, facts: inf.facts, img: x.img }; });
+  const deep = ings.map(x => { const inf = ingInfo(x.full) || {}; return { n: x.short, role: x.role, latin: inf.latin || '', tone: inf.tone || '', t: x.deepT || inf.mt || inf.t || x.t, facts: x.facts || inf.facts, img: x.img }; });
   const deepOk = deep.length > 1 && deep.every(x => x.img);
   const trust = [['💶', 'Плащаш при получаване', 'Без предплащане и без карта – плащаш на куриера, когато пратката е в ръцете ти.'],
     ['🚚', 'Пристига за 1–2 работни дни', 'С Еконт или Спиди – до офис или до адрес.'],
@@ -484,7 +485,7 @@ function renderSmile(p, s) {
   <section class="sm-sec sm-ings"><div class="bv-wrap sm-narrow">
     <h2 class="sm-h2">${well ? 'Какво има в тях' : 'Какво има в пластира'}</h2>
     <div class="sm-ingrow sm-ingrow--n${ings.length}">${ings.map((x, i) => `<button type="button" class="sm-ing${i ? '' : ' on'}" data-sm-ing="${i}" aria-expanded="${i ? 'false' : 'true'}"><span class="sm-ing__ph">${x.img ? `<img src="${x.img}" alt="" width="120" height="120" loading="lazy">` : ''}</span><b>${esc(x.short)}</b><i aria-hidden="true">⌄</i></button>`).join('')}</div>
-    <div class="sm-ingbox" aria-live="polite"><b data-sm-ing-h>${esc(ings[0].short)}</b><p data-sm-ing-t>${esc(ings[0].t)}</p></div>
+    <div class="sm-ingbox" aria-live="polite"><span class="sm-ingbox__role" data-sm-ing-r${ings[0].role ? '' : ' hidden'}>${esc(ings[0].role)}</span><b data-sm-ing-h>${esc(ings[0].short)}</b><p data-sm-ing-t>${esc(ings[0].t)}</p></div>
     <p class="sm-muted">Пълният състав е отпечатан върху опаковката.</p>
     <div class="sm-acc">
       <details><summary><span aria-hidden="true">❓</span>Как се използва?</summary><div><ol class="sm-steps">${s.how.map(t => `<li>${esc(t)}</li>`).join('')}</ol>${s.howOff ? `<p><b>При сваляне:</b> ${esc(s.howOff)}</p>` : ''}</div></details>
@@ -493,6 +494,19 @@ function renderSmile(p, s) {
     </div>
   </div></section>
   <div class="sm-ticker" aria-hidden="true"><div class="sm-ticker__track">${[0, 1, 2, 3].map(() => s.ticker.map(t => `<span>${esc(t)}</span><i>✦</i>`).join('')).join('')}</div></div>`;
+  // „Какво получаваш“: ползите за човека вляво, характеристиките на кутията – вдясно (gains в landing-data.js)
+  sec.gains = s.gains ? `
+  <section class="sm-sec sm-gains"><div class="bv-wrap">
+    <h2 class="sm-h2">${esc(s.gains.h2)}</h2>
+    ${s.gains.lead ? `<p class="sm-lead">${esc(s.gains.lead)}</p>` : ''}
+    <div class="sm-gains__grid">
+      <ul class="sm-gains__bens">${s.gains.bens.map(([h, t, ic]) => `<li><span aria-hidden="true">${ic || '✓'}</span><div><b>${esc(h)}</b><p>${esc(t)}</p></div></li>`).join('')}</ul>
+      <div class="sm-gains__feats"><h3>${esc(s.gains.featsH || 'В една кутия')}</h3>
+        <ul>${s.gains.feats.map(t => `<li><span aria-hidden="true">✓</span>${esc(t)}</li>`).join('')}</ul>
+        <a class="bv-btn sm-btn" href="${toTop}" data-sm-pick="best">Вземи ${esc(offerLine)}</a>
+      </div>
+    </div>
+  </div></section>` : '';
   sec.sits = s.sits ? `
   <section class="sm-sec sm-sits"><div class="bv-wrap">
     <h2 class="sm-h2">${esc(s.sits.h2)}</h2>
@@ -530,9 +544,10 @@ function renderSmile(p, s) {
       <a class="bv-btn sm-btn" href="${toTop}" data-sm-pick="best">Вземи ${esc(offerLine)}</a></div>
     </div>` : `<p class="bv-center" style="margin-top:22px"><a class="bv-btn sm-btn" href="${toTop}" data-sm-pick="best">Вземи ${esc(offerLine)}</a></p>`}
   </div></section>`;
-  sec.deep = deepOk ? ingShowcase(p, deep.map(x => ({ n: x.n, tag: '', latin: x.latin, tone: x.tone, t: x.t, facts: x.facts, media: x.img })),
-    { eyebrow: 'Съставките отблизо', lead: 'Какво е всяка съставка и защо е в пластира. Пълният състав е отпечатан върху опаковката.' },
-    `${deep.length} съставки, <em class="bv-accent">подбрани с грижа</em>`).replace('<section id="bv-sastav" class="bv-ingx-sec">', '<section id="bv-sastav" class="bv-ingx-sec sm-deep">') : '';
+  const dh = s.deepHead || {};
+  sec.deep = deepOk ? ingShowcase(p, deep.map(x => ({ n: x.n, tag: x.role, latin: x.latin, tone: x.tone, t: x.t, facts: x.facts, media: x.img })),
+    { eyebrow: dh.eyebrow || 'Съставките отблизо', lead: `${dh.lead || 'Какво е всяка съставка и защо е в пластира.'} Пълният състав е отпечатан върху опаковката.` },
+    dh.h2 || `${deep.length} съставки, <em class="bv-accent">подбрани с грижа</em>`).replace('<section id="bv-sastav" class="bv-ingx-sec">', '<section id="bv-sastav" class="bv-ingx-sec sm-deep">') : '';
   sec.ba = `
   <section class="sm-sec sm-ba"><div class="bv-wrap sm-narrow">
     <div class="sm-ba__grid">
@@ -635,6 +650,7 @@ function renderSmile(p, s) {
     ingBtns.forEach(o => { o.classList.toggle('on', o === b); o.setAttribute('aria-expanded', o === b ? 'true' : 'false'); });
     $('[data-sm-ing-h]', root).textContent = x.short;
     $('[data-sm-ing-t]', root).textContent = x.t;
+    const r = $('[data-sm-ing-r]', root); if (r) { r.textContent = x.role; r.hidden = !x.role; }
   }));
   // бутоните „Спести …“ / „Вземи …“ избират най-изгодния комплект горе
   const pickBest = () => {
