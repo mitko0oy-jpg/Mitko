@@ -442,7 +442,7 @@
 
 ```
 cd poruchki && npm install
-npm test                                  # 127 теста (c.js се пробва отделно в браузър с Playwright), сами пускат локален сървър с фалшив магазин, куриери и SMSAPI
+npm test                                  # 128 теста (c.js се пробва отделно в браузър с Playwright), сами пускат локален сървър с фалшив магазин, куриери и SMSAPI
 DEMO=1 node scripts/dev-server.mjs 8898   # измислени данни, вход demo@local / demo-demo-demo
 ```
 
