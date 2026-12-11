@@ -82,7 +82,8 @@ async function fill(pkg, xs, more, sets = 1) {
 // every line is fixed: no "+" and "−" and no number to change
 const style = document.createElement("style");
 style.textContent = ".payment-step-wrapper .cart-row .number-pad,.payment-step-wrapper .cart-row .cart-row-quantity{display:none!important}" +
-  ".eb-q{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:8px;background:#13233E;color:#fff;font-size:.85em;font-weight:700;white-space:nowrap}";
+  // the checkout's own styles colour every text in a line dark: without !important the "× 2" was dark on dark
+  ".payment-step-wrapper .cart-row h4 .eb-q{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:8px;background:#13233E!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-size:.85em;font-weight:700;white-space:nowrap}";
 document.head.appendChild(style);
 // a line of two or more of the same product (the sets, the extra decks) says how many: "× 2"
 function marks() {
