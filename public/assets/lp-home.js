@@ -121,10 +121,11 @@ for (const b of $$("[data-add-deck]")) b.addEventListener("click", () => {
   const k = b.dataset.addDeck;
   document.dispatchEvent(new CustomEvent("eb-bundle", { detail: b.getAttribute("aria-pressed") === "true" ? { remove: k } : { add: k } }));
 });
-const follow = (box, count, price) => {
+const follow = (box, count, price, sets = 1) => {
   const href = box.querySelector(".bx-go")?.getAttribute("href");
   const n = DECK_KEYS.reduce((s, k) => s + (count[k] || 0), 0);
-  const names = DECK_KEYS.filter((k) => count[k]).map((k) => (count[k] > 1 ? `${count[k]} × ${DECKS[k].short}` : DECKS[k].short)).join(" + ");
+  // two or more sets of the three kinds are named as sets, not deck by deck
+  const names = sets > 1 ? `${sets} комплекта от трите` : DECK_KEYS.filter((k) => count[k]).map((k) => (count[k] > 1 ? `${count[k]} × ${DECKS[k].short}` : DECKS[k].short)).join(" + ");
   for (const b of $$("[data-add-deck]")) {
     const on = (count[b.dataset.addDeck] || 0) > 0;
     b.setAttribute("aria-pressed", String(on));
@@ -134,7 +135,8 @@ const follow = (box, count, price) => {
   // the box in the bar: the first deck that is picked
   const barImg = $("[data-bar] img"), firstKey = DECK_KEYS.find((k) => count[k]);
   if (barImg && firstKey) { const src = barImg.getAttribute("src").replace(/kutiya-[a-z]+-mini\.webp/, DECKS[firstKey].img.replace(".webp", "-mini.webp")); if (src !== barImg.getAttribute("src")) barImg.setAttribute("src", src); }
-  if (barName) barName.textContent = n ? (n === 3 && count.lit && count.ezik && count.mat ? "Трите тестета" : names) : "Избери тестетата";
+  // in the bar the name must fit a phone: "2 комплекта", not "2 комплекта от трите"
+  if (barName) barName.textContent = n ? (sets > 1 ? `${sets} комплекта` : n === 3 && count.lit && count.ezik && count.mat ? "Трите тестета" : names) : "Избери тестетата";
   if (barPrice) barPrice.textContent = n ? eur(price) : "";
   if (barGo) barGo.setAttribute("href", n && href ? href : "#poruchka");
   const fin = $("[data-final]"), finL = $("[data-final-l]"), finN = $("[data-final-names]");
@@ -142,7 +144,7 @@ const follow = (box, count, price) => {
   if (finL) finL.textContent = n ? `Поръчай – ${eur(price)}` : "Избери тестетата";
   if (finN && n) finN.firstChild.textContent = `${names} · `;
 };
-document.addEventListener("eb-bundle-change", (e) => follow(e.target, e.detail.count, e.detail.price));
+document.addEventListener("eb-bundle-change", (e) => follow(e.target, e.detail.count, e.detail.price, e.detail.sets));
 // the pickers were built before this ran: take what they show now
 const firstBox = $(".bx[data-key]");
 if (firstBox) {

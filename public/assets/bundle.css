@@ -58,6 +58,20 @@
 .bx-tip.warn{color:#B42318}
 .bx-tip a{color:inherit;font-weight:800;white-space:nowrap}
 
+/* how many sets of the three decks: shown once one deck of each kind is picked */
+.bx-sets{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--bx-soft)}
+.bx-sets[hidden]{display:none}
+.bx-sets-t{flex:1 1 120px;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.bx-sets-t b{font-weight:800;font-size:16.5px}
+.bx-sets-t small{font-size:14px;color:var(--bx-muted)}
+.bx-sets .bx-qty{flex:none;display:flex;gap:8px;margin:0}
+.bx-sets .bx-qty button{width:40px;height:40px}
+.bx-sets .bx-qty button svg{width:18px;height:18px}
+.bx-sets .bx-qty output{min-width:26px;font-size:20px}
+.bx-sets-max{flex-basis:100%;font-size:14.5px;line-height:1.4;color:#B42318}
+.bx-sets-max[hidden]{display:none}
+.bx-sets-max a{color:inherit;font-weight:800;white-space:nowrap}
+
 /* the sum */
 .bx-sum{margin-top:6px;padding-top:10px;border-top:1px dashed var(--bx-line)}
 .bx-names{font-size:14px;font-weight:600;line-height:1.35;color:var(--bx-muted)}

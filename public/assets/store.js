@@ -8,7 +8,7 @@
 // the whole sets CFG.EXTRA_DECK.price (up to CFG.CART_MAX decks) – the rule is in sets.js.
 import { PACKAGES, PLAIN, REGULAR, setRegular, euro } from "/assets/shop-catalog.js";
 import * as CFG from "/assets/store-config.js";
-import { setsPrice, setsQuery } from "/assets/sets.js";
+import { setsOf, setsPrice, setsQuery } from "/assets/sets.js";
 import { ROOT } from "/assets/eb-root.js";
 import { payInApp } from "/assets/trn-pay.js";
 
@@ -389,12 +389,15 @@ function render() {
     // makes a whole second set costs more than a single extra deck.
     const plus = (k) => ({ ...cart, [k]: cart[k] + 1 });
     const oneSet = { ...cart, ...Object.fromEntries(KEYS.map((k) => [k, cart[k] + 1])) };
+    // the deck that would make one more whole set: say why it adds more than a single extra deck
+    const whole = KEYS.find((k) => fits(plus(k)) && setsOf(plus(k)) > setsOf(cart));
     up.innerHTML = `<div class="up up-more">
       <p class="up-k">Още тестета · за второ дете, съученик или приятел</p>
-      ${fits(oneSet) ? `<b>Още един комплект от трите – ${euro(PACKAGES.trio.price)}</b>
-      <div class="up-more-b"><button class="btn btn-dark btn-sm" type="button" data-up-set>+ Комплект от трите · ${euro(decksPrice(oneSet) - decks)}</button></div>` : ""}
+      ${fits(oneSet) ? `<b>Още един комплект от трите вида</b>
+      <div class="up-more-b"><button class="btn btn-dark btn-sm" type="button" data-up-set>+ Добави комплект · ${euro(decksPrice(oneSet) - decks)}</button></div>` : ""}
       <small>Отделно тесте към комплекта – ${euro(EXTRA_DECK.price)} вместо ${euro(single("lit").price)}:</small>
       <div class="up-more-b">${KEYS.filter((k) => fits(plus(k))).map((k) => `<button class="btn btn-dark btn-sm" type="button" data-up="${k}">+ ${esc(DECKS[k].short)} · ${euro(decksPrice(plus(k)) - decks)}</button>`).join("")}</div>
+      ${whole ? `<small>С „${esc(DECKS[whole].short)}“ стават ${setsOf(plus(whole))} цели комплекта по ${euro(PACKAGES.trio.price)} – затова добавя ${euro(decksPrice(plus(whole)) - decks)}.</small>` : ""}
     </div>`;
   } else if (n >= MAX_DECKS && n < CART_MAX) {
     // three decks of two kinds: the missing kind makes the trio, and then every next deck is the extra-deck price

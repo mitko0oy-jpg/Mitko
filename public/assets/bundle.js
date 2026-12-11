@@ -3,6 +3,8 @@
 // the three price steps (1 – 24,90 €, 2 – 39,90 €, 3 – 49,80 €), a line with what the next deck brings,
 // the sum with what is saved and the delivery, and the order button that goes straight to the checkout of
 // that mix (its own one, or the cart checkout KASA?p=<package> for the others).
+// With one deck of each kind picked a row asks how many such sets (1 to MAX_SETS, sets.js): every set costs
+// the price of the three, and two or more go to the cart checkout as KASA?p=trio&n=<sets>.
 // On a page: <div class="bx" data-bundle="lit" data-media="/karti-nvo/media/"> with a plain order link
 // inside for a browser without scripts. data-bundle: the decks picked at the start ("lit", "lit,ezik,mat");
 // data-bundle-btn: the class of the page's own order button (the deck pages: "ln-btn"); data-bundle-first:
@@ -13,6 +15,7 @@ import { ROOT } from "/assets/eb-root.js";
 import {
   DECKS, DECK_KEYS, LADDER, PRICES, CHECKOUT, KASA, DELIVERY_FROM, FREE_SHIP_FROM, MAX_DECKS, TRIO_GIFT, ORDER_GIFT, CONTACT, comboKey,
 } from "/assets/store-config.js";
+import { MAX_SETS, setsQuery } from "/assets/sets.js";
 
 const L = window.EB_LANDING || {};
 const set = L.store || {};
@@ -52,6 +55,8 @@ function mount(box) {
   const btnClass = box.dataset.bundleBtn || "bx-go-own";
   const c = Object.fromEntries(DECK_KEYS.map((k) => [k, 0]));
   for (const k of (box.dataset.bundle || "lit").split(/[\s,]+/)) if (k in c && n(c) < MAX_DECKS) c[k]++;
+  // how many whole sets of the three kinds (more than one only with one deck of each picked)
+  let sets = 1;
 
   const tile = (k) => `
     <div class="bx-deck" data-k="${k}">
@@ -73,6 +78,15 @@ function mount(box) {
     <div class="bx-decks" role="group" aria-label="Тестета">${DECK_KEYS.map(tile).join("")}</div>
     <ol class="bx-tiers" aria-label="Цени">${[1, 2, 3].map(tier).join("")}</ol>
     <p class="bx-tip" aria-live="polite"></p>
+    <div class="bx-sets" hidden>
+      <p class="bx-sets-t"><b>Брой комплекти</b><small>за второ дете или съученик</small></p>
+      <div class="bx-qty" role="group" aria-label="Брой комплекти от трите тестета">
+        <button type="button" data-s="-1" aria-label="Един комплект по-малко">${ICON.minus}</button>
+        <output aria-label="Брой комплекти">1</output>
+        <button type="button" data-s="1" aria-label="Още един комплект">${ICON.plus}</button>
+      </div>
+      <p class="bx-sets-max" hidden>В една поръчка влизат до ${MAX_SETS} комплекта. За повече се обади на <a href="tel:${CONTACT.tel}">${CONTACT.phone}</a>.</p>
+    </div>
     <div class="bx-sum" aria-live="polite">
       <p class="bx-names"></p>
       <p class="bx-price"><b></b><s></s><span class="bx-save"></span></p>
@@ -90,16 +104,27 @@ function mount(box) {
   const render = () => {
     const count = n(c);
     const key = comboKey(c);
-    const p = key ? price(key, count) : 0;
-    const was = regular(c);
     const trio = key === "trio";
+    // sets only of the three kinds; any other pick is one package again
+    if (!trio) sets = 1;
+    const many = sets > 1;
+    const p = key ? price(key, count) * sets : 0;
+    const was = regular(c) * sets;
     for (const el of box.querySelectorAll(".bx-deck")) {
       const q = c[el.dataset.k];
       el.classList.toggle("on", q > 0);
       el.querySelector(".bx-pick").setAttribute("aria-pressed", String(q > 0));
-      el.querySelector("output").textContent = q;
+      el.querySelector("output").textContent = q * sets;
       el.querySelector('[data-d="1"]').disabled = count >= MAX_DECKS;
+      // with two or more sets the number is set in the row below, not deck by deck
+      el.querySelector('[data-d="-1"]').disabled = many;
     }
+    const row = $(".bx-sets");
+    row.hidden = !trio;
+    row.querySelector("output").textContent = sets;
+    row.querySelector('[data-s="-1"]').disabled = sets <= 1;
+    row.querySelector('[data-s="1"]').disabled = sets >= MAX_SETS;
+    $(".bx-sets-max").hidden = sets < MAX_SETS;
     for (const li of box.querySelectorAll(".bx-tiers li")) {
       const i = Number(li.dataset.n);
       li.classList.toggle("on", i === count);
@@ -121,7 +146,7 @@ function mount(box) {
     tip.classList.toggle("warn", Boolean(note));
     // the sum
     const names = DECK_KEYS.filter((k) => c[k]).map((k) => (c[k] > 1 ? `${c[k]} × ${DECKS[k].short}` : DECKS[k].short));
-    $(".bx-names").textContent = count ? `${names.join(" + ")} · ${DECK_KEYS.reduce((s, k) => s + c[k] * cards(k), 0)} карти` : "";
+    $(".bx-names").textContent = count ? `${many ? `${sets} комплекта: ` : ""}${names.join(" + ")} · ${DECK_KEYS.reduce((s, k) => s + c[k] * cards(k), 0) * sets} карти` : "";
     $(".bx-price b").textContent = count ? eur(p) : "";
     $(".bx-price s").textContent = was > p ? eur(was) : "";
     $(".bx-save").textContent = was > p ? `Спестяваш ${eur(was - p)}` : "";
@@ -135,14 +160,15 @@ function mount(box) {
     if (!gift.hidden) gift.innerHTML = `${ICON.gift}<span><b>${trio && giftNow() ? "Още подаръци" : gifts.length > 1 ? "Подаръци" : "Подарък"}:</b> ${gifts.join(" и ")} (PDF)</span>`;
     // the button
     $(".bx-go-l").textContent = count ? `Поръчай – ${eur(p)}` : "Избери тесте";
-    if (key) { go.href = goOf(key); go.removeAttribute("aria-disabled"); }
+    if (key) { go.href = many ? `${kasa}?${setsQuery(Object.fromEntries(DECK_KEYS.map((k) => [k, sets])))}` : goOf(key); go.removeAttribute("aria-disabled"); }
     else { go.removeAttribute("href"); go.setAttribute("aria-disabled", "true"); }
     box.dataset.key = key || "";
-    box.dispatchEvent(new CustomEvent("eb-bundle-change", { bubbles: true, detail: { key, count: { ...c }, price: p } }));
+    // "count" is one set's decks; "sets" says how many such sets, "price" is for all of them
+    box.dispatchEvent(new CustomEvent("eb-bundle-change", { bubbles: true, detail: { key, count: { ...c }, price: p, sets } }));
   };
 
   const full = () => {
-    note = `Една поръчка е до ${MAX_DECKS} тестета. За повече се обади на <a href="tel:${CONTACT.tel}">${CONTACT.phone}</a>.`;
+    note = `Над ${MAX_DECKS} тестета стават като комплекти от трите вида: избери по едно от всяко и после броя комплекти. Или се обади на <a href="tel:${CONTACT.tel}">${CONTACT.phone}</a>.`;
     box.classList.remove("bx-shake"); void box.offsetWidth; box.classList.add("bx-shake");
   };
   // another part of the page sets the pick ("eb-bundle", detail {set: {lit, ezik, mat}} or {add: "lit"}),
@@ -152,11 +178,22 @@ function mount(box) {
     if (d.from === box) return;
     note = "";
     if (d.set) for (const k of DECK_KEYS) c[k] = Math.max(0, Math.min(MAX_DECKS, d.set[k] || 0));
+    sets = d.set ? Math.max(1, Math.min(MAX_SETS, Math.floor(d.sets) || 1)) : 1;
     if (d.add && d.add in c && !c[d.add]) { if (n(c) >= MAX_DECKS) full(); else c[d.add] = 1; }
     if (d.remove && d.remove in c) c[d.remove] = 0;
     render();
   });
+  const tell = () => document.dispatchEvent(new CustomEvent("eb-bundle", { detail: { set: { ...c }, sets, from: box } }));
   box.addEventListener("click", (e) => {
+    // one set more or less
+    const s = e.target.closest("[data-s]");
+    if (s) {
+      note = "";
+      sets = Math.max(1, Math.min(MAX_SETS, sets + Number(s.dataset.s)));
+      render();
+      tell();
+      return;
+    }
     const deck = e.target.closest(".bx-deck");
     if (!deck) return;
     const k = deck.dataset.k;
@@ -173,7 +210,7 @@ function mount(box) {
     }
     render();
     // the other pickers on the page show the same
-    document.dispatchEvent(new CustomEvent("eb-bundle", { detail: { set: { ...c }, from: box } }));
+    tell();
   });
   render();
 }
