@@ -106,6 +106,7 @@ function wellOffers(p) {
     const lis = [];
     if (o.gift) lis.push(`<li class="bv-gift bv-gift--pic"><img src="${img}" alt="" width="56" height="56" loading="lazy"><span><b>+ ${giftBoxes(o.gift)} по избор</b> <s class="gift-was">${fmt(p.price * o.gift)}</s> – подарък</span></li>`);
     if (o.free) lis.push('<li class="bv-save">🚚 Безплатна доставка до офис</li>');
+    if (o.gift && CONFIG.menuPdf) lis.push('<li>📄 + PDF меню за 4 седмици – подарък</li>');
     if (o.n === 1) lis.push('<li>За да пробваш</li>');
     else lis.push('<li>Еднакви или различни – избираш ти</li>');
     lis.push(`<li>За ${o.boxes === 1 ? '1 месец' : `${o.boxes} месеца`} – ${o.boxes * 30} пластира</li>`);
@@ -771,7 +772,7 @@ function renderLanding(p) {
   const eta = `
   <section class="bv-eta"><div class="bv-wrap"><div class="bv-eta__box">
     <div class="bv-row"><span class="bv-ico">📦</span><div><strong>Поръчай днес – очаквана доставка: <span class="bv-eta-long">до 2 работни дни</span></strong>
-      <span class="bv-eta__gift">${p.wellness && wellN && PATCH_COMBOS.some(comboGift) ? `🎁 ${PATCH_COMBOS.filter(c => c.store && comboGift(c)).map(c => `Купи ${c.n} – получаваш още ${giftBoxes(comboGift(c))} подарък${FREE_FROM && c.price >= FREE_FROM - 0.001 ? ' + безплатна доставка' : ''}`).join('. ')}. Видовете избираш ти.` : p.wellness ? '' : typeof GIFT_HALF === 'object' && GIFT_HALF[p.id] && halfOn() ? `🎁 При ${GIFT_FROM} броя си избираш още един продукт с −50%.` : bfOn() ? `🎁 До 30 ноември – ${esc(GIFT_TEXT)} при ${GIFT_FROM} и повече броя.` : giftOn() && p.packs === 'gel' ? `🎁 ${esc(PROMO)}: 12 пластира подарък към 3 и 4 гела, 24 пластира – към 5 и 7 гела.${FREE_FROM ? ` Безплатна доставка до офис от ${fmt(FREE_FROM)}.` : ''}` : FREE_FROM ? `🚚 Безплатна доставка до офис при поръчка от ${fmt(FREE_FROM)}.` : ''}</span></div></div>
+      <span class="bv-eta__gift">${p.wellness && wellN && PATCH_COMBOS.some(comboGift) ? `🎁 ${PATCH_COMBOS.filter(c => c.store && comboGift(c)).map(c => `Купи ${c.n} – получаваш още ${giftBoxes(comboGift(c))} подарък${FREE_FROM && c.price >= FREE_FROM - 0.001 ? ' + безплатна доставка' : ''}`).join('. ')}.${CONFIG.menuPdf ? ' И към двата – PDF меню за 4 седмици.' : ''} Видовете избираш ти.` : p.wellness ? '' : typeof GIFT_HALF === 'object' && GIFT_HALF[p.id] && halfOn() ? `🎁 При ${GIFT_FROM} броя си избираш още един продукт с −50%.` : bfOn() ? `🎁 До 30 ноември – ${esc(GIFT_TEXT)} при ${GIFT_FROM} и повече броя.` : giftOn() && p.packs === 'gel' ? `🎁 ${esc(PROMO)}: 12 пластира подарък към 3 и 4 гела, 24 пластира – към 5 и 7 гела.${FREE_FROM ? ` Безплатна доставка до офис от ${fmt(FREE_FROM)}.` : ''}` : FREE_FROM ? `🚚 Безплатна доставка до офис при поръчка от ${fmt(FREE_FROM)}.` : ''}</span></div></div>
     <a class="bv-btn" href="${toOffers}">Избери пакет</a>
   </div></div></section>`;
 

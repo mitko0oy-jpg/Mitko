@@ -55,6 +55,9 @@ const CONFIG = {
   giftFrom: 3, // подаръкът е за поръчка от 3 и повече броя (2 броя – без подарък)
 
   guaranteeDays: 30,
+  // PDF подаръкът „Меню за 4 седмици“ към комплектите лепенки (2 + 1 и 3 + 2) – бутон за изтегляне на „Благодарим“.
+  // Източник: zdravets/menyu/build_menu.py (python3 build_menu.py <файл>); нов PDF → commit → новият commit тук. '' = без подаръка.
+  menuPdf: 'https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@8b69822142f3ff132761faeebde6303d3ee62a47/landing/zdravets/media/menyu-4-sedmitsi.pdf',
 
   // Страниците на сайта в ConvertBuilder
   links: {

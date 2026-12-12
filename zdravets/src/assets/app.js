@@ -928,18 +928,38 @@ function renderCheckoutHelper() {
     // всяка промяна в поръчката (бутоните + и − във формата) обновява блока
     const S = W().Store, set = S.Orders.set;
     if (!set.znWrapped) {
-      S.Orders.set = function (id, order) { const r = set.apply(this, arguments); if (id === 'cart') { updateCount(order); markGiftRow(); clearTimeout(start.t); start.t = setTimeout(() => { if (!working) syncGift().catch(() => {}).then(draw); }, 400); } return r; };
+      S.Orders.set = function (id, order) { const r = set.apply(this, arguments); if (id === 'cart') { updateCount(order); markGiftRow(); noteMenu(order); clearTimeout(start.t); start.t = setTimeout(() => { if (!working) syncGift().catch(() => {}).then(draw); }, 400); } return r; };
       S.Orders.set.znWrapped = true;
     }
     draw();
     markGiftRow();
     const o = await Cart.get();
+    noteMenu(o);
     track('InitiateCheckout', { value: (o.items || []).reduce((s, i) => s + (+i.price || 0), 0), currency: 'EUR', num_items: countOf(o) }); // цената на реда е вече по броя
   }
   start();
 }
 
+/* PDF подаръкът „Меню за 4 седмици“: в поръчката (/kasa) помним дали в количката има комплект лепенки (2 + 1 или 3 + 2);
+   „Благодарим“ показва бутона за изтегляне, ако бележката е отпреди по-малко от 2 дни (или поръчката от магазина има комплект). */
+const MENU_KEY = 'zn_menu';
+const hasPatchCombo = items => (items || []).some(i => PATCH_COMBOS.some(c => c.store && c.store === +(i.productId || i.product_id || i.id)));
+function noteMenu(order) {
+  if (!CONFIG.menuPdf) return;
+  try { if (hasPatchCombo(order && order.items)) localStorage.setItem(MENU_KEY, String(Date.now())); else localStorage.removeItem(MENU_KEY); } catch (e) {}
+}
+function menuGiftHtml() {
+  return `<div class="menu-gift"><span class="menu-gift__ic" aria-hidden="true">🎁</span><div><b>Подаръкът ти: Меню за 4 седмици</b>
+    <p>28 дни меню, списъци за пазаруване и 11 лесни рецепти – към твоя комплект лепенки. Изтегли го сега и го запази в телефона си.</p>
+    <a class="btn btn-primary" href="${esc(CONFIG.menuPdf)}" target="_blank" rel="noopener" download>📄 Изтегли менюто (PDF)</a></div></div>`;
+}
+function showMenuGift() {
+  const box = $('#thanks');
+  if (!box || !CONFIG.menuPdf || $('.menu-gift', box)) return;
+  box.insertAdjacentHTML('beforeend', menuGiftHtml());
+}
 function renderThanks() {
+  try { const t = +localStorage.getItem(MENU_KEY); if (t && Date.now() - t < 2 * 864e5) showMenuGift(); } catch (e) {}
   mark('order_done');
   // номерът и сумата идват от магазина (последната поръчка от този браузър)
   const el = $('#order-no');
@@ -949,6 +969,7 @@ function renderThanks() {
     Promise.resolve(O.getLastOrder()).then(o => {
       const no = o && (o.no || o.number || o.orderNumber || o.id); // no = номерът на фактурата, който показва ConvertBuilder
       if (el && no) el.innerHTML = `Номер на поръчката: <b>${esc(no)}</b>${o.total ? ` · за плащане при получаване: <b>${fmt(+o.total)}</b>` : ''}`;
+      if (o && hasPatchCombo(o.items || o.products)) showMenuGift();
     }).catch(() => {});
   })(0);
 }

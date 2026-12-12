@@ -535,3 +535,10 @@ p{margin:0 0 1em}
   .kp-items img{width:64px;height:64px}
   .kp-price{grid-column:2}
 }
+
+/* PDF подаръкът на „Благодарим“ (меню за 4 седмици към комплектите лепенки) */
+.menu-gift{display:flex;gap:16px;align-items:flex-start;text-align:left;margin:22px auto 0;max-width:620px;padding:18px 20px;border:2px dashed #C9A24A;border-radius:18px;background:#FFF8E6}
+.menu-gift__ic{font-size:34px;line-height:1}
+.menu-gift b{font-size:1.15em}
+.menu-gift p{margin:6px 0 12px}
+@media (max-width:560px){.menu-gift{flex-direction:column;align-items:center;text-align:center}}
