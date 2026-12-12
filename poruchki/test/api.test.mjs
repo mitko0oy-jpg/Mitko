@@ -120,8 +120,24 @@ let dropDueOnUpdate = false; // the redirect test: Econt "loses" the cash on del
 const FAKE_PDF = "%PDF-1.4 fake label";
 const clarityCalls = [];
 const CLARITY_TOKEN = "clarity-token-clarity-token-0001";
+// ---- fake GitHub (the code tools of the master link) ----
+const GH_FILES = {
+  "poruchki/CLAUDE.md": "# OrderDesk\nКак работи всичко.\n",
+  "poruchki/netlify/functions/orders.mts": "// orders\nexport default async () => new Response(\"ok\");\nconst MAGIC = \"needle-123\";\n",
+  "poruchki/netlify/lib/db.mts": "export const q = 1;\n",
+  "README.md": "root\n",
+};
+const ghCalls = [];
 const courier = createServer((req, res) => {
   const u = new URL(req.url, "http://x");
+  if (req.method === "GET" && u.pathname.startsWith("/gh-api/repos/mitko0oy-jpg/Mitko/git/trees/")) {
+    ghCalls.push(u.pathname);
+    return res.end(JSON.stringify({ tree: [{ path: "poruchki", type: "tree" }, ...Object.entries(GH_FILES).map(([path, t]) => ({ path, type: "blob", size: Buffer.byteLength(t) }))] }));
+  }
+  if (req.method === "GET" && u.pathname.startsWith("/gh-raw/mitko0oy-jpg/Mitko/claude/sklad-live/")) {
+    const f = GH_FILES[decodeURIComponent(u.pathname.slice("/gh-raw/mitko0oy-jpg/Mitko/claude/sklad-live/".length))];
+    return f === undefined ? res.writeHead(404).end("404") : res.end(f);
+  }
   if (req.method === "GET" && u.pathname === "/econt/pdf/1") return res.writeHead(200, { "content-type": "application/pdf" }).end(FAKE_PDF);
   // Microsoft Clarity's Data Export API: the last 24 h, by the dimensions asked.
   if (req.method === "GET" && u.pathname === "/clarity/project-live-insights") {
@@ -290,6 +306,7 @@ test.before(async () => {
       EMAIL_API_URL: `http://127.0.0.1:${COURIER_PORT}/email`, REMINDER_HOURS: "0-24", PRINT_DB: "1",
       NEKOREKTEN_URL: `http://127.0.0.1:${COURIER_PORT}/nek`, NEKOREKTEN_KEY: "",
       CLARITY_API_URL: `http://127.0.0.1:${COURIER_PORT}/clarity`,
+      CODE_API_URL: `http://127.0.0.1:${COURIER_PORT}/gh-api`, CODE_RAW_URL: `http://127.0.0.1:${COURIER_PORT}/gh-raw`,
       MW_TOKEN: "mw-token", MW_API_URL: `http://127.0.0.1:${COURIER_PORT}/mw`,
       SHIPPING_DEFAULTS: JSON.stringify({ speedy: { clientId: 100000000001, dropoffOfficeId: 301 }, econt: { senderOfficeCode: "1152" } }),
       CB_SITES: JSON.stringify([
@@ -2095,6 +2112,107 @@ test("Claude connection (MCP): a secret link made by the owner; tools listed and
   assert.equal((await rpc({ jsonrpc: "2.0", id: 1, method: "ping" })).status, 404, "the old link stopped");
   await api("/api/mcp", { action: "off" });
   assert.equal((await rpc({ jsonrpc: "2.0", id: 1, method: "ping" }, new URL(again.data.url).pathname)).status, 404);
+});
+
+test("master access (ChatGPT / Claude): a secret link with the owner's rights – the whole API, the code and a log; the login and the links stay closed", async () => {
+  assert.equal((await api("/api/mcp/master")).data.on, false);
+  const made = await api("/api/mcp/master", { action: "new" });
+  assert.equal(made.status, 200, JSON.stringify(made.data));
+  assert.match(made.data.url, /\/mcp\/m\/1\.[\w-]{40,}$/);
+  const path = new URL(made.data.url).pathname;
+  const raw = path.replace("/mcp/m/", "");
+  const rpc = (body, p = path) => fetch(B + p, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify(body) });
+  const init = await (await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } } })).json();
+  assert.equal(init.result.serverInfo.title, "OrderDesk (мастър)");
+  assert.match(init.result.instructions, /MASTER/);
+  const tools = (await (await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list" })).json()).result.tools;
+  const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
+  for (const n of ["search_orders", "get_order", "sales_dashboard", "api_endpoints", "api_call", "code_tree", "code_read", "code_search"]) assert.ok(byName[n], n);
+  assert.equal(byName.api_call.annotations.readOnlyHint, false);
+  assert.equal(byName.api_call.annotations.destructiveHint, true);
+  assert.equal(byName.search_orders.annotations.readOnlyHint, true);
+
+  const call = async (name, args, wantError = false) => {
+    const r = await (await rpc({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name, arguments: args } })).json();
+    assert.equal(Boolean(r.result.isError), wantError, r.result.content?.[0]?.text);
+    const t = r.result.content[0].text;
+    try {
+      return JSON.parse(t);
+    } catch {
+      return t;
+    }
+  };
+  // The catalogue knows the routes; every function is in it.
+  const eps = await call("api_endpoints", { q: "waybill" });
+  assert.ok(eps.functions.some((f) => f.fn === "waybills"));
+  assert.ok((await call("api_endpoints", {})).functions.length >= 30);
+
+  // Reading and changing through the app's own API, as the owner.
+  const alerts = await call("api_call", { path: "/api/stats/alerts" });
+  assert.equal(alerts.status, 200, JSON.stringify(alerts));
+  const list = await call("api_call", { path: "/api/orders", query: { q: "5003" } });
+  assert.equal(list.status, 200);
+  const id = list.data.orders[0].id;
+  const noted = await call("api_call", { method: "POST", path: `/api/orders/${id}/note`, body: { text: "Бележка от ChatGPT" } });
+  assert.equal(noted.status, 200, JSON.stringify(noted));
+  assert.equal((await api(`/api/orders/${id}`)).data.note, "Бележка от ChatGPT");
+  const settings = await call("api_call", { path: "/api/settings/duplicates" });
+  assert.equal(settings.status, 200, "settings too");
+  await call("api_call", { method: "POST", path: `/api/orders/${id}/note`, body: { text: "" } });
+
+  // Closed: the links themselves and the login; a path outside /api; a master header cannot make links.
+  assert.match(await call("api_call", { path: "/api/mcp/master" }, true), /не е позволен/);
+  assert.match(await call("api_call", { method: "POST", path: "/api/auth/login", body: {} }, true), /не е позволен/);
+  assert.match(await call("api_call", { path: "/api/../etc" }, true), /\/api\//);
+  const self = await fetch(B + "/api/mcp/master", { method: "POST", headers: { "content-type": "application/json", "x-orderdesk-master": raw }, body: JSON.stringify({ action: "off" }) });
+  assert.equal(self.status, 400);
+  const people = (await api("/api/settings")).data;
+  const ownerId = (people.users || people.people || []).find((u) => u.role === "admin")?.id;
+  assert.ok(ownerId, JSON.stringify(people).slice(0, 300));
+  const pass = await call("api_call", { method: "POST", path: "/api/settings/users/change", body: { id: ownerId, password: "new-password-from-ai-123" } });
+  assert.equal(pass.status, 400, "not the owner's password");
+  const wrongHeader = await fetch(B + "/api/stats/alerts", { headers: { "x-orderdesk-master": raw.replace(/.$/, (c) => (c === "A" ? "B" : "A")) } });
+  assert.equal(wrongHeader.status, 401);
+
+  // The code (fake GitHub).
+  const tree = await call("code_tree", {});
+  assert.equal(tree.count, 3);
+  assert.ok(tree.files.some((f) => f.startsWith("poruchki/CLAUDE.md")));
+  const file = await call("code_read", { path: "poruchki/netlify/functions/orders.mts", from: 2, to: 3 });
+  assert.match(file, /^poruchki\/netlify\/functions\/orders\.mts \(4 реда\) – редове 2–3/);
+  assert.match(file, /3\tconst MAGIC/);
+  assert.match(await call("code_read", { path: "poruchki/nope.mts" }, true), /Няма такъв файл/);
+  const found = await call("code_search", { text: "NEEDLE-123" });
+  assert.deepEqual(found.matches.map((m) => [m.path, m.line]), [["poruchki/netlify/functions/orders.mts", 3]]);
+  assert.equal(ghCalls.length, 1, "the file list is kept for 10 minutes");
+
+  // The log: what was done, without the data.
+  const log = (await api("/api/mcp/master/log")).data.log;
+  assert.ok(log.some((r) => r.tool === "api_call" && r.method === "POST" && r.path === `/api/orders/${id}/note` && r.status === 200));
+  assert.ok(log.some((r) => r.tool === "code_search"));
+  assert.ok((await api("/api/mcp/master")).data.calls30 >= 5);
+
+  // The read-only link is a different key: it does not open the master server, and the other way round.
+  const ro = await api("/api/mcp", { action: "new" });
+  assert.equal((await rpc({ jsonrpc: "2.0", id: 1, method: "ping" }, "/mcp/m/" + new URL(ro.data.url).pathname.replace("/mcp/", ""))).status, 404);
+  assert.equal((await rpc({ jsonrpc: "2.0", id: 1, method: "ping" }, "/mcp/" + raw)).status, 404);
+  await api("/api/mcp", { action: "off" });
+
+  // „Нов линк“ and „Изключи“ stop the old one at once – the link and the header.
+  const again = await api("/api/mcp/master", { action: "new" });
+  assert.notEqual(again.data.url, made.data.url);
+  assert.equal((await rpc({ jsonrpc: "2.0", id: 1, method: "ping" })).status, 404);
+  assert.equal((await fetch(B + "/api/stats/alerts", { headers: { "x-orderdesk-master": raw } })).status, 401);
+  await api("/api/mcp/master", { action: "off" });
+  assert.equal((await rpc({ jsonrpc: "2.0", id: 1, method: "ping" }, new URL(again.data.url).pathname)).status, 404);
+});
+
+test("master access: every API function is in the catalogue (run node scripts/master-catalog.mjs after adding one)", async () => {
+  const { readdir, readFile } = await import("node:fs/promises");
+  const cat = await readFile(path.join(root, "netlify/lib/master-catalog.mts"), "utf8");
+  for (const f of await readdir(path.join(root, "netlify/functions"))) {
+    if (f.endsWith(".mts")) assert.ok(cat.includes(`"fn": "${f.replace(/\.mts$/, "")}"`), `${f} is missing – run node scripts/master-catalog.mjs`);
+  }
 });
 
 test("phone agent „невзета пратка“: parcels at the office from day 6, the result in the history and a note when someone must act; once per stay", async () => {

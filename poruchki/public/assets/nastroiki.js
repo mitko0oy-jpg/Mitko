@@ -182,7 +182,9 @@ $("dupForm").onsubmit = async (e) => {
 api("/api/settings/duplicates").then(renderDup).catch((e) => say(e.message, false));
 
 // ---- Връзка с Claude (MCP), only the owner ----
+let mcpData = null;
 function renderMcp(d) {
+  mcpData = d;
   $("mcpCard").hidden = false;
   $("mcpUrl").value = d.url || "";
   $("mcpState").innerHTML = d.on ? `<span class="ok">включена</span>${d.at ? ` · линкът е от ${esc(new Date(d.at).toLocaleString("bg-BG"))}` : ""}` : `<span class="muted">изключена</span>`;
@@ -194,9 +196,9 @@ if (isAdmin) {
   api("/api/mcp").then(renderMcp).catch(() => {});
   $("mcpNew").onclick = () => {
     if ($("mcpUrl").value && !confirm("Старият линк ще спре да работи. Да направя нов?")) return;
-    busy($("mcpNew"), "Правя…", async () => renderMcp(await api("/api/mcp", { method: "POST", body: { action: "new" } })));
+    busy($("mcpNew"), "Правя…", async () => renderMcp(await api("/api/mcp", { method: "POST", body: { action: "new" } }))).then(() => mcpData && renderMcp(mcpData));
   };
-  $("mcpOff").onclick = () => busy($("mcpOff"), "Изключвам…", async () => renderMcp(await api("/api/mcp", { method: "POST", body: { action: "off" } })));
+  $("mcpOff").onclick = () => busy($("mcpOff"), "Изключвам…", async () => renderMcp(await api("/api/mcp", { method: "POST", body: { action: "off" } }))).then(() => mcpData && renderMcp(mcpData));
   $("mcpCopy").onclick = async () => {
     try {
       await navigator.clipboard.writeText($("mcpUrl").value);
@@ -207,3 +209,49 @@ if (isAdmin) {
   };
 }
 
+// ---- Мастър достъп (ChatGPT / Claude с пълни права), only the owner ----
+let masterData = null;
+function renderMaster(d) {
+  masterData = d;
+  $("masterCard").hidden = false;
+  $("masterUrl").value = d.url || "";
+  const used = d.calls30 ? ` · ${d.calls30} действия за 30 дни${d.lastUsed ? `, последно ${esc(new Date(d.lastUsed).toLocaleString("bg-BG"))}` : ""}` : "";
+  $("masterState").innerHTML = d.on
+    ? `<span class="ok">включен</span>${d.at ? ` · линкът е от ${esc(new Date(d.at).toLocaleString("bg-BG"))}` : ""}${used}`
+    : `<span class="muted">изключен</span>${used}`;
+  $("masterNew").textContent = d.on ? "Нов линк" : "Създай линк";
+  $("masterOff").disabled = !d.on;
+  $("masterCopy").disabled = !d.on;
+}
+async function showMasterLog() {
+  const { log } = await api("/api/mcp/master/log");
+  const box = $("masterLog");
+  box.hidden = false;
+  box.innerHTML = log.length
+    ? `<table class="shopsTbl"><thead><tr><th>Кога</th><th>Какво</th><th>Път</th><th>Отговор</th></tr></thead><tbody>${log
+        .map((r) => `<tr><td>${esc(new Date(r.at).toLocaleString("bg-BG"))}</td><td>${esc(r.tool)}${r.method ? ` ${esc(r.method)}` : ""}</td><td style="word-break:break-all">${esc(r.path)}</td><td>${r.status || "—"}</td></tr>`)
+        .join("")}</tbody></table>`
+    : `<span class="muted">Още няма действия.</span>`;
+}
+if (isAdmin) {
+  api("/api/mcp/master").then(renderMaster).catch(() => {});
+  $("masterNew").onclick = () => {
+    const msg = $("masterUrl").value
+      ? "Старият мастър линк ще спре да работи веднага. Да направя нов?"
+      : "Мастър линкът дава ПЪЛЕН достъп до OrderDesk (и настройките) на всеки, който го има. Да го създам?";
+    if (!confirm(msg)) return;
+    // busy() puts the old button text back – so draw again after it.
+    busy($("masterNew"), "Правя…", async () => renderMaster(await api("/api/mcp/master", { method: "POST", body: { action: "new" } }))).then(() => masterData && renderMaster(masterData));
+  };
+  $("masterOff").onclick = () =>
+    busy($("masterOff"), "Изключвам…", async () => renderMaster(await api("/api/mcp/master", { method: "POST", body: { action: "off" } }))).then(() => masterData && renderMaster(masterData));
+  $("masterCopy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($("masterUrl").value);
+      say("Мастър линкът е копиран. Не го пращай на никого.");
+    } catch {
+      $("masterUrl").select();
+    }
+  };
+  $("masterLogBtn").onclick = () => busy($("masterLogBtn"), "Зареждам…", showMasterLog);
+}

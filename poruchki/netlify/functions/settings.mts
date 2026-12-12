@@ -1,5 +1,6 @@
 import type { Config } from "@netlify/functions";
 import { hashPassword, requireUser, validEmail, validUsername } from "../lib/auth.mts";
+import { MASTER_HEADER } from "../lib/master-key.mts";
 import { cbSite, siteFor } from "../lib/cb.mts";
 import { connectHook, hookOrigin } from "../lib/cb-hooks.mts";
 import { COURIERS, isCourier } from "../lib/couriers.mts";
@@ -174,6 +175,8 @@ export default handle(async (req) => {
       // The shops go with the role: a partner keeps its list (or gets a new one), the others see every shop.
       const shops = role === "partner" ? (b.shops !== undefined || u.role !== "partner" ? await partnerShops(b.shops) : u.shops) : null;
       if (b.password !== undefined && b.password !== "") {
+        // Мастър достъп (ChatGPT / Claude) may change everything – but not the password of the owner it stands for.
+        if (id === user.id && req.headers.get(MASTER_HEADER)) throw bad("master", "Паролата на собственика се сменя само от него, в OrderDesk.");
         if (typeof b.password !== "string" || b.password.length < minPass(role)) throw bad("password", `Паролата трябва да е поне ${minPass(role)} знака.`);
         await q("UPDATE users SET password_hash = $2 WHERE id = $1", [id, await hashPassword(b.password)]);
         if (id !== user.id) await q("DELETE FROM sessions WHERE user_id = $1", [id]);

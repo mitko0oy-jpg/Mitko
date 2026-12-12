@@ -377,6 +377,18 @@
 
 Отдалечен MCP сървър само за четене на `/mcp/<фирма>.<таен ключ>` (Streamable HTTP без потоци: JSON-RPC → един JSON отговор, известията → 202, GET → 405). Ключът е криптиран в `settings` `mcp@<фирма>`; Настройки → „Връзка с Claude“ (само собственикът, `/api/mcp`): „Създай линк“ / „Нов линк“ (старият спира) / „Изключи“. Инструменти: search_orders, get_order, get_customer, list_customers, sales_dashboard, ads_report, customer_journey, warehouse, open_carts. Лимит 600 заявки на час на фирма. В claude.ai: Настройки → Конектори → персонализиран конектор с линка.
 
+## Мастър достъп – ChatGPT / Claude с пълни права (`lib/master.mts`, `lib/master-key.mts`, миграция `20261212100000_master_log`, от 12.12.2026)
+
+По молба на Митко („мастър достъп до всичко + кода“, за ChatGPT Pro): втори, отделен таен линк `/mcp/m/<фирма>.<ключ>` (43 знака), с който AI-ят работи **като собственика на фирмата** – чете и променя всичко, включително настройките и ключовете – и чете кода.
+- Ключът: криптиран в `settings` `mcp_master@<фирма>` (`setMaster`/`masterSettings`/`companyForMaster`); Настройки → карта „Мастър достъп (ChatGPT / Claude) – пълни права“ (само собственикът; `GET/POST /api/mcp/master {action: new|off}`, `GET /api/mcp/master/log`). „Нов линк“ / „Изключи“ спират стария веднага. Различен е от линка само за четене (`mcp@<фирма>`) – единият не отваря другия.
+- Как работи: MCP сървърът (същият `handleRpc`, вече с `Server` = инструменти + инструкции) вика API-то на самия OrderDesk (`origin` на заявката) с хедър `x-orderdesk-master: <фирма>.<ключ>` (`MASTER_HEADER`). `getUser()` в `auth.mts`: без бисквитка и с този хедър → `userForMaster` = собственикът на фирмата (admin; `is_owner` първи, после най-старият) с име „<име> (мастър ключ)“ – така `confirmed_by` и подобните показват, че е AI-ят. Всичко минава през същите проверки като при човек.
+- Инструменти: петте за четене от „Връзка с Claude“ (search_orders … open_carts) + `api_endpoints` (списъкът `lib/master-catalog.mts` – **генериран** от `node scripts/master-catalog.mjs`: всяка функция, пътищата ѝ, първият коментар и адресите, които страниците викат; тестът пада, ако функция липсва) + `api_call {method, path, query, body}` (`readOnlyHint: false`, `destructiveHint: true` – ChatGPT иска потвърждение) + кодът: `code_tree`, `code_read` (до 800 реда), `code_search` (до 120 файла, 7,5 s) от публичното хранилище през `raw.githubusercontent.com` и списъка от GitHub API (пази се 10 мин в паметта и в `settings` `code_tree`; без токен GitHub дава 60 заявки на час – по желание `GITHUB_TOKEN` в Netlify; `CODE_REPO`, `CODE_BRANCH`, `CODE_API_URL`, `CODE_RAW_URL` – за тестовете).
+- Затворено за мастър ключа: `/api/mcp*` (линковете – и през `cleanApiPath`, и в самата функция при хедъра), `/api/auth/login|logout|setup` и паролата на собственика (`/api/settings/users/change` с хедъра и собственото id → 400). Промяна на код **не** става през линка – за нея е ChatGPT Codex / GitHub връзката (клон → тестове → pull request към `claude/sklad-live`, Митко го слива).
+- Дневник: `master_log` (кога, инструмент, метод, път, статус – без данните), пази се 90 дни; „Последни действия“ на картата, „N действия за 30 дни“. Лимит 1500 заявки на час на фирма; 30 грешни ключа за 10 мин от един IP → 429.
+- Инструкциите към AI-я (`MASTER_INSTRUCTIONS`): промените са истински (товарителници, SMS, Meta бюджети); първо да каже какво ще направи и да чака „да“; без SMS 21:00–9:00; кодът е публичен – без ключове и лични данни в git; отговори на български, просто.
+- В ChatGPT (12.12.2026): chatgpt.com/plugins → „+“ → „Add custom MCP server“ → Server URL = линкът, Authentication = No authentication → „Create as a plugin“ → инсталиране (по стария начин: Настройки → Apps → Advanced settings → Developer mode). В claude.ai – персонализиран конектор с линка.
+- Тест: „master access …“ в `test/api.test.mjs` (фалшив GitHub на сървъра на куриерите: `/gh-api`, `/gh-raw`).
+
 ## Невзета пратка – обаждания на Елена (`lib/pickup.mts`)
 
 `GET /api/agent/pickup?day=6` – пратките в офис/автомат (Спиди, Еконт), които чакат от ден `day` до `day+2` (броенето на „Ден N в офиса“), още не са звънени за този престой; `POST /api/agent/orders/:id/pickup` – резултатът (`outcome`, `when`, `new_place`, `reason`, `summary`, `since`, `attempt`, `final`) → ред `kind = 'call'` с `info.pickup = since` и `info.done` (разговор или последен опит → не се звъни пак за престоя); при пренасочване, отказ, „вече я взех“, грешен номер, „колега“ или неясен резултат – бележка „Провери (невзета пратка): …“. Агентът: `poruchki-agent/lib/pickup-calls.mjs` (`/nevzeti_start` в Telegram).
@@ -442,7 +454,7 @@
 
 ```
 cd poruchki && npm install
-npm test                                  # 128 теста (c.js се пробва отделно в браузър с Playwright), сами пускат локален сървър с фалшив магазин, куриери и SMSAPI
+npm test                                  # 130 теста (c.js се пробва отделно в браузър с Playwright), сами пускат локален сървър с фалшив магазин, куриери и SMSAPI
 DEMO=1 node scripts/dev-server.mjs 8898   # измислени данни, вход demo@local / demo-demo-demo
 ```
 

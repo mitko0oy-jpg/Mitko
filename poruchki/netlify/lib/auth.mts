@@ -2,6 +2,7 @@ import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "no
 import { one, q } from "./db.mts";
 import { enterCompany, enterShops } from "./tenant.mts";
 import { cookieHeader, forbidden, getCookie, unauthorized } from "./http.mts";
+import { MASTER_HEADER, userForMaster } from "./master-key.mts";
 
 const COOKIE = "pr_s";
 const SESSION_DAYS = 60;
@@ -55,6 +56,12 @@ export const ROLES: Role[] = ["admin", "staff", "partner"];
 
 export async function getUser(req: Request): Promise<User | null> {
   const token = getCookie(req, COOKIE);
+  // Мастър достъп (lib/master-key.mts): the master MCP server calls the API with the owner's rights, without a cookie.
+  const master = !token ? req.headers.get(MASTER_HEADER) : null;
+  if (master) {
+    const row = await userForMaster(master);
+    return row ? toUser(row, " (мастър ключ)") : null;
+  }
   if (!token || token.length > 100) return null;
   const row = await one<any>(
     `SELECT u.id, u.email, u.name, u.role, u.company_id, u.is_owner, u.shops, c.name AS company_name
@@ -62,19 +69,21 @@ export async function getUser(req: Request): Promise<User | null> {
       WHERE s.token_hash = $1 AND s.expires_at > now() AND c.archived_at IS NULL`,
     [sha256(token)],
   );
-  return row
-    ? {
-        id: Number(row.id),
-        email: row.email,
-        name: row.name,
-        role: row.role,
-        company: Number(row.company_id),
-        companyName: row.company_name,
-        owner: Boolean(row.is_owner),
-        // Only a partner is limited to some shops; for the others the column is empty (a DB check keeps it so).
-        shops: row.role === "partner" ? (Array.isArray(row.shops) ? row.shops.map(String) : []) : null,
-      }
-    : null;
+  return row ? toUser(row) : null;
+}
+
+function toUser(row: any, suffix = ""): User {
+  return {
+    id: Number(row.id),
+    email: row.email,
+    name: suffix ? (row.name || "Собственик") + suffix : row.name,
+    role: row.role,
+    company: Number(row.company_id),
+    companyName: row.company_name,
+    owner: Boolean(row.is_owner),
+    // Only a partner is limited to some shops; for the others the column is empty (a DB check keeps it so).
+    shops: row.role === "partner" ? (Array.isArray(row.shops) ? row.shops.map(String) : []) : null,
+  };
 }
 
 /**

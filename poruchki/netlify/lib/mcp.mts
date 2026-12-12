@@ -258,9 +258,13 @@ const INSTRUCTIONS =
   "OrderDesk: the orders of Mitko's shops (ConvertBuilder; BeeVenom / Здравец Натура in Bulgaria, Slovakia, Slovenia, Hungary, Czechia, Poland, Romania, Greece, Croatia; Еду БЕЛ), cash on delivery with Speedy and Econt. Read only. Days are Sofia time, money in euro (total_eur). Answer in Bulgarian.";
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: any };
+/** A server = its tools and what it tells the AI. The read-only one is the default; мастър достъп has its own (lib/master.mts). */
+export type Tool = { name: string; title: string; description: string; inputSchema: any; annotations?: any; run: (a: any, ctx: any) => any };
+export type Server = { tools: Tool[]; instructions: string; title: string; version: string; ctx?: any; onCall?: (tool: string, args: any, ok: boolean) => Promise<void> | void };
+const READ_ONLY: Server = { tools: TOOLS as Tool[], instructions: INSTRUCTIONS, title: "OrderDesk", version: "1.0.0" };
 
 /** One JSON-RPC message → its answer (null for a notification). */
-export async function handleRpc(msg: Rpc): Promise<any | null> {
+export async function handleRpc(msg: Rpc, server: Server = READ_ONLY): Promise<any | null> {
   const id = msg?.id;
   const isNote = id === undefined || id === null;
   const ok = (result: unknown) => ({ jsonrpc: "2.0", id, result });
@@ -273,21 +277,24 @@ export async function handleRpc(msg: Rpc): Promise<any | null> {
       return ok({
         protocolVersion: PROTOCOLS.includes(want) ? want : PROTOCOLS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "orderdesk", title: "OrderDesk", version: "1.0.0" },
-        instructions: INSTRUCTIONS,
+        serverInfo: { name: "orderdesk", title: server.title, version: server.version },
+        instructions: server.instructions,
       });
     }
     case "ping":
       return ok({});
     case "tools/list":
-      return ok({ tools: TOOLS.map(({ run: _run, ...t }) => ({ ...t, annotations: { readOnlyHint: true, openWorldHint: false } })) });
+      return ok({ tools: server.tools.map(({ run: _run, annotations, ...t }) => ({ ...t, annotations: annotations || { readOnlyHint: true, openWorldHint: false } })) });
     case "tools/call": {
-      const tool = TOOLS.find((t) => t.name === msg.params?.name);
+      const tool = server.tools.find((t) => t.name === msg.params?.name);
       if (!tool) return err(-32602, `Unknown tool: ${String(msg.params?.name)}`);
+      const args = msg.params?.arguments || {};
       try {
-        const data = await tool.run(msg.params?.arguments || {});
-        return ok({ content: [{ type: "text", text: JSON.stringify(data) }] });
+        const data = await tool.run(args, server.ctx);
+        await server.onCall?.(tool.name, args, true);
+        return ok({ content: [{ type: "text", text: typeof data === "string" ? data : JSON.stringify(data) }] });
       } catch (e: any) {
+        await server.onCall?.(tool.name, args, false);
         return ok({ content: [{ type: "text", text: String(e?.message || e) }], isError: true });
       }
     }

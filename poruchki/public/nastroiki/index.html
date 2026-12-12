@@ -129,6 +129,23 @@
       <div class="row"><button type="button" class="btn primary" id="mcpNew">Създай линк</button><button type="button" class="btn sm" id="mcpOff">Изключи</button></div>
     </section>
 
+    <section class="card stack" id="masterCard" hidden>
+      <h2 id="master">Мастър достъп (ChatGPT / Claude) – пълни права</h2>
+      <p class="small" style="margin:0;color:var(--bad)"><b>Пълен достъп като собственика:</b> чете и променя всичко в OrderDesk – поръчки, товарителници, SMS, склад, фактури, счетоводство, реклами в Meta, магазини, куриери, хора и всички настройки (вкл. ключовете) – и чете кода. Който има линка, има всичко: не го пращай на никого, не го слагай в общи чатове и го изключи, когато не ти трябва. „Нов линк“ спира стария веднага.</p>
+      <p class="muted small" style="margin:0">AI-ят пита, преди да промени нещо, и не праща SMS между 21:00 и 9:00. Входът, паролата на собственика и самите линкове не се пипат с мастър ключа. Всяко действие се записва долу.</p>
+      <ol class="small" style="margin:0;padding-left:20px">
+        <li>Натисни „Създай линк“ и после „Копирай“.</li>
+        <li><b>ChatGPT</b> (на компютър): отвори <b>chatgpt.com/plugins</b> → „+“ → „Add custom MCP server“: име <b>OrderDesk</b>, Server URL – линкът, Authentication – <b>No authentication</b> → „I understand and want to continue“ → „Create as a plugin“ → инсталирай го. Ако няма такъв бутон: Настройки → Apps → Advanced settings → включи <b>Developer mode</b> и опитай пак.</li>
+        <li>В нов разговор включи OrderDesk от „+“ и питай или поискай промяна. ChatGPT пита за потвърждение преди всяка промяна.</li>
+        <li><b>Claude</b> (claude.ai): Настройки → Конектори → „Добави персонализиран конектор“ с линка.</li>
+        <li><b>Кодът</b> се поправя от ChatGPT Codex (chatgpt.com/codex): свържи GitHub и избери хранилището <b>mitko0oy-jpg/Mitko</b>; Codex отваря pull request, който ти одобряваш.</li>
+      </ol>
+      <div id="masterState" class="small"></div>
+      <div class="row"><input type="text" id="masterUrl" readonly style="flex:1;font-family:ui-monospace,monospace;font-size:13px" placeholder="няма линк"><button type="button" class="btn sm" id="masterCopy">Копирай</button></div>
+      <div class="row"><button type="button" class="btn primary" id="masterNew">Създай линк</button><button type="button" class="btn sm danger" id="masterOff">Изключи</button><button type="button" class="btn sm" id="masterLogBtn">Последни действия</button></div>
+      <div id="masterLog" class="small" hidden></div>
+    </section>
+
   </main>
   <script type="module" src="/assets/nastroiki.js"></script>
 </body>
