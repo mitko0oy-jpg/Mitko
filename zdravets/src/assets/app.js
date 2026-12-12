@@ -35,6 +35,11 @@ const bfOn = () => CONFIG.bf.active && Date.now() < BF_END;
 // подаръците (пластирите към гела, 4-тата кутия лепенки) – седмичната оферта; надписът по сайта е CONFIG.promo.label
 const giftOn = () => bfOn() || !!(CONFIG.promo && CONFIG.promo.active);
 const PROMO = (CONFIG.promo && CONFIG.promo.label) || 'Специална оферта';
+// коледната оферта на лепенките (CONFIG.xmas): само на страниците на уелнес лепенките и само до CONFIG.xmas.until
+const XMAS = CONFIG.xmas || {};
+const XMAS_END = XMAS.until ? new Date(XMAS.until).getTime() : 0;
+const xmasOn = () => !!XMAS.active && (!XMAS_END || Date.now() < XMAS_END);
+const xmasFor = p => xmasOn() && !!(p && p.wellness && !p.packs);
 const FREE_FROM = CONFIG.freeOfficeShippingFrom || 0;
 const freeShipFor = price => FREE_FROM > 0 && price >= FREE_FROM;
 const SHIP_FROM = Math.min(...CONFIG.shipping.filter(m => m.office).map(m => m.price));

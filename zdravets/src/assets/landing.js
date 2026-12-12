@@ -332,7 +332,15 @@ function layersSection(L, p) {
    нашите цени, комплекти и данни. Изборът и бутоните са тези от productTop (bindTop ги свързва).
    ========================================================================= */
 const smB = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+// коледната фльонга над офертите (CONFIG.xmas) – същата, но малка, и на комплектите с подарък
+const XMAS_BOW = `<svg viewBox="0 0 120 72" xmlns="http://www.w3.org/2000/svg"><g stroke="#E8B84A" stroke-width="2.2" stroke-linejoin="round">
+  <path d="M56 36 38 68l9-4 4 8 12-34z" fill="#A61B1B"/><path d="M64 36l18 32-9-4-4 8-12-34z" fill="#A61B1B"/>
+  <path d="M60 31C42 4 6 5 10 27c3 17 32 16 50 4z" fill="#D32F2F"/><path d="M60 31C78 4 114 5 110 27c-3 17-32 16-50 4z" fill="#D32F2F"/></g>
+  <path d="M58 31C46 16 24 15 23 26c1 9 21 10 35 5z" fill="#9E1515"/><path d="M62 31c12-15 34-16 35-5-1 9-21 10-35 5z" fill="#9E1515"/>
+  <path d="M20 17c6-6 16-6 24-1" fill="none" stroke="#FF8A80" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>
+  <rect x="51" y="21" width="18" height="20" rx="6" fill="#C62828" stroke="#E8B84A" stroke-width="2.2"/></svg>`;
 function smileTop(p, s) {
+  const xmas = xmasFor(p) && !p.packs;
   const mi = s.mi || {};
   const g = galleryItems(p, LANDING[p.id] || {});
   // снимките на производителя: пакетите веднага след първата, формулата и механизмът – накрая
@@ -362,8 +370,9 @@ function smileTop(p, s) {
     const title = o.kind === 'pack' ? `Купи ${o.label}` : o.kind === 'qty' ? 'Купи 1 кутия' : o.gift ? `Купи ${o.n} Вземи ${o.gift} Безплатно` : `Купи ${o.n} кутии`;
     const cnt = o.kind === 'pack' ? o.qty || 1 : o.boxes || 1;
     return `
-      <label class="sp-opt sm-card${o.key === sel ? ' on' : ''}${o.hot ? ' is-hot' : ''}">
+      <label class="sp-opt sm-card${o.key === sel ? ' on' : ''}${o.hot ? ' is-hot' : ''}${o.gift ? ' is-giftset' : ''}">
         <input type="radio" name="sp-opt" value="${o.key}"${o.key === sel ? ' checked' : ''}>
+        ${xmas && o.gift ? `<span class="sm-card__bow" aria-hidden="true">${XMAS_BOW}</span>` : ''}
         ${o.hot ? `<span class="sm-card__flag">${o.gift ? '🎁 Подарък' : 'Най-изгодно'}</span>` : ''}
         <span class="sm-card__img sm-card__img--${Math.min(cnt, 4)}">${Array.from({ length: Math.min(cnt, 4) }, (_, i) => `<img src="${img}" alt="" loading="lazy" decoding="async"${o.gift && i >= Math.min(cnt, 4) - o.gift ? ' class="is-gift"' : ''}>`).join('')}</span>
         <b class="sm-card__t">${esc(title)}</b>
@@ -391,8 +400,12 @@ function smileTop(p, s) {
       ${s.hook ? `<p class="sm-hook">${esc(s.hook)}</p>` : ''}
       <ul class="sm-checks">${s.checks.map(t => `<li><span aria-hidden="true">✓</span>${esc(t)}</li>`).join('')}</ul>
       <p class="sm-plus"><span aria-hidden="true">✋</span>${esc(s.plus)}</p>
-      <p class="sm-packhead"><span>${esc(s.packHead)}</span></p>
-      <div class="sp-opts sm-cards sm-cards--n${opts.length}" role="radiogroup" aria-label="Избери комплект">${opts.map(card).join('')}</div>
+      ${xmas ? `<div class="sm-xmas" id="zn-oferti">
+        <span class="sm-xmas__bow" aria-hidden="true">${XMAS_BOW}</span>
+        <p class="sm-xmas__ribbon"><b>🎄 ${esc(XMAS.label || 'Коледна оферта')}</b><span>${esc(s.packHead)}</span></p>
+        <div class="sp-opts sm-cards sm-cards--n${opts.length}" role="radiogroup" aria-label="Избери комплект">${opts.map(card).join('')}</div>
+      </div>` : `<p class="sm-packhead"><span>${esc(s.packHead)}</span></p>
+      <div class="sp-opts sm-cards sm-cards--n${opts.length}" role="radiogroup" aria-label="Избери комплект">${opts.map(card).join('')}</div>`}
       ${maxSlots ? `<div class="sp-combo sm-combo" hidden>
         <p class="sp-lbl">Кои кутии искаш? <span class="sp-combo__hint">Може еднакви или различни – натисни, за да смениш</span></p>
         <ol class="sp-slots">
@@ -411,7 +424,7 @@ function smileTop(p, s) {
     </div>
   </div></section>
   <div class="sp-sticky sm-sticky" aria-hidden="true"><div class="bv-wrap sp-sticky__in">
-    <button class="sm-sticky__btn" type="button" data-sm-best="${best.key}">${esc(s.sticky)}</button>
+    <button class="sm-sticky__btn" type="button" data-sm-best="${best.key}">${xmas ? '🎄 ' : ''}${esc(s.sticky)}</button>
     <span data-sp-sticky-lbl hidden></span><span data-sp-sticky-price hidden></span>
   </div></div>
   <script type="application/json" class="sp-opts-data">${JSON.stringify({ opts, sel }).replace(/</g, '\\u003c')}<\/script>`;

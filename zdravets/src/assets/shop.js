@@ -95,6 +95,23 @@ function announceHtml() {
   msgs.push(`📞 Поръчка и по телефона: <a href="tel:${CONFIG.phoneHref}"><b>${CONFIG.phone}</b></a>`);
   return `<div class="sp-announce" role="region" aria-label="Съобщения"><div class="sp-announce__in">${msgs.map((m, i) => `<p class="${i ? '' : 'on'}">${m}</p>`).join('')}</div></div>`;
 }
+/* ---------- коледната лента (CONFIG.xmas) – най-горе на страниците на уелнес лепенките ---------- */
+function xmasStripHtml() {
+  if (page !== 'product') return '';
+  const q = new URLSearchParams(location.search);
+  const p = P(PID_ALIAS[q.get('p')] || q.get('p')) || productFromPath();
+  if (!xmasFor(p) || !comboReady()) return '';
+  const cs = PATCH_COMBOS.filter(c => c.store && comboGift(c));
+  if (!cs.length) return '';
+  const big = cs[cs.length - 1], free = FREE_FROM && big.price >= FREE_FROM - 0.001;
+  const gift = c => comboGift(c) === 1 ? `Купи ${c.n} – <b>${c.n + 1}-тата е подарък</b>` : `Купи ${c.n} – <b>още ${comboGift(c)} подарък</b>`;
+  const long = cs.slice().reverse().map((c, i) => gift(c) + (!i && free ? ' + безплатна доставка' : '')).join(' · ');
+  const short = `<b>${big.n} + ${comboGift(big)} подарък</b>${free ? ' и безплатна доставка' : ''}`;
+  return `<div class="sp-xmas" role="note" aria-label="${esc(XMAS.label || 'Коледна оферта')}"><div class="sp-xmas__in">
+    <span class="sp-xmas__tag">🎄 ${esc(XMAS.label || 'Коледна оферта')}</span>
+    <span class="sp-xmas__t sp-xmas__t--l">${long}</span><span class="sp-xmas__t sp-xmas__t--s">${short}</span>
+    <a class="sp-xmas__go" href="#zn-oferti">Виж →</a></div></div>`;
+}
 function rotateAnnounce(h) {
   const ps = $$('.sp-announce p', h);
   if (ps.length < 2 || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
@@ -112,6 +129,7 @@ function megaHtml() {
 function shopHeader(h) {
   const here = location.pathname.replace(/\/$/, '') || '/';
   h.innerHTML = `
+    ${xmasStripHtml()}
     ${announceHtml()}
     <header class="sp-header"><div class="wrap sp-header__row">
       <button class="sp-icon sp-burger" type="button" aria-label="Меню" aria-expanded="false">${ICON.menu}</button>
