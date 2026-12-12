@@ -50,7 +50,7 @@ const BANNED = /отслаб|килограм|\bкг\b|изгаря|топи|с�
 for (const id of IDS) {
   test(`${id}: price, store number and label facts are untouched`, () => {
     const p = P(id);
-    assert.equal(p.price, 14.9);
+    assert.equal(p.price, 12.9); // от 12.12.2026 (преди 14,90 €)
     assert.equal(p.store, id === "apetit" ? 13 : 14);
     assert.equal(p.size, "30 пластира · за 1 месец");
     assert.deepEqual(Array.from(p.ingredients, (x) => x[0]), id === "apetit"

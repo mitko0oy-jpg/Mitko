@@ -104,7 +104,8 @@ function wellOffers(p) {
   const list = [{ key: 'one', label: '1 кутия', sub: '30 пластира · за 1 месец', price: p.price, boxes: 1, n: 1, gift: 0, off: 0, was: 0 }].concat(wellCombos(p));
   return list.map(o => {
     const lis = [];
-    if (o.gift) lis.push(`<li class="bv-gift bv-gift--pic"><img src="${img}" alt="" width="56" height="56" loading="lazy"><span><b>+ ${o.boxes}-та кутия по избор</b> <s class="gift-was">${fmt(p.price * o.gift)}</s> – подарък</span></li>`);
+    if (o.gift) lis.push(`<li class="bv-gift bv-gift--pic"><img src="${img}" alt="" width="56" height="56" loading="lazy"><span><b>+ ${giftBoxes(o.gift)} по избор</b> <s class="gift-was">${fmt(p.price * o.gift)}</s> – подарък</span></li>`);
+    if (o.free) lis.push('<li class="bv-save">🚚 Безплатна доставка до офис</li>');
     if (o.n === 1) lis.push('<li>За да пробваш</li>');
     else lis.push('<li>Еднакви или различни – избираш ти</li>');
     lis.push(`<li>За ${o.boxes === 1 ? '1 месец' : `${o.boxes} месеца`} – ${o.boxes * 30} пластира</li>`);
@@ -113,7 +114,7 @@ function wellOffers(p) {
     return `<article class="bv-pack${o.hot ? ' bv-pack--hot' : ''}">
       ${o.hot ? '<span class="bv-ribbon">⭐ Най-изгоден</span>' : ''}
       ${o.off ? `<span class="bv-off">−${o.off}%</span>` : ''}
-      <div class="bv-pack__media"><div class="bv-pack__boxes bv-pack__boxes--${Math.min(o.boxes, 4)}">${Array.from({ length: Math.min(o.boxes, 4) }, (_, i) => `<img src="${img}" alt="" loading="lazy" decoding="async"${o.gift && i === o.boxes - 1 ? ' class="is-gift"' : ''}>`).join('')}${o.gift ? '<span class="bv-pack__bow" aria-hidden="true">🎁</span>' : ''}</div>${SPARKS}</div>
+      <div class="bv-pack__media"><div class="bv-pack__boxes bv-pack__boxes--${Math.min(o.boxes, 4)}">${Array.from({ length: Math.min(o.boxes, 4) }, (_, i) => `<img src="${img}" alt="" loading="lazy" decoding="async"${o.gift && i >= Math.min(o.boxes, 4) - o.gift ? ' class="is-gift"' : ''}>`).join('')}${o.gift ? '<span class="bv-pack__bow" aria-hidden="true">🎁</span>' : ''}</div>${SPARKS}</div>
       <div class="bv-pack__body">
         <h3>${esc(o.label)}</h3>
         <p class="bv-pack__sub">${esc(o.sub)}</p>
@@ -363,10 +364,11 @@ function smileTop(p, s) {
       <label class="sp-opt sm-card${o.key === sel ? ' on' : ''}${o.hot ? ' is-hot' : ''}">
         <input type="radio" name="sp-opt" value="${o.key}"${o.key === sel ? ' checked' : ''}>
         ${o.hot ? `<span class="sm-card__flag">${o.gift ? '🎁 Подарък' : 'Най-изгодно'}</span>` : ''}
-        <span class="sm-card__img sm-card__img--${Math.min(cnt, 4)}">${Array.from({ length: Math.min(cnt, 4) }, (_, i) => `<img src="${img}" alt="" loading="lazy" decoding="async"${o.gift && i === o.boxes - 1 ? ' class="is-gift"' : ''}>`).join('')}</span>
+        <span class="sm-card__img sm-card__img--${Math.min(cnt, 4)}">${Array.from({ length: Math.min(cnt, 4) }, (_, i) => `<img src="${img}" alt="" loading="lazy" decoding="async"${o.gift && i >= Math.min(cnt, 4) - o.gift ? ' class="is-gift"' : ''}>`).join('')}</span>
         <b class="sm-card__t">${esc(title)}</b>
         <span class="sm-card__days">${o.kind === 'pack' ? (perBox ? `${perBox * cnt} пластира` : esc(o.label)) : `За ${days} дни`}</span>
         <span class="sm-card__save">${o.off ? `Спестяваш ${fmt(o.was - o.price)}` : 'За да пробваш'}</span>
+        ${o.free ? '<span class="sm-card__ship">🚚 Безплатна доставка</span>' : ''}
         <b class="sm-card__price">${fmt(o.price)}</b>
         ${o.off ? `<s class="sm-card__was">${fmt(o.was)}</s>` : '<span class="sm-card__was">&nbsp;</span>'}
       </label>`;
@@ -573,7 +575,7 @@ function renderSmile(p, s) {
   sec.stats = s.stats ? `<section class="sm-sec sm-stats"><div class="bv-wrap sm-narrow">
     <h2 class="sm-h2">${esc(s.stats.h2)}</h2>
     <div class="sm-stats__grid sm-stats__grid--n${s.stats.items.length}">${s.stats.items.map(([n, t]) => `<div><b>${esc(n)}</b><span>${esc(t)}<sup>1</sup></span></div>`).join('')}</div>
-    <a class="bv-btn sm-btn" href="${toTop}" data-sm-pick="best">Вземи с до −50% отстъпка</a>
+    <a class="bv-btn sm-btn" href="${toTop}" data-sm-pick="best">Вземи с до −${!packs && wellBest(p) ? wellBest(p).off : 50}% отстъпка</a>
     <p class="sm-src"><sup>1</sup> <a href="${s.stats.src[1]}" target="_blank" rel="noopener">${esc(s.stats.src[0])}</a></p>
   </div></section>` : '';
   sec.strip = s.strip ? `
@@ -627,7 +629,7 @@ function renderSmile(p, s) {
         <h2>${esc(s.final.h2[0])}<span>${esc(s.final.h2[1])}</span></h2>
         <p class="sm-final__offer">🎁 ${esc(offerLine)}</p>
         <ul class="sm-final__li"><li>✓ Плащаш на куриера при получаване</li><li>✓ Доставка за 1–2 работни дни</li><li>✓ ${days} дни гаранция – връщаме парите</li></ul>
-        <a class="bv-btn bv-btn--xl sm-btn" href="${toTop}" data-sm-pick="best">${packs ? 'Избери комплект' : 'Вземи комплекта 3 + 1'}</a>
+        <a class="bv-btn bv-btn--xl sm-btn" href="${toTop}" data-sm-pick="best">${packs ? 'Избери комплект' : wellBest(p) && wellBest(p).gift ? `Вземи комплекта ${wellBest(p).n} + ${wellBest(p).gift}` : 'Избери комплект'}</a>
         <a class="bv-btn-ghost" href="tel:${CONFIG.phoneHref}">📞 Поръчай по телефона: ${CONFIG.phone}</a>
       </div>
     </div>
@@ -769,7 +771,7 @@ function renderLanding(p) {
   const eta = `
   <section class="bv-eta"><div class="bv-wrap"><div class="bv-eta__box">
     <div class="bv-row"><span class="bv-ico">📦</span><div><strong>Поръчай днес – очаквана доставка: <span class="bv-eta-long">до 2 работни дни</span></strong>
-      <span class="bv-eta__gift">${p.wellness && wellN && PATCH_COMBOS.some(comboGift) ? '🎁 При 3 кутии получаваш 4-та подарък, по избор.' : p.wellness ? '' : typeof GIFT_HALF === 'object' && GIFT_HALF[p.id] && halfOn() ? `🎁 При ${GIFT_FROM} броя си избираш още един продукт с −50%.` : bfOn() ? `🎁 До 30 ноември – ${esc(GIFT_TEXT)} при ${GIFT_FROM} и повече броя.` : giftOn() && p.packs === 'gel' ? `🎁 ${esc(PROMO)}: 12 пластира подарък към 3 и 4 гела, 24 пластира – към 5 и 7 гела.${FREE_FROM ? ` Безплатна доставка до офис от ${fmt(FREE_FROM)}.` : ''}` : FREE_FROM ? `🚚 Безплатна доставка до офис при поръчка от ${fmt(FREE_FROM)}.` : ''}</span></div></div>
+      <span class="bv-eta__gift">${p.wellness && wellN && PATCH_COMBOS.some(comboGift) ? `🎁 ${PATCH_COMBOS.filter(c => c.store && comboGift(c)).map(c => `Купи ${c.n} – получаваш още ${giftBoxes(comboGift(c))} подарък${FREE_FROM && c.price >= FREE_FROM - 0.001 ? ' + безплатна доставка' : ''}`).join('. ')}. Видовете избираш ти.` : p.wellness ? '' : typeof GIFT_HALF === 'object' && GIFT_HALF[p.id] && halfOn() ? `🎁 При ${GIFT_FROM} броя си избираш още един продукт с −50%.` : bfOn() ? `🎁 До 30 ноември – ${esc(GIFT_TEXT)} при ${GIFT_FROM} и повече броя.` : giftOn() && p.packs === 'gel' ? `🎁 ${esc(PROMO)}: 12 пластира подарък към 3 и 4 гела, 24 пластира – към 5 и 7 гела.${FREE_FROM ? ` Безплатна доставка до офис от ${fmt(FREE_FROM)}.` : ''}` : FREE_FROM ? `🚚 Безплатна доставка до офис при поръчка от ${fmt(FREE_FROM)}.` : ''}</span></div></div>
     <a class="bv-btn" href="${toOffers}">Избери пакет</a>
   </div></div></section>`;
 
@@ -1613,20 +1615,24 @@ function bindAddons(top, onChange) {
   refresh();
   return { stores: () => chosen.slice(), done: refresh, sum: () => sum };
 }
-/* Уелнес пластирите: 2 кутии и 3 кутии (+ подарък по време на Черния петък) – еднакви или различни, по избор.
-   Като при конкурентите: „за N месеца“ и цена на кутия. */
+/* Уелнес пластирите: „Купи 2 + 1 подарък“ и „Купи 3 + 2 подарък“ – еднакви или различни, по избор.
+   Като при конкурентите: „за N месеца“, цена на кутия, а големият комплект е с безплатна доставка до офис. */
 function wellCombos(p) {
   const list = PATCH_COMBOS.filter(c => c.store).map(c => {
     const g = comboGift(c), boxes = c.n + g;
     return { kind: 'combo', multi: true, key: `combo${c.n}`, n: c.n, gift: g, boxes,
       label: g ? `${c.n} кутии + ${g} подарък` : `${c.n} кутии`,
       sub: `${g ? `${boxes} кутии` : 'Еднакви или различни'} – по избор · за ${boxes} месеца`,
+      free: !!FREE_FROM && c.price >= FREE_FROM - 0.001,
       price: c.price, was: p.price * boxes, off: Math.round((1 - c.price / (p.price * boxes)) * 100), per: c.price / boxes, hot: false, units: c.n };
   });
-  const best = list.find(o => o.gift) || list[list.length - 1];
+  // най-изгодният (най-ниска цена на кутия) е отбелязан
+  const best = list.reduce((m, o) => (!m || o.per < m.per ? o : m), null);
   if (best) best.hot = true;
   return list;
 }
+const wellBest = p => wellCombos(p).find(o => o.hot) || null;
+const giftBoxes = n => (n === 1 ? '1 кутия' : `${n} кутии`);
 // кратко име за менютата с кутиите (събира се на телефон)
 const SLOT_NAME = { apetit: 'За апетит', berberin: 'Берберин', energy: 'За енергия', stress: 'За стрес', nad: 'NAD+', focus: 'За фокус', mood: 'За настроение', love: 'За желание' };
 const wellGiftOpt = opts => opts.find(o => o.kind === 'combo' && o.gift);
@@ -1695,8 +1701,8 @@ function productTop(p, d, ctx) {
       </div>` : ''}
       <div class="sp-qtyrow"${packs || maxSlots ? ' hidden' : ''}><span class="sp-lbl">Брой</span><div class="sp-qty sp-qty--lg"><button type="button" data-q="-1" aria-label="По-малко">−</button><span data-qty>1</span><button type="button" data-q="1" aria-label="Повече">+</button></div></div>
       ${addonSelect(p)}
-      ${p.wellness ? (wellGiftOpt(opts) ? `<p class="sp-gift" data-gift-yes hidden><img src="${productLook(p).img}" alt="" width="64" height="64" loading="lazy"><span><b>+ ${wellGiftOpt(opts).boxes}-та кутия подарък</b> <s class="gift-was">${fmt(p.price)}</s> – избираш вида ѝ по-горе</span></p>
-      <p class="sp-gift sp-gift--no" data-gift-no hidden><img src="${productLook(p).img}" alt="" width="64" height="64" loading="lazy"><span>Вземи <b>${wellGiftOpt(opts).n} кутии</b> и получаваш <b>${wellGiftOpt(opts).boxes}-та подарък</b> – по избор</span></p>` : '')
+      ${p.wellness ? (wellGiftOpt(opts) ? `<p class="sp-gift" data-gift-yes hidden><img src="${productLook(p).img}" alt="" width="64" height="64" loading="lazy"><span><b data-gift-what>+ ${giftBoxes(wellGiftOpt(opts).gift)} подарък</b> <s class="gift-was" data-gift-was>${fmt(p.price * wellGiftOpt(opts).gift)}</s> – избираш вида по-горе</span></p>
+      <p class="sp-gift sp-gift--no" data-gift-no hidden><img src="${productLook(p).img}" alt="" width="64" height="64" loading="lazy"><span>Вземи <b>${wellGiftOpt(opts).n} кутии</b> и получаваш <b>още ${giftBoxes(wellGiftOpt(opts).gift)} подарък</b> – по избор</span></p>` : '')
       : ghalf ? `<div class="sp-gift sp-gift--half" data-gift-yes hidden>
         <p class="sp-ghalf__h">🎁 Подарък към ${GIFT_FROM} броя: <b>избери си още един продукт с −50%</b></p>
         <div class="sp-ghalf">${ghalf.map(x => `<button type="button" class="sp-ghalf__o" data-ghalf="${x.id}" aria-pressed="false"><img src="${productLook(x).img}" alt="" width="72" height="72" loading="lazy"><span class="sp-ghalf__t"><b>${esc(x.shortName)}</b><span><b class="sp-ghalf__p">${fmt(halfPriceOf(x))}</b> <s>${fmt(x.price)}</s></span></span><i aria-hidden="true">✓</i></button>`).join('')}</div>
@@ -1915,6 +1921,11 @@ function bindTop(root, p) {
     if (gy) gy.hidden = !earned;
     if (gn) gn.hidden = earned;
     if (!earned) $$('[data-ghalf]', top).forEach(b => { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
+    if (gy && earned && p.wellness) { // уелнес: 2 + 1 → 1 кутия подарък, 3 + 2 → 2 кутии
+      const gw = $('[data-gift-what]', gy), gv = $('[data-gift-was]', gy);
+      if (gw) gw.textContent = `+ ${giftBoxes(x.gift)} подарък${x.free ? ' + безплатна доставка' : ''}`;
+      if (gv) gv.textContent = fmt(p.price * x.gift);
+    }
     if (gy && earned && !p.wellness) { // 5 и 7 гела → 2 пакета пластири (24 бр.), иначе 1 пакет
       const gp = x.store ? giftPacksFor(x.store) : 1, gw = $('[data-gift-what]', gy), gv = $('[data-gift-was]', gy);
       if (gw) gw.textContent = `+ ${giftLabel(gp)} подарък`;
@@ -1924,7 +1935,7 @@ function bindTop(root, p) {
       combo.hidden = x.kind !== 'combo';
       // кутия 1 е тази от страницата; останалите са падащи менюта, последната е подаръкът (ако има)
       if (x.kind === 'combo') $$('.sp-slot[data-slot]', combo).forEach(li => {
-        const i = +li.dataset.slot, gift = !!x.gift && i === x.boxes - 2;
+        const i = +li.dataset.slot, gift = !!x.gift && i >= x.boxes - 1 - x.gift && i <= x.boxes - 2;
         li.hidden = i > x.boxes - 2;
         li.classList.toggle('is-gift', gift);
         $('[data-slot-lbl]', li).textContent = gift ? `🎁 Кутия ${i + 2} – подарък` : `Кутия ${i + 2}`;
@@ -2049,8 +2060,8 @@ function renderHomeBv() {
   const combos = comboReady() ? `
   <section class="hv-combo"><div class="bv-wrap hv-combo__in">
     <div><span class="bv-eyebrow">Лепенки за всеки ден</span><h2>Комбинирай лепенките – <em class="bv-accent">по-изгодно</em></h2>
-      <p class="bv-lead">Избери 2 или 3 вида – например за апетит с тези за енергия или за фокус.</p>
-      <div class="hv-combo__prices"><span><b>2 вида</b>${fmt(PATCH_COMBOS[0].price)}</span><span><b>3 вида</b>${fmt(PATCH_COMBOS[1].price)}</span></div>
+      <p class="bv-lead">Еднакви или различни – например за апетит с тези за енергия или за фокус.</p>
+      <div class="hv-combo__prices">${PATCH_COMBOS.filter(c => c.store).map(c => `<span><b>${c.n} + ${comboGift(c)} подарък</b>${fmt(c.price)}</span>`).join('')}</div>
       <a class="bv-btn" href="${productUrl('apetit')}">Направи своя комплект →</a></div>
     <div class="hv-combo__grid">${wl.map(p => `<a href="${productUrl(p.id)}" style="--pc:${look(p.id).a}"><img src="${look(p.id).img}" alt="" loading="lazy" width="160" height="160"><span>${esc(p.shortName.replace(/^Пластири /, ''))}</span></a>`).join('')}</div>
   </div></section>` : '';

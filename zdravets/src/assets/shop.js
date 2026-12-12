@@ -37,8 +37,8 @@ const fromPrice = p => (p.packs ? Math.min(...PACKS[p.packs].map(k => k.price)) 
 const comboReady = () => PATCH_COMBOS.some(c => c.store) && PRODUCTS.filter(p => p.wellness).every(p => PATCH_IN_COMBO[p.id]);
 const comboOf = store => PATCH_COMBOS.find(c => c.store && c.store === store);
 const inComboOf = store => Object.keys(PATCH_IN_COMBO).find(id => PATCH_IN_COMBO[id] && PATCH_IN_COMBO[id] === store);
-// кутиите подарък към комплекта (седмичната оферта: 3 + 1) и всички кутии в него
-const comboGift = c => (c && c.gift && giftOn() ? c.gift : 0);
+// кутиите подарък към комплекта (2 + 1 и 3 + 2 – важат винаги) и всички кутии в него
+const comboGift = c => (c && c.gift ? c.gift : 0);
 const comboBoxes = c => c.n + comboGift(c);
 // ids: видовете на всички кутии (може да се повтарят), заедно с подаръка
 async function addCombo(n, ids, { go = false, btn = null, extra = [] } = {}) {
@@ -348,7 +348,7 @@ function patchCompareHtml(here) {
 /* ---------- картата на продукта (магазин, начало, търсене) ---------- */
 function shopCard(p) {
   const lk = productLook(p), cat = catOf(p);
-  const tag = p.id === 'gel' && giftOn() ? `<span class="sp-badge sp-badge--bf">${esc(PROMO)}</span>` : p.bestseller ? '<span class="sp-badge">Най-поръчван</span>' : p.wellness && comboReady() ? '<span class="sp-badge sp-badge--combo">2 за 22,90 €</span>' : '';
+  const tag = p.id === 'gel' && giftOn() ? `<span class="sp-badge sp-badge--bf">${esc(PROMO)}</span>` : p.bestseller ? '<span class="sp-badge">Най-поръчван</span>' : p.wellness && comboReady() ? `<span class="sp-badge sp-badge--combo">${PATCH_COMBOS[0].n} + ${comboGift(PATCH_COMBOS[0])} подарък</span>` : '';
   return `<article class="sp-card" style="--pc:${lk.a};--pcd:${lk.d}">
     <a class="sp-card__media${lk.scene ? ' is-scene' : ''}${lk.gel ? ' is-gel' : ''}" href="${productUrl(p.id)}" aria-label="${esc(p.name)}">
       <img class="sp-card__img" src="${lk.img}" alt="${esc(p.name)}" loading="lazy" width="600" height="600">
