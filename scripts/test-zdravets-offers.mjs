@@ -47,5 +47,16 @@ assert.equal(delivered(PATCH_COMBOS.find(c=>c.store===42).price).office,35.90);
 console.log("prices, gift counts, thresholds, combo guard OK");
 const gel=P('gel'), markup=pdpTop(gel,LANDING.gel,{packs:PACKS.gel,theme:THEMES.gel,reviewsOn:true});
 assert.ok(markup.includes('data-sp-buy') && markup.includes('data-bv-total'));
-console.log("gel HTML",markup.length);
+assert.ok(markup.includes('7 гела по 20 г + 24 пластира подарък'));
+assert.ok(markup.includes('pack-gel-7-gift.webp'));
+assert.ok(!markup.includes('ужилвания'));
+assert.ok(!gelAfter(LANDING.gel).includes('undefined'));
+for(const k of PACKS.gel){
+ location.search='?pack='+k.key;
+ const top=pdpTop(gel,LANDING.gel,{packs:PACKS.gel});
+ assert.ok(top.includes('value="'+k.key+'" checked'));
+ assert.ok(top.includes('data-zn-pack-img src="'+gelPhoto(k)+'"'));
+ assert.ok(!top.includes('undefined'));
+}
+console.log("gel gallery and pack links OK");
 })();`,ctx,{timeout:3500});
