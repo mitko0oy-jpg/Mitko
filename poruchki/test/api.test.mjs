@@ -3116,6 +3116,20 @@ test("Кол център: the agent's calls come in (many at once, again = upda
   assert.equal(st.days.reduce((a, d) => a + d.out, 0), 5);
   assert.equal(st.quality.failedChecks, 1, "only the call in which someone talked");
 
+  const supervisor = (await api("/api/calls/supervisor")).data;
+  assert.equal(supervisor.calls, 5);
+  assert.equal(supervisor.talked, 3);
+  assert.equal(supervisor.reviewed, 1);
+  assert.equal(supervisor.open, 2);
+  assert.equal(supervisor.queue[0].id, r.data.calls[2].id);
+  assert.equal(supervisor.problems[0].examples[0].fix, "По-кратко.");
+  assert.equal(supervisor.confirmation.orders, 1);
+  assert.equal(supervisor.confirmation.confirmed, 1);
+  assert.equal(supervisor.repeat, 1);
+  assert.equal((await api("/api/calls/supervisor?shop=hu")).data.calls, 0);
+  assert.equal((await api("/api/calls/supervisor?from=2020-01-01&to=2025-01-01")).status, 400);
+  assert.equal((await fetch(B + "/api/calls/supervisor")).status, 401);
+  assert.equal((await api("/api/calls/sms?shop=not-an-active-shop")).data.totals.sent, 0);
   // The call: transcript with times, the review, the customer's other calls and SMS in one timeline.
   const d = (await api(`/api/calls/${t1.id}`)).data;
   assert.deepEqual(d.call.transcript, [{ r: "a", t: "Здравейте, обаждам се за поръчката ви.", s: 0 }, { r: "c", t: "Да, слушам.", s: 3.4 }]);

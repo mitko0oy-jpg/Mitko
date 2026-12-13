@@ -8,7 +8,8 @@ import { companyId, ENV_COMPANY } from "./tenant.mts";
 import { env, HttpError, notFound } from "./http.mts";
 import { phoneKey } from "./match.mts";
 import { PRICE_PER_PART, smsParts } from "./sms.mts";
-import { addDays, isDay } from "./dates.mts";
+import { callSupervisor, criticalIssues, issueNames } from "./call-supervisor.mts";
+import { addDays, daysBetween, isDay } from "./dates.mts";
 
 const fail = (m: string) => new HttpError(400, "calls", m);
 
@@ -197,6 +198,7 @@ export async function saveCall(input: CallInput) {
   const sets = cols
     .filter((k) => !keep.has(k))
     .map((k) => {
+      if (k === "kind") return "kind = CASE WHEN calls.kind = 'test' THEN 'test' ELSE EXCLUDED.kind END";
       if (k === "review" || k === "transcript" || k === "sale" || k === "order_id" || k === "cost" || k === "duration_secs" || k === "attempt" || k === "shop") return `${k} = COALESCE(EXCLUDED.${k}, calls.${k})`;
       if (k === "upsell_eur" || k === "sale_eur") return `${k} = CASE WHEN EXCLUDED.${k} > 0 THEN EXCLUDED.${k} ELSE calls.${k} END`;
       if (k === "summary" || k === "name" || k === "order_no" || k === "phone" || k === "phone_key" || k === "persona" || k === "upsell" || k === "agent_id") return `${k} = CASE WHEN EXCLUDED.${k} <> '' THEN EXCLUDED.${k} ELSE calls.${k} END`;
@@ -237,6 +239,7 @@ const RANGE_SQL = (col: string, a: number, b: number) => `${col} >= ($${a}::date
 // (ElevenLabs marks „ai_disclosed“ as failed on a 3-second call that never started).
 export const ATTENTION_SQL = `(c.handled_at IS NULL AND c.kind <> 'test' AND (
   c.flags ? 'needs_human' OR c.flags ? 'side_effect' OR c.flags ? 'complaint' OR c.flags ? 'health' OR (c.talked AND jsonb_array_length(coalesce(c.flags->'failed_checks', '[]'::jsonb)) > 0)
+  OR (c.talked AND (${criticalIssues.map(kind => `c.review->'issues' @> '[{"kind":"${kind}"}]'::jsonb`).join(" OR ")}))
   OR c.outcome IN (${ATTENTION_OUTCOMES.map((o) => `'${o}'`).join(", ")})
   OR (c.review IS NOT NULL AND least(coalesce((c.review->>'natural')::int, 5), coalesce((c.review->>'clear')::int, 5), coalesce((c.review->>'correct')::int, 5)) <= 2)))`;
 
@@ -262,6 +265,10 @@ export function attentionReasons(c: any): string[] {
   if (c.outcome === "unknown") out.push("резултатът не е ясен");
   if (c.talked && f.failed_checks?.length) out.push(`агентът може да е нарушил: ${f.failed_checks.map((x: string) => CHECKS[x] || x).join(", ")}`);
   const r = c.review;
+  if (c.talked && r?.issues) {
+    for (const code of criticalIssues)
+      if (r.issues.some((i:any) => i.kind === code)) out.push(issueNames[code]);
+  }
   if (r && Math.min(r.natural ?? 5, r.clear ?? 5, r.correct ?? 5) <= 2) out.push("ниска оценка на разговора");
   return out;
 }
@@ -477,7 +484,9 @@ export async function smsList(p: URLSearchParams) {
   const type = ["auto", "manual", "cart"].includes(String(p.get("type"))) ? String(p.get("type")) : "";
   const qq = s(p.get("q"), 60);
   const page = Math.max(0, Math.min(200, Math.trunc(Number(p.get("page")) || 0)));
-  const [list, all] = await Promise.all([smsRows({ from, to, type, q: qq, limit: 50, offset: page * 50 }), smsRows({ from, to, limit: 5000 })]);
+  const shop = s(p.get("shop"), 40);
+  const shops = shop ? [shop] : null;
+  const [list, all] = await Promise.all([smsRows({ from, to, shops, type, q: qq, limit: 50, offset: page * 50 }), smsRows({ from, to, shops, limit: 5000 })]);
   const by: Record<string, { label: string; n: number; failed: number; parts: number; cost: number }> = {};
   let sent = 0, failed = 0, parts = 0, cost = 0;
   for (const r of all) {
@@ -713,9 +722,9 @@ export async function callStats(p: URLSearchParams) {
   // Promised calls (feedback): from today on, whatever the period.
   const promised = await q<any>(
     `SELECT c.id, c.name, c.order_no, c.persona, c.started_at, c.flags->>'callback_due' AS due, coalesce(c.fields->>'callback_when', c.fields->>'fb_callback_when', '') AS said
-       FROM calls c WHERE c.company_id = $1 AND c.kind = 'feedback' AND c.flags ? 'callback_due' AND (c.flags->>'callback_due')::timestamptz > now() - interval '1 day'
+       FROM calls c WHERE c.company_id = $1 AND ($2::text IS NULL OR c.shop = $2) AND c.kind = 'feedback' AND NOT (c.flags ? 'do_not_call') AND c.outcome NOT IN ('do_not_call','side_effect') AND c.flags ? 'callback_due' AND (c.flags->>'callback_due')::timestamptz > now() - interval '1 day'
       ORDER BY (c.flags->>'callback_due')::timestamptz LIMIT 30`,
-    [companyId()],
+    [companyId(), shop || null],
   );
   feedback.callbacks = promised.map((x) => ({ ...x, id: Number(x.id) }));
 
@@ -901,4 +910,28 @@ export async function pullHistory(input: { cursor?: unknown; days?: unknown }) {
   }
   const next = typeof d.next_cursor === "string" && d.next_cursor ? d.next_cursor : null;
   return { saved, added, scanned: Number(d.scanned) || saved, next_cursor: next, done: !next };
+}
+
+// Compare equal local calendar windows; cap independently.
+export async function supervisorReport(p:URLSearchParams) {
+  const {from,to} = range(p.get("from"),p.get("to"));
+  const span = daysBetween(from,to)+1;
+  if (!(span > 0 && span <= 366) || from < "2000-01-01" || to > "2100-12-31") throw fail("Избери период до 366 дни.");
+  const shop = s(p.get("shop"),40) || null;
+  const previous = {from:addDays(from,-span),to:addDays(from,-1)};
+  const read = async (start:string,end:string) => {
+    const rows = await q<any>(`SELECT c.id,c.persona,c.kind,c.started_at,c.talked,c.outcome,c.order_id,c.flags,c.review,
+      c.sale_eur,${ATTENTION_SQL} AS attention,o.stage,o.total_eur,o.paid
+      FROM calls c
+      LEFT JOIN orders o ON o.id=c.order_id AND EXISTS (SELECT 1 FROM shops s WHERE s.id=o.shop AND s.company_id=c.company_id)
+      WHERE c.company_id=$1 AND c.kind <> 'test' AND ${RANGE_SQL("c.started_at",2,3)} AND ($4::text IS NULL OR c.shop=$4)
+      ORDER BY c.started_at DESC,c.id DESC LIMIT 10001`,[companyId(),start,end,shop]);
+    if (rows.length>10000) throw fail("Над 10 000 разговора. Избери по-кратък период или конкретен магазин.");
+    for (const row of rows) if (row.attention) row.reason=attentionReasons(row).join(" · ");
+    return callSupervisor(rows);
+  };
+  const [now,before] = await Promise.all([read(from,to),read(previous.from,previous.to)]);
+  return {from,to,shop,...now,previous:{...previous,reviewed:before.reviewed,flagged:before.flagged,
+    issueRate:before.issueRate,talked:before.talked,calls:before.calls,coverage:before.coverage,
+    problems:before.problems.map(({code,n})=>({code,n}))}};
 }

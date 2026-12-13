@@ -1,11 +1,12 @@
 // Кол център: the AI agents' calls (outgoing and incoming), what came of them, the SMS to customers,
 // upsell, repeat orders and the quality of the conversations. Data: /api/calls/* (lib/calls.mts).
+import { supervisorView } from "./call-supervisor.js";
 import { api, dayLabel, esc, eur, num, ONE, periods, qs, rangeLabel, setQs, shell, when } from "./app.js";
 
 const $ = (id) => document.getElementById(id);
 const user = await shell("kolcentar");
 const P = periods();
-const TABS = ["pregled", "obazhdaniya", "sms", "upsel", "povtorni", "kachestvo", "namesa"];
+const TABS = ["pregled", "supervisor", "obazhdaniya", "sms", "upsel", "povtorni", "kachestvo", "namesa"];
 const st = {
   tab: TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "pregled",
   from: qs().get("from") || P.d30.from,
@@ -48,7 +49,7 @@ const chip = (o) => {
   const [t, c] = outcome(o);
   return `<span class="kc-chip ${c}">${esc(t)}</span>`;
 };
-const ISSUE = { robotic: "звучи като робот", repetition: "повтаря се", too_long: "твърде дълго", misunderstood: "не разбра клиента", wrong_fact: "грешен факт", health_claim: "здравно твърдение", pushy: "натиска", missed_step: "пропусна стъпка", english: "английски думи", other: "друго" };
+const ISSUE = { privacy: "разкрити данни", unconfirmed: "неясно потвърждение", unwanted_callback: "обаждане без уговорка", robotic: "звучи като робот", repetition: "повтаря се", too_long: "твърде дълго", misunderstood: "не разбра клиента", wrong_fact: "грешен факт", health_claim: "здравно твърдение", pushy: "натиска", missed_step: "пропусна стъпка", english: "английски думи", other: "друго" };
 const FIELD = {
   cancel_reason: "Защо отказа", delivery_change: "Промяна на доставката", order_change: "Промяна на поръчката", callback_when: "Кога да звъннем", questions: "Въпроси",
   allergy_or_health: "Здраве / алергия", upsell: "Ъпсел", intent: "Тема", needs_human: "Иска човек", uses_product: "Ползва ли продукта", satisfaction: "Оценка (1–5)",
@@ -138,11 +139,15 @@ async function loadShops() {
   }
 }
 
+let loadingSequence = 0;
 async function loadAll() {
+  const requestId = ++loadingSequence;
   markPeriod();
   $("view").classList.add("loading");
   try {
-    stats = await api(`/api/calls/stats?${params()}`);
+    const result = await api(`/api/calls/stats?${params()}`);
+    if (requestId !== loadingSequence) return;
+    stats = result;
     const listed = stats.total.calls + (stats.tests || 0);
     $("nCalls").textContent = listed ? num(listed) : "";
     // Calls that need a person (last 30 days, whatever the period): the same number as the bell.
@@ -154,26 +159,51 @@ async function loadAll() {
       $("banner").innerHTML = "Агентът за обаждания не е свързан с тази фирма – тук ще се виждат само SMS-ите.";
     }
   } catch (e) {
+    if (requestId !== loadingSequence) return;
+    stats = null;
     $("view").innerHTML = `<div class="card err">${esc(e.message)}</div>`;
   }
+  if (requestId !== loadingSequence) return;
   $("view").classList.remove("loading");
   render();
 }
 
 function render() {
   if (!stats) return;
-  const r = { pregled: renderOverview, obazhdaniya: renderCalls, sms: renderSms, upsel: renderUpsell, povtorni: renderRepeat, kachestvo: renderQuality, namesa: renderAttention }[st.tab];
-  r().catch((e) => ($("view").innerHTML = `<div class="card err">${esc(e.message)}</div>`));
+  const r = { pregled: renderOverview, supervisor: renderSupervisor, obazhdaniya: renderCalls, sms: renderSms, upsel: renderUpsell, povtorni: renderRepeat, kachestvo: renderQuality, namesa: renderAttention }[st.tab];
+  const tab = st.tab, seq = loadingSequence;
+  r().catch((e) => {
+    if (st.tab === tab && seq === loadingSequence) $("view").innerHTML = `<div class="card err">${esc(e.message)}</div>`;
+  });
+}
+
+let supervisorSequence = 0;
+async function renderSupervisor() {
+  const requestId = ++supervisorSequence;
+  const query = params();
+  const current = () => st.tab === "supervisor" && params() === query && requestId === supervisorSequence;
+  $("view").innerHTML = '<div class="card muted" role="status">Сравнявам разговорите и поръчките…</div>';
+  try {
+    const d = await api(`/api/calls/supervisor?${query}`);
+    if (!current()) return;
+    $("view").innerHTML = supervisorView(d, {esc,num,eur,when,rangeLabel,pctTxt,personaName,kinds:KIND});
+    for (const b of $("view").querySelectorAll("[data-evidence]"))
+      b.onclick = () => openCall(Number(b.dataset.evidence));
+  } catch(e) {
+    if (current()) $("view").innerHTML = `<div class="card err">${esc(e.message)}</div>`;
+  }
 }
 
 // ---------- Преглед ----------
 async function renderOverview() {
   const s = stats;
   const t = s.total;
+  const sms = await smsMini();
+  if (st.tab !== "pregled" || stats !== s) return;
   if (!t.calls) {
     $("view").innerHTML = `<section class="card kc-empty"><b>Няма обаждания за ${esc(rangeLabel(st.from, st.to))}</b>${s.tests ? `<span>(само ${num(s.tests)} тестови – в „Обаждания“)</span><br>` : ""}
       ${s.agent ? `Всеки разговор на Елена, Александра, Николай и Стела идва тук сам, щом приключи.${user.role === "admin" ? `<br><br><button class="btn primary" id="history2">Изтегли историята от ElevenLabs (60 дни)</button>` : ""}` : "Агентът за обаждания не е свързан с тази фирма."}</section>
-      ${await smsMini()}`;
+      ${sms}`;
     $("history2")?.addEventListener("click", pullHistory);
     return;
   }
@@ -210,7 +240,7 @@ async function renderOverview() {
         ${kindsTable(s)}
       </section>
     </div>
-    ${await smsMini()}`;
+    ${sms}`;
   bindGo();
   drawDays(s.days);
 }
@@ -392,7 +422,9 @@ async function renderCalls() {
 
 async function loadCalls() {
   for (const b of $("cdir").querySelectorAll("button")) b.classList.toggle("on", b.dataset.v === st.dir);
+  const seq = loadingSequence;
   const d = await api(`/api/calls?${params({ q: st.q, kind: st.kind, dir: st.dir, res: st.res, persona: st.persona, page: st.page })}`);
+  if (st.tab !== "obazhdaniya" || seq !== loadingSequence) return;
   $("clist").innerHTML = callTable(d.calls, { empty: "Няма обаждания по тези филтри." }) + pager(d, (p) => ((st.page = p), loadCalls()));
   bindRows($("clist"));
   bindPager($("clist"), d, (p) => ((st.page = p), loadCalls()));
@@ -436,7 +468,8 @@ function bindRows(box) {
     (b) =>
       (b.onclick = async () => {
         b.disabled = true;
-        await api(`/api/calls/${b.dataset.done}/handled`, { method: "POST", body: { handled: true } }).catch((e) => alert(e.message));
+        try { await api(`/api/calls/${b.dataset.done}/handled`, { method: "POST", body: { handled: true } }); }
+        catch (e) { b.disabled = false; alert(e.message); return; }
         b.closest("tr").remove();
         refreshAttention();
       }),
@@ -504,8 +537,10 @@ async function openCall(id) {
   dlg.querySelector("[data-close]").onclick = () => dlg.close();
   dlg.querySelectorAll("[data-open]").forEach((li) => (li.onclick = () => openCall(Number(li.dataset.open))));
   $("cDone")?.addEventListener("click", async () => {
-    await api(`/api/calls/${c.id}/handled`, { method: "POST", body: { handled: true } }).catch((e) => alert(e.message));
+    try { await api(`/api/calls/${c.id}/handled`, { method: "POST", body: { handled: true } }); }
+    catch (e) { alert(e.message); return; }
     dlg.close();
+    if (st.tab === "supervisor") return loadAll();
     refreshAttention();
     if (st.tab === "namesa") render();
   });
@@ -547,7 +582,7 @@ async function renderSms() {
           <div class="seg" id="stype"><button type="button" data-v="" class="on">Всички</button><button type="button" data-v="auto">Автоматични</button><button type="button" data-v="manual">Ръчни</button><button type="button" data-v="cart">Колички</button></div>
         </div>
         <div id="slist"></div>
-        <p class="muted small" style="margin:0">Входящи SMS (отговори от клиентите) засега няма: SMSAPI ги дава само с отделен номер за отговори. Щом се свърже такъв, ще се виждат тук до изпратените.</p>
+        <p class="muted small" style="margin:0">Тук се вижда историята на изходящите SMS от OrderDesk. Известията от BigArena се отчитат отделно.</p>
       </section>`;
     $("sq").value = st.smsQ;
     let t;
@@ -568,7 +603,9 @@ async function renderSms() {
 
 async function loadSms() {
   for (const b of $("stype").querySelectorAll("button")) b.classList.toggle("on", b.dataset.v === st.smsType);
+  const seq = loadingSequence;
   const d = await api(`/api/calls/sms?${params({ type: st.smsType, q: st.smsQ, page: st.smsPage })}`);
+  if (st.tab !== "sms" || seq !== loadingSequence) return;
   $("nSms").textContent = d.totals.sent ? num(d.totals.sent) : "";
   const types = Object.entries(d.byType).sort((a, b) => b[1].n - a[1].n);
   $("smsTiles").innerHTML = [
@@ -602,7 +639,9 @@ async function renderUpsell() {
   const u = stats.upsell;
   const byP = Object.entries(u.byPersona).filter(([, v]) => v.offered || v.calls);
   const byS = Object.entries(u.byShop).filter(([, v]) => v.offered);
+  const seq = loadingSequence;
   const list = await api(`/api/calls?${params({ res: "upsell" })}`);
+  if (st.tab !== "upsel" || seq !== loadingSequence) return;
   $("view").innerHTML = `
     <section class="kc-tiles">
       ${tile("Предложен", num(u.offered), "в разговорите, в които клиентът говори")}
@@ -634,7 +673,9 @@ async function renderUpsell() {
 // ---------- Повторни поръчки ----------
 async function renderRepeat() {
   const f = stats.feedback;
+  const seq = loadingSequence;
   const list = await api(`/api/calls?${params({ kind: "feedback", res: "talked" })}`);
+  if (st.tab !== "povtorni" || seq !== loadingSequence) return;
   const conv = f.conversion ?? 0;
   const [g1, g2] = f.goal;
   const scale = Math.max(40, g2 + 10, conv + 5);
@@ -672,18 +713,20 @@ async function renderRepeat() {
 // ---------- Качество ----------
 async function renderQuality() {
   const qy = stats.quality;
+  const seq = loadingSequence;
   const low = await api(`/api/calls?${params({ reviewed: "low" })}`);
+  if (st.tab !== "kachestvo" || seq !== loadingSequence) return;
   $("view").innerHTML = `
     <section class="kc-tiles">
       ${tile("Оценени разговори", num(qy.reviewed), "оценява ги Claude след всеки разговор")}
       ${tile("Естествено", qy.natural ? `${avg(qy.natural)} / 5` : "–", "звучи ли като жив човек")}
       ${tile("Ясно", qy.clear ? `${avg(qy.clear)} / 5` : "–", "по едно нещо, без излишни думи")}
       ${tile("Вярно", qy.correct ? `${avg(qy.correct)} / 5` : "–", "факти, суми и правила")}
-      ${tile("За преглед", num(qy.low + qy.failedChecks), `${num(qy.low)} с ниска оценка · ${num(qy.failedChecks)} с нарушено правило`, "namesa")}
+      ${tile("За преглед", num(stats.total.attention), "Отворени сигнали за този период", "supervisor")}
     </section>
     <div class="kc-grid">
       <section class="card"><h2>Най-чести грешки</h2>${bars(qy.issues, { label: (k) => esc(ISSUE[k] || k), cls: (k) => (["wrong_fact", "health_claim", "pushy"].includes(k) ? "bad" : "warn") })}
-        <p class="muted small" style="margin:10px 0 0">Правилата, които поправят тези грешки, Митко одобрява в Telegram (/urok_N) – после важат от следващия разговор.</p></section>
+        <p class="muted small" style="margin:10px 0 0">Правилата се одобряват в Telegram. За потвърждение се използва /urok_N, а за обратна връзка /da_N.</p></section>
       <section class="card"><h2>Примери: какво каза и как трябваше</h2>${
         qy.examples.length
           ? qy.examples.map((x) => `<div class="kc-issue" data-id="${x.id}" style="cursor:pointer;margin-bottom:8px"><span class="kc-chip warn">${esc(ISSUE[x.kind] || x.kind)}</span> <span class="muted small">${esc(personaName(x.persona))} · ${esc(when(x.at))}</span>${x.quote ? `<div><q>${esc(x.quote)}</q></div>` : ""}${x.fix ? `<div class="fix">→ ${esc(x.fix)}</div>` : ""}</div>`).join("")
@@ -691,6 +734,7 @@ async function renderQuality() {
       }</section>
     </div>
     <section class="card stack"><h2>Разговори с оценка 3 или по-ниска</h2>${callTable(low.calls, { empty: "Няма разговори с ниска оценка." })}</section>`;
+  bindGo();
   bindRows($("view"));
   $("view").querySelectorAll(".kc-issue[data-id]").forEach((el) => (el.onclick = () => openCall(Number(el.dataset.id))));
 }
@@ -698,7 +742,9 @@ async function renderQuality() {
 // ---------- Нужна намеса ----------
 async function renderAttention() {
   // The last 30 days, whatever the period above: these wait for a person.
+  const seq = loadingSequence;
   const d = await api(`/api/calls?${new URLSearchParams({ attention: "1", from: P.d30.from, to: P.d30.to, ...(st.shop ? { shop: st.shop } : {}) })}`);
+  if (st.tab !== "namesa" || seq !== loadingSequence) return;
   $("view").innerHTML = `<section class="card stack"><div class="row spread"><h2>Разговори, които чакат човек</h2><span class="muted small">последните 30 дни</span></div>
     <p class="muted small" style="margin:0">Тук идват разговорите, в които клиентът иска човек, спомена нежелана реакция или оплакване, резултатът не е ясен, агентът може да е нарушил правило или разговорът е с ниска оценка. „Готово“ го маха от списъка и от звънчето.</p>
     ${callTable(d.calls, { empty: "Няма нищо за преглед. 👍", handled: true })}</section>`;

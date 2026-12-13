@@ -1,7 +1,7 @@
 // Кол център (/kol-centar/): the AI agents' calls and the SMS to customers. See lib/calls.mts.
 import type { Config } from "@netlify/functions";
 import { requireUser } from "../lib/auth.mts";
-import { callAudio, callDetail, callStats, listCalls, pullHistory, setHandled, smsList } from "../lib/calls.mts";
+import { callAudio, callDetail, callStats, listCalls, pullHistory, setHandled, smsList, supervisorReport } from "../lib/calls.mts";
 import { bad, body, handle, json, notFound, sub } from "../lib/http.mts";
 
 const idOf = (v: unknown) => {
@@ -17,6 +17,7 @@ export default handle(async (req) => {
 
   if (req.method === "GET") {
     if (!what) return json(await listCalls(u));
+    if (what === "supervisor" && !action) return json(await supervisorReport(u));
     if (what === "stats") return json(await callStats(u));
     if (what === "sms") return json(await smsList(u));
     const id = idOf(what);
