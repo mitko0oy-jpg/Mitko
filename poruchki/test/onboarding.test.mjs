@@ -7,7 +7,7 @@ import {withCompany} from "../netlify/lib/tenant.mts";
 import {createSession} from "../netlify/lib/auth.mts";
 import {domainOf,publicIPv4,detectStore} from "../netlify/lib/onboarding-site.mts";
 import {connectShop,cleanDraft} from "../netlify/lib/onboarding.mts";
-import {helpQuestion} from "../netlify/lib/onboarding-ai.mts";
+import {completeReply,helpQuestion} from "../netlify/lib/onboarding-ai.mts";
 import handler from "../netlify/functions/onboarding.mts";
 
 test("Setup uses only a public hostname; ignore checkout links, credentials and reserved addresses",()=>{
@@ -31,6 +31,12 @@ test("No secret fields in onboarding progress, no credentials in help",()=>{
   assert.equal(JSON.stringify(draft).includes("PRIVATE"),false);
   for(const msg of ["токен: SECRET","user@shop.bg","Bearer SECRET","https://abc.bg/","парола=123","0900000000"])assert.throws(()=>helpQuestion(msg));
   assert.equal(helpQuestion("Къде е ключът?"),"Къде е ключът?");
+});
+test("Only full AI answers without internal connection states are shown",()=>{
+  assert.equal(completeReply("Провери полето.","end_turn"),true);
+  assert.equal(completeReply("Провери полето.","max_tokens"),false);
+  assert.equal(completeReply("Въведи адреса в стъп","end_turn"),false);
+  assert.equal(completeReply("Статусът е „missing“.","end_turn"),false);
 });
 test("Guided setup: session roles, tenant-scoped progress and checked store import, no communication",async()=>{
   const db=new NetlifyDB({logger:()=>{}});
@@ -125,7 +131,7 @@ test("Guided setup: session roles, tenant-scoped progress and checked store impo
     assert.deepEqual(help.data,{ai:true,answer:"Избери своя магазин."});
     assert.equal(requests.length,3);
     const content=JSON.parse(JSON.parse(requests[2].payload).messages[0].content);
-    assert.equal(content.statuses.bigarena,"configured");
+    assert.equal(content.statuses.bigarena,"запазена връзка");
     assert.equal(content.market,"RO");
     assert.doesNotMatch(requests[2].payload,/PRIVATE|REDACT_ME|shop\.ro|TEST_BA_|TEST_ACCESS|Atelier/);
     assert.equal((await call(b,"/progress",{shop:saved.id,step:"review",finished:true})).status,200);
