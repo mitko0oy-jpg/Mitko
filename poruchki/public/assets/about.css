@@ -1,0 +1,15 @@
+
+:root{color:#1b3345;background:#f7f9fc;font:17px/1.65 system-ui,sans-serif}
+body{max-width:880px;margin:auto;padding:0 clamp(16px,5vw,58px)}
+header,footer,.brand,nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header,footer{justify-content:space-between;padding:24px 0;font-size:.88rem}
+.brand{font-size:1.26rem;color:#153a56;font-weight:750;text-decoration:none;gap:10px}
+main{border:1px solid #dce5ef;background:white;border-radius:20px;padding:clamp(20px,5vw,58px);box-shadow:0 10px 38px #12354c06}
+h1,h2{color:#0e2e48;line-height:1.2;letter-spacing:-.03em}
+h1{font-size:clamp(1.7rem,5vw,2.7rem);margin:0 0 18px}
+h2{font-size:1.28rem;margin:1.8em 0 .4em}
+p,li{margin:0 0 1em}ol{padding-left:1.2em}li::marker{font-weight:bold;color:#1768ad}
+.lead{font-size:1.12rem;color:#425870}
+a{color:#0959a6;text-underline-offset:3px}nav a{text-decoration:none}nav a[aria-current],a:hover{text-decoration:underline}
+.login{background:#145ba3;color:white;padding:10px 20px;border-radius:12px;display:inline-block;text-decoration:none}
+@media(max-width:500px){:root{font-size:16px}nav{gap:10px}header,footer{padding:18px 0}}
