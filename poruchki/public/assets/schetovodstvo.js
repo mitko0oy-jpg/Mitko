@@ -1,3 +1,4 @@
+import {director,packet} from "./closing.js";
 // Счетоводство: печалба по месеци, продажбите за счетоводителката, разходи, банка, файлът за НАП, настройки.
 import { api, esc, eur, num, shell } from "./app.js";
 
@@ -382,6 +383,7 @@ async function nap() {
   const a = d.accountant;
   const sent = d.log.filter((x) => x.shop === "*");
   view.innerHTML = `
+    <section class="card"><a data-go="paket" href="#paket">Фактури, Excel и XML → Месечен пакет</a></section>
     <section class="card">
       <div class="row spread"><h2>Писмо до счетоводителя за ${mName(month)}</h2>
         <div class="row"><button class="btn sm" id="preview">Виж писмото</button><button class="btn primary sm" id="send" ${a.email ? "" : "disabled"}>Изпрати сега</button></div></div>
@@ -580,7 +582,11 @@ async function limiti(){
   paint(data.period);
 }
 
-const TABS = { limiti, otchet, prodazhbi, razhodi, banka, nap, nastroiki };
+function openClosing(fn) {
+  const period=month,section=tab;
+  return fn(view,period,()=>period===month&&section===tab);
+}
+const TABS = { director:()=>openClosing(director), paket:()=>openClosing(packet), limiti, otchet, prodazhbi, razhodi, banka, nap, nastroiki };
 view.addEventListener("click", (e) => {
   const a = e.target.closest("[data-go]");
   if (a) {

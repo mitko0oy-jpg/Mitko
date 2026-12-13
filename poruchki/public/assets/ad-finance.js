@@ -4,12 +4,12 @@ const money=n=>n==null?"—":eur(n,true);
 const amount=n=>`<strong class="${n==null?"":n>=0?"ok":"err"}">${money(n)}</strong>`;
 const mix=x=>`${num(x.taken)} / ${num(x.returned)} / ${num(x.open)}`;
 const table=(heads,rows)=>`<div class="scroll"><table class="tbl"><thead><tr>${heads.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
-export function financePanel(r){
+export function financePanel(r,admin=false){
   const f=r.finance;
   if(!f)return '<div class="note">Финансов директор · Липсват данни за този профил. Провери връзката с магазина и разходите в <a href="#pechalba">Печалба</a>.</div>';
   const coverage=`${num(f.orders)} с точен ID на рекламата · ${num(r.totals.orders)} свързани общо в OrderDesk`;
   return `<section class="card stack">
-    <div class="row spread"><h2>Финансов директор</h2><a href="#pechalba">Разходи и себестойност ›</a></div>
+    <div class="row spread"><h2>Финансов директор</h2>${admin?'<a href="/schetovodstvo/#director">Финанси на фирмата ›</a>':""}<a href="#pechalba">Разходи и себестойност ›</a></div>
     <div class="small muted">${coverage} · ${num(f.estimated)} с прогнозна доставка</div>
     ${f.unknown?`<div class="note">Липсва себестойност за ${num(f.unknown)} поръчки. Провери ${f.missing.map(esc).join(", ")}.</div>`:""}
     ${!f.orders?'<div class="note">Няма поръчки с еднозначен рекламен ID за периода. Провери проследяването преди решение за бюджета.</div>':""}

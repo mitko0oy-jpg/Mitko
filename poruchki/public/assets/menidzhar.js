@@ -319,7 +319,7 @@ function viewTablo() {
           : ""
       }
     </section>
-    ${financePanel(r)}
+    ${financePanel(r,admin)}
     ${r.cycle?`<section class="card stack"><strong>Преглед на 72 часа · ${esc(r.from)} – ${esc(r.to)}</strong><div>Три завършени дни по София. Пазим новите и входящите реклами и техните бюджети. При несигурно проследяване първо провери данните. Увеличение се предлага само при достатъчно приключили поръчки и положителен резултат при повече връщания.</div><div class="muted small">Промените изискват одобрение. Числата се обновяват отделно.</div></section>`:""}
     ${chart(r.daily)}
     <section class="card stack" id="todo"></section>

@@ -1553,6 +1553,35 @@ test("abandoned carts take the price from the shop's cart: the old crossed-out p
   await db.end();
 });
 
+test("closing desk: owner, document lifecycle, validation and approval", async () => {
+  const path="/api/acc/closing/",month="2026-03",get=a=>api(path+a+"?month="+month),post=(a,d)=>api(path+a,{month,...d});
+  assert.equal((await fetch(B+path+"review?month="+month)).status,401);
+  assert.equal((await get("director")).status,200);
+  assert.equal((await post("status",{id:"vat-"+month,state:"submitted"})).status,400);
+  assert.equal((await post("status",{id:"vat-"+month,state:"prepared"})).status,200);
+  assert.equal((await get("director")).data.tasks[0].state.state,"prepared");
+  assert.equal((await post("upload",{content:"bad"})).status,400);
+  const pdf={name:"test.pdf",content:Buffer.from("%PDF-1.4 test %%EOF").toString("base64")};
+  const rows=[{day:month+"-03",ref:"trx",account:"abc",currency:"EUR",party:"Example",amount:-12.5}];
+  assert.equal((await post("statement",{rows:[...rows,...rows]})).status,400);
+  assert.equal((await post("statement",{rows})).status,200);
+  assert.equal((await post("statement",{rows})).status,400);
+  const u=await post("upload",pdf);
+  assert.equal(u.status,200,JSON.stringify(u.data));
+  const id=u.data.id;
+  assert.equal((await post("upload",pdf)).data.added,false);
+  assert.equal((await post("link",{id,ids:[-1]})).status,400);
+  assert.equal((await post("link",{id,ids:[]})).status,200);
+  const review=await get("review");
+  assert.equal(review.status,200,JSON.stringify(review.data));
+  assert.equal(review.data.docs.length,1);
+  assert.equal(review.data.docs[0].blob,undefined);
+  assert.equal((await post("send",{})).status,400);
+  assert.equal((await get("excel")).status,200);
+  assert.equal((await post("remove",{id})).status,200);
+  assert.equal((await get("review")).data.docs.length,0);
+});
+
 test("Foreign limits are admin only, totals match the eligible deliveries", async () => {
   assert.equal((await fetch(B + "/api/acc/foreign-limits")).status,401);
   const r=await api("/api/acc/foreign-limits");
@@ -2520,6 +2549,18 @@ test("accounting: sales by country and shop (physical / digital VAT), NAP audit 
   const xml3 = new TextDecoder("windows-1251").decode(Buffer.from(await (await fetch(B + `/api/acc/nap/xml?shop=bg&month=${m}`, { headers: { cookie } })).arrayBuffer()));
   assert.match(xml3, /<r_ord>1<\/r_ord>[\s\S]*<r_ord_n>5090<\/r_ord_n>[\s\S]*<r_amount>12\.00<\/r_amount>[\s\S]*<r_total>12\.00<\/r_total>/);
 
+  // Only the mock Brevo server can receive the approved package.
+  const closingPath="/api/acc/closing/";
+  const upload=await api(closingPath+"upload",{month:m,name:"test.pdf",content:Buffer.from("%PDF-1.4 test %%EOF").toString("base64")});
+  const preview=(await api(closingPath+"review?month="+m)).data;
+  const approval={month:m,version:preview.version,to:preview.to,confirm:true};
+  assert.equal((await api(closingPath+"send",{...approval,to:"wrong@example.com"})).status,400);
+  const delivery=await api(closingPath+"send",approval);
+  assert.equal(delivery.status,200,JSON.stringify(delivery.data));
+  const delivered=sent.filter(s=>s.path==="/email/smtp/email").at(-1).body;
+  for(const ext of [".pdf",".xlsx",".xml"])assert.ok(delivered.attachment.some(a=>a.name.toLowerCase().endsWith(ext)));
+  assert.equal((await api(closingPath+"send",approval)).status,400);
+  await api(closingPath+"remove",{month:m,id:upload.data.id});
   // The letter: by hand now, with the Excel and the XML, a copy to the owner.
   const letter = (await api(`/api/acc/nap/letter?month=${m}`)).data;
   assert.match(letter.html, /По държави/);
