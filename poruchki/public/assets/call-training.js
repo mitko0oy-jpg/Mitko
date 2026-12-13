@@ -17,7 +17,12 @@ export function mountTraining(view,d,{api,esc,when}) {
       const n=c=>d.problems.find(p=>p.code===c.scenario)?.n||0;
       const cases=data.cases.sort((a,b)=>n(b)-n(a));
       let history=data.history||[];
-      panel.innerHTML=`<p>Текстова симулация по българските сценарии с примерни клиенти. При потвърждение се тества разделът за трудни ситуации. Гласът и действията по поръчки не се тестват.</p>
+      const night=data.night;
+      panel.innerHTML=`<div class="sv-note"><b>Изходящи обаждания · 10:00–19:00 ч. всеки ден</b>
+        ${night?`<p>Вечерна тренировка · ${night.enabled?"21:30 ч. българско време":"на пауза"} · активни уроци ${esc(night.active)}</p>
+        <p>${esc(night.last||"Първият отчет ще се появи след тренировката.")}</p>
+        <p>${esc(({pending:"Чака одобрение",approved:"Одобрено",rejected:"Отказано",removed:"Премахнато"})[night.status]||"")} · Telegram /tren за преглед на уроците · ${night.enabled?"/tren_off за пауза":"/tren_on за включване"}</p>
+        <div class="sv-by">До 9 AI заявки на вечер. Урок се предлага при 3 успешни проверки и по-добър резултат от текущия сценарий.</div>`:""}</div><p>Текстова симулация по българските сценарии с примерни клиенти. При потвърждение се тества разделът за трудни ситуации. Гласът и действията по поръчки не се тестват.</p>
         <div class="sv-by">Подредено по сигналите за избрания период и магазин. Тестовете са общи за България.</div>
         <label>Ситуация<select data-case>${cases.map(c=>`<option>${esc(c.title)} · ${esc(c.agent)}${n(c)?' · '+n(c)+' сигнала':''}</option>`).join("")}</select></label>
         <label>Клиентът казва<select data-line></select></label>
@@ -29,7 +34,7 @@ export function mountTraining(view,d,{api,esc,when}) {
       const current=()=>cases[sel.selectedIndex];
       const describe=r=>{
         const answer=(name,ok,s)=>`<div class="sv-example"><b>${name}</b> <span class="kc-chip ${ok?"":"warn"}">${ok?"Покрива критерия":"Има пропуск"}</span><p>${esc(s)}</p></div>`;
-        return `<div class="sv-by">${esc(when(new Date(r.at).toISOString()))} · оценка от AI</div>
+        return `<div class="sv-by">${esc(when(new Date(r.at).toISOString()))} · ${r.source==="night"?"вечерна тренировка":"ръчен тест"} · оценка от AI</div>
           <div class="kc-grid">${answer("A · По сценария",r.passA,r.a)}${answer("B · С урока",r.passB,r.b)}</div>
           <p>${esc(r.reason)}</p><p><b>Примерна реплика</b> „${esc(r.example)}“</p>`;
       };

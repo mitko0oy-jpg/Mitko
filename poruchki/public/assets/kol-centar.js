@@ -276,10 +276,10 @@ function personaTable(ps) {
 }
 
 function heatmap(h) {
-  // Calling hours are 9–21: show 9..20 plus any other hour that has calls.
+  // Calling hours are 10–19: show 10..18 plus any other hour that has calls.
   const used = new Set();
   h.forEach((row) => row.forEach((c, hr) => c.n && used.add(hr)));
-  for (let x = 9; x <= 20; x++) used.add(x);
+  for (let x = 10; x < 19; x++) used.add(x);
   const hrs = [...used].sort((a, b) => a - b);
   const D = ["пн", "вт", "ср", "чт", "пт", "сб", "нд"];
   let any = 0;
