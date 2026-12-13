@@ -1,3 +1,4 @@
+import { reviewHistory } from "./decision-review.mts";
 import { offerGoals } from "./offer-goals.mts";
 import { adsetLang, LANG_COUNTRY } from "./countries.mts";
 import { offerPage } from "./banner-memory.mts";
@@ -57,7 +58,7 @@ export function performance(ads: Ad[], orders: EconOrder[], rate: number, keep: 
 
 // Compare ALL ad spend with traceable delivered and returned orders, never a prorated Meta purchase.
 // Current order status is applied to the order-date cohort, so pending parcels stay visible.
-export async function accountResults(account: string, currency: string, keep: number, lang: string) {
+export async function accountResults(account: string, currency: string, keep: number, lang: string, reviewFresh?:boolean) {
   const to = sofiaDay(Date.now()), from = addDays(to,-29);
   const [ads, economics, fx] = await Promise.all([
     q<Ad>(`WITH m AS (
@@ -79,5 +80,6 @@ export async function accountResults(account: string, currency: string, keep: nu
     FROM objects a FULL JOIN m ON m.ad_id=a.id`, [companyId(),account,from,to]),
     econOrders({ days: 43 }), getRates(),
   ]);
-  return { from, to, keep, offers: offerGoals(ads,economics.list,to,keep,lang), ...performance(ads, economics.list.filter(o => o.day >= from && o.day <= to), rateFor(currency,fx), keep, lang) };
+  const reviews=reviewFresh===undefined ? undefined : await reviewHistory(account,to,economics.list,rateFor(currency,fx),reviewFresh).catch(()=>null);
+  return { from, to, keep, reviews, offers: offerGoals(ads,economics.list,to,keep,lang), ...performance(ads, economics.list.filter(o => o.day >= from && o.day <= to), rateFor(currency,fx), keep, lang) };
 }

@@ -262,6 +262,20 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
 
   assert.equal((await api("/api/ads/sync", { account: "act_111" })).status, 200);
 
+  // Force a write failure after deleting the window in the isolated test DB.
+  const snapshot = async () => (await db.query("SELECT ad_id,day::text,spend FROM meta_stats WHERE account_id='act_111' ORDER BY day,ad_id")).rows;
+  const previous = await snapshot();
+  assert.ok(previous.length);
+  await db.query("ALTER TABLE meta_stats ADD CONSTRAINT reject_window CHECK (spend < 0) NOT VALID");
+  try {
+    const failed = await api("/api/ads/sync", {account:"act_111"});
+    assert.match(failed.data.act_111.error,/reject_window/);
+    assert.deepEqual(await snapshot(),previous);
+  } finally {
+    await db.query("ALTER TABLE meta_stats DROP CONSTRAINT reject_window");
+  }
+  assert.ok((await api("/api/ads/sync",{account:"act_111"})).data.act_111.stats > 0);
+
   // This account has six matching orders. Three are delivered. The other
   // ad has Meta stats but no provable link to an actual order.
   await db.query("UPDATE orders SET parcel_status = 'delivered' WHERE cb_id IN (501,502,503) AND shop = 'bg'");
@@ -436,6 +450,9 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   const swap = log.find((x) => x.kind === "swap");
   assert.equal(swap.object_id, "3002");
   assert.equal(swap.after.ad_id, idea.ad_id);
+  assert.equal(ov.results.reviews[0].kind,"swap");
+  assert.deepEqual(ov.results.reviews[0].checks.map(c=>c.days),[3,7,14]);
+  assert.ok(ov.results.reviews[0].checks.every(c=>c.due));
   const db2 = await db.query("SELECT angle, source FROM ads_angles WHERE ad_id = $1", [idea.ad_id]);
   assert.deepEqual(db2.rows[0], { angle: "Сутрешна скованост", source: "idea" });
   // Undo: the new one stops, the tired one runs again.

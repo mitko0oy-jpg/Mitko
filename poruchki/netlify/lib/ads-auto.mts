@@ -19,7 +19,7 @@ import { startJob } from "./jobs.mts";
 import { qualityResult, rubric } from "./creative-quality.mts";
 import { accountResults } from "./creative-results.mts";
 import { inHours } from "./ads-engine.mts";
-import { creativeDecisions, PATTERNS, patternOf, learnPatterns } from "./creative-strategy.mts";
+import { staleAds, creativeDecisions, PATTERNS, patternOf, learnPatterns } from "./creative-strategy.mts";
 import { bannerMemory, distinctIdeas, planEvidence, relevantBanners, type Banner } from "./banner-memory.mts";
 import { accountReport, adsSettings, adsetDefaults, goalsOf, guessLang, launchDraft, modeOf, saveDraft, sofiaDay, addDay } from "./ads.mts";
 import { ADS_MODEL, toolAnswer } from "./ads-ai.mts";
@@ -1265,7 +1265,7 @@ export async function autoOverview(account: string) {
     marketView(account),
     madeToday(account),
     rep ? bannerMemory(account, rep.account.currency, lang, rep.goals.targetCpa, rep.offerLimits).catch(() => null) : null,
-    rep ? accountResults(account, rep.account.currency, rep.goals.profitKeep, lang).catch(() => null) : null,
+    rep ? accountResults(account, rep.account.currency, rep.goals.profitKeep, lang, !staleAds(rep)).catch(() => null) : null,
   ]);
   const envKey = !kc?.sealed && Boolean(await kieKey());
   const need = rep ? (await needOf(account, rep, auto)).sets : [];

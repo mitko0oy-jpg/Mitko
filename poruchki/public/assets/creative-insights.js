@@ -7,6 +7,19 @@ const labels = {
   costly: ["Над целевата цена","fatigue"], returns: ["Много връщания","kill"], unlinked: ["Без свързани поръчки",""],
 };
 
+function reviewCard(rows) {
+  if (rows === undefined) return "";
+  if (rows === null) return '<div class="note">Историята на решенията не се зареди.</div>';
+  const side = x => x ? `<b>${money(x.margin)}</b> остатък<br>${money(x.spend)} разход · ${money(x.perTaken)} за взета<br>${num(x.taken)} взети · ${num(x.returned)} върнати · ${num(x.open)} чакащи<br>${esc(x.from)} – ${esc(x.to)}` : "–";
+  return `<details class="am-note"><summary><b>Какво се промени след решенията</b> · ${num(rows.length)}</summary>
+    <p class="small">До 30 изпълнени промени от последните 28 дни. Сравняваме равни периоди без деня на промяната. Разликата е в остатъка след реклама и не доказва причината за него.</p>
+    ${rows.map(x => `<details class="am-note"><summary>${esc(x.day)} · ${x.automatic ? "Автопилот" : "Ръчно или одобрено"} · ${x.kind==="budget" ? "Бюджет "+money(x.old)+" → "+money(x.next) : "Смяна на реклама"} · ${esc(x.name)}</summary>
+      <div class="scroll"><table class="tbl small"><thead><tr><th>Дни</th><th>Преди</th><th>След</th><th>Разлика</th></tr></thead><tbody>
+      ${x.checks.map(c=>`<tr><td>${num(c.days)}</td><td>${side(c.before)}</td><td>${side(c.after)}</td><td>${c.reason ? esc(c.reason) : (c.delta>0?"+":"")+money(c.delta)}${c.due?" · "+esc(c.due):""}</td></tr>`).join("")}
+      </tbody></table></div></details>`).join("") || '<p class="small">Няма изпълнени промени на бюджет или смени на реклами през периода.</p>'}
+    <p class="small muted">Използваме поръчки с точен номер на реклама и текущите им статуси. След всеки период оставяме 12 дни за връщания. При други записани намеси или недостатъчни данни показваме причината вместо оценка.</p></details>`;
+}
+
 function offerCard(o, enabled, cap) {
   if (!o) return "";
   const table = (rows, isPage) => rows.length ? `<div class="scroll"><table class="tbl"><thead><tr>
@@ -38,6 +51,7 @@ export function resultsCard(r, enabled, cap) {
     ${a.courierEstimated ? `<div class="small muted">За ${num(a.courierEstimated)} поръчки доставката е изчислена приблизително.</div>` : ""}
     ${a.breakEven != null ? `<div class="small">При завършените поръчки остават средно <b>${money(a.breakEven)}</b> за реклама на поръчка преди достигане на нулев резултат. ${a.target != null ? `При резерв ${pct(r.keep)} ориентирът е <b>${money(a.target)}</b>.` : "Провери разходите и офертата."}</div>` : ""}
     ${offerCard(r.offers,enabled,cap)}
+    ${reviewCard(r.reviews)}
     ${r.pages?.length ? `<details class="am-note"><summary>По пазар и продуктова страница</summary><p class="small muted">Пазарът е ориентировъчен според страницата, рекламната група, кампанията или езика на профила. При сменена реклама през периода разходът остава отделно.</p>${table(r.pages,"Пазар и страница")}</details>` : ""}
     <details class="am-note"><summary>Формати, видеа и начин на изчисление</summary>
       <p class="small">Приходите без ДДС от взетите пратки се намаляват със стоката, доставката, обработката, връщанията и целия рекламен разход за периода. Включени са само поръчки от Meta с точен номер на рекламата, по дата на поръчка. Чакащите още нямат приход. Фиксираните разходи на фирмата са отделно. Слабото проследяване може да занижи остатъка.</p>

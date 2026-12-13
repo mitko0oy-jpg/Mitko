@@ -5,7 +5,7 @@
 //  - runAdsAuto(): по режима на профила – ръчен (само показва), полуавтоматичен (предложения за одобрение),
 //    автоматичен (прави ги сам, в границите от целите) – на всеки „checkEveryHours“ часа в работните часове.
 //  - doAction() / undo(): всяка промяна минава оттук и се пише в ads_actions.
-import { getSetting, one, q, setSetting } from "./db.mts";
+import { getSetting, one, q, setSetting, tx } from "./db.mts";
 import { HttpError, env } from "./http.mts";
 import { getRates, rateFor } from "./fx.mts";
 import { dataHold, groupHold, staleAds } from "./creative-strategy.mts";
@@ -242,24 +242,27 @@ export async function syncAccount(token: string, acc: { id: string; currency: st
       return [co, String(r.ad_id), r.date_start, acc.id, String(r.adset_id || ""), String(r.campaign_id || ""), Number(r.spend) || 0, Number(r.impressions) || 0, Number(r.reach) || 0,
         Number(r.inline_link_clicks) || 0, ev.purchases, ev.purchase_value, ev.lpv, ev.atc, ev.checkouts];
     });
-    await q(`DELETE FROM meta_stats WHERE company_id = $1 AND account_id = $2 AND day >= $3::date`, [co, acc.id, since]);
-    for (let i = 0; i < vals.length; i += 150) {
-      const part = vals.slice(i, i + 150);
-      const params: unknown[] = [];
-      const values = part.map((r) => {
-        params.push(...r);
-        const n = params.length;
-        return `(${Array.from({ length: 15 }, (_, k) => `$${n - 14 + k}`).join(", ")})`;
-      });
-      await q(
-        `INSERT INTO meta_stats (company_id, ad_id, day, account_id, adset_id, campaign_id, spend, impressions, reach, clicks, purchases, purchase_value, lpv, atc, checkouts)
-         SELECT v.c::int, v.ad, v.d::date, v.acc, v.s, v.cp, v.sp::numeric, v.im::int, v.re::int, v.cl::int, v.pu::numeric, v.pv::numeric, v.lp::numeric, v.at::numeric, v.ch::numeric
-           FROM (VALUES ${values.join(", ")}) AS v(c, ad, d, acc, s, cp, sp, im, re, cl, pu, pv, lp, at, ch)
-         ON CONFLICT (company_id, ad_id, day) DO UPDATE SET spend = excluded.spend, impressions = excluded.impressions, reach = excluded.reach, clicks = excluded.clicks,
-           purchases = excluded.purchases, purchase_value = excluded.purchase_value, lpv = excluded.lpv, atc = excluded.atc, checkouts = excluded.checkouts`,
-        params,
-      );
-    }
+    // A report must see either the entire previous window or the entire new one.
+    await tx(async (write) => {
+      await write(`DELETE FROM meta_stats WHERE company_id = $1 AND account_id = $2 AND day >= $3::date`, [co, acc.id, since]);
+      for (let i = 0; i < vals.length; i += 150) {
+        const part = vals.slice(i, i + 150);
+        const params: unknown[] = [];
+        const values = part.map((r) => {
+          params.push(...r);
+          const n = params.length;
+          return `(${Array.from({ length: 15 }, (_, k) => `$${n - 14 + k}`).join(", ")})`;
+        });
+        await write(
+          `INSERT INTO meta_stats (company_id, ad_id, day, account_id, adset_id, campaign_id, spend, impressions, reach, clicks, purchases, purchase_value, lpv, atc, checkouts)
+           SELECT v.c::int, v.ad, v.d::date, v.acc, v.s, v.cp, v.sp::numeric, v.im::int, v.re::int, v.cl::int, v.pu::numeric, v.pv::numeric, v.lp::numeric, v.at::numeric, v.ch::numeric
+             FROM (VALUES ${values.join(", ")}) AS v(c, ad, d, acc, s, cp, sp, im, re, cl, pu, pv, lp, at, ch)
+           ON CONFLICT (company_id, ad_id, day) DO UPDATE SET spend = excluded.spend, impressions = excluded.impressions, reach = excluded.reach, clicks = excluded.clicks,
+             purchases = excluded.purchases, purchase_value = excluded.purchase_value, lpv = excluded.lpv, atc = excluded.atc, checkouts = excluded.checkouts`,
+          params,
+        );
+      }
+    });
     stats = vals.length;
   }
   // Frequency over the last 7 days (it cannot be added up from days).
