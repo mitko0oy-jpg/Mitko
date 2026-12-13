@@ -56,7 +56,7 @@ test("the generated feedback script is up to date with agent/feedback-bg*", asyn
   assert.equal(await readFile(new URL("../lib/scripts.generated.mjs", import.meta.url), "utf8"), await buildScripts());
   // Only the style rule that forbids the word may mention it.
   assert.doesNotMatch(FEEDBACK_SCRIPT.prompt.replace(/^.*Думата „пластири“.*$/m, ""), /пластир/i);
-  assert.match(FEEDBACK_SCRIPT.prompt, /петдесет ужилвания/);
+  assert.doesNotMatch(FEEDBACK_SCRIPT.prompt, /петдесет ужилвания/);
   assert.match(FEEDBACK_SCRIPT.prompt, /дванайсет билкови лепенки/);
 });
 
@@ -120,7 +120,7 @@ test("the queue: one call at a time, no answer → once more an hour later, answ
   const init = await initiationData({ store: d.store, body: { caller_id: "+442045775777", conversation_id: "conv_fb" }, outboundScript: async () => null, now: min(6.5) });
   assert.match(init.response.conversation_config_override.agent.prompt.prompt, /Елена/);
   assert.equal(init.response.conversation_config_override.agent.first_message, "Здравейте, {{customer_name}}! {{opening}}");
-  assert.match(init.response.dynamic_variables.opening, /^Обажда се Елена – дигиталният асистент .* доволни ли бяхте от гела/);
+  assert.match(init.response.dynamic_variables.opening, /^Обажда се Елена – дигиталният асистент .* Удобно ли е да Ви попитам/);
   assert.equal(init.response.dynamic_variables.callback_note, "няма");
   assert.equal(init.response.dynamic_variables.customer_name, "господин Георгиев");
   assert.equal(init.response.dynamic_variables.campaign, "feedback");
@@ -355,7 +355,7 @@ test("promised calls: „след месец“ → that day the order is back i
   assert.match(r.feedback, /calling #1649/);
   assert.match(d.messages.find((m) => /Днес звъня пак/.test(m)), /#1649 Мария – каза „след месец“/);
   const v = d.calls.at(-1).variables;
-  assert.match(v.opening, /Разбрахме се да Ви звънна пак – как върви с гела\?/);
+  assert.match(v.opening, /Разбрахме се да Ви звънна пак. Удобно ли е сега\?/);
   assert.match(v.callback_note, /^Говорихте 21 ноември\. Клиентът каза да звъннете „след месец“/);
   assert.equal((await d.store.get("fb-1649", { type: "json" })).callbackStarted, due.toISOString());
   // Not twice.
@@ -366,8 +366,8 @@ test("promised calls: „след месец“ → that day the order is back i
 
 test("promised calls: a do-not-call is never called again, a reorder gets no reminder", async () => {
   const { wantsCallback } = await import("../lib/feedback-callbacks.mjs");
-  assert.equal(wantsCallback("later", ""), true);
-  assert.equal(wantsCallback("declined", "след месец"), true, "said no for now, but asked us to call in a month");
+  assert.equal(wantsCallback("later", ""), false);
+  assert.equal(wantsCallback("declined", "след месец"), false, "conflicting refusal requires manual review");
   assert.equal(wantsCallback("do_not_call", "след месец"), false);
   assert.equal(wantsCallback("reorder", ""), false);
   assert.equal(wantsCallback("declined", ""), false);

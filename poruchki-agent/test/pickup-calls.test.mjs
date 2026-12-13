@@ -93,7 +93,8 @@ test("off until /nevzeti_start; then the parcels from OrderDesk are called one b
   const prompt = init.response.conversation_config_override.agent.prompt.prompt;
   assert.match(prompt, /невзет|чака в офиса на куриера/);
   assert.doesNotMatch(prompt, /ПРАВИЛО ЗА ОБРАТНА ВРЪЗКА|УРОК ЗА ПОРЪЧКИ/);
-  assert.match(init.response.conversation_config_override.agent.first_message, /Пратката Ви чака \{\{office_text\}\} \{\{days_text\}\}/);
+  assert.doesNotMatch(init.response.conversation_config_override.agent.first_message, /office_text|days_text/);
+  assert.match(init.response.conversation_config_override.agent.prompt.prompt, /Пратката Ви чака \{\{office_text\}\} \{\{days_text\}\}/);
   assert.equal(init.response.dynamic_variables.persona, "elena");
 
   // She wants another office: OrderDesk gets it, Mitko gets a message, and the next parcel is called.

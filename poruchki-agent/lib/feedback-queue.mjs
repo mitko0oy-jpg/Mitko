@@ -17,7 +17,7 @@ import { phoneDigits } from "./callback.mjs";
 import { noAnswerRecord, pushCalls } from "./calls-push.mjs";
 import { lineBusy } from "./line.mjs";
 import { salesStats, salesText } from "./sales-coach.mjs";
-import { alreadyCalled, callbackDue, dateBG } from "./feedback-callbacks.mjs";
+import { requestedCallback, alreadyCalled, agreedCallback, dateBG } from "./feedback-callbacks.mjs";
 
 export const FEEDBACK_HOURS = "10:00-19:30"; // Monday to Saturday
 export const FEEDBACK_HOURS_SUNDAY = "11:00-18:00";
@@ -48,6 +48,7 @@ const STATUS_BG = {
   done: "✅ говорихме",
   no_answer: "📵 не вдигна",
   failed: "⚠️ грешка",
+  skipped: "пропуснато след проверка",
 };
 
 /** "1649, 1641 1638" → ["1649", "1641", "1638"] */
@@ -179,9 +180,13 @@ export async function startFeedback(deps, now = new Date()) {
   }
   const settings = await getSettings(deps.store);
   if (!n && !(await records(deps.store)).some((r) => ["waiting", "calling"].includes(r.rec.status))) {
+    if (settings.feedbackPaused) {
+      await saveSettings(deps.store, { ...settings, feedbackPaused: false });
+      return "Паузата е отменена. Ще се проверят само изрично уговорените обаждания.";
+    }
     return "Няма клиенти за обаждане. Първо /obratna и номерата на поръчките.";
   }
-  await saveSettings(deps.store, { ...settings, feedbackOn: true, feedbackReported: false });
+  await saveSettings(deps.store, { ...settings, feedbackOn: true, feedbackPaused: false, feedbackReported: false });
   const open = feedbackHoursOpen(now);
   const lines = [
     `▶️ Обратна връзка: ${clients(n)} на опашката. Звъня един след друг – следващият, щом свърши предишният разговор${open ? ". Започвам до 5 минути." : `. Звъня ${HOURS_TEXT}.`}`,
@@ -194,7 +199,7 @@ export async function startFeedback(deps, now = new Date()) {
 /** /obratna_stop */
 export async function stopFeedback(deps) {
   const settings = await getSettings(deps.store);
-  await saveSettings(deps.store, { ...settings, feedbackOn: false });
+  await saveSettings(deps.store, { ...settings, feedbackOn: false, feedbackPaused: true });
   return "⏸ Обратната връзка е спряна. Който е на опашката, остава там – /obratna_start продължава.";
 }
 
@@ -243,18 +248,24 @@ export async function runFeedbackQueue(deps, now = new Date()) {
     for (const r of all) {
       if (r.rec.status !== "done" || r.rec.callbackDue || r.rec.callbackStarted) continue;
       const res = await store.get(`feedback/fb-${r.rec.label}`, { type: "json" }).catch(() => null);
-      if (!res || !["later", "busy"].includes(res.outcome) || res.doNotCall) continue;
-      const { due } = callbackDue(res.callbackWhen, res.outcome, new Date(res.at));
+      if (!res?.requested || res.doNotCall || res.sideEffect) continue;
+      const agreed = agreedCallback(res.outcome, res.callbackWhen, new Date(res.at));
+      if (!agreed) continue;
+      const { due } = agreed;
       await update(store, r, { callbackDue: due.toISOString(), callbackWhen: res.callbackWhen || "" });
     }
     settings = { ...settings, callbacksBackfilled: true };
     await saveSettings(store, settings);
     all = await records(store);
   }
-  if (feedbackHoursOpen(now) && !settings.paused) {
+  if (feedbackHoursOpen(now) && !settings.paused && !settings.feedbackPaused) {
     const due = all.filter((r) => r.rec.status === "done" && r.rec.callbackDue && !r.rec.callbackStarted && new Date(r.rec.callbackDue) <= now);
     const back = [];
     for (const r of due) {
+      if (!(await permittedFeedback(store, r.rec, true, now))) {
+        await update(store, r, { callbackDue: null, blocked: true });
+        continue;
+      }
       const callback = { when: r.rec.callbackWhen || "", prevAt: r.rec.finishedAt || r.rec.queuedAt };
       if (await update(store, r, { status: "waiting", tries: 0, notBefore: now.toISOString(), callbackStarted: now.toISOString(), callback, outcome: null })) back.push(r.rec);
     }
@@ -312,7 +323,7 @@ export async function runFeedbackQueue(deps, now = new Date()) {
   }
 
   // 3. Start the next call, if we may.
-  if (!settings.feedbackOn) return { feedback: "stopped" };
+  if (!settings.feedbackOn || settings.feedbackPaused) return { feedback: "stopped" };
   // /stop in Telegram stops these too. CALLS_PAUSED in Netlify is only for the order calls:
   // feedback calls start only when Mitko writes /obratna_start.
   if (settings.paused) return { feedback: "paused" };
@@ -324,6 +335,11 @@ export async function runFeedbackQueue(deps, now = new Date()) {
   const next = open.find((r) => r.rec.status === "waiting" && new Date(r.rec.notBefore || 0) <= now);
   if (!next) return { feedback: "waiting for retries" };
 
+  // Check again just before the claim, even for an old queue or an automatic retry.
+  if (!(await permittedFeedback(store, next.rec, !!next.rec.callback, now))) {
+    await update(store, next, { status: "skipped", blocked: true, callbackDue: null });
+    return { feedback: "blocked" };
+  }
   const tries = (next.rec.tries || 0) + 1;
   // Claim it before calling, so the webhook finds the record when the customer answers.
   if (!(await update(store, next, { status: "calling", tries, startedAt: now.toISOString(), answeredAt: null }))) return { feedback: "busy" };
@@ -336,4 +352,25 @@ export async function runFeedbackQueue(deps, now = new Date()) {
     if (entry?.data) await update(store, { key: next.key, etag: entry.etag, rec: entry.data }, { status: tries < MAX_TRIES ? "waiting" : "failed", error: String(err.message).slice(0, 200), notBefore: new Date(now.getTime() + 10 * 60_000).toISOString() });
     return { feedback: `call failed #${next.rec.label}: ${err.message}` };
   }
+}
+
+async function permittedFeedback(store, rec, isRepeat, now) {
+  if (rec.blocked || !rec.order?.phone) return false;
+  const [mark, previous] = await Promise.all([
+    alreadyCalled(store, rec.label, rec.order.phone),
+    store.get(`feedback/fb-${rec.label}`, { type: "json" }),
+  ]);
+  if (mark?.doNotCall || previous?.doNotCall || previous?.sideEffect) return false;
+  if (!isRepeat) return !mark && !previous;
+  if (!previous?.at || (mark && mark.outcome !== "later")) return false;
+  if (!previous.requested) {
+    // Older promises need the same evidence. No transcript -> no new call.
+    if (!previous.conversationId || !Number.isFinite(Date.parse(previous.at))) return false;
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(new Date(previous.at));
+    const review = await store.get(`review/${day}/${previous.conversationId}`, { type: "json" });
+    if (!requestedCallback(review?.transcript, previous.callbackWhen)) return false;
+  }
+  const agreed = agreedCallback(previous.outcome, previous.callbackWhen, new Date(previous.at));
+  const day = date => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(date);
+  return !!agreed && agreed.due <= now && day(agreed.due) === day(now);
 }

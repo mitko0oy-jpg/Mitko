@@ -5,7 +5,7 @@
 // five; 12 patches with both): two options sell better than one.
 // Both packs come with 12 herbal patches („лепенки“) as a gift.
 import { feedbackPersona, NIKOLAY_VOICE, PERSONAS } from "./persona.mjs";
-import { callbackDue, wantsCallback, rememberCalled, dateBG } from "./feedback-callbacks.mjs";
+import { requestedCallback, declinedCalls, agreedCallback, rememberCalled, dateBG } from "./feedback-callbacks.mjs";
 import { formalNameBG, moneyBG } from "./format.mjs";
 import { officeName } from "./convertbuilder.mjs";
 
@@ -168,8 +168,8 @@ export function feedbackVariables(order, now = new Date(), callback = null) {
     order_key: `fb-${order.label}`,
     persona,
     opening: callback?.prevAt
-      ? `Обажда се ${name} – дигиталният асистент на магазина за продукти с пчелна отрова. Разбрахме се да Ви звънна пак – как върви с гела?`
-      : `Обажда се ${name} – дигиталният асистент на магазина за продукти с пчелна отрова. Звъня Ви за обратна връзка – доволни ли бяхте от гела с пчелна отрова за ставите?`,
+      ? `Обажда се ${name} – дигиталният асистент на магазина за продукти с пчелна отрова. Разбрахме се да Ви звънна пак. Удобно ли е сега?`
+      : `Обажда се ${name} – дигиталният асистент на магазина за продукти с пчелна отрова. Удобно ли е да Ви попитам за последната Ви поръчка?`,
     callback_note: promised,
     ...(persona === "nikolay" ? { voice_id: NIKOLAY_VOICE.id } : {}),
     test: "no",
@@ -273,7 +273,7 @@ export function feedbackMessage(call, again = null) {
     lines.push(`🚚 ${esc(f.delivery_change || v.delivery_text)}${f.delivery_change ? " (НОВО)" : ""}`);
     lines.push("Въведи я в Middleware.");
   }
-  if (f.callback_when) lines.push(`📅 <b>Да звъннем:</b> ${esc(f.callback_when)}`);
+  if ((again || v.test === "yes") && f.callback_when) lines.push(`📅 <b>Да звъннем:</b> ${esc(f.callback_when)}`);
   if (again) lines.push(`🔁 Ще звънна пак сама: <b>${esc(dateBG(again.due))}</b>${again.exact ? "" : " (предположение – ако не е така, кажи ми)"}`);
   if (f.decline_reason) lines.push(`❔ Защо не: ${esc(f.decline_reason)}`);
   if (yes(f.side_effect)) lines.push("⚠️ <b>Спомена нежелана реакция – обади му се</b>");
@@ -320,7 +320,7 @@ export async function handleFeedbackCall(deps, call, now = new Date()) {
   const v = call.variables || {};
   const f = feedbackFields(call.fields);
   const key = `feedback/${String(v.order_key || "fb-unknown").replace(/[^\w-]/g, "")}`;
-  const outcome = String(f.outcome || "").toLowerCase() || "no_conversation";
+  const outcome = (declinedCalls(call.transcript) || yes(f.do_not_call)) ? "do_not_call" : yes(f.side_effect) ? "side_effect" : String(f.outcome || "").toLowerCase() || "no_conversation";
   const dropped = outcome === "no_conversation" && !/^Клиент:/m.test(call.transcript || "");
   if (v.test !== "yes" && dropped && (await retryDropped(deps.store, v.order_key, call, now))) {
     await deps.notify(`📵 Разговорът с ${esc(v.customer_name)} (#${esc(v.order_number)}) прекъсна, преди клиентът да каже нещо. Ще звънна пак след ${DROP_RETRY_MIN} минути.`);
@@ -329,7 +329,7 @@ export async function handleFeedbackCall(deps, call, now = new Date()) {
   let again = null;
   if (v.test !== "yes") {
     // A call we promised: on that day the order goes back to the queue by itself (lib/feedback-queue.mjs).
-    if (outcome !== "no_conversation" && wantsCallback(outcome, f.callback_when) && !yes(f.do_not_call)) again = callbackDue(f.callback_when, outcome, now);
+    if (requestedCallback(call.transcript, f.callback_when)) again = agreedCallback(outcome, f.callback_when, now);
     // The call came from the queue (/obratna): mark it done.
     await finishQueued(
       deps.store,
@@ -346,17 +346,18 @@ export async function handleFeedbackCall(deps, call, now = new Date()) {
       at: now.toISOString(),
       orderNo: v.order_number,
       name: v.customer_name,
-      outcome: String(f.outcome || "").toLowerCase(),
+      outcome,
       persona: v.persona || "elena",
       reorderPack: String(f.reorder_pack || ""),
       callbackWhen: String(f.callback_when || ""),
-      ...(again ? { callbackDue: again.due.toISOString() } : {}),
-      doNotCall: yes(f.do_not_call),
+      ...(again ? { callbackDue: again.due.toISOString(), requested: true } : {}),
+      doNotCall: outcome === "do_not_call",
       sideEffect: yes(f.side_effect),
       conversationId: call.conversationId,
     });
   }
-  await deps.notify(feedbackMessage(call, again));
+  const msg = feedbackMessage({ ...call, fields: { ...call.fields, fb_outcome: outcome } }, again);
+  await deps.notify(msg + (outcome === "later" && !again && v.test !== "yes" ? "\nПровери уговорката. Няма насрочено обаждане." : ""));
   // For Кол център: „reorder“ without a pack is not an order yet – a person must read the call.
   const shown = outcome === "reorder" && !/[135]/.test(String(f.reorder_pack || "")) ? "unclear_order" : outcome;
   return { feedback: key, outcome: shown, callbackDue: again ? again.due.toISOString() : null };

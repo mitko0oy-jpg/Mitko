@@ -19,16 +19,22 @@ const calledKeys = (label, phone) => [label ? `fb-called/n${String(label).replac
 
 /** We talked to this customer (any order of theirs): { at, outcome, doNotCall } or null. */
 export async function alreadyCalled(store, label, phone) {
-  for (const key of calledKeys(label, phone)) {
-    const m = await store.get(key, { type: "json" }).catch(() => null);
-    if (m) return m;
-  }
-  return null;
+  // An order marker must never hide an opt-out on the same number.
+  const markers = await Promise.all(calledKeys(label, phone).map(key => store.get(key, { type: "json" })));
+  return markers.find(m => m?.doNotCall) || markers.find(Boolean) || null;
 }
 
 export async function rememberCalled(store, { label, phone, outcome, doNotCall = false }, now = new Date()) {
   const mark = { at: now.toISOString(), outcome: String(outcome || ""), ...(doNotCall ? { doNotCall: true } : {}) };
-  for (const key of calledKeys(label, phone)) await store.setJSON(key, mark);
+  for (const key of calledKeys(label, phone)) {
+    // A delayed or duplicate webhook must not clear an opt-out.
+    if (doNotCall) await store.setJSON(key, mark);
+    else {
+      const current = await store.getWithMetadata(key, { type: "json" });
+      if (!current?.data?.doNotCall)
+        await store.setJSON(key, mark, current ? { onlyIfMatch: current.etag } : { onlyIfNew: true });
+    }
+  }
 }
 
 export async function purgeCalled(store, now = new Date()) {
@@ -102,12 +108,38 @@ export function callbackDue(text, outcome = "later", now = new Date()) {
   return { due: plusDays(DEFAULT_LATER_DAYS), exact: false };
 }
 
-/** Outcomes after which we promised (or may) call again. */
-const NEVER_AGAIN = new Set(["do_not_call", "wrong_number", "wrong_person", "unhappy", "side_effect", "needs_human", "reorder", "unclear_order"]);
+/** No automatic date guessed from "busy", a refusal or a vague answer.
+ * Only use a day the customer actually requested and our scheduler can honour. */
 export function wantsCallback(outcome, when) {
-  const o = String(outcome || "").toLowerCase();
-  if (NEVER_AGAIN.has(o)) return false;
-  return o === "later" || o === "busy" || Boolean(String(when || "").trim());
+  const text = String(when || "").trim().toLowerCase();
+  return outcome === "later" && !!text &&
+    !/(?:^|\s)(?:не|няма|недей|без)(?:\s|$)|не звън|не се обаж|пенси|заплат|следобед|сутрин|вечер|час|\d:\d|(?:в|към) \d/.test(text);
+}
+// Evidence must come from the customer, never the agent's question or an AI summary.
+function customerWords(transcript) {
+  return String(transcript || "").split(/\r?\n/).filter(l => /^Клиент:/.test(l))
+    .map(l => l.slice(7).toLowerCase().replace(/\s+/g," ").trim());
+}
+export function declinedCalls(transcript) {
+  return customerWords(transcript).some(l => /не (?:ми |се |ме ){0,3}(?:звън|звъне|звъни|обажда|търсе|търси)|не искам (?:да (?:ми |се |ме ){0,3}(?:звън|обажда|търси)|повече (?:обаждания|разговори))|спрете да (?:ми |се |ме ){0,3}(?:звън|обажда|търси)/.test(l));
+}
+export function requestedCallback(transcript, when) {
+  const phrase = String(when || "").trim().toLowerCase();
+  const lines = customerWords(transcript);
+  if (lines.some(l => /следобед|преди обед|сутрин|вечер|часа|\d:\d|(?:в|към|след) \d+ (?:ч\.|час)/.test(l))) return false;
+  return !!phrase && !declinedCalls(transcript) && !lines.some(l => /отказвам|размислих|няма нужда|не искам|недей|по-добре не/.test(l)) &&
+    lines.some(l => /(?:обад(?:и|ете) (?:ми )?се|звън(?:ни|нете)|потърс(?:и|ете) ме)/.test(l) && l.includes(phrase));
+}
+export function agreedCallback(outcome, when, at = new Date()) {
+  if (!wantsCallback(outcome, when)) return null;
+  if (!Number.isFinite(+at)) return null;
+  // Only fully supported intervals or weekdays. Do not silently roll a date to another month.
+  const text = String(when).trim().toLowerCase().replace(/[.,!]+$/, "");
+  if (!/^(?:утре|вдругиден|(?:в |във |в следващия |следващия )?(?:понеделник|вторник|сряда|четвъртък|петък|събота|неделя)|след (?:(?:[1-9]\d?|един|една|два|две|три|четири|пет|шест|седем|осем|десет) )?(?:ден|дена|дни|седмица|седмици|месец|месеца))$/.test(text)) return null;
+  const parsed = callbackDue(text, outcome, at);
+  if (/месец/.test(text) && sofiaDay(at).d !== sofiaDay(parsed.due).d) return null;
+  if (!parsed.exact || !Number.isFinite(+parsed.due) || parsed.due <= at) return null;
+  return parsed;
 }
 
 export const dateBG = (d) => new Intl.DateTimeFormat("bg-BG", { timeZone: "Europe/Sofia", weekday: "long", day: "numeric", month: "long" }).format(d);

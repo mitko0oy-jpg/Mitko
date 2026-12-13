@@ -101,6 +101,11 @@ test("every call is kept for review; the review and the evening report propose r
   assert.equal(ai.requests[0].key, "k");
   assert.equal((await store.get(key, { type: "json" })).review.natural, 3);
 
+  // A test is useful for listening but cannot propose a live rule.
+  assert.equal(await buildDigest(ctx, T0), null);
+  assert.equal(ai.requests.length, 1);
+  const production = await store.get(key, { type: "json" });
+  await store.setJSON(key + "_order", { ...production, kind: "order" });
   const text = await buildDigest(ctx, T0);
   assert.match(text, /Естественост 3\.0/);
   assert.match(text, /„Чудесно! Чудесно!“ → Кажи кратко/);

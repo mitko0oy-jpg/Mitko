@@ -2,7 +2,7 @@
   "name": "Невзета пратка – напомняне по телефона",
   "language": "bg",
   "prompt_file": "pickup-bg-prompt.md",
-  "first_message": "Здравейте, {{customer_name}}! Обажда се Елена – дигиталният асистент на {{shop_name}}. Пратката Ви чака {{office_text}} {{days_text}} и скоро ще бъде върната. Ще успеете ли да я вземете?",
+  "first_message": "Здравейте, обажда се Елена, дигиталният асистент на {{shop_name}}. С {{customer_name}} ли разговарям?",
   "disable_first_message_interruptions": true,
   "style_file": "style-bg.md",
   "data_collection": {

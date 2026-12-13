@@ -17,10 +17,10 @@ const round2 = (x) => Math.round(Number(x) * 100) / 100;
 
 /** confirm / feedback / pickup / test / inbound – from the call's variables. */
 export function callKind(v = {}) {
+  if (v.order_key === "test" || v.test === "yes") return "test";
   if (v.campaign === "feedback") return "feedback";
   if (v.campaign === "pickup") return "pickup";
-  if (v.order_key === "test") return "test";
-  if (v.order_key) return v.test === "yes" ? "test" : "confirm";
+  if (v.order_key) return "confirm";
   return "inbound";
 }
 
