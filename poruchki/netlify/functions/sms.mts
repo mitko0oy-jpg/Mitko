@@ -15,7 +15,7 @@ async function order(id: unknown) {
   return o;
 }
 
-const publicSettings = (s: Awaited<ReturnType<typeof smsSettings>>) => ({ configured: !!s.token, source: s.source, sender: s.sender, templates: s.templates, latin: s.latin, office: s.office, shippedAuto: s.shippedAuto, reorder: s.reorder, pricePerPart: PRICE_PER_PART });
+const publicSettings = (s: Awaited<ReturnType<typeof smsSettings>>) => ({ configured: !!s.token, disconnected: s.disconnected, source: s.source, sender: s.sender, templates: s.templates, latin: s.latin, office: s.office, shippedAuto: s.shippedAuto, reorder: s.reorder, pricePerPart: PRICE_PER_PART });
 
 export default handle(async (req) => {
   const user = await requireUser(req);
@@ -60,6 +60,7 @@ export default handle(async (req) => {
 
   if (what === "settings") {
     if (user.role !== "admin") throw bad("admin", "Само собственикът може да променя SMS настройките.");
+    if (b?.removeToken === true && !user.owner) throw bad("owner", "Само собственикът може да изключи SMSAPI.");
     const s = await saveSmsSettings(b);
     let account = null;
     if (s.token) account = await smsProfile(s.token).catch((e) => ({ error: e.message }));

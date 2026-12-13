@@ -35,6 +35,7 @@ export type ReorderAuto = { on: boolean; rules: ReorderRule[] };
 export const DEFAULT_REORDER: ReorderAuto = { on: false, rules: [{ match: "", days: 45 }] };
 
 type Stored = {
+  disconnected?: boolean;
   sealed?: string;
   sender?: string;
   templates?: Record<string, string>;
@@ -61,9 +62,9 @@ export function cleanReorder(input: any, cur: ReorderAuto): ReorderAuto {
 
 export async function smsSettings() {
   const s = (await getSetting<Stored>(cKey("sms"))) || {};
-  let token = companyId() === ENV_COMPANY ? env("SMSAPI_TOKEN") || "" : "";
+  let token = !s.disconnected && companyId() === ENV_COMPANY ? env("SMSAPI_TOKEN") || "" : "";
   let source: "app" | "env" | null = token ? "env" : null;
-  if (s.sealed) {
+  if (!s.disconnected && s.sealed) {
     try {
       token = unseal<string>(s.sealed);
       source = "app";
@@ -75,14 +76,29 @@ export async function smsSettings() {
   const office: OfficeAuto = { ...DEFAULT_OFFICE_AUTO, ...(s.office || {}) };
   const shippedAuto = { on: s.shippedAuto?.on ?? false };
   const reorder: ReorderAuto = { ...DEFAULT_REORDER, ...(s.reorder || {}) };
-  return { token, source, sender: s.sender || (companyId() === ENV_COMPANY ? env("SMSAPI_SENDER") : "") || "", templates, latin: s.latin ?? false, office, shippedAuto, reorder };
+  return { token, source, disconnected: !!s.disconnected, sender: s.sender || (companyId() === ENV_COMPANY ? env("SMSAPI_SENDER") : "") || "", templates, latin: s.latin ?? false, office, shippedAuto, reorder };
 }
 
 export async function saveSmsSettings(input: any) {
   const cur = (await getSetting<Stored>(cKey("sms"))) || {};
   const next: Stored = { ...cur, at: new Date().toISOString() };
-  if (typeof input?.token === "string" && input.token.trim()) next.sealed = seal(input.token.trim());
-  if (input?.removeToken === true) delete next.sealed;
+  // An explicit disconnect overrides both the saved account and the site's
+  // fallback. Saving unrelated preferences cannot reconnect this company.
+  if (input?.removeToken === true) {
+    delete next.sealed;
+    next.disconnected = true;
+    next.office = { ...cur.office, on: false };
+    next.shippedAuto = { on: false };
+    next.reorder = { ...cur.reorder, on: false };
+    await setSetting(cKey("sms"), next);
+    return smsSettings();
+  }
+  if (typeof input?.token === "string" && input.token.trim()) {
+    next.sealed = seal(input.token.trim());
+    next.disconnected = false;
+  }
+  if (next.disconnected && (input?.office?.on || input?.shippedAuto?.on || input?.reorder?.on))
+    throw fail("SMSAPI е изключен. Първо свържи нов токен.");
   if (typeof input?.sender === "string") {
     const sender = input.sender.trim();
     if (sender && !/^[A-Za-z0-9 .-]{1,11}$/.test(sender)) throw fail("Името на подателя е до 11 латински букви, цифри, точка, тире или интервал.");

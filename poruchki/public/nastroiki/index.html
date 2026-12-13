@@ -80,7 +80,14 @@
           <label>Токен от SMSAPI<input name="token" type="password" autocomplete="off" placeholder="постави нов токен"></label>
           <label>Име на подателя<input type="text" name="sender" maxlength="11" placeholder="напр. BeeVenom"></label>
           <label class="chk"><input type="checkbox" name="latin"> По подразбиране на латиница (по-евтино)</label>
-          <div class="row"><button class="btn primary" id="smsSave">Запиши</button></div>
+          <div class="row wrap"><button class="btn primary" id="smsSave">Запиши</button>
+            <button type="button" class="btn" id="smsDisconnect" hidden>Изключи SMSAPI</button>
+          </div>
+          <div class="note" id="smsDisconnectBox" hidden>
+            <p>Спира всички SMS-и през SMSAPI за тази фирма и премахва записания токен от OrderDesk. Шаблоните остават. Известията на BigArena и Gmail продължават да работят.</p>
+            <div class="row wrap"><button type="button" class="btn" id="smsDisconnectYes">Потвърди изключването</button>
+              <button type="button" class="btn" id="smsDisconnectCancel">Отказ</button></div>
+          </div>
           <div class="row small"><input type="tel" id="smsTestPhone" placeholder="твоят телефон" style="flex:1"><button type="button" class="btn sm" id="smsTest">Пробен SMS</button></div>
         </div>
         <div class="form" id="smsTemplates"></div>

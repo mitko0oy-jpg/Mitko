@@ -81,7 +81,9 @@ try {
 // ---- SMS ----
 function renderSms(d) {
   const acc = d.account;
-  $("smsState").innerHTML = !d.configured
+  $("smsState").innerHTML = d.disconnected
+    ? '<span class="muted">SMSAPI е изключен. OrderDesk не изпраща SMS-и през него.</span>'
+    : !d.configured
     ? `<span class="err">не е свързан</span>`
     : acc?.error
       ? `<span class="err">${esc(acc.error)}</span>`
@@ -101,6 +103,11 @@ function renderSms(d) {
     .join("");
   for (const el of f.elements) el.disabled = !isAdmin;
   $("smsTest").disabled = !isAdmin || !d.configured;
+  if ($("smsDisconnect")) {
+    $("smsDisconnect").hidden = !me.owner || !isAdmin || !d.configured;
+    $("smsDisconnectBox").hidden = true;
+  }
+  if (d.disconnected) for (const input of [f.officeOn, f.shippedOn, f.reorderOn]) input.disabled = true;
 }
 function addReorderRule(r = { match: "", days: 45 }) {
   const row = document.createElement("div");
@@ -126,6 +133,17 @@ $("smsForm").onsubmit = async (e) => {
     say("SMS настройките са записани.");
   });
 };
+if ($("smsDisconnect")) {
+  $("smsDisconnect").onclick = () => { $("smsDisconnectBox").hidden = false; };
+  $("smsDisconnectCancel").onclick = () => { $("smsDisconnectBox").hidden = true; };
+  $("smsDisconnectYes").onclick = () => busy($("smsDisconnectYes"), "Изключвам…", async () => {
+    const d = await api("/api/sms/settings", { method: "POST", body: { removeToken: true } });
+    $("smsForm").token.value = "";
+    renderSms(d);
+    if (d.configured || !d.disconnected) throw Error("Провери връзката със SMSAPI.");
+    say("SMSAPI е изключен за тази фирма.");
+  });
+}
 $("smsTest").onclick = () =>
   busy($("smsTest"), "Пращам…", async () => {
     const r = await api("/api/sms/test", { method: "POST", body: { phone: $("smsTestPhone").value } });
