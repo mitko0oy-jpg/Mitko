@@ -935,3 +935,21 @@ export async function supervisorReport(p:URLSearchParams) {
     issueRate:before.issueRate,talked:before.talked,calls:before.calls,coverage:before.coverage,
     problems:before.problems.map(({code,n})=>({code,n}))}};
 }
+
+// No transcript, customer, custom prompt or shop data crosses this boundary.
+export async function training(input?:any) {
+  if (!agentReady()) throw fail("Обучението е достъпно само за свързаната фирма.");
+  if (input !== undefined && (!/^[a-z_]{2,30}$/.test(String(input?.scenario)) || typeof input?.scenario!=="string" ||
+      !Number.isInteger(input?.variant) || input.variant<0 || input.variant>2)) throw fail("Избери ситуация и реплика.");
+  const res=await fetch(agentBase()+"/api/training", {
+    method:input ? "POST":"GET", redirect:"error",
+    headers:{Authorization:"Bearer "+agentToken(),"content-type":"application/json"},
+    body:input ? JSON.stringify({scenario:input.scenario,variant:input.variant}) : undefined,
+    signal:AbortSignal.timeout(25500)
+  }).catch(()=>null);
+  if(res?.status===429) throw fail("Изчакай 30 секунди между тестовете.");
+  const result=await res?.json().catch(()=>null);
+  if(!res?.ok || !(input ? result?.a && result?.b : Array.isArray(result?.cases)))
+    throw fail("Симулаторът не отговори успешно. Провери последния резултат преди нов опит.");
+  return result;
+}

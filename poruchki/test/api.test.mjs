@@ -183,6 +183,10 @@ const courier = createServer((req, res) => {
         return json({ data: page === 1 ? mwOrders : [], meta: { total: mwOrders.length, last_page: 1, per_page: 100 } });
       }
       // The agent's call history from ElevenLabs (two pages) – for Кол център → „Изтегли историята“.
+      case "/agent/api/training": {
+        if(req.headers.authorization !== "Bearer agent-token-agent-token-agent-token-0000") return res.writeHead(404).end("{}");
+        return json(req.method==="GET"?{cases:[]}:{a:"one",b:"two",received:b});
+      }
       case "/agent/api/history": {
         if (req.headers.authorization !== "Bearer agent-token-agent-token-agent-token-0000") return res.writeHead(404).end("not found");
         const at = (h) => new Date(Date.now() - h * 3600e3).toISOString();
@@ -3117,6 +3121,10 @@ test("Кол център: the agent's calls come in (many at once, again = upda
   assert.equal(st.quality.failedChecks, 1, "only the call in which someone talked");
 
   const supervisor = (await api("/api/calls/supervisor")).data;
+  assert.equal((await fetch(B+"/api/calls/training")).status,401);
+  assert.deepEqual((await api("/api/calls/training")).data.cases,[]);
+  assert.equal((await api("/api/calls/training",{scenario:"pushy",variant:4})).status,400);
+  assert.deepEqual((await api("/api/calls/training",{scenario:"pushy",variant:0,phone:"test"})).data.received,{scenario:"pushy",variant:0});
   assert.equal(supervisor.calls, 5);
   assert.equal(supervisor.talked, 3);
   assert.equal(supervisor.reviewed, 1);

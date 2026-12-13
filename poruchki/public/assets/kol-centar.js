@@ -1,5 +1,6 @@
 // Кол център: the AI agents' calls (outgoing and incoming), what came of them, the SMS to customers,
 // upsell, repeat orders and the quality of the conversations. Data: /api/calls/* (lib/calls.mts).
+import { mountTraining } from "./call-training.js";
 import { supervisorView } from "./call-supervisor.js";
 import { api, dayLabel, esc, eur, num, ONE, periods, qs, rangeLabel, setQs, shell, when } from "./app.js";
 
@@ -187,6 +188,7 @@ async function renderSupervisor() {
     const d = await api(`/api/calls/supervisor?${query}`);
     if (!current()) return;
     $("view").innerHTML = supervisorView(d, {esc,num,eur,when,rangeLabel,pctTxt,personaName,kinds:KIND});
+    if(user.role==="admin" && stats?.agent) mountTraining($("view"),d,{api,esc,when});
     for (const b of $("view").querySelectorAll("[data-evidence]"))
       b.onclick = () => openCall(Number(b.dataset.evidence));
   } catch(e) {
