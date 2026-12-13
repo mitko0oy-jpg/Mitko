@@ -1,4 +1,4 @@
-// Owner-authorized Gmail connection. The app reads only conversations it started.
+// Owner-authorized Gmail connection. Conversation bodies only for recovery threads. Sent-recipient check reads IDs only.
 import { createHash, randomBytes } from "node:crypto";
 import { getSetting, setSetting, one } from "./db.mts";
 import { cKey,companyId } from "./tenant.mts";
@@ -61,13 +61,13 @@ export async function verifyGmail(g=google()){
 export async function renewGoogle(uid:number,session:string){
   const cfg=await gmailConfig();
   if(!cfg)throw fail("Първо свържи Gmail.");
-  return startGoogle({client:cfg.client,secret:cfg.secret,mail:cfg.mail},uid,session);
+  return startGoogle({client:cfg.client,secret:cfg.secret,mail:cfg.mail},uid,session,hash(cfg.refresh));
 }
-export async function startGoogle(input:any,uid:number,session:string){
+export async function startGoogle(input:any,uid:number,session:string,renewal=""){
   const client=str(input.client,260),secret=str(input.secret,300),mail=str(input.mail,220).toLowerCase();
   if(!/^[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(client)||!secret||!validEmail(mail))throw fail("Провери имейла и данните от Google Cloud.");
   const state=random(),code_verifier=random(),redirect_uri=redirectUri();
-  await setSetting(cKey("recovery_oauth"),{nonce:hash(state+session),uid,expires:Date.now()+600000,packet:seal({client,secret,mail,code_verifier,redirect_uri,co:companyId()})});
+  await setSetting(cKey("recovery_oauth"),{nonce:hash(state+session),uid,expires:Date.now()+600000,packet:seal({client,secret,mail,code_verifier,redirect_uri,renewal,co:companyId()})});
   const qs=new URLSearchParams({client_id:client,redirect_uri,response_type:"code",scope:scopes.join(" "),state,access_type:"offline",prompt:"consent select_account",login_hint:mail,code_challenge:hash(code_verifier),code_challenge_method:"S256"});
   return {url:"https://accounts.google.com/o/oauth2/v2/auth?"+qs};
 }
@@ -76,13 +76,16 @@ export async function finishGoogle(p:URLSearchParams,uid:number,session:string,g
   if(!state||!code)throw fail("Достъпът не е предоставен.");
   const saved=await one<any>("DELETE FROM settings WHERE key=$1 AND value->>'nonce'=$2 AND value->>'uid'=$3 RETURNING value",[cKey("recovery_oauth"),hash(state+session),String(uid)]);
   if(!saved||saved.value.expires<Date.now())throw fail("Заяви нова връзка с Google.");
-  const {client,secret,mail,code_verifier,redirect_uri,co}=unseal(saved.value.packet);
+  const {client,secret,mail,code_verifier,redirect_uri,renewal,co}=unseal(saved.value.packet);
   if(co!==companyId()||redirect_uri!==redirectUri())throw fail("Невалидна връзка.");
   const t=await g.token({client,secret},{code,code_verifier,redirect_uri,grant_type:"authorization_code"});
   if(!t.refresh_token||!scopes.every(x=>String(t.scope||"").split(" ").includes(x)))throw fail("Не са дадени нужните права за Gmail.");
   const profile=await g.api(t.access_token,"profile");
   if(String(profile.emailAddress||"").toLowerCase()!==mail)throw fail("Избрана е друга поща.");
-  await disableRecovery();
+  if(renewal){
+    const old=await gmailConfig();
+    if(!old||old.client!==client||old.mail!==mail||hash(old.refresh)!==renewal)throw fail("Връзката е променена.");
+  }else await disableRecovery();
   await setSetting(cKey("recovery_check"),null);
   await setSetting(key(),seal({client,secret,mail,refresh:t.refresh_token}));
 }

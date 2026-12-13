@@ -2,7 +2,7 @@
 import type {Config} from "@netlify/functions";
 import {requireUser} from "../lib/auth.mts";
 import {handle,getCookie,sub,bad,body,forbidden,json,notFound} from "../lib/http.mts";
-import {savePlan,activate,approve,dismiss,recoveryDesk,runRecovery} from "../lib/recovery.mts";
+import {monthPreview,processMonth,savePlan,activate,approve,dismiss,recoveryDesk,runRecovery} from "../lib/recovery.mts";
 import {startGoogle,finishGoogle,disableRecovery,unlink,verifyGmail,renewGoogle} from "../lib/recovery-mail.mts";
 
 export default handle(async req=>{
@@ -21,6 +21,9 @@ export default handle(async req=>{
   if(route==="connect")return json(await startGoogle(b,user.id,session));
   if(route==="renew")return json(await renewGoogle(user.id,session),200,{"Cache-Control":"no-store"});
   if(route==="verify")return json(await verifyGmail(),200,{"Cache-Control":"no-store"});
+  if(route==="month-preview")return json(await monthPreview(b,session));
+  if(route==="month-check")return json(await processMonth(b,session,false));
+  if(route==="month-send")return json(await processMonth(b,session,true));
   if(route==="plan")await savePlan(b);
   else if(route==="on")await activate(b);
   else if(route==="off")await disableRecovery();

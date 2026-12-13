@@ -45,6 +45,16 @@ export function initRecovery(owner,reload){
           ${approval&&x.ba&&connected?'<button type="button" class="btn primary" data-rc="approve">Одобри и изпрати в BigArena</button>':""}
         </div></div></details>`;
     };
+    const linked=d.shops.filter(s=>s.ba&&s.email&&s.supported);
+    const monthPanel=connected&&live&&linked.length?`<details class="rc-config" id="rcMonth">
+      <summary>Еднократна проверка от началото на месеца</summary>
+      <div class="stack">
+       <div class="small">Само незавършени поръчки от 1-во число по софийско време. Проверката пропуска повторения по имейл и телефон, отписани клиенти и адреси с предишно писмо в Gmail. Изборът тук не променя автоматичните писма.</div>
+       <div class="rc-shops">${linked.map(s=>`<label class="rc-check"><input type="checkbox" data-month-shop value="${esc(s.id)}"><span>${esc(s.label)}</span></label>`).join("")}</div>
+       <button type="button" class="btn" data-rc="monthPreview">Провери за повторения без изпращане</button>
+       <div id="rcMonthResults" aria-live="polite"></div>
+       <button type="button" class="btn primary" data-rc="monthSend" hidden>Изпрати проверените писма</button>
+      </div></details>`:"";
     panel.innerHTML=`<div class="row spread"><h2>Потвърждение през Gmail</h2><span class="pill ${live?"delivered":""}">${live?"Включено · с одобрение":"Автоматичните писма са изключени"}</span></div>
       <div class="small">${connected?esc(d.mail)+" · ":""}Клиентът отговаря на писмото. Само собственикът изпраща потвърдените поръчки към BigArena. Те се записват в OrderDesk, без да се създават в ConvertBuilder.</div>
       ${message?`<div class="note" role="status">${esc(message)}</div>`:""}
@@ -54,6 +64,7 @@ export function initRecovery(owner,reload){
        ${connected?'<button type="button" class="btn sm" data-rc="verify">Провери връзката с Gmail</button><button type="button" class="btn sm" data-rc="check">Провери отговорите</button>':""}
        ${live?'<button type="button" class="btn sm" data-rc="off">Спри новите писма</button>':""}
        ${d.check?`<span class="small muted">${d.check.ok?"Последна проверка":"Провери достъпа до Gmail"} · ${esc(when(d.check.at))}</span>`:""}</div>
+      ${monthPanel}
       ${d.rows.length?`<div>${d.rows.map(card).join("")}<small class="muted">Последни 30 дни · до 120 разговора с приоритет за одобренията.</small></div>`:""}
       <details class="rc-config" ${!connected||!live?"open":""}><summary>Поща и магазини</summary><div class="stack">
        <label class="rc-mail">Подател<input type="email" autocomplete="off" id="rcMail" ${connected?"readonly":""} value="${esc(d.mail||d.plan?.mail||"")}" placeholder="Имейл в Gmail"></label>
@@ -66,15 +77,69 @@ export function initRecovery(owner,reload){
          <code>${esc(d.redirect)}</code>
          <div class="rc-fields"><label>Client ID<input id="rcClient" autocomplete="off"></label>
          <label>Client secret<input id="rcSecret" type="password" autocomplete="new-password"></label></div>
-         <p class="small">Въведи данните само тук. Google ще поиска достъп за изпращане и четене на пощата. OrderDesk проверява само разговорите, които е започнал. Избери същия имейл в Google. Свързването не включва изпращането.</p>
+         <p class="small">Въведи данните само тук. Google ще поиска достъп за изпращане и четене на пощата. OrderDesk проверява отговорите в започнатите от него разговори. При еднократно изпращане проверява и дали вече има писмо до получателя в „Изпратени“. <a href="/privacy/" target="_blank" rel="noopener">Поверителност</a> Избери същия имейл в Google. Свързването не включва изпращането.</p>
          <button class="btn primary" type="button" data-rc="connect">Продължи към Google</button>
        </div></details>`:`<div class="row wrap"><button type="button" class="btn sm" data-rc="renew">Поднови достъпа през Google</button>
        <button type="button" class="btn sm" data-rc="unlink">Изключи връзката с Gmail</button></div>
-       <div class="small muted">В тестов режим на Google достъпът изтича след 7 дни. След подновяване провери магазините и включи писмата отново.</div>`}
+       <div class="small muted">Достъпът, издаден в тестов режим, е за 7 дни. Подновяването за същия акаунт запазва настройките на магазините.</div>`}
        <div class="small">За нови колички след включването · най-рано 20 минути след последната промяна, при синхронизация на 30 минути между 9 и 21 ч. Едно писмо за 72 часа на имейл. При неясен отговор проверяваш лично.</div>
        ${connected?`<label class="rc-check"><input type="checkbox" id="rcAccept">Избраните магазини предлагат наложен платеж до адрес и имам основание да изпращам тези писма. Проверих сумите и доставката.</label>
        <button class="btn primary" type="button" data-rc="on">${live?"Приложи за нови колички":"Включи автоматичните писма"}</button>`:""}
       </div></details>`;
+    const monthButton=panel.querySelector('[data-rc="monthSend"]');
+    const monthBoxes=Array.from(panel.querySelectorAll("[data-month-shop]"));
+    const results=el("rcMonthResults");
+    let ready=[];
+    for(const c of monthBoxes)c.onchange=()=>{ready=[];results.textContent="";monthButton.hidden=true};
+    async function monthly(action){
+      const ids=monthBoxes.filter(c=>c.checked).map(c=>c.value);
+      if(!ids.length)throw Error("Избери магазини за проверка.");
+      const note=t=>{const p=document.createElement("div");p.className="small";p.textContent=t;results.appendChild(p);return p};
+      if(action==="monthPreview"){
+        results.textContent="";ready=[];monthButton.hidden=true;
+        const progress=note("Проверявам поръчките в OrderDesk…");
+        const r=await post("month-preview",{shops:ids});
+        const found=r.counts.reduce((n,s)=>n+s.open,0);
+        const reasons=new Map(Object.entries(r.reasons)),accepted=[];
+        for(let i=0;i<r.tickets.length;i+=6){
+          progress.textContent="Проверка в Gmail · "+i+" от "+r.tickets.length;
+          const part=await post("month-check",{tickets:r.tickets.slice(i,i+6)});
+          for(const row of part.results){
+            if(row.ticket)accepted.push(row);
+            else reasons.set(row.reason,(reasons.get(row.reason)||0)+1);
+          }
+        }
+        progress.textContent="От "+r.month.split("-").reverse().join(".")+" · общо "+found+" · за изпращане "+accepted.length+" · пропуснати "+(found-accepted.length);
+        for(const s of r.counts)note(s.label+" · "+accepted.filter(x=>x.shop===s.shop).length+" от "+s.open);
+        for(const [key,count] of reasons)note(key+" · "+count);
+        ready=accepted;
+        monthButton.hidden=!ready.length;
+        monthButton.textContent="Изпрати проверените писма ("+ready.length+")";
+        return;
+      }
+      if(!ready.length)throw Error("Направи нова проверка.");
+      const labels=linked.filter(s=>ids.includes(s.id)).map(s=>s.label).join(", ");
+      if(!confirm("Изпращане на до "+ready.length+" писма от "+d.mail+" за "+labels+"? Само за проверените колички. Всяка поръчка към BigArena изисква отделно одобрение."))return;
+      const queue=ready;ready=[];monthButton.hidden=true;
+      const progress=note("Проверявам още веднъж преди изпращане…");
+      let sent=0,skipped=0,review=0;
+      const delivered=new Map();
+      try{
+        for(let i=0;i<queue.length;i+=2){
+          const page=queue.slice(i,i+2);
+          const part=await post("month-send",{tickets:page.map(x=>x.ticket),confirm:true});
+          for(const x of part.results){
+            if(x.outcome==="sent"){sent++;delivered.set(x.shop,(delivered.get(x.shop)||0)+1)}
+            else if(x.outcome==="review")review++;
+            else skipped++;
+          }
+          progress.textContent="Изпратени през Gmail · "+sent+" от "+queue.length+" · пропуснати при повторната проверка "+skipped+" · за преглед "+review;
+          if(review||part.results.length!==page.length){note("Спряно. Провери в Gmail преди следващо действие.");return}
+        }
+        for(const [id,n] of delivered)note("Изпратени · "+linked.find(s=>s.id===id).label+" · "+n);
+        note("Проверената група е обработена. Обнови, за да видиш разговорите.");
+      }catch(e){note("Провери „Изпратени“ в Gmail и обнови разговорите преди нова проверка.");throw e}
+    }
     panel.onclick=async e=>{
       const btn=e.target.closest("[data-rc]");
       if(!btn||waiting)return;
@@ -85,6 +150,11 @@ export function initRecovery(owner,reload){
       let submitted=false;waiting=true;btn.disabled=true;el("rcError").textContent="";
       try{
         let message="";
+        if(a==="monthPreview"||a==="monthSend"){
+          monthBoxes.forEach(c=>c.disabled=true);
+          try{await monthly(a)}finally{monthBoxes.forEach(c=>c.disabled=false)}
+          return;
+        }
         if(a==="verify"){
           panel.querySelector("[role=status]")?.remove();
           const result=await post("verify");
@@ -95,7 +165,7 @@ export function initRecovery(owner,reload){
           note.textContent="Връзката с "+result.mail+" работи. Проверката не изпраща писма.";
           status.before(note);return;
         }else if(a==="renew"){
-          if(live&&!confirm("След успешно подновяване автоматичните писма ще спрат, докато ги включиш отново. Да продължа ли?"))return;
+          if(live&&!confirm("Подновяване за същата поща без промяна на избраните магазини?"))return;
           const result=await post("renew");
           location.assign(result.url);return;
         }else if(a==="plan"||a==="connect"){
@@ -134,7 +204,7 @@ export function initRecovery(owner,reload){
   const open=async()=>{
     if(waiting)return;
     const state=new URLSearchParams(location.search).get("gmail");
-    try{await load(state==="ok"?"Пощата е свързана. Провери магазините преди включване.":state==="failed"?"Google не потвърди връзката. Провери адреса на пощата, правата и настройките.":"")}
+    try{await load(state==="ok"?"Пощата е свързана. Провери статуса и избраните магазини.":state==="failed"?"Google не потвърди връзката. Провери адреса на пощата, правата и настройките.":"")}
     catch(e){showError(e.message)}
     if(state)history.replaceState(null,"",location.pathname+"#recovery");
   };

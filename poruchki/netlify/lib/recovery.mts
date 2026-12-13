@@ -1,3 +1,4 @@
+import {seal,unseal} from "./secret.mts";
 // A Gmail answer can move a cart into owner review. Only the interactive
 // approval endpoint has access to the warehouse write operation.
 import {getSetting,setSetting,one,q,tx} from "./db.mts";
@@ -95,34 +96,139 @@ async function checkThread(o:any,g:Gmail,access:string){
   }
   return !!await change(o.id,o.state,answer.state,answer.reason,answer.id);
 }
-async function request(o:any,cfg:any,g:Gmail,access:string){
+// The owner reviews a fixed set of contacts for this month. No automatic expansion
+// of the approved list, phone numbers, addresses or OAuth tokens sent to the UI.
+const monthStart=()=>sofiaDay(Date.now()).slice(0,7)+"-01";
+const phoneKey=(p:string)=>String(p||"").replace(/\D/g,"").slice(-9);
+const mailKey=(e:string)=>{
+  const [user,domain]=String(e||"").trim().toLowerCase().split("@");
+  return ["gmail.com","googlemail.com"].includes(domain)?user.split("+")[0].replace(/\./g,"")+"@gmail.com":user.split("+")[0]+"@"+domain;
+};
+export async function gmailContacted(g:Gmail,access:string,email:string){
+  const addresses=[...new Set([email.toLowerCase(),mailKey(email)])];
+  if(addresses.some(a=>!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(a)))throw fail("Провери имейла.");
+  const search=addresses.flatMap(a=>["to","cc","bcc"].map(h=>h+':"'+a+'"')).join(" ");
+  const params=new URLSearchParams({q:"{"+search+"}",labelIds:"SENT",maxResults:"1",includeSpamTrash:"true",fields:"messages(id),resultSizeEstimate,nextPageToken"});
+  const found=await g.api(access,"messages?"+params);
+  if(found?.messages?.length||found?.nextPageToken||found?.resultSizeEstimate>0)return true;
+  if(found?.resultSizeEstimate!==0||found.messages!==undefined&&!Array.isArray(found.messages))throw fail("Непълна проверка на изпратената поща.");
+  return false;
+}
+type Ticket={co:number;who:string;box:string;shop:string;id:string;month:string;expires:number;stamp:string;stage:"local"|"checked";run:string};
+const invalid=()=>fail("Проверката е изтекла или настройките са променени. Направи нова проверка.");
+const batchContext=async(session:string)=>{
+  const [cfg,shops,s]=await Promise.all([gmailConfig(),targets(),live()]);
+  if(!cfg||!s.shops.length||!s.since)throw fail("Нужни са активна поща и включен режим с одобрение.");
+  return {cfg,shops:shops.filter(x=>x.ba&&x.email&&x.supported),co:companyId(),month:monthStart(),who:hash(session),box:hash(cfg.mail),run:s.since};
+};
+const seenSet=()=>({mail:new Set<string>(),phone:new Set<string>()});
+function remember(seen:ReturnType<typeof seenSet>,o:any){
+  const m=mailKey(o.email),p=phoneKey(o.phone);
+  const known=seen.mail.has(m)||seen.phone.has(p);
+  if(o.email)seen.mail.add(m);if(p.length>=9)seen.phone.add(p);
+  return known;
+}
+async function contacts(co:number,month:string){
+  const seen=seenSet();
+  const prior=await q<any>(`SELECT l.email,l.phone FROM leads l JOIN shops s ON s.id=l.shop WHERE s.company_id=$1
+    AND (EXISTS(SELECT 1 FROM email_recovery r WHERE r.company_id=$1 AND r.lead_id=l.id)
+      OR EXISTS(SELECT 1 FROM lead_messages lm WHERE lm.lead_id=l.id AND lm.channel='email')
+      OR l.status='dismissed')
+    UNION ALL SELECT o.email,o.phone FROM orders o JOIN shops s ON s.id=o.shop WHERE s.company_id=$1
+      AND o.ordered_at>=($2::date::timestamp AT TIME ZONE 'Europe/Sofia') AND (o.cb_status<>'abandoned' OR o.canceled_at IS NOT NULL OR o.paid)
+    UNION ALL SELECT contact,'' FROM optouts WHERE company_id=$1 AND contact LIKE '%@%'`,[co,month]);
+  for(const x of prior)remember(seen,x);
+  return seen;
+}
+function batchIssue(o:any,shop:any,mail:string){
+  if(!shop||o.reference||o.purchased||o.status!=="open"||o.cb_status!=="abandoned"||o.archived_at||o.canceled_at||o.paid||o.tracking_no)return "Обработена поръчка";
+  o.cc=shop.cc;o.lang=shop.lang;
+  if(Date.now()-Date.parse(o.last_at)<1200000)return "Изчаква 20 минути";
+  if(!o.synced_at||o.last_error||Date.now()-Date.parse(o.synced_at)>3600000)return "Неактуална синхронизация";
+  if(mailKey(o.email)===mailKey(mail)||/(?:^|\s)(?:test|тест|проба|demo)(?:\s|$)/i.test(o.name)||/@(?:example\.(?:com|org|net)|[^@]+\.test)$/i.test(o.email))return "Тестова количка";
+  return issue(o);
+}
+export async function monthPreview(b:any,session:string){
+  const {co,month,cfg,who,shops,box,run}=await batchContext(session);
+  const ids:string[]=[...new Set<string>(Array.isArray(b?.shops)?b.shops:[])];
+  if(!ids.length||ids.some(x=>!shops.some(s=>s.id===x)))throw fail("Избери свързани магазини.");
+  const selected=shops.filter(s=>ids.includes(s.id));
+  const [rows,seen]=await Promise.all([q<any>(joined+` AND l.shop=ANY($2::text[]) AND l.first_at>=($3::date::timestamp AT TIME ZONE 'Europe/Sofia')
+    AND l.first_at<=now() AND l.status='open' AND o.cb_status='abandoned' AND NOT ${ORDERED}
+    AND NOT o.paid AND o.canceled_at IS NULL AND o.archived_at IS NULL ORDER BY l.last_at DESC,l.id DESC`,[co,ids,month]),contacts(co,month)]);
+  const reasons:Record<string,number>={},tickets:string[]=[];
+  const counts=selected.map(s=>({shop:s.id,label:s.label,open:0}));
+  for(const o of rows){
+    counts.find(x=>x.shop===o.shop)!.open++;
+    const known=remember(seen,o);
+    const why=known?"Повторен контакт, отказ или друга поръчка":batchIssue(o,selected.find(x=>x.id===o.shop),cfg.mail);
+    if(why){reasons[why]=(reasons[why]||0)+1;continue}
+    const ticket:Ticket={co,who,box,run,month,shop:o.shop,id:String(o.id),expires:Date.now()+1800000,stamp:fingerprint(o),stage:"local"};
+    tickets.push(seal(ticket));
+  }
+  return {month,counts,reasons,tickets};
+}
+export async function processMonth(b:any,session:string,send:boolean,g=google()){
+  const {co,month,cfg,who,shops,box,run}=await batchContext(session);
+  if(!Array.isArray(b?.tickets)||!b.tickets.length||b.tickets.length>(send?2:6)||send&&b.confirm!==true)throw invalid();
+  const items:Ticket[]=b.tickets.map((s:string)=>{
+    let x:Ticket;try{x=unseal<Ticket>(s)}catch{throw invalid()}
+    if(!x||x.co!==co||x.month!==month||x.box!==box||x.who!==who||x.run!==run||x.expires<Date.now()||
+       x.stage!==(send?"checked":"local")||!shops.some(a=>a.id===x.shop))throw invalid();
+    return x;
+  });
+  const [access,seen]=await Promise.all([g.access(cfg),contacts(co,month)]);
+  const check=async(x:Ticket)=>{
+    const o=await load(Number(x.id)),shop=shops.find(s=>s.id===x.shop);
+    const skip=(reason:string)=>({shop:x.shop,reason});
+    if(!o||o.shop!==x.shop||batchIssue(o,shop,cfg.mail)||x.stamp!==fingerprint(o)||remember(seen,o)||await current(o,shop))return skip("Промяна или повторен контакт");
+    if(await gmailContacted(g,access,o.email))return skip("Вече има писмо в Gmail");
+    if(!send)return {shop:x.shop,ticket:seal({...x,stage:"checked"})};
+    const outcome=await request(o,cfg,g,access,x);
+    return {shop:x.shop,outcome};
+  };
+  if(!send)return {results:await Promise.all(items.map(check))};
+  const results=[];
+  for(const x of items){
+    try{const item=await check(x);results.push(item);if("outcome" in item&&item.outcome==="review")break}
+    catch{results.push({shop:x.shop,outcome:"review"});break}
+  }
+  return {results};
+}
+
+async function request(o:any,cfg:any,g:Gmail,access:string,monthly?:Ticket){
   const co=companyId(),ref=`ODR-${co}-${o.id}`;
   // Serialize email + shop claims. Never retry a send with an unknown outcome.
   const claimed=await tx(async db=>{
-    await db("SELECT pg_advisory_xact_lock(hashtext($1))",[co+":"+o.email.toLowerCase()]);
+    for(const v of ["mail:"+mailKey(o.email),"phone:"+phoneKey(o.phone)])await db("SELECT pg_advisory_xact_lock(hashtext($1))",[co+":"+v]);
     const [existing]=await db(`SELECT 1 FROM email_recovery r JOIN leads l ON l.id=r.lead_id
-      WHERE r.company_id=$1 AND r.created_at>now()-interval '72 hours' AND lower(l.email)=lower($2) LIMIT 1`,[co,o.email]);
+      WHERE r.company_id=$1 AND ($4::boolean OR r.created_at>now()-interval '72 hours')
+      AND (lower(l.email)=lower($2) OR right(regexp_replace(l.phone,'\\D','','g'),9)=$3) LIMIT 1`,[co,o.email,phoneKey(o.phone),!!monthly]);
     if(existing)return false;
     const rows=await db(`INSERT INTO email_recovery(lead_id,company_id,state,snapshot,reference,mailbox)
       VALUES($1,$2,'sending',$3,$4,$5) ON CONFLICT DO NOTHING RETURNING lead_id`,[o.id,co,fingerprint(o),ref,cfg.mail]);
     return rows.length>0;
   });
-  if(!claimed)return;
+  if(!claimed)return 'skipped';
   try{
     const again=await load(o.id);
     const setting=await live();
-    if(!setting.shops.includes(o.shop)||!again||Date.parse(again.first_at)<Date.parse(setting.since!)||
+    const outside=monthly?(!setting.shops.length||setting.since!==monthly.run||monthly.month!==monthStart()||
+      monthly.expires<Date.now()||!await baToken(o.shop)||!again||sofiaDay(new Date(again.first_at))<monthly.month):
+      (!setting.shops.includes(o.shop)||!again||Date.parse(again.first_at)<Date.parse(setting.since!));
+    if(outside||!again||
       !shopAllows(await reminderSettings(),o.shop,"email")||await current(again,{lang:o.lang,cc:o.cc,supported:true,email:true})||Date.now()-Date.parse(again.last_at)<1200000||
       (await gmailConfig())?.mail!==cfg.mail){
-      await change(o.id,"sending","closed","Данните или настройките се промениха.");return;
+      await change(o.id,"sending","closed","Данните или настройките се промениха.");return "skipped";
     }
     const result=await sendRequest(g,access,cfg.mail,o,ref);
     await tx(async db=>{
       await db("UPDATE email_recovery SET state='waiting',thread_id=$1,message_id=$2,checked_at=now() WHERE company_id=$3 AND lead_id=$4 AND state='sending'",[result.threadId,result.id,co,o.id]);
       await db("INSERT INTO lead_messages(lead_id,channel,step,text,ok) VALUES($1,'email','auto1',$2,true)",[o.id,"Gmail · "+ref]);
     });
+    return "sent";
   }catch{
-    await change(o.id,"sending","review","Провери „Изпратени“ в Gmail. Няма повторно изпращане.");
+    await change(o.id,"sending","review","Провери „Изпратени“ в Gmail. Няма повторно изпращане.");return "review";
   }
 }
 export async function runRecovery(deadline:number,g=google(),clock=new Date(),onlyReplies=false){

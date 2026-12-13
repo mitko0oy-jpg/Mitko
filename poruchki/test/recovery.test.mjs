@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import {NetlifyDB} from "@netlify/database-dev";
 import {createServer} from "node:http";
 import {readReply,copy,letter,startGoogle,finishGoogle,gmailConfig,verifyGmail,unlink} from "../netlify/lib/recovery-mail.mts";
-import {savePlan,activate,runRecovery,recoveryDesk,approve,warehouseOrder} from "../netlify/lib/recovery.mts";
+import {monthPreview,processMonth,gmailContacted,savePlan,activate,runRecovery,recoveryDesk,approve,warehouseOrder} from "../netlify/lib/recovery.mts";
 import {q,setSetting,closeDatabase} from "../netlify/lib/db.mts";
 import {syncAbandoned} from "../netlify/lib/abandoned.mts";
 import {withCompany} from "../netlify/lib/tenant.mts";
@@ -34,6 +34,17 @@ test("confirmation in nine languages only invites review. No quoted, ambiguous, 
     const preview=letter({items:[{name:"Box",qty:2}],city:"City",address:"Test street 999",currency:"EUR",total:30,domain:"example.test",lang});
     assert.ok(preview.text.includes(v[4])&&!preview.text.includes("999")&&!preview.text.includes("https://"));
   }
+});
+test("Gmail duplicate checks reject incomplete responses and test alias recipients without fetching bodies",async()=>{
+  let path="";
+  assert.equal(await gmailContacted({api:async(_a,p)=>{path=p;return {messages:[{id:"sent"}]}}},"a","F.oo+shop@gmail.com"),true);
+  const params=new URL("https://example.test/"+path).searchParams;
+  assert.equal(params.get("labelIds"),"SENT");
+  assert.match(params.get("q"),/bcc:"foo@gmail.com"/);
+  assert.match(params.get("q"),/to:"f\.oo\+shop@gmail.com"/);
+  assert.equal(params.get("includeSpamTrash"),"true");
+  await assert.rejects(()=>gmailContacted({api:async()=>({})},"a","ok@example.org"),/проверка/);
+  await assert.rejects(()=>gmailContacted({api:async()=>({resultSizeEstimate:0})},"a","bad\nfrom:a@example.org"),/имейла/);
 });
 test("warehouse accepts only the confirmed amount, items, postal code and country",()=>{
   const order={reference:"ODR-1-3",cc:"SK",items:[{qty:3}],postal:"110 00",phone:"+421900000000",currency:"EUR",total:16.80};
@@ -160,6 +171,64 @@ test("Gmail to human approval to warehouse, explicit one-shot confirmation and t
       assert.equal((await recoveryDesk()).rows.find(row=>row.id===x.id).state,"uncertain");
       await assert.rejects(()=>approve(later,user,g2,verify,submit));assert.equal(posts,2);
       setCbFetch(null);
+      const before=(await recoveryDesk()).settings;
+      const renewLive=await (await route("owner-session","/renew",{})).json();
+      const liveParams=new URL(renewLive.url).searchParams;
+      liveParams.set("code","auth");
+      await finishGoogle(liveParams,1,"owner-session",g);
+      assert.deepEqual((await recoveryDesk()).settings,before);
+      // One-off monthly mail is separate from ongoing shop selection.
+      await q("UPDATE shops SET synced_at=now() WHERE id='sk'");
+      for(const [sid,email,phone] of [
+        ["mfirst1234","checkout@shop.org","+421933100103"],
+        ["msecond1234","checkout@shop.org","+421933100103"],
+        ["mthird1234","other-cart@shop.org","+421933100103"],
+        ["mprior1234","prior@shop.org","+421933100104"],
+        ["moptout1234","leave@shop.org","+421933100105"],
+        ["mcontrol1234","changes@shop.org","+421933100106"],
+        ["mpast1234","earlier@shop.org","+421933100107"],
+        ["mhist1234","already@shop.org","+421933100108"],
+        ["mphone1234","another@shop.org","+421933100108"],
+      ]){
+        await saveLead("sk",cleanLead({...lead,sid,email,phone,name:"Dana Local"}));
+      }
+      await q("UPDATE leads SET first_at=now()-interval '45 min',last_at=now()-interval '30 min' WHERE email LIKE '%@shop.org'");
+      await syncAbandoned();
+      await q("UPDATE leads SET first_at=date_trunc('month',now())-interval '2 days' WHERE email='earlier@shop.org'");
+      await q("INSERT INTO lead_messages(lead_id,channel,step,text,ok) SELECT id,'email','manual','prior',true FROM leads WHERE email='already@shop.org'");
+      await q("INSERT INTO optouts(company_id,contact) VALUES(1,'leave@shop.org')");
+      let posted=0;
+      const gm={access:async()=>"access",api:async(_a,p,body)=>{
+        if(p.startsWith("messages?")){
+          assert.equal(body,undefined);
+          return decodeURIComponent(p).includes("prior@shop.org")?{resultSizeEstimate:1}:{resultSizeEstimate:0};
+        }
+        assert.equal(p,"messages/send");
+        assert.match(Buffer.from(body.raw,"base64url").toString(),/To: (checkout|other-cart)@shop.org/);
+        posted++;return {id:"new",threadId:"new-thread"};
+      }};
+      const selection={shops:["sk"]};
+      await assert.rejects(()=>monthPreview({shops:["bad"]},"s"));
+      assert.equal((await route("staff-session","/month-preview",selection)).status,403);
+      const review=await monthPreview(selection,"s");
+      assert.ok(!JSON.stringify(review).includes("@shop.org"));
+      assert.equal(review.tickets.length,3,JSON.stringify(review.reasons));
+      const b0={tickets:review.tickets};
+      await assert.rejects(()=>processMonth(b0,"another",false,gm));
+      await assert.rejects(()=>processMonth({tickets:review.tickets.slice(0,1),confirm:true},"s",true,gm));
+      const screens=await processMonth(b0,"s",false,gm);
+      const tickets=screens.results.map(x=>x.ticket).filter(Boolean);
+      assert.equal(tickets.length,2);
+      assert.equal(posted,0);
+      await assert.rejects(()=>processMonth({tickets},"s",true,gm));
+      await q("UPDATE leads SET address='Changed 10' WHERE email='changes@shop.org'");
+      const monthly={tickets,confirm:true};
+      const batch=await processMonth(monthly,"s",true,gm);
+      assert.equal(batch.results.filter(x=>x.outcome==="sent").length,1,JSON.stringify(batch.results.map(x=>x.reason||x.outcome)));
+      await processMonth(monthly,"s",true,gm);
+      assert.equal(posted,1);
+      assert.equal(posts,2);
+      assert.equal((await recoveryDesk()).settings.shops.length,1);
       await unlink();
       await assert.rejects(()=>verifyGmail(g),/свържи/);
       assert.equal((await recoveryDesk()).settings.shops.length,0);
