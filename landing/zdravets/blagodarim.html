@@ -873,9 +873,11 @@ const PACKS = {
    („… (в комплект)“). Подаръкът с пластирите за стави не е за тях.
    От 12.12.2026 (конкурентите VitaPatch и Smile Patches: 3 кутии за 23,90–24,97 €, 5 за 38,70–38,95 €):
    1 кутия 12,90 € · „Купи 2 + 1 подарък“ 22,90 € · „Купи 3 + 2 подарък“ 35,90 € от 12.12.2026 вечерта (беше 37,90 €; стига прага за безплатна доставка до офис, който също е 35,90 €).
+   От 13.12.2026 и „Купи 3 + 1 подарък“ (4 кутии) – продукт 91, 29,90 € с платена доставка (под прага).
    Подаръкът важи винаги, не само по време на седмичната оферта. */
 const PATCH_COMBOS = [
   { n: 2, store: 41, price: 22.90, title: 'Комплект 2 кутии лепенки по избор', gift: 1 },
+  { n: 3, store: 91, price: 29.90, title: 'Комплект 3 кутии лепенки по избор', gift: 1 },
   { n: 3, store: 42, price: 35.90, title: 'Комплект 3 кутии лепенки по избор', gift: 2 }
 ];
 const PATCH_IN_COMBO = { apetit: 33, berberin: 34, energy: 35, stress: 36, nad: 37, focus: 38, mood: 39, love: 40 };
@@ -1626,7 +1628,7 @@ const SM_BASE = {
   orders: '3 500+',
   plus: 'Без таблетки!',
   packHead: 'Спести при покупка на комплект',
-  notice: ['🎁', 'Купи 2 – 3-тата е подарък. Купи 3 – получаваш още 2 и безплатна доставка.', 'Към двата комплекта – и PDF меню за 4 седмици подарък. Видовете можеш да смесиш – берберин, апетит, енергия, стрес и др.'],
+  notice: ['🎁', 'Купи 2 – 3-тата е подарък. Купи 3 – 4-тата е подарък, а при 3 + 2 получаваш още 2 и безплатна доставка.', 'Към всеки комплект – и PDF меню за 4 седмици подарък. Видовете можеш да смесиш – берберин, апетит, енергия, стрес и др.'],
   how: ['Измий и подсуши добре кожата.', 'Отлепи пластира от подложката.', 'Залепи го на чисто и сухо място без косми: рамото, ръката, корема или хълбока.', 'Не слагай крем или лосион преди залепването.', 'Носи го до 8 часа.', 'Свали го и го изхвърли. За най-добър ефект – нов пластир всеки ден, на различно място.'],
   howOff: 'Намокри пластира с малко вода – ще се отлепи по-лесно.',
   work: [
@@ -2047,10 +2049,11 @@ const inComboOf = store => Object.keys(PATCH_IN_COMBO).find(id => PATCH_IN_COMBO
 const comboGift = c => (c && c.gift ? c.gift : 0);
 const comboBoxes = c => c.n + comboGift(c);
 // ids: видовете на всички кутии (може да се повтарят), заедно с подаръка
-async function addCombo(n, ids, { go = false, btn = null, extra = [] } = {}) {
-  const c = PATCH_COMBOS.find(x => x.n === n);
-  if (!c || !c.store || ids.length !== comboBoxes(c)) return;
-  await addFlow({ store: c.store, qty: 1, btn, value: c.price, contentId: `combo${n}:${ids.join('+')}`, extra: ids.map(id => PATCH_IN_COMBO[id]).concat(extra), go });
+// store: номерът на комплекта в магазина (има два комплекта с по 3 кутии – 3 + 1 и 3 + 2)
+async function addCombo(store, ids, { go = false, btn = null, extra = [] } = {}) {
+  const c = comboOf(store);
+  if (!c || ids.length !== comboBoxes(c)) return;
+  await addFlow({ store: c.store, qty: 1, btn, value: c.price, contentId: `combo${c.n}+${comboGift(c)}:${ids.join('+')}`, extra: ids.map(id => PATCH_IN_COMBO[id]).concat(extra), go });
 }
 // всеки вид в комплект трябва да има свой комплект: без комплекта редовете за 0 € се махат
 async function syncCombos() {
@@ -2107,7 +2110,9 @@ function xmasStripHtml() {
   const q = new URLSearchParams(location.search);
   const p = P(PID_ALIAS[q.get('p')] || q.get('p')) || productFromPath();
   if (!xmasFor(p) || !comboReady()) return '';
-  const cs = PATCH_COMBOS.filter(c => c.store && comboGift(c));
+  // по един комплект за всеки брой купени кутии – този с най-много подарък (3 + 2, не 3 + 1)
+  const cs = PATCH_COMBOS.filter(c => c.store && comboGift(c)
+    && !PATCH_COMBOS.some(o => o !== c && o.store && o.n === c.n && comboGift(o) > comboGift(c)));
   if (!cs.length) return '';
   const big = cs[cs.length - 1], free = FREE_FROM && big.price >= FREE_FROM - 0.001;
   const gift = c => comboGift(c) === 1 ? `Купи ${c.n} – <b>${c.n + 1}-тата е подарък</b>` : `Купи ${c.n} – <b>още ${comboGift(c)} подарък</b>`;

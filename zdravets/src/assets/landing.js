@@ -785,7 +785,7 @@ function renderLanding(p) {
   const eta = `
   <section class="bv-eta"><div class="bv-wrap"><div class="bv-eta__box">
     <div class="bv-row"><span class="bv-ico">📦</span><div><strong>Поръчай днес – очаквана доставка: <span class="bv-eta-long">до 2 работни дни</span></strong>
-      <span class="bv-eta__gift">${p.wellness && wellN && PATCH_COMBOS.some(comboGift) ? `🎁 ${PATCH_COMBOS.filter(c => c.store && comboGift(c)).map(c => `Купи ${c.n} – получаваш още ${giftBoxes(comboGift(c))} подарък${FREE_FROM && c.price >= FREE_FROM - 0.001 ? ' + безплатна доставка' : ''}`).join('. ')}.${CONFIG.menuPdf ? ' И към двата – PDF меню за 4 седмици.' : ''} Видовете избираш ти.` : p.wellness ? '' : typeof GIFT_HALF === 'object' && GIFT_HALF[p.id] && halfOn() ? `🎁 При ${GIFT_FROM} броя си избираш още един продукт с −50%.` : bfOn() ? `🎁 До 30 ноември – ${esc(GIFT_TEXT)} при ${GIFT_FROM} и повече броя.` : giftOn() && p.packs === 'gel' ? `🎁 ${esc(PROMO)}: 12 пластира подарък към 3 и 4 гела, 24 пластира – към 5 и 7 гела.${FREE_FROM ? ` Безплатна доставка до офис от ${fmt(FREE_FROM)}.` : ''}` : FREE_FROM ? `🚚 Безплатна доставка до офис при поръчка от ${fmt(FREE_FROM)}.` : ''}</span></div></div>
+      <span class="bv-eta__gift">${p.wellness && wellN && PATCH_COMBOS.some(comboGift) ? `🎁 ${wellGiftLine()}${CONFIG.menuPdf ? ' Към всеки комплект – PDF меню за 4 седмици.' : ''} Видовете избираш ти.` : p.wellness ? '' : typeof GIFT_HALF === 'object' && GIFT_HALF[p.id] && halfOn() ? `🎁 При ${GIFT_FROM} броя си избираш още един продукт с −50%.` : bfOn() ? `🎁 До 30 ноември – ${esc(GIFT_TEXT)} при ${GIFT_FROM} и повече броя.` : giftOn() && p.packs === 'gel' ? `🎁 ${esc(PROMO)}: 12 пластира подарък към 3 и 4 гела, 24 пластира – към 5 и 7 гела.${FREE_FROM ? ` Безплатна доставка до офис от ${fmt(FREE_FROM)}.` : ''}` : FREE_FROM ? `🚚 Безплатна доставка до офис при поръчка от ${fmt(FREE_FROM)}.` : ''}</span></div></div>
     <a class="bv-btn" href="${toOffers}">Избери пакет</a>
   </div></div></section>`;
 
@@ -1634,7 +1634,7 @@ function bindAddons(top, onChange) {
 function wellCombos(p) {
   const list = PATCH_COMBOS.filter(c => c.store).map(c => {
     const g = comboGift(c), boxes = c.n + g;
-    return { kind: 'combo', multi: true, key: `combo${c.n}`, n: c.n, gift: g, boxes,
+    return { kind: 'combo', multi: true, key: `combo${c.store}`, store: c.store, n: c.n, gift: g, boxes,
       label: g ? `${c.n} кутии + ${g} подарък` : `${c.n} кутии`,
       sub: `${g ? `${boxes} кутии` : 'Еднакви или различни'} – по избор · за ${boxes} месеца`,
       free: !!FREE_FROM && c.price >= FREE_FROM - 0.001,
@@ -1650,6 +1650,14 @@ const giftBoxes = n => (n === 1 ? '1 кутия' : `${n} кутии`);
 // кратко име за менютата с кутиите (събира се на телефон)
 const SLOT_NAME = { apetit: 'За апетит', berberin: 'Берберин', energy: 'За енергия', stress: 'За стрес', nad: 'NAD+', focus: 'За фокус', mood: 'За настроение', love: 'За желание' };
 const wellGiftOpt = opts => opts.find(o => o.kind === 'combo' && o.gift);
+// „Комплекти 2 + 1, 3 + 1 и 3 + 2 подарък (3 + 2 – с безплатна доставка).“
+function wellGiftLine() {
+  const gs = PATCH_COMBOS.filter(c => c.store && comboGift(c));
+  const nm = c => `${c.n} + ${comboGift(c)}`;
+  const and = a => (a.length > 1 ? `${a.slice(0, -1).join(', ')} и ${a[a.length - 1]}` : a[0] || '');
+  const free = gs.filter(c => FREE_FROM && c.price >= FREE_FROM - 0.001).map(nm);
+  return `${gs.length > 1 ? 'Комплекти' : 'Комплект'} ${and(gs.map(nm))} подарък${free.length ? ` (${and(free)} – с безплатна доставка)` : ''}.`;
+}
 function productTop(p, d, ctx) {
   const { theme, packs, reviewsOn } = ctx;
   const cat = catOf(p);
@@ -1980,7 +1988,7 @@ function bindTop(root, p) {
     if (gh && !$('[data-gift-yes]', top).hidden) extra.push(HALF[gh.dataset.ghalf]);
     const run = x.kind === 'pack' ? addFlow({ store: x.store, qty: 1, go: goNow, btn, value: x.price, contentId: x.key, bf: x.bf, extra })
       : x.kind === 'qty' ? addFlow({ store: p.store, qty, go: goNow, btn, value: p.price * qty, contentId: p.id, extra })
-      : addCombo(x.n, [p.id].concat(slotIds(x.boxes - 1)), { go: goNow, btn, extra });
+      : addCombo(x.store, [p.id].concat(slotIds(x.boxes - 1)), { go: goNow, btn, extra });
     return Promise.resolve(run).then(addons.done, addons.done);
   };
   $$('[data-sp-add]', root).forEach(b => b.addEventListener('click', () => act(false, b)));

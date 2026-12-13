@@ -41,10 +41,11 @@ const inComboOf = store => Object.keys(PATCH_IN_COMBO).find(id => PATCH_IN_COMBO
 const comboGift = c => (c && c.gift ? c.gift : 0);
 const comboBoxes = c => c.n + comboGift(c);
 // ids: видовете на всички кутии (може да се повтарят), заедно с подаръка
-async function addCombo(n, ids, { go = false, btn = null, extra = [] } = {}) {
-  const c = PATCH_COMBOS.find(x => x.n === n);
-  if (!c || !c.store || ids.length !== comboBoxes(c)) return;
-  await addFlow({ store: c.store, qty: 1, btn, value: c.price, contentId: `combo${n}:${ids.join('+')}`, extra: ids.map(id => PATCH_IN_COMBO[id]).concat(extra), go });
+// store: номерът на комплекта в магазина (има два комплекта с по 3 кутии – 3 + 1 и 3 + 2)
+async function addCombo(store, ids, { go = false, btn = null, extra = [] } = {}) {
+  const c = comboOf(store);
+  if (!c || ids.length !== comboBoxes(c)) return;
+  await addFlow({ store: c.store, qty: 1, btn, value: c.price, contentId: `combo${c.n}+${comboGift(c)}:${ids.join('+')}`, extra: ids.map(id => PATCH_IN_COMBO[id]).concat(extra), go });
 }
 // всеки вид в комплект трябва да има свой комплект: без комплекта редовете за 0 € се махат
 async function syncCombos() {
@@ -101,7 +102,9 @@ function xmasStripHtml() {
   const q = new URLSearchParams(location.search);
   const p = P(PID_ALIAS[q.get('p')] || q.get('p')) || productFromPath();
   if (!xmasFor(p) || !comboReady()) return '';
-  const cs = PATCH_COMBOS.filter(c => c.store && comboGift(c));
+  // по един комплект за всеки брой купени кутии – този с най-много подарък (3 + 2, не 3 + 1)
+  const cs = PATCH_COMBOS.filter(c => c.store && comboGift(c)
+    && !PATCH_COMBOS.some(o => o !== c && o.store && o.n === c.n && comboGift(o) > comboGift(c)));
   if (!cs.length) return '';
   const big = cs[cs.length - 1], free = FREE_FROM && big.price >= FREE_FROM - 0.001;
   const gift = c => comboGift(c) === 1 ? `Купи ${c.n} – <b>${c.n + 1}-тата е подарък</b>` : `Купи ${c.n} – <b>още ${comboGift(c)} подарък</b>`;
