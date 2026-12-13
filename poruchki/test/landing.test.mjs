@@ -45,6 +45,7 @@ const msg = (content, stop = "tool_use") => ({ id: "m", type: "message", role: "
 // The first plan (for /gel): a new headline, a price change (thrown away), benefits, a picture, a clip, a sticky
 // button and a hidden paragraph (a 6th change – over the limit of 5).
 const PLAN_GEL = {
+  focus: 1, audit:[{step:1,state:"weak",element:0,note:"Липсва конкретна полза."}],
   analysis: "КАКВО КАЗВАТ ДАННИТЕ\n200 души от Meta, **5** поръчки.\nКЪДЕ ГУБИМ ХОРАТА\nПървият екран не повтаря куката.\nКАКВО ПРОМЕНЯМЕ И ЗАЩО\nЗаглавието като рекламата.",
   title: "Заглавието като рекламата",
   hypothesis: "Повече хора стигат до формата, защото заглавието продължава куката.",
@@ -61,6 +62,8 @@ const PLAN_GEL = {
 };
 // The second plan (for /krem, the automatic mode): only text and a note – no pictures, so it is ready at once.
 const PLAN_KREM = {
+  focus: 9,
+  audit:Array.from({length:10},(_,i)=>({step:i+1,state:i===0?"present":"missing",element:i===0?0:-1,note:i===0?"Заглавие":"Няма отделна секция"})),
   analysis: "КАКВО КАЗВАТ ДАННИТЕ\nМалко стигат до формата.",
   title: "Наложен платеж в началото",
   hypothesis: "Плащането при получаване горе намалява страха.",
@@ -266,7 +269,7 @@ test("Лендинги: read the page, the plan, a checked picture and a clip, p
   const pg = (await import("pg")).default;
   const db = new pg.Client({ connectionString: dbUrl });
   await db.connect();
-  for (const [landing, people, checkout, ordered] of [["/gel?x=1", 200, 30, 5], ["/krem", 120, 6, 1]])
+  for (const [landing, people, checkout, ordered] of [["/gel?x=1", 150, 25, 4], ["/gel/", 50, 5, 1], ["/krem", 120, 6, 1]])
     await db.query("INSERT INTO visit_days (shop, day, landing, channel, visits, people, checkout, filling, ordered) VALUES ('bg', $1, $2, 'meta', $3, $3, $4, $4, $5)", [YDAY, landing, people, checkout, ordered]);
   await db.query(`INSERT INTO products (shop, cb_id, title, image) VALUES ('bg', 1, 'Гел с пчелна отрова', 'https://shop.test/p/gel.jpg')`);
   assert.equal((await api("/api/ads/sync", { account: "act_111" })).status, 200);
@@ -280,6 +283,9 @@ test("Лендинги: read the page, the plan, a checked picture and a clip, p
   assert.equal(gel.key, "bg|/gel");
   assert.equal(gel.url, "https://shop.test/gel");
   assert.equal(gel.page, null);
+  assert.equal(gel.lp.people,200);
+  assert.deepEqual(gel.funnel.current,{visits:200,checkout:30,filling:30,ordered:5});
+  assert.equal(gel.funnel.rates[2].now,16.7);
   assert.ok(ov.pages.some((p) => p.path === "/krem"));
 
   // A shop page that nobody asked about: nothing to do; an unknown domain: 404.
@@ -349,6 +355,7 @@ test("Лендинги: read the page, the plan, a checked picture and a clip, p
   assert.equal(t.title, "Заглавието като рекламата");
   assert.equal(t.by, `user:${(await db.query("SELECT id FROM users")).rows[0].id}`);
   assert.equal(t.changes.length, 5, "up to 5 changes");
+  assert.ok(t.risks.some(r=>r.includes("Непълна проверка")));
   assert.deepEqual(t.changes.map((c) => c.type), ["text", "insert", "insert", "insert", "sticky"]);
   assert.match(t.error, /цена или е във формата/, "the price change was thrown away");
   assert.equal(t.changes[0].target.x, "гел с пчелна отрова за стави");
@@ -487,6 +494,9 @@ test("Лендинги: read the page, the plan, a checked picture and a clip, p
   const kt = krem.tests[0];
   assert.equal(kt.status, "live", JSON.stringify(kt));
   assert.equal(kt.by, "auto");
+  assert.match(kt.analysis,/10. Въпроси и възражения/);
+  assert.match(kt.analysis,/Фокус на теста — Оферта и поръчка/);
+  assert.equal(kt.changes[0].methodVersion,1);
   assert.ok(notes.some((n) => /пуснах тест „Наложен платеж в началото“/.test(n.text)), JSON.stringify(notes));
   cfg = await lp("h=shop.test&p=/krem");
   assert.equal(cfg.data.s, 50);
@@ -583,6 +593,9 @@ test("the rules of the changes, the reading and the verdict", async () => {
   assert.ok(Math.abs(L.pBetter({ n: 500, k: 25 }, { n: 500, k: 25 }) - 0.5) < 0.01);
   assert.ok(L.pBetter({ n: 500, k: 10 }, { n: 500, k: 30 }) > 0.99);
   const A = (n, f, o) => ({ n, f, o });
+  assert.equal(L.verdictOf(A(400,40,6),A(400,60,16),5,1).v,"wait");
+  assert.equal(L.verdictOf(A(200,40,6),A(200,60,16),8,1).v,"wait");
+  assert.equal(L.verdictOf(A(400,40,6),A(400,60,16),8,1).v,"won");
   assert.equal(L.verdictOf(A(100, 10, 1), A(100, 20, 3), 2).v, "wait");
   assert.equal(L.verdictOf(A(120, 30, 3), A(120, 8, 1), 2).v, "lost", "clearly fewer to the form – stopped early");
   assert.equal(L.verdictOf(A(400, 40, 6), A(400, 60, 16), 5).v, "won");

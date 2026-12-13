@@ -1,3 +1,5 @@
+import { applicable, forbiddenCopy, readBook } from "./business-memory.mts";
+import {entryReport,entryReason} from "./entry-ads.mts";
 import { exactAd } from "./ad-source.mts";
 // Рекламен мениджър: Meta рекламите на фирмата, управлявани от OrderDesk.
 //  - syncMeta(): профилите, кампаниите, ад сетовете, рекламите и числата по дни → meta_* (в синхронизацията на 30 мин).
@@ -442,7 +444,7 @@ export async function accountReport(account: string, days: number, now = new Dat
   const from = addDay(today, -(days - 1));
   const from30 = addDay(today, -29);
 
-  const [objs, allObjs, stats, stats14, daily, orders, shops, lastUps, drafts, track] = await Promise.all([
+  const [objs, allObjs, stats, stats14, daily, orders, shops, lastUps, drafts, track, entries] = await Promise.all([
     q<any>("SELECT * FROM meta_objects WHERE company_id = $1 AND account_id = $2 AND status <> 'ARCHIVED'", [co, account]),
     q<any>(
       `SELECT id, level, account_id, coalesce(campaign_id, '') AS campaign_id, coalesce(adset_id, '') AS adset_id, name,
@@ -481,6 +483,7 @@ export async function accountReport(account: string, days: number, now = new Dat
         WHERE sh.company_id = $1 AND (o.src ? 'ad_id' OR o.src ? 'ad' OR o.src ? 'campaign')`,
       [co],
     ),
+    entryReport(account,today),
   ]);
 
   // Orders → ads.
@@ -585,7 +588,13 @@ export async function accountReport(account: string, days: number, now = new Dat
         [co, from, today],
       )
     : [];
-  const visitOf = new Map(visits.map((v: any) => [`${v.shop}\u0001${pathOf(v.landing)}`, v]));
+  const visitOf = new Map<string,{people:number;checkout:number;ordered:number}>();
+  for (const v of visits) {
+    const k=`${v.shop}\u0001${pathOf(v.landing)}`;
+    const sum=visitOf.get(k) || {people:0,checkout:0,ordered:0};
+    sum.people+=v.people; sum.checkout+=v.checkout; sum.ordered+=v.ordered;
+    visitOf.set(k,sum);
+  }
   const clarity = landingKeys.size ? await clarityPages(addDay(from, -1), today, "", [...landingKeys.values()]).catch(() => new Map()) : new Map();
   const landing = (link: string) => {
     const shop = shopOfLink(link);
@@ -676,7 +685,7 @@ export async function accountReport(account: string, days: number, now = new Dat
     return {
       id: a.id,
       level: "ad",
-      offerKey, offerLimit,
+      offerKey, offerLimit, entry:entries.get(a.id),
       name: a.name,
       adset_id: a.adset_id,
       campaign_id: a.campaign_id,
@@ -780,6 +789,7 @@ export async function accountReport(account: string, days: number, now = new Dat
       const k = own ? a.be! / econ!.be : 1;
       return {
         id: a.id, name: a.name, adsetId: a.adset_id, campaignId: a.campaign_id, active: a.on, ageH: a.ageH, spend: a.spend, impressions: a.impressions,
+        entryReason:a.entry?.hold?entryReason(a.entry):undefined,
         clicks: a.clicks, freq: a.freq, conv: a.conv, cpa: a.cpa, landingWeak: a.landingWeak,
         ...(a.offerLimit || (own ? { targetCpa: r2(Math.max(0.5, g.targetCpa * k)), maxCpa: r2(Math.max(0.5, g.maxCpa * k)) } : {})),
       };
@@ -830,7 +840,7 @@ export async function accountReport(account: string, days: number, now = new Dat
     daily: daily.map((d: any) => ({ day: d.day, spend: r2(eur(d.spend)), purchases: r2(d.purchases) })),
     tree,
     actions: result.actions,
-    proposals: open,
+    proposals: open.filter(p=>!(["pause","swap","replace"].includes(p.kind) && entries.get(p.object_id)?.hold)),
     medianConv: medianConv != null ? r2(medianConv * 100) : null,
   };
 }
@@ -885,7 +895,7 @@ async function logAction(a: DoIn & { before?: unknown; after?: unknown; status: 
 }
 
 /** Do one change in Meta and write it down. `auto` = the automatic mode: the goals' limits are checked again here. */
-export async function doAction(a: DoIn, by: string, opts: { auto?: boolean; proposalId?: number } = {}) {
+export async function doAction(a: DoIn, by: string, opts: { auto?: boolean; proposalId?: number; suggested?: boolean } = {}) {
   const token = await metaToken();
   if (!token) throw new HttpError(400, "not_connected", "Първо свържи OrderDesk с Meta (таб „Връзка с Meta“).");
   const acc = await accountOf(a.account);
@@ -898,6 +908,12 @@ export async function doAction(a: DoIn, by: string, opts: { auto?: boolean; prop
   let id = a.id;
   let level = a.level;
   try {
+    // Re-check at execution, including a proposal made before the first
+    // assisted order. Explicit owner controls and undo stay available.
+    if ((opts.auto || opts.proposalId || opts.suggested || a.kind==="swap") && ["pause","swap","replace"].includes(a.kind)){
+      const role=(await entryReport(a.account,sofiaDay())).get(a.id);
+      if(role?.hold)throw new HttpError(409,"entry",entryReason(role));
+    }
     if (a.kind === "pause" || a.kind === "activate") {
       const o = await objectOf(a.account, a.id);
       name = o.name;
@@ -990,6 +1006,10 @@ export async function doAction(a: DoIn, by: string, opts: { auto?: boolean; prop
       await q("UPDATE meta_objects SET name = $3 WHERE company_id = $1 AND id = $2", [companyId(), a.id, to]);
     } else throw new HttpError(400, "kind", "Непознато действие.");
   } catch (e: any) {
+    if (e instanceof HttpError && e.code==="entry"){
+      if(opts.proposalId)await q("UPDATE ads_actions SET status='expired', decided_at=now() WHERE company_id=$1 AND id=$2 AND status='proposed'",[companyId(),opts.proposalId]);
+      throw e;
+    }
     if (e instanceof HttpError && ["limit", "cap", "budget", "kind", "copy", "name", "level", "image", "no_budget", "not_found"].includes(e.code)) throw e;
     if (isTokenError(e)) await noteTokenState(e.message);
     const msg = e instanceof MetaError ? e.message : e?.message || String(e);
@@ -1219,6 +1239,8 @@ export async function launchDraft(id: number, status: "ACTIVE" | "PAUSED", by: s
   if (d.status === "launched") throw new HttpError(400, "state", "Тази реклама вече е пусната.");
   if (!d.adset_id || !d.image_hash || !d.link || !d.page_id) throw new HttpError(400, "incomplete", "Липсва ад сет, снимка, линк или страница.");
   const t = d.texts || {};
+  const rules=applicable(await readBook(d.account_id),sofiaDay(),[d.adset_id]);
+  if(forbiddenCopy(rules,d.adset_id,t)) throw new HttpError(400,"copy","Текстът на черновата съдържа забранена фраза от AI паметта.");
   if (!t.primary || !t.headline) throw new HttpError(400, "incomplete", "Липсва основният текст или заглавието.");
   const token = await metaToken();
   if (!token) throw new HttpError(400, "not_connected", "Първо свържи OrderDesk с Meta.");

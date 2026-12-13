@@ -1,3 +1,4 @@
+import { knowledgeCard,bindKnowledge,editRule } from "./business-memory.js";
 // Рекламен мениджър → таб „Автопилот“: идеите и банерите (kie.ai), планът на Claude (анализ, ъгли, защо), ъглите с
 // числата им, конкуренцията (библиотеката с реклами на Meta) и настройките. Данните: /api/ads/auto*, /api/ads/ideas/*.
 import { resultsCard, dailyCard, memoryCard, bindMemory, trendsCard } from "./creative-insights.js";
@@ -48,10 +49,11 @@ export async function viewAvtopilot(env) {
 
 function draw() {
   const v = $("view");
-  v.innerHTML = `${headCard()}${resultsCard(ov.results, ov.offerLimits, ov.memory?.target)}${dailyCard(ov.strategy,ov.memory)}<section class="card stack" id="apIdeas"></section>${memoryCard(ov.memory)}${planCard()}${anglesCard()}${marketCard()}${E.admin ? settingsCard() : ""}`;
+  v.innerHTML = `${headCard()}${knowledgeCard(ov,E.admin)}${resultsCard(ov.results, ov.offerLimits, ov.memory?.target)}${dailyCard(ov.strategy,ov.memory)}<section class="card stack" id="apIdeas"></section>${memoryCard(ov.memory)}${planCard()}${anglesCard()}${marketCard()}${E.admin ? settingsCard() : ""}`;
   drawIdeas();
   bindHead();
   bindMemory(ov, E, planDialog);
+  bindKnowledge(ov,E);
   bindMarket();
   if (E.admin) bindSettings();
   schedule();
@@ -205,6 +207,7 @@ function ideaCard(i) {
       acts = btn("regen", "🎨 Генерирай нов банер", "ap-regen", "Нова реклама по същата идея с нов банер – тази продължава да върви") + btn("upload", "⬆ Качи банер", "", "Нова реклама по същата идея със своя снимка – тази продължава да върви");
     else if (i.status === "rejected") acts = btn("gen", "🎨 Все пак направи банер");
   }
+  if(E.admin && ov.knowledge) acts+=btn("remember","Запомни насока","","Обратна връзка за следващите идеи в тази група");
   return `<article class="am-card ap-card" data-idea="${i.id}">
     <div class="am-cimg ap-img${i.format === "9:16" ? " tall" : i.format === "1:1" ? " sq" : ""}">
       ${img ? `<button class="am-cimgbtn" type="button" data-ap="full" data-id="${i.id}" aria-label="Банерът в цял размер"><img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>` : `<div class="ap-ph">${making ? `<span class="ap-spin" aria-hidden="true"></span><span>${esc(STATUS[i.status])}</span>` : `<span class="ap-ov">${esc(i.overlay || i.angle)}</span><span class="muted small">${esc(i.visual || "")}</span>`}</div>`}
@@ -247,6 +250,7 @@ function bindIdeas(box) {
     });
     b.onclick = () => {
       const k = b.dataset.ap;
+      if (k === "remember") return editRule(ov,E,null,idea());
       if (k === "full") return fullImage(idea());
       if (k === "edit") return ideaDialog(idea());
       if (k === "regen") return regenDialog(idea());

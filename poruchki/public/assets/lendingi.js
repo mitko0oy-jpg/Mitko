@@ -1,3 +1,4 @@
+import {methodCard} from "./business-memory.js";
 // Рекламен мениджър → таб „Лендинги“: страниците, на които водят рекламите на профила – числата им, тестовете (A/B) с
 // промените, снимките и клиповете, спечелилите промени и бутоните. Данните: /api/ads/lp* (lib/landing.mts).
 import { api, esc, num, when, ago } from "./app.js";
@@ -71,6 +72,7 @@ function headCard() {
     <div class="row spread"><h2>🧪 Лендинги – подобряване на страниците</h2>
       ${E.admin ? `<label class="row small" style="gap:8px">${s.enabled ? "Включено" : "Изключено"}<span class="am-sw"><input type="checkbox" id="lpOn"${s.enabled ? " checked" : ""}><span></span></span></label>` : `<span class="pill${s.enabled ? " delivered" : ""}">${s.enabled ? "Включено" : "Изключено"}</span>`}</div>
     ${what}
+    ${methodCard(ov.method)}
     <div class="ap-stats">
       <div><span class="muted small">Слаби страници</span><b>${num(weak)}</b></div>
       <div><span class="muted small">Тестове сега</span><b>${num(live)}</b></div>
@@ -90,6 +92,19 @@ function headCard() {
 // ---------- one page ----------
 
 const pct = (n) => (n == null ? "–" : E.pctTxt(n));
+
+function stages(f) {
+  if(!f) return "";
+  const flow=s=>[s.visits,s.checkout,s.filling,s.ordered].map(num).join(" → ");
+  const point=x=>x==null?"—":(x>0?"+":"")+num(x)+" п.п.";
+  return `<details class="am-note small"><summary><b>Къде отпадат посетителите</b> · ${num(f.current.visits)} посещения от Meta за 7 цели дни</summary>
+    <p>Посещения → достигната форма → започнато попълване → поръчка</p>
+    <p>${esc(f.prior)} – ${esc(f.priorTo)} · ${flow(f.previous)}<br>
+    ${esc(f.from)} – ${esc(f.to)} · <b>${flow(f.current)}</b></p>
+    ${f.rates.map(x=>`<div>${esc(x.name)} · ${pct(x.before)} → ${pct(x.now)} · <b>${point(x.delta)}</b></div>`).join("")}
+    <p>${esc(f.check)}</p>
+    <span class="muted">Сравнение спрямо предишния етап при поне 20 посещения на входа му във всяка седмица. Разликата е ориентир. Данните са за цялата страница от Meta и могат да включват няколко профила.</span></details>`;
+}
 
 function pageCard(p) {
   const lp = p.lp || {};
@@ -122,6 +137,7 @@ function pageCard(p) {
       <div><span class="muted small">Активно време</span><b>${lp.active != null ? `${E.f2(lp.active)} s` : "–"}</b></div>
       <div><span class="muted small">Разход към нея</span><b>${E.money(p.spend)}</b></div>
     </div>
+    ${stages(p.funnel)}
     ${ov.medianConv != null && lp.conv != null ? `<div class="muted small">Средно за страниците на профила: ${pct(ov.medianConv)} поръчали. ${lp.rage ? `Ядосани кликове: ${pct(lp.rage)} от сесиите. ` : ""}${lp.quickback ? `Бързо връщане: ${pct(lp.quickback)}.` : ""}</div>` : ""}
     ${p.ads.length ? `<details class="small"><summary>Рекламите към нея (${num(p.ads.length)})</summary><ul style="margin:6px 0 0;padding-left:18px">${p.ads.map((a) => `<li>${esc(a.name)} – ${E.money(a.spend)}, поръчки ${E.f2(a.conv)}${a.on ? "" : ` <span class="muted">(спряна)</span>`}</li>`).join("")}</ul></details>` : ""}
     ${reading ? `<div class="note">📖 Чакам първия посетител на страницата, за да я прочета – после Claude пише теста. Обикновено е до няколко минути, ако рекламите вървят.</div>` : ""}
@@ -188,7 +204,7 @@ function testCard(p, t) {
   return `<div class="lp-test stack">
     <div class="row spread"><b>${esc(t.title)}</b><span class="muted small">${t.by === "auto" ? "от автоматичния режим" : "по твоя молба"} · ${esc(ago(t.created_at))}</span></div>
     ${t.hypothesis ? `<div class="small"><b>Хипотеза:</b> ${esc(t.hypothesis)}</div>` : ""}
-    ${t.analysis ? `<details class="small"><summary>Анализът на Claude</summary><div class="lp-analysis">${esc(t.analysis)}</div></details>` : ""}
+    ${t.analysis ? `<details class="small"><summary>Анализ и проверка на страницата</summary><div class="lp-analysis">${esc(t.analysis)}</div></details>` : ""}
     ${t.risks?.length ? `<div class="note warnnote small">⚠️ Провери: ${t.risks.map(esc).join(" · ")}</div>` : ""}
     ${t.error ? `<div class="muted small">${esc(t.error)}</div>` : ""}
     <div class="stack" style="gap:8px">${t.changes.map((c) => changeHtml(c, t)).join("")}</div>
@@ -232,7 +248,7 @@ function settingsCard() {
         <label class="am-f"><span>Най-много тестове наведнъж</span><input type="number" id="lpMax" min="1" max="20" value="${num(s.maxLive)}"></label>
         <label class="am-f"><span>Тест само при поне … души от Meta за 14 дни</span><input type="number" id="lpMin" min="20" max="5000" value="${num(s.minPeople)}"></label>
       </div>
-      <p class="muted small" style="margin:0">Решението: Б печели при ≥ 90% вероятност да носи повече поръчки (и поне 8 поръчки общо) или при ясно повече хора до формата за 7+ дни; губи при ≤ 20% или по-малко хора до формата; след 21 дни без разлика остава старата страница. Нужни са поне 150 души на версия и 3 дни.</p>
+      <p class="muted small" style="margin:0">За новите тестове са нужни поне 7 дни, 500 посетители общо и поне 150 на версия. При ясна вреда тестът може да спре по-рано. Б печели при поне 90% вероятност за повече поръчки и минимум 8 поръчки общо или при ясно подобрение на достигането до формата без сигнал за спад на поръчките. Старите тестове запазват предишните условия.</p>
       <div><button class="btn primary" type="button" id="lpSave">Запази</button></div>
     </div></details></section>`;
 }
@@ -315,7 +331,7 @@ function analyzeDialog(p) {
   if (!p) return;
   const d = E.dialog(`<form method="dialog" class="mh"><h2>Анализирай ${esc(p.path)}</h2><button class="iconbtn" value="close" aria-label="Затвори">✕</button></form>
     <form class="mb stack" id="lpForm">
-    <p class="small" style="margin:0">Claude ще прочете страницата, числата (Meta, поръчки, Clarity) и рекламите, които водят към нея, и ще предложи тест с до 5 промени – с нови снимки или клип, ако имат смисъл.${ov.mode === "auto" ? " В автоматичен режим тестът тръгва сам, ако няма съмнения." : " Ще можеш да го видиш на живо, преди да го пуснеш."}</p>
+    <p class="small" style="margin:0">AI ще провери десетте стъпки, посланията в рекламите и данните от Meta, OrderDesk и Clarity. Ще предложи една хипотеза за тест. При непълна проверка ще поиска преглед.${ov.mode === "auto" ? " В автоматичен режим тестът тръгва сам, ако няма съмнения." : " Ще можеш да го видиш на живо, преди да го пуснеш."}</p>
     <label class="am-f"><span>Бележка (по желание) – напр. „искам по-силно първо заглавие“, „офертата 3+1 да е по-видима“</span><textarea id="lpNote" rows="3" maxlength="1000"></textarea></label>
     </form>
     <div class="mf"><button class="btn" type="button" id="lpCancel">Отказ</button><button class="btn primary" type="submit" form="lpForm" id="lpGo">🧠 Анализирай</button></div>`);

@@ -66,6 +66,10 @@ export function srcOf(lead: any, orderedAt?: string | Date): Record<string, unkn
     src.trail = trail.map((x: any) => fineChannel(x.s || "", x.u || null));
     src.first = {
       fine: src.trail[0],
+      captured:true,
+      ...(/^\d{3,30}$/.test(first.u?.id) ? {ad_id:first.u.id} : {}),
+      ...(/^\d{3,30}$/.test(first.u?.n) ? {ad:first.u.n} : {}),
+      ...(/^\d{3,30}$/.test(first.u?.t) ? {adset:first.u.t} : {}),
       at: new Date(first.t * 1000).toISOString(),
       ...(first.p ? { page: String(first.p).slice(0, 80) } : {}),
       ...(first.u?.c ? { campaign: String(first.u.c).slice(0, 120) } : {}),

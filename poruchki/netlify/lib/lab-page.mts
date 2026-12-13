@@ -26,6 +26,11 @@ export function renderLabPage(a: PageIn) {
   const t = a.test;
   const c = t.content || {};
   const p = c.page || {};
+  // Keep the old rendering for existing tests, including their checkout terms.
+  const structured = c.structure === 1;
+  const step = (n:number) => structured ? ` data-step="${n}"` : "";
+  const section = (n:number,b:any) => structured ?
+    `<section class="band"${step(n)}><div class="wrap" style="max-width:760px"><h2>${esc(b.title)}</h2>${para(b.text)}</div></section>` : "";
   const ui: Record<string, string> = { ...UI_BG, ...(c.ui || {}) };
   const lang = t.lang || "bg";
   const o = t.opts || {};
@@ -167,7 +172,7 @@ footer .priv{font-size:14px;margin-top:10px}
 <body>
 <header class="top"><span class="brand">${esc(a.publisher || s.name)}</span><span class="badge">${esc(ui.preorder)}</span></header>
 <main>
-<section class="hero">
+<section class="hero"${step(1)}>
   <div class="hero-t">
     <span class="kicker">${esc(ui.preorder)}</span>
     <h1>${esc(p.title)}</h1>
@@ -184,21 +189,26 @@ footer .priv{font-size:14px;margin-top:10px}
 </section>
 ${
   (p.benefits || []).length
-    ? `<section class="band"><div class="wrap"><div class="grid g3">${p.benefits.map((b: any) => `<div class="card"><h3>${esc(b.title)}</h3><p>${esc(b.text)}</p></div>`).join("")}</div></div></section>`
+    ? `<section class="band"${step(2)}><div class="wrap"><div class="grid g3">${p.benefits.map((b: any) => `<div class="card"><h3>${esc(b.title)}</h3><p>${esc(b.text)}</p></div>`).join("")}</div></div></section>`
     : ""
 }
+${section(3,p.trust)}
 ${
   (p.audience || []).length
-    ? `<section class="band soft"><div class="wrap two">${extra ? `<img src="${esc(extra)}" alt="${esc(p.extra_alt || "")}" width="1024" height="1280" loading="lazy">` : ""}<div><h2>${esc(p.audience_title)}</h2><ul class="checks">${p.audience.map((x: string) => `<li>${esc(x)}</li>`).join("")}</ul></div></div></section>`
+    ? `<section class="band soft"${step(4)}><div class="wrap two">${extra ? `<img src="${esc(extra)}" alt="${esc(p.extra_alt || "")}" width="1024" height="1280" loading="lazy">` : ""}<div><h2>${esc(p.audience_title)}</h2><ul class="checks">${p.audience.map((x: string) => `<li>${esc(x)}</li>`).join("")}</ul></div></div></section>`
     : ""
 }
-${(p.inside || []).length ? `<section class="band"><div class="wrap" style="max-width:760px"><h2>${esc(p.inside_title)}</h2><ol class="inside">${p.inside.map((x: string) => `<li>${esc(x)}</li>`).join("")}</ol></div></section>` : ""}
+${section(5,p.obstacle)}
+${(p.inside || []).length ? `<section class="band"${step(6)}><div class="wrap" style="max-width:760px"><h2>${esc(p.inside_title)}</h2><ol class="inside">${p.inside.map((x: string) => `<li>${esc(x)}</li>`).join("")}</ol></div></section>` : ""}
+${section(7,p.outcome)}
 ${p.sample ? `<section class="band soft"><div class="wrap" style="max-width:760px"><h2>${esc(p.sample_title)}</h2><div class="paper">${para(p.sample)}</div></div></section>` : ""}
-<section class="band" id="order"><div class="wrap order">
+${section(8,p.delay)}
+<section class="band" id="order"${step(9)}><div class="wrap order">
   <h2>${esc(ui.order_title)}</h2>
   <div class="offer">
     ${p.offer_title ? `<h3>${esc(p.offer_title)}</h3>` : ""}
     ${(p.offer || []).length ? `<ul>${p.offer.map((x: string) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+    ${structured ? `<p>${esc(p.value)}</p><p>${esc(p.how)}</p><p>${esc(p.now)}</p>` : ""}
     <div class="price"><span class="lbl">${esc(ui.price)}</span><b>${esc(price)}</b></div>
     <ul class="terms" style="margin:0"><li>📅 <span>${esc(release)}</span></li><li>💳 <span>${esc(pay)}</span></li><li>🛡️ <span>${esc(ui.not_released)}</span></li></ul>
   </div>
@@ -206,7 +216,7 @@ ${p.sample ? `<section class="band soft"><div class="wrap" style="max-width:760p
 </div></section>
 ${
   (p.faq || []).length
-    ? `<section class="band soft"><div class="wrap" style="max-width:760px"><h2>${esc(ui.faq_title)}</h2>${p.faq.map((f: any) => `<details class="q"><summary>${esc(f.q)}</summary><div>${para(f.a)}</div></details>`).join("")}</div></section>`
+    ? `<section class="band soft"${step(10)}><div class="wrap" style="max-width:760px"><h2>${esc(ui.faq_title)}</h2>${p.faq.map((f: any) => `<details class="q"><summary>${esc(f.q)}</summary><div>${para(f.a)}</div></details>`).join("")}</div></section>`
     : ""
 }
 </main>

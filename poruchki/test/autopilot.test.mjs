@@ -365,6 +365,18 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   ov = (await api("/api/ads/auto?account=act_111")).data;
   assert.equal(ov.market.ads.length, 2);
 
+  // Private instructions persist across reloads. A stale browser cannot overwrite another change.
+  assert.equal(ov.knowledge.method.steps.length,10);
+  const endpoint="/api/ads/auto/memory";
+  const rule={account:"act_111",action:"save",revision:0,kind:"avoid",text:"Избягвай едноцветни фонове",adset_id:"2001"};
+  assert.equal((await api(endpoint,{...rule,account:"act_999"})).status,400);
+  assert.equal((await api(endpoint,{...rule,adset_id:"987"})).status,400);
+  const saved=await api(endpoint,rule);
+  assert.equal(saved.status,200,JSON.stringify(saved.data));
+  const memoryId=saved.data.book.entries[0].id;
+  assert.equal((await api(endpoint,rule)).status,409);
+  assert.equal((await api(endpoint,{...rule,revision:1,until:"2000-01-01"})).status,400);
+  assert.equal((await api("/api/ads/auto?account=act_111")).data.knowledge.book.entries[0].text,rule.text);
   // The plan (in the background – here, right away).
   const plan = await api("/api/ads/auto/plan", { account: "act_111", n: 3, adset: "2001", focus: "3001", brief: "Повече за сутринта." });
   assert.equal(plan.status, 200, JSON.stringify(plan.data));
@@ -381,6 +393,10 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   const data = call.messages[0].content;
   assert.match(data, /Повече за сутринта/);
   const sent = JSON.parse(data.split("Данни (JSON):\n")[1]);
+  assert.equal(sent.ai_memory.owner[0].text,rule.text);
+  assert.equal(sent.ai_memory.owner[0].adset_id,"2001");
+  assert.equal((await api(endpoint,{...rule,id:memoryId,revision:1,text:"Променена препоръка"})).data.book.entries[0].text,"Променена препоръка");
+  assert.equal((await api(endpoint,{...rule,id:memoryId,revision:2,action:"remove"})).data.book.entries.length,0);
   assert.equal(sent.banner_memory.focus.ad_id, "3001");
   assert.equal(sent.banner_memory.examples[0].delivered, 3);
   assert.equal(sent.banner_memory.examples.length, 1);

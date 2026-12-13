@@ -1,3 +1,5 @@
+import { applicable, ownerData, readBook, forbiddenCopy } from "./business-memory.mts";
+import { pageRules, adRules, missingSteps } from "./funnel-method.mts";
 // Лаборатория, стъпка 2 – „🚀 Създай“ на идея: всичко за теста наведнъж, на пауза, готово за пускане.
 //  1) Claude пише продажбената страница на езика на пазара (заглавие, ползи, за кого, какво има вътре, откъс,
 //     въпроси, текстовете на формата и политиката за поверителност) и N реклами (текст, заглавие, думите на банера,
@@ -357,6 +359,9 @@ export async function createTest(ideaId: number, b: any, by: string) {
 
 // ---------- 1) Claude writes the page and the ads ----------
 
+const sectionSchema = (description:string) => ({
+  type:"object", description, properties:{title:{type:"string"},text:{type:"string"}},required:["title","text"]
+});
 const PAGE_TOOL = {
   name: "lab_page",
   description: "Продажбената страница и рекламите за теста.",
@@ -370,11 +375,18 @@ const PAGE_TOOL = {
         properties: {
           title: { type: "string", description: "главното заглавие (H1) – ясно обещание, до 90 знака" },
           subtitle: { type: "string", description: "1–2 изречения под заглавието" },
-          benefits: { type: "array", description: "4–6 ползи", items: { type: "object", properties: { title: { type: "string" }, text: { type: "string" } }, required: ["title", "text"] } },
+          benefits: { type: "array", minItems:3, maxItems:3, description: "Точно три различни ползи, всяка свързана с функция", items: { type: "object", properties: { title: { type: "string" }, text: { type: "string" } }, required: ["title", "text"] } },
+          trust: sectionSchema("3. Доверие чрез проверим факт. При липса на биография покажи открито как работи предварителната поръчка."),
+          obstacle: sectionSchema("5. Кое пречи при обичайния подход"),
+          outcome: sectionSchema("7. Очакван резултат, който се вижда в примера, без гаранция за успех"),
+          delay: sectionSchema("8. Реалистична последица от отлагането"),
+          value: {type:"string",description:"9. Защо предложението си заслужава"},
+          how: {type:"string",description:"9. Как става поръчката"},
+          now: {type:"string",description:"9. Защо предварителна поръчка сега, без измислен срок. При липса на стимул обясни какво следва на обявената дата."},
           audience_title: { type: "string" },
-          audience: { type: "array", items: { type: "string" }, description: "3–5 реда „за кого е“" },
+          audience: { type: "array", items: { type: "string" }, description: "4. Конкретни затруднения на аудиторията в ежедневието" },
           inside_title: { type: "string" },
-          inside: { type: "array", items: { type: "string" }, description: "какво има вътре: 5–10 реда (глави/рецепти/съдържание; продукт – какво получавате)" },
+          inside: { type: "array", items: { type: "string" }, description: "6. Как работи решението, в 3–5 стъпки, свързани със съдържанието" },
           sample_title: { type: "string" },
           sample: { type: "string", description: "откъс: книга с рецепти – една цяла рецепта (продукти с количества и стъпки), реалистична и безопасна; друга книга – кратък откъс; продукт – как се ползва. С нови редове." },
           offer_title: { type: "string" },
@@ -385,7 +397,7 @@ const PAGE_TOOL = {
           hero_alt: { type: "string", description: "алтернативен текст на главната снимка" },
           extra_alt: { type: "string", description: "алтернативен текст на втората снимка" },
         },
-        required: ["title", "subtitle", "benefits", "audience_title", "audience", "inside_title", "inside", "sample_title", "sample", "offer_title", "offer", "faq", "cta", "description", "hero_alt", "extra_alt"],
+        required: ["trust","obstacle","outcome","delay","value","how","now","title", "subtitle", "benefits", "audience_title", "audience", "inside_title", "inside", "sample_title", "sample", "offer_title", "offer", "faq", "cta", "description", "hero_alt", "extra_alt"],
       },
       ui: {
         type: "object",
@@ -420,6 +432,9 @@ const PAGE_TOOL = {
 
 const SYSTEM = (langName: string) => `Ти си копирайтър и специалист по продажбени страници на малък издател и онлайн търговец. Правиш страница за предварителна поръчка и рекламите за нея – тест с малък бюджет, преди продуктът да бъде направен. Всичко за клиентите е на ${langName} език – естествено, както пише местен човек, без превод дума по дума.
 
+${pageRules}
+За рекламите следвай и тези насоки.
+${adRules}
 Правила (ЕС и Meta):
 - Честно: ясно е, че е предварителна поръчка, кога излиза и как се плаща. Никакви измислени отзиви, оценки, бройки продадени, „остават 3 бройки“, таймери, фалшива отстъпка или спешност.
 - Без здравни и медицински обещания („лекува“, „отслабвате с…“) – само верни ползи.
@@ -448,7 +463,9 @@ async function writePage(t: any) {
     `Бисквитки: само ако натиснете „Приемам“, страницата зарежда Meta Pixel, за да мерим рекламите си във Facebook и Instagram, а при поръчка пращаме на Meta телефона ви в криптиран (хеширан) вид, за да се отчете рекламата. Без съгласие не зареждаме нищо на Meta.`,
     `Вашите права: достъп, поправка, изтриване, ограничаване, възражение, преносимост и жалба до Комисията за защита на личните данни (КЗЛД)${cc !== "BG" ? ` или до ${AUTHORITY[cc]}` : ""}.`,
   ].join("\n\n");
+  const owner=applicable(await readBook(o.account),sofiaDay());
   const msg = [
+    "ai_memory "+JSON.stringify({owner:ownerData(owner)}),
     `Пазар: ${market.name} (${cc}), език: ${market.langName} (${LANG_EN[market.lang] || market.lang}).`,
     `Вид: ${KINDS[idea.kind] || idea.kind}${digital ? " – получава се на имейл" : " – праща се с куриер, плаща се при получаване (наложен платеж)"}.`,
     `Заглавие: ${idea.title}${idea.title_bg && idea.title_bg !== idea.title ? ` (на български: ${idea.title_bg})` : ""}`,
@@ -468,7 +485,11 @@ async function writePage(t: any) {
     .filter(Boolean)
     .join("\n");
   const out = await toolAnswer({ model: ADS_MODEL(), max_tokens: 9000 + 900 * o.n, system: SYSTEM(market.langName), tools: [PAGE_TOOL], messages: [{ role: "user", content: msg }] }, { timeout: 240_000 });
-  return cleanContent(out, o.n);
+  const content = cleanContent(out, o.n);
+  if(content.ads.some(a=>forbiddenCopy(owner,"",a))) throw new Error("Провери забранените рекламни фрази в AI паметта.");
+  const missing = missingSteps(content.page);
+  if (missing.length) throw new Error("Провери структурата. Липсват или са непълни " + missing.join(", "));
+  return {...content, structure:1};
 }
 
 /** Only the known fields, with limits (the page renders them as text, never as HTML). */
@@ -485,6 +506,7 @@ export function cleanContent(x: any, n: number) {
     }
     return (Array.isArray(a) ? a : []).map((i: any) => ({ [k1]: text(i?.[k1], l1), [k2]: block(i?.[k2], l2) })).filter((i: any) => i[k1] && i[k2]).slice(0, max);
   };
+  const section = (v:any) => ({title:typeof v?.title==="string"?text(v.title,140):"",text:typeof v?.text==="string"?block(v.text,800):""});
   const ui: Record<string, string> = {};
   for (const k of Object.keys(UI_BG)) ui[k] = text(x?.ui?.[k], 400) || UI_BG[k];
   let ads = x?.ads;
@@ -506,6 +528,8 @@ export function cleanContent(x: any, n: number) {
     page: {
       title: text(p.title, 140),
       subtitle: text(p.subtitle, 400),
+      trust:section(p.trust), obstacle:section(p.obstacle), outcome:section(p.outcome), delay:section(p.delay),
+      value:text(p.value,400), how:text(p.how,400), now:text(p.now,400),
       benefits: pairs(p.benefits, "title", "text", 6, 120, 400),
       audience_title: text(p.audience_title, 120),
       audience: list(p.audience, 6, 300),
@@ -693,7 +717,7 @@ async function stepPictures(t: any) {
       b.state = "skip";
       continue;
     }
-    const d0 = { overlay: ad.overlay, visual: ad.visual, angle: ad.angle, prompt: ad.image_prompt, format: t.opts.format, texts: { headline: ad.headline }, refs: refs.length ? [1] : [] };
+    const d0 = { account_id:t.opts.account, overlay: ad.overlay, visual: ad.visual, angle: ad.angle, prompt: ad.image_prompt, format: t.opts.format, texts: { headline: ad.headline }, refs: refs.length ? [1] : [] };
     if (b.state === "new") {
       await start(key, b, { prompt: imagePrompt(d0, { ...auto, overlay: true }, t.lang, refs.length > 0, b.fix || ""), refs, format: t.opts.format, resolution: auto.resolution });
       continue;

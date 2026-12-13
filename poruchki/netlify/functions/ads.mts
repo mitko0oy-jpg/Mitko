@@ -1,3 +1,4 @@
+import { writeBook } from "../lib/business-memory.mts";
 // Рекламен мениджър: /api/ads/* – връзката с Meta, целите и режимите, отчетът, действията, предложенията,
 // новите реклами и AI анализът. Четенето – собственик и служител; промените – само собственикът на фирмата.
 import type { Config } from "@netlify/functions";
@@ -24,7 +25,7 @@ import {
   syncMeta,
   undo,
   UTM_TAGS,
-  DEFAULT_RULES,
+  DEFAULT_RULES, sofiaDay,
 } from "../lib/ads.mts";
 import { analyzeAccount, notes, writeTexts } from "../lib/ads-ai.mts";
 import { DEFAULT_GOALS, GOAL_LIMITS, VERDICTS } from "../lib/ads-engine.mts";
@@ -237,7 +238,7 @@ export default handle(async (req, ctx) => {
       return json(
         await doAction(
           { account: account(b.account), kind, level: str(b.level, 10), id, to: b.to != null ? Number(b.to) : undefined, newName: str(b.name, 400), hash: str(b.hash, 100), imageUrl: str(b.image_url, 1000), mode: str(b.mode, 10), draftId: Number(b.draftId) || undefined, reason: str(b.reason, 300) || "ръчно" },
-          by,
+          by, {suggested:b.suggested===true},
         ),
       );
     }
@@ -305,6 +306,8 @@ export default handle(async (req, ctx) => {
     }
     case "auto":
       switch (idPart) {
+        case "memory":
+          return json({book:await writeBook(account(b.account),b,sofiaDay())});
         case "settings":
           return json({ settings: await saveAutoSettings(b) });
         case "kie": {

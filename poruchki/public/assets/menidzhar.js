@@ -391,7 +391,7 @@ function renderTodo() {
         busy(b, async () => {
           const a = acts[Number(b.dataset.do)];
           if (a.kind === "launch_draft") await api(`/api/ads/drafts/${a.draftId}/launch`, { method: "POST", body: { status: "ACTIVE" } });
-          else await api("/api/ads/do", { method: "POST", body: { account: st.acc, kind: a.kind, level: a.level, id: a.id, to: a.to, draftId: a.draftId, reason: a.reason } });
+          else await api("/api/ads/do", { method: "POST", body: { account: st.acc, kind: a.kind, level: a.level, id: a.id, to: a.to, draftId: a.draftId, reason: a.reason, suggested:true } });
           toast("Направено.");
           await loadReport();
         })),

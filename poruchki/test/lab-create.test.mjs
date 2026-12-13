@@ -40,7 +40,12 @@ const PAGE = (n) => ({
       { title: "Вкусно", text: "Без месо, без скука." },
       { title: "<script>alert(1)</script>", text: "Опасен текст се екранира." },
     ],
-    audience_title: "За кого е",
+    trust: {title:"Кой предлага книгата?",text:"Условията за предварителна поръчка са описани по-долу."},
+    obstacle: {title:"Какво пречи?",text:"Случайните рецепти често изискват отделно пазаруване."},
+    outcome: {title:"Резултат",text:"Примерно постно меню."},
+    delay: {title:"Ако отложиш",text:"Остава търсенето на рецепти всяка вечер."},
+    value:"Рецептите са на едно място.",how:"Попълни формата.",now:"Заявяваш бройка предварително.",
+    audience_title: "Кога е трудно?",
     audience: ["За тези, които постят", "За заети хора"],
     inside_title: "Какво има вътре",
     inside: ["Супи", "Основни", "Десерти"],
@@ -186,7 +191,7 @@ const order = (body, origin = B) => fetch(B + "/api/labp", { method: "POST", hea
 
 test.before(async () => {
   await new Promise((ok) => fake.listen(FAKE_PORT, ok));
-  server = spawn(process.execPath, ["scripts/dev-server.mjs", String(PORT)], {
+  server = spawn(process.execPath, ["--import","./test/fixtures/local-only.mjs","scripts/dev-server.mjs", String(PORT)], {
     cwd: root,
     env: {
       ...process.env,
@@ -328,6 +333,9 @@ test("Лаборатория „Създай“: page + ads + pixel + campaign, 
   assert.match(res.headers.get("content-security-policy"), /connect\.facebook\.net/);
   assert.match(res.headers.get("x-robots-tag"), /noindex/);
   let html = await res.text();
+  assert.deepEqual([...html.matchAll(/data-step="(\d+)"/g)].map(m=>Number(m[1])),[1,2,3,4,5,6,7,8,9,10]);
+  assert.match(html,/Заявяваш бройка предварително/);
+  assert.match(html,/Примерно постно меню/);
   assert.match(html, /<h1>Постната трапеза: 40 рецепти до Бъдни вечер<\/h1>/);
   assert.match(html, /24,90/);
   assert.match(html, /Плащате при получаване/);

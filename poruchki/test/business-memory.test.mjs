@@ -1,0 +1,98 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {applicable,forbiddenCopy,lessons,ownerData} from "../netlify/lib/business-memory.mts";
+import {auditOf,missingSteps,steps} from "../netlify/lib/funnel-method.mts";
+import {renderLabPage} from "../netlify/lib/lab-page.mts";
+
+test("remember facts only in the selected group and date window",()=>{
+  const book={entries:[
+    {kind:"fact",text:"Sample",adset_id:"",until:""},
+    {kind:"ban",text:"Гарантиран резултат",adset_id:"101",until:"2026-03-05"},
+    {kind:"test",text:"Draft",adset_id:"102",until:""},
+  ]};
+  const day="2026-03-05";
+  const rules=applicable(book,day,["101"]);
+  assert.deepEqual(ownerData(rules).map(x=>x.text),["Sample","Гарантиран резултат"]);
+  assert.equal(applicable(book,day).length,1);
+  assert.equal(applicable(book,"2026-03-06",["101"]).length,1);
+  for (const field of ["headline","primary","overlay","text_seen","description","hook"])
+    assert.equal(forbiddenCopy(rules,"101",{[field]:"Тук ГАРАНТИРАН – резултат!"}),true);
+  assert.equal(forbiddenCopy(rules,"102",{headline:"Гарантиран резултат"}),false);
+  assert.equal(forbiddenCopy(rules,"101",{overlay:"Гарантиран резултатен"}),false);
+});
+test("require repeatable outcomes on the same market and page, re-evaluate after returns",()=>{
+  const b={id:"101",market:"BG",page:"example.test/a",signal:"proven",title:"A clear headline",spend:12,orders:4,delivered:3,returned:0,meta:4,targetCpa:4};
+  const pair=[b,{...b,id:"102"}];
+  assert.deepEqual(lessons([b,{...b,market:"GR"},{...b,page:"example.test/b"}]),[]);
+  assert.equal(lessons(pair)[0].state,"repeat");
+  assert.equal(lessons([...pair,{...b,id:"103",orders:0,delivered:0,signal:"unlinked"}])[0].state,"tracking");
+  assert.equal(lessons([b,{...b,id:"102",delivered:0,returned:4,signal:"returns"}])[0].state,"returns");
+  assert.equal(lessons([b,{...b,id:"102",spend:25}])[0].state,"cost");
+  assert.equal(lessons([b,{...b,id:"102",delivered:0}])[0].state,"wait");
+});
+test("an audit needs valid evidence from the supplied outline and a single focus",()=>{
+  const items=steps.map(s=>({y:s.step/10}));
+  const audit=steps.map(s=>({step:s.step,state:"present",element:s.step-1,note:"Evidence"}));
+  assert.deepEqual(auditOf(audit,1,items).risks,[]);
+  for(const a of [audit.slice(1),[...audit,audit[2]],[...audit.slice(1),audit[1]],audit.map(x=>({...x,element:45})),audit.map(x=>({...x,element:10-x.step})),[]])
+    assert.ok(auditOf(a,1,items).risks.length);
+  assert.ok(auditOf(audit,11,items).risks.length);
+});
+test("require all ten sections on new pages while preserving the previous layout",()=>{
+  const block={title:"Accountability",text:"An example"};
+  const page={title:"Example",subtitle:"Details",benefits:["One","Two","Three"].map(title=>({...block,title})),
+    trust:block,audience_title:"Who",audience:["Problem"],obstacle:block,inside_title:"How",inside:["A","B"],
+    sample_title:"Preview",sample:"Example",outcome:block,delay:block,offer_title:"Offer",offer:["1 copy"],
+    value:"Value",how:"Form",now:"Preorder",cta:"Order",faq:[{q:"When",a:"Later"}]};
+  assert.deepEqual(missingSteps(page),[]);
+  for(const [i,key] of ["title","benefits","trust","audience","obstacle","inside","outcome","delay","how","faq"].entries())
+    assert.deepEqual(missingSteps({...page,[key]:null}),[(i+1)+". "+steps[i].name]);
+  assert.ok(missingSteps({...page,benefits:[block,block,block]}).length);
+  const old=renderLabPage({test:{content:{page:{title:"Old page",sample:"Old extract"}},opts:{date:"2027-01-01",price:10}},kind:"book",seller:{},publisher:"Test",origin:"https://example.test"});
+  assert.match(old,/Old extract/);
+  assert.doesNotMatch(old,/data-step=/);
+});
+
+import {diagnose} from "../netlify/lib/funnel-path.mts";
+
+test("compare like-for-like Meta funnel stages and flag scarce or invalid counts",()=>{
+  const current={visits:120,checkout:60,filling:40,ordered:5};
+  const previous={...current,ordered:20};
+  const result=diagnose(current,previous);
+  assert.equal(result.rates[2].delta,-37.5);
+  assert.match(result.check,/задължителните/);
+  assert.equal(diagnose({...current,filling:19},previous).rates[2].delta,null);
+  assert.deepEqual(diagnose({...current,ordered:50},previous).rates,[]);
+});
+
+import {entryRoles} from "../netlify/lib/entry-ads.mts";
+import {srcOf} from "../netlify/lib/attribution.mts";
+import {decide,DEFAULT_GOALS} from "../netlify/lib/ads-engine.mts";
+
+test("first tracked ad guards assists, never a guess, last-click copy or previous creative",()=>{
+  const ads=["301","302","303","304"].map(id=>({id,account_id:id==="303"?"b":"a",name:id,changed:id==="304"?"2026-03-05":""}));
+  const ordered_at="2026-03-06T12:00:00Z";
+  const t=Date.parse("2026-03-05T05:30:00Z")/1000;
+  const src=srcOf({vsource:"Facebook",utm:{id:"302"},trail:[{s:"Facebook",u:{n:"301",id:"100"},t},{s:"Facebook",u:{id:"302"},t:t+86400}]},ordered_at);
+  assert.equal(src.first.ad,"301");
+  const order=(id,change={},stage="delivered")=>({id,stage,src:{...src,...change},ordered_at});
+  const rows=entryRoles(ads,"a",[
+    order(1),order(1),order(2,{fine:"direct",later:true,ad_id:"301"},"returned"),
+    order(3,{ad_id:"301"}),order(4,{touches:1,ad_id:"301"}),order(5,{},"canceled"),
+    order(6,{first:{...src.first,ad:"303"}}),order(7,{first:{...src.first,ad:"304"}}),
+    order(8,{first:{...src.first,ad_id:"302"}}),order(9,{first:{...src.first,ad:"name"}}),
+    order(10,{ad_id:"",fine:"meta_ads"}),order(11,{first:{...src.first,at:"2025-11-01"}})
+  ],[]);
+  const r=rows.get("301");
+  assert.equal(rows.size,1);
+  assert.deepEqual([r.hold,r.first,r.assists,r.otherAd,r.otherChannel,r.unclear,r.delivered,r.returned],[true,5,2,1,1,1,1,1]);
+  assert.equal(entryRoles(ads,"a",[order(3,{ad_id:"301"})],[]).get("301").hold,false);
+  const a={id:"301",adsetId:"123",name:"Ad",ageH:200,active:true,spend:200,conv:0,cpa:null,freq:8,clicks:20,impressions:7000};
+  const input={goals:DEFAULT_GOALS,days:7,now:new Date(),totalBudget:0,ordersPerDay:0,boxes:[],adsets:[],drafts:[{id:7,adsetId:"123",name:"Swap"}]};
+  assert.equal(decide({...input,ads:[a]}).actions[0].kind,"pause");
+  for(const spend of [200,1]){
+    const guarded=decide({...input,ads:[{...a,spend,entryReason:"check"}]});
+    assert.equal(guarded.verdicts.get("301").v,"entry");
+    assert.equal(guarded.actions.length,0);
+  }
+});

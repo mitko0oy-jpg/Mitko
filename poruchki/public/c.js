@@ -306,6 +306,10 @@
       if (!same || !trail.length) {
         var tu = {};
         if (adHere) {
+          // Preserve alternative numeric ad tags only, never free-form content.
+          ["n","t"].forEach(function(k) {
+            if (/^\d{3,30}$/.test(utm[k] || "")) tu[k] = utm[k];
+          });
           ["c", "id", "m", "s", "ck"].forEach(function (k) {
             if (utm[k]) tu[k] = String(utm[k]).slice(0, 60);
           });

@@ -386,6 +386,41 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   assert.equal((await api(`/api/ads/proposals/${mehP.id}/reject`, {})).status, 200);
   assert.equal((await api(`/api/ads/proposals/${mehP.id}/approve`, {})).status, 400, "already decided");
 
+  // The original ad starts a purchase credited to a different ad.
+  // Stop proposals created before that point must fail closed too.
+  const pathDb=new pg.Client({connectionString:dbUrl});
+  await pathDb.connect();
+  const firstAt=new Date(Math.floor(Date.now()/1000-86400)*1000);
+  const old=rep.proposals.find(p=>p.object_name==="Loser");
+  const stopWrites=writes.length;
+  const assist={first:{fine:"meta_ads",at:firstAt.toISOString(),ad_id:"3002",captured:true},touches:2,fine:"meta_ads"};
+  await pathDb.query("UPDATE orders SET src=src||$1::jsonb WHERE shop='bg' AND cb_id=101",[JSON.stringify(assist)]);
+  const guarded=async()=> (await api("/api/ads/report?account=act_111&days=3")).data;
+  const r1=await guarded();
+  const getAd=(r,id)=>r.tree.flatMap(c=>c.adsets.flatMap(g=>g.ads)).find(a=>a.id===id);
+  assert.equal(getAd(r1,"3002").verdict.v,"entry");
+  assert.equal(getAd(r1,"3002").entry.otherAd,1);
+  assert.equal(getAd(r1,"3002").entry.closers[0].id,"3001");
+  assert.equal(r1.totals.orders,rep.totals.orders);
+  assert.ok(!r1.actions.some(a=>a.id==="3002"));
+  assert.ok(!r1.proposals.some(a=>a.id===old.id));
+  assert.equal((await api(`/api/ads/proposals/${old.id}/approve`,{})).status,409);
+  assert.equal((await api("/api/ads/do",{account:"act_111",kind:"swap",id:"3002",level:"ad"})).status,409);
+  assert.equal(writes.length,stopWrites);
+  // Recover an old order via the original shop and form, then verify that
+  // a manual lock also works for an ad with no usable tracking.
+  await pathDb.query("UPDATE orders SET src=src-'first'||$1::jsonb,phone='123456789' WHERE shop='bg' AND cb_id=101",[JSON.stringify({first:{fine:"meta_ads",at:firstAt.toISOString()}})]);
+  await pathDb.query("INSERT INTO leads (shop,sid,phone,first_at,trail) VALUES ('bg','entrycase1','123456789',now()-interval '2 hours',$1)",[JSON.stringify([{t:firstAt.getTime()/1000,u:{id:"3002"}}])]);
+  assert.equal(getAd(await guarded(),"3002").entry.assists,1);
+  await pathDb.query("UPDATE orders SET src=src-'first'-'touches'-'fine',phone='' WHERE shop='bg' AND cb_id=101");
+  await pathDb.end();
+  const lock=async data=>api("/api/ads/auto/memory",{account:"act_111",kind:"entry",action:"save",revision:0,...data});
+  assert.equal((await lock({text:"999999999"})).status,400);
+  const held=await lock({text:"3002"});
+  assert.equal(held.status,200);
+  assert.equal(getAd(await guarded(),"3002").entry.manual,true);
+  assert.equal((await lock({action:"remove",id:held.data.book.entries[0].id,revision:1})).status,200);
+
   // Automatic: does what is left; the raised budget is not raised again so soon.
   await api("/api/ads/settings", { accounts: { act_111: { mode: "auto" } } });
   const before = writes.length;
