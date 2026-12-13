@@ -438,6 +438,17 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   ]
  },
  {
+  "fn": "recovery",
+  "paths": [
+   "/api/recovery",
+   "/api/recovery/*"
+  ],
+  "about": "Потвърждения на изоставени поръчки през Gmail. Само в сесията на собственика. Изпращане към BigArena само с изрично одобрение.",
+  "routes": [
+   "/api/recovery"
+  ]
+ },
+ {
   "fn": "reklami",
   "paths": [
    "/api/reklami"

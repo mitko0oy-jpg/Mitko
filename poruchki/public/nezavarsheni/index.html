@@ -25,6 +25,7 @@
   <meta property="og:locale" content="bg_BG">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/recovery.css">
   <script src="/assets/theme.js"></script>
 </head>
 <body class="wide">
@@ -33,10 +34,12 @@
       <h1>Незавършени поръчки</h1>
       <div class="row">
         <select id="shop" aria-label="Магазин"><option value="">Всички магазини</option></select>
+        <button class="btn" id="rcToggle" type="button" hidden>Потвърждения в Gmail</button>
         <button class="btn" id="remSet"><span id="autoDot" class="autodot" aria-hidden="true"></span>Напомняния</button>
         <button class="btn" id="reload">Обнови</button>
       </div>
     </div>
+    <section class="card stack" id="recovery" hidden></section>
     <p class="muted small" style="margin:0">Клиенти, които са написали телефона или имейла си във формата за поръчка, но не са я изпратили. Щом поръчат, отиват в „Поръчали“ сами. Пазят се 30 дни.</p>
     <section class="card stream">
       <div class="row spread">

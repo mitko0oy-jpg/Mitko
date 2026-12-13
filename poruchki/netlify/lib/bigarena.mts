@@ -1,5 +1,5 @@
 // BigArena (фулфилмънт за чужбина: Словакия, Словения, Унгария, от 04.12.2026 и Чехия, Полша, Румъния, Гърция, Хърватия; склад BGWH01). Поръчките влизат в BigArena
-// направо от ConvertBuilder (тяхната връзка), затова OrderDesk НЕ ги праща – само ще чете товарителници и статуси.
+// от ConvertBuilder. Изключение са одобрените от собственика поръчки ODR от Gmail (recovery.mts).
 // BigArena дава по един API токен за всеки магазин (като „Токени“ при BigArena в Middleware). Тук се пазят
 // криптирани в `settings` `bigarena@<фирма>` → { tokens: { <магазин>: { sealed, last4, at } } } и никога не се
 // връщат към браузъра. API: https://my.bigarena.net/api/v1 (документация my.bigarena.net/docs, OpenAPI
@@ -200,9 +200,11 @@ export async function runBigArena(deadline: number, apply: (id: number, tracking
         WHERE o.shop = $1 AND s.company_id = $2 AND o.ordered_at > now() - interval '75 days' AND o.stage <> 'abandoned'`,
       [shop, companyId()],
     );
+    const recovered = new Map(mine.filter(o=>/^ODR-/.test(o.order_no)).map(o=>[o.order_no,o]));
     const byNo = new Map<string, any>();
     const byPhone = new Map<string, any[]>();
     for (const o of mine) {
+      if(recovered.has(o.order_no))continue;
       byNo.set(digits(o.order_no), o);
       const k = key9(o.phone);
       if (k.length === 9) (byPhone.get(k) || byPhone.set(k, []).get(k)!).push(o);
@@ -210,7 +212,9 @@ export async function runBigArena(deadline: number, apply: (id: number, tracking
     for (const b of list) {
       if (Date.now() > deadline) break;
       const refs = [b?.client_order_id, b?.api_order_id].map(digits).filter(Boolean);
-      let o = refs.map((r) => byNo.get(r)).find(Boolean);
+      const recoveryRef=[b?.client_order_id,b?.api_order_id].find(x=>/^ODR-/.test(String(x||"")));
+      let o = recoveryRef ? recovered.get(recoveryRef) : refs.map((r) => byNo.get(r)).find(Boolean);
+      if(recoveryRef&&!o){out.unmatched++;continue;}
       if (!o) {
         const sum = Number(b?.original_order_payment_amount ?? b?.payment_amount);
         const near = (byPhone.get(key9(b?.customer_telephone)) || []).filter((x) => !Number.isFinite(sum) || Math.abs(x.total - sum) <= 1);

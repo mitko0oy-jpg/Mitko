@@ -17,6 +17,7 @@ import { runOfficeReminders, runReorderReminders, runShippedSms } from "./auto-s
 import { attributeOrders, rollupVisits } from "./attribution.mts";
 import { runClarity } from "./clarity.mts";
 import { checkDuplicates } from "./duplicates.mts";
+import { runRecovery } from "./recovery.mts";
 import { syncAbandoned } from "./abandoned.mts";
 import { runMonthlyMail } from "./accmail.mts";
 import { runNekChecks } from "./nekorekten.mts";
@@ -149,6 +150,7 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
   for (const company of companies) {
     if (Date.now() > deadline - 1500) break;
     abandoned[company] = await withCompany(company, () => syncAbandoned()).catch((e) => ({ error: e.message }));
+    if(Date.now()<deadline-5000)await withCompany(company,()=>runRecovery(deadline-2500)).catch(()=>{});
     sources[company] = await withCompany(company, async () => ({
       orders: await attributeOrders(deadline - 1200).catch((e) => ({ error: e.message })),
       // Сигнал към Meta: the confirmed, delivered and returned orders to the shops' pixels (Conversions API).

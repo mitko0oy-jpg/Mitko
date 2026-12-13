@@ -1,4 +1,5 @@
 // Unfinished orders: who typed a phone in a shop's order form and did not send it.
+import {initRecovery} from "./recovery.js";
 import { api, esc, shell, when } from "./app.js";
 import { openOrderForm } from "./order-form.js";
 import { initStream, loadStream, openMessage, openReminderSettings, reminderInfo } from "./carts.js";
@@ -85,6 +86,7 @@ $("tabs").onclick = (e) => {
 };
 $("shop").onchange = () => ((state.shop = $("shop").value), load());
 $("reload").onclick = load;
+initRecovery(me.owner&&me.role==="admin",load);
 $("remSet").onclick = () => openReminderSettings(me.role === "admin").catch((e) => alert(e.message));
 reminderInfo().catch(() => null);
 // The cart stream's quick actions.

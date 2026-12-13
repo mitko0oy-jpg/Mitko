@@ -325,6 +325,7 @@ export async function runCartReminders(deadline: number) {
   if (hour < (from || 0) || hour >= (to || 24)) return { skipped: "night" };
   const sms = Boolean((await smsSettings()).token);
   const mail = (await emailSettings()).configured;
+  const recovery=new Set((await getSetting<any>(cKey("recovery_live")))?.shops||[]);
   const sent = { auto1: 0, auto2: 0, failed: 0 };
   const steps: ["auto1" | "auto2", string, { sms: boolean; email: boolean }][] = [["auto1", `${cfg.step1.after} minutes`, cfg.step1]];
   if (cfg.step2.on) steps.push(["auto2", `${cfg.step2.after} hours`, cfg.step2]);
@@ -333,6 +334,7 @@ export async function runCartReminders(deadline: number) {
       `SELECT l.id, l.shop, l.phone, l.email FROM leads l ${MATCH}
         WHERE ${inCompany("l.shop")} AND l.status = 'open' AND NOT ${ORDERED}
           AND l.last_at < now() - $1::interval AND l.last_at > now() - interval '${WINDOW_H} hours'
+          AND NOT EXISTS (SELECT 1 FROM email_recovery er WHERE er.lead_id=l.id)
           AND NOT EXISTS (SELECT 1 FROM lead_messages x WHERE x.lead_id = l.id AND x.step = $2)
         ORDER BY l.last_at DESC LIMIT 15`,
       [after, step],
@@ -341,7 +343,7 @@ export async function runCartReminders(deadline: number) {
       if (Date.now() > deadline) return sent;
       const channels: ("sms" | "email")[] = [];
       if (how.sms && sms && r.phone && shopAllows(cfg, r.shop, "sms")) channels.push("sms");
-      if (how.email && mail && r.email && shopAllows(cfg, r.shop, "email")) channels.push("email");
+      if (how.email && mail && r.email && !recovery.has(r.shop) && shopAllows(cfg, r.shop, "email")) channels.push("email");
       if (!channels.length) {
         // Nothing to send it with: marked, so it is not looked at again.
         await q("INSERT INTO lead_messages (lead_id, channel, step, ok, error) VALUES ($1, 'sms', $2, false, 'няма как да се прати')", [r.id, step]);

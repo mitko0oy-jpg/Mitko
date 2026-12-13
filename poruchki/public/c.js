@@ -118,6 +118,7 @@
       phone: ["shippingPhone", "billingPhone", "phone"],
       email: ["email", "customerEmail", "shippingEmail", "billingEmail"],
       city: ["shippingCity", "billingCity", "city"],
+      postal: ["shippingZipCode", "shippingPostalCode", "shippingZip", "zipCode", "postalCode"],
       address: ["shippingAddress", "billingAddress", "address"],
     };
     var WATCH = {};
@@ -249,7 +250,7 @@
       var email = val(FIELDS.email);
       var data;
       if (phone.replace(/\D/g, "").length >= 9 || EMAIL.test(email)) {
-        data = { sid: sid, name: val(FIELDS.name), phone: phone, email: EMAIL.test(email) ? email : "", city: val(FIELDS.city), address: val(FIELDS.address), cart: cart(), total: total(), page: location.pathname, utm: utmOut, trail: trail, path: path, mk: clickKeys() };
+        data = { sid: sid, name: val(FIELDS.name), phone: phone, email: EMAIL.test(email) ? email : "", city: val(FIELDS.city), postal: val(FIELDS.postal), address: val(FIELDS.address), cart: cart(), total: total(), page: location.pathname, utm: utmOut, trail: trail, path: path, mk: clickKeys() };
         remember(data);
       } else {
         // Nothing typed this time: the visitor we know, if they stayed at the form a few seconds.

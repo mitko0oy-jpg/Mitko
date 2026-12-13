@@ -1,0 +1,23 @@
+#recovery {scroll-margin-top:106px;overflow-wrap:anywhere}
+#recovery #rcError:empty {display:none}
+#recovery .rc-summary,#recovery .rc-shops,#recovery .rc-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:10px}
+#recovery .rc-summary {grid-template-columns:repeat(4,1fr)}
+.rc-summary>div,.rc-shops>label {border:1px solid var(--line);border-radius:11px;padding:13px;font-size:14px}
+.rc-summary>div {background:var(--surface-2);color:var(--text-2)}
+.rc-summary b {display:block;font-size:24px;color:var(--text)}
+.rc-blue {color:var(--accent)}
+.rc-fields label,.rc-mail {display:flex;flex-direction:column;justify-content:space-between;font-size:14px;gap:6px;min-width:0}
+.rc-fields input,.rc-mail input {width:100%;max-width:500px;min-width:0}
+.rc-config,.rc-record {border-top:1px solid var(--line);padding:14px 0}
+.rc-config summary,.rc-record summary {font-weight:600;cursor:pointer}
+.rc-record summary span {font-weight:400;margin-right:15px}
+.rc-config summary+div,.rc-record summary+div {margin-top:16px}
+.rc-config code {display:block;white-space:normal;padding:10px;background:var(--surface-2);border-radius:6px}
+.rc-check {display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer}
+.rc-check small {display:block;color:var(--text-2);margin-top:5px}
+.rc-check input {height:17px;width:17px;flex-shrink:0;margin:2px 0 0}
+@media(max-width:680px){
+ #recovery .rc-summary {grid-template-columns:repeat(2,1fr)}
+ #recovery .btn {max-width:100%;height:auto;white-space:normal}
+ .rc-record summary b {display:block;padding-top:5px}
+}

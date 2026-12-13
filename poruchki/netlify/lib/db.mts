@@ -68,3 +68,10 @@ export async function logJob(job: string, ok: boolean, info: Record<string, unkn
     console.error("job log failed", e);
   }
 }
+
+// Release pooled sessions before shutting down a local database.
+export async function closeDatabase() {
+  const active=conn;
+  conn=null;
+  if(active)await active.pool.end();
+}

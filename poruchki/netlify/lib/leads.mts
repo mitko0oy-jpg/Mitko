@@ -22,7 +22,7 @@ export async function shopForOrigin(origin: string | null): Promise<string | nul
   return site ? site.id : null;
 }
 
-export type Lead = { sid: string; name: string; phone: string; email: string; city: string; address: string; cart: string[]; total: string; page: string; known: boolean; utm: Utm | null; trail: Touch[] | null; path: string[] | null; mk: ClickKeys | null };
+export type Lead = { postal?:string; sid: string; name: string; phone: string; email: string; city: string; address: string; cart: string[]; total: string; page: string; known: boolean; utm: Utm | null; trail: Touch[] | null; path: string[] | null; mk: ClickKeys | null };
 
 /** Meta's keys of the ad click (Сигнал към Meta): the pixel's cookies on the shop's site and, added here, the browser's
  *  IP address and user agent. Only from browsers without „без проследяване“ – c.js does not send `mk` then. */
@@ -54,6 +54,7 @@ export function cleanLead(input: any): Lead | null {
     phone: digits.length >= 9 && digits.length <= 15 ? phone : "",
     email: okEmail ? email : "",
     city: clean(input?.city, 80),
+    ...(/^[0-9 -]{3,12}$/.test(input?.postal||"")?{postal:clean(input.postal,12)}:{}),
     address: clean(input?.address, 200),
     cart,
     total: clean(input?.total, 40),
@@ -93,13 +94,14 @@ export async function saveLead(shop: string, l: Lead, client?: { ip?: string; ua
     if (recent) return;
   }
   await q(
-    `INSERT INTO leads (shop, sid, name, phone, city, address, cart, total, page, known, email, utm, trail, path, mk)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12::jsonb, $13::jsonb, $14::jsonb, $15::jsonb)
+    `INSERT INTO leads (shop, sid, name, phone, city, address, cart, total, page, known, email, utm, trail, path, mk, postal)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12::jsonb, $13::jsonb, $14::jsonb, $15::jsonb, $16)
      ON CONFLICT (shop, sid) DO UPDATE SET
        mk = CASE WHEN excluded.mk IS NULL THEN leads.mk ELSE coalesce(leads.mk, '{}'::jsonb) || excluded.mk END,
        utm = coalesce(leads.utm, excluded.utm),
        trail = coalesce(excluded.trail, leads.trail),
        path = coalesce(excluded.path, leads.path),
+       postal = CASE WHEN excluded.postal <> '' THEN excluded.postal WHEN excluded.address<>'' AND excluded.address<>leads.address THEN '' ELSE leads.postal END,
        known = leads.known AND excluded.known,
        email = CASE WHEN excluded.email <> '' THEN excluded.email ELSE leads.email END,
        name = CASE WHEN excluded.name <> '' THEN excluded.name ELSE leads.name END,
@@ -110,7 +112,7 @@ export async function saveLead(shop: string, l: Lead, client?: { ip?: string; ua
        total = CASE WHEN excluded.total <> '' THEN excluded.total ELSE leads.total END,
        page = excluded.page, hits = leads.hits + 1, last_at = now()
      WHERE leads.hits < 300`,
-    [shop, l.sid, l.name, l.phone, l.city, l.address, JSON.stringify(l.cart), l.total, l.page, l.known, l.email, l.utm ? JSON.stringify(l.utm) : null, l.trail ? JSON.stringify(l.trail) : null, l.path ? JSON.stringify(l.path) : null, mkOf(l.mk, client)],
+    [shop, l.sid, l.name, l.phone, l.city, l.address, JSON.stringify(l.cart), l.total, l.page, l.known, l.email, l.utm ? JSON.stringify(l.utm) : null, l.trail ? JSON.stringify(l.trail) : null, l.path ? JSON.stringify(l.path) : null, mkOf(l.mk, client), l.postal||""],
   );
 }
 
