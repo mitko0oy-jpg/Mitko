@@ -83,7 +83,7 @@ async function reply(question:string,previous:string,screen:string,role:string,c
   try {
     const msg=await new Anthropic({maxRetries:0,timeout:12000}).messages.create({
       model:env("ONBOARDING_MODEL")||env("CHAT_MODEL")||"claude-haiku-5-5",max_tokens:820,
-      system:"Ти си поддръжката на OrderDesk. Отговаряй на български с до три кратки, цели изречения, без форматиране. Използвай само описаните функции и точните имена на екраните. При неяснота задай един конкретен въпрос. Не искай лични данни, ключове, пароли или адреси. Не давай URL, код или команди. Нямаш достъп до клиентски данни или инструменти. Не твърди, че си проверил, поправил, променил или изпратил нещо. Проверки и действия се показват отделно. Настройките на връзки са само за администратор. Партньорите виждат само своите поръчки. Само ConvertBuilder има автоматичен импорт. Справочник за OrderDesk: "+instructions.join("\n"),
+      system:"Ти си поддръжката на OrderDesk. Говори на „ти“ на български с до три кратки, цели изречения, без форматиране. За търсене на поръчка е достатъчен един от посочените критерии. Използвай само описаните функции и точните имена на екраните. При неяснота задай един конкретен въпрос. Не искай лични данни, ключове, пароли или адреси. Не давай URL, код или команди. Нямаш достъп до клиентски данни или инструменти. Не твърди, че си проверил, поправил, променил или изпратил нещо. Проверки и действия се показват отделно. Настройките на връзки са само за администратор. Партньорите виждат само своите поръчки. Само ConvertBuilder има автоматичен импорт. Справочник за OrderDesk: "+instructions.join("\n"),
       messages:[{role:"user",content:JSON.stringify({role,screen,context,previous,question})}]
     });
     const text=msg.content.filter(c=>c.type==="text").map(c=>c.text).join(" ").trim();
@@ -163,7 +163,7 @@ export async function support(user:User,b:any) {
     ({magazini:"store",meta:"meta",sms:"sms"} as Record<string,string>)[screen]||"";
   const provider=providers.find(p=>p.id===subject);
   const page=pages.find(p=>p.id===subject)||pages.find(p=>p.key===screen);
-  const suspect=b.action!=="ask"||/греш|бъг|проблем|провер|не мог|немог|не (?:ми |се |го )?(?:работ|зареж|виж|став|отвар|влиз|идва|показ|запис|запаз|излиз|отговар|синхрон)|липс|заби|изчез|счуп|error|bug|fail|прекъс|блокир/i.test(question);
+  const suspect=b.action!=="ask"||/греш|бъг|проблем|провери(?:те)?(?:$|[\s!.,?])|проверка|не мог|немог|не (?:ми |се |го )?(?:работ|зареж|виж|став|отвар|влиз|идва|показ|запис|запаз|излиз|отговар|синхрон)|липс|заби|изчез|счуп|error|bug|fail|прекъс|блокир/i.test(question);
   const activeStore=subject==="store"||(!provider&&suspect&&["poruchki","magazini","asistent","tablo"].includes(screen));
   const evidence=["repeated","script","server","recovered","network","ok","denied"].includes(b.check)?b.check:"";
   const status=Number.isInteger(b.status)&&b.status>=500&&b.status<=599?b.status:0;
@@ -229,8 +229,26 @@ export async function support(user:User,b:any) {
     }
   }
   if(issue)await logIssue(screen,issue,detail,status);
-  const ai=b.action==="ask"&&await hit("support-ai:"+user.company,100,600)?
+  // Diagnostics are reported from measured results, never from generated text.
+  const guide=((provider&&provider.id!=="calls")||subject==="store")?"assistant":page?.id||"";
+  if(suspect||issue||(evidence&&evidence!=="ok")){
+    let answer="Проверката приключи. Ако проблемът продължава, опиши кое действие не се получава.";
+    if(evidence==="ok")answer="Екранът отговори при проверката. Ако още има проблем, кажи кой бутон натисна и какво очакваше да се случи.";
+    if(provider)answer=admin?provider.help:"Настройките на услугите са достъпни за администратора на фирмата.";
+    if(action?.kind==="link")answer="Прегледай настройките в „"+action.label+"“.";
+    if(action?.kind==="choose")answer="За кой магазин да проверя връзката?";
+    if(action?.kind==="setup")answer="Първо свържи магазина от асистента за настройка.";
+    if(action?.kind==="repair")answer="Има достъп до поръчките. Ако липсват данни, можеш да обновиш избрания магазин оттук.";
+    if(evidence==="denied")answer="Провери с администратора какви права има профилът ти.";
+    if(evidence==="network")answer="Не получих резултат от проверката на екрана. Опитай пак след малко.";
+    if(evidence==="recovered")answer="Повторната заявка беше успешна.";
+    if(issue)answer=issue==="sync"&&action?.kind==="repair"?"Импортът е прекъснал. Можеш да го повториш за този магазин.":
+      ["script","server","repeated","config"].includes(issue)?"Засечена е техническа грешка. Запази въведените данни, преди да опиташ отново.":
+      "Достъпът не е потвърден. Провери настройките и правата за свързване.";
+    return {answer,ai:false,diagnosis:true,checks,action,logged:!!issue,detail,guide,suspect};
+  }
+  const ai=await hit("support-ai:"+user.company,100,600)?
     await reply(question,previous,screens[screen],user.role,context):null;
-  const fallback=b.action==="probe"?"Проверих достъпа до избрания магазин.":b.action==="warehouse"?"Проверих настройката на BigArena за избрания магазин.":context||"Опиши на кой екран си и какво се случва при натискане на бутона.";
-  return {answer:ai||fallback,ai:!!ai,checks,action,logged:!!issue,detail,guide:page?.id||"assistant",suspect};
+  const fallback=context||"Опиши на кой екран си и какво се случва при натискане на бутона.";
+  return {answer:ai||fallback,ai:!!ai,checks,action,logged:false,detail,guide,suspect};
 }

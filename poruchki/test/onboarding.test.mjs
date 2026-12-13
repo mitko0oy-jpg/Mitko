@@ -100,6 +100,9 @@ test("Guided setup: session roles, tenant-scoped progress and checked store impo
     }
     assert.equal((await support(b,{question:"Не мога да настроя Спиди"})).data.action.kind,"login");
     assert.equal((await support(b,{question:"Свържи магазин"})).data.action.kind,"setup");
+    const how=await support(b,{question:"Как да проверя поръчка по телефон?"});
+    assert.equal(how.data.suspect,false);
+    assert.equal(how.data.guide,"orders");
     assert.equal((await support(b,{question:"Свържи Meta"})).data.action.kind,"token");
     assert.equal((await support(b,{action:"execute",provider:"speedy"})).status,400);
     await q("UPDATE users SET is_owner=true WHERE email='a@example.org'");
@@ -189,6 +192,16 @@ test("Guided setup: session roles, tenant-scoped progress and checked store impo
     assert.equal(requests[4].method,"GET");
     assert.equal((await support(a,{action:"warehouse",shop:saved.id})).status,400);
     assert.equal((await support(staff,{action:"warehouse",shop:saved.id})).status,403);
+    assert.equal(requests.length,5);
+    // A real model is configured. A measured result takes precedence over any model reply.
+    const check=await support(a,{question:"Провери за проблем",screen:"firmi",check:"ok"});
+    assert.equal(check.data.diagnosis,true);
+    assert.equal(check.data.logged,false);
+    assert.match(check.data.answer,/Екранът отговори/);
+    assert.equal(check.data.guide,"");
+    const error=await support(a,{question:"Провери за проблем",screen:"firmi",check:"repeated",status:503});
+    assert.equal(error.data.logged,true);
+    assert.match(error.data.answer,/техническа грешка/);
     assert.equal(requests.length,5);
     assert.equal((await call(b,"/progress",{shop:saved.id,step:"review",finished:true})).status,200);
     assert.deepEqual((await call(b,"/entry")).data,{start:false,resume:false});

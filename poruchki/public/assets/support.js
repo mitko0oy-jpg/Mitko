@@ -4,7 +4,7 @@ import {pages} from "./guide-pages.js";
 const post=(path,body)=>api("/api/onboarding/"+path,{method:"POST",body});
 const send=body=>post("support",body);
 const privateData=/(?:https?:\/\/|www\.|[\w.+-]+@|[A-Za-z0-9_=-]{18,}|\d(?:[\s()-]*\d){7}|(?:api.?key|password|token|парола|ключ|токен)\s*[:=]|bearer\s)/i;
-const diagnostic=/греш|бъг|проблем|провер|не мог|немог|не |липс|заби|изчез|счуп|error|bug|fail|прекъс|блокир/i;
+const diagnostic=/греш|бъг|проблем|провери(?:те)?(?:$|[\s!.,?])|проверка|не мог|немог|не |липс|заби|изчез|счуп|error|bug|fail|прекъс|блокир/i;
 // Fixed read-only targets. Only the outcome goes to support. No query from the page, order or response body.
 async function probe(screen,last){
   const paths={tablo:"stats/summary",poruchki:"orders",poruchka:"orders",pechat:"orders",sklad:"stock",klienti:"klienti?per=1",
@@ -56,7 +56,7 @@ export function mountSupport(button,screen,user,incident){
   panel.setAttribute("role","dialog");
   panel.setAttribute("aria-label","AI помощ");
   button.setAttribute("aria-controls",panel.id);
-  const title=pages.find(p=>p.key===screen)?.path||document.querySelector('[data-k="'+screen+'"] span')?.textContent?.trim().slice(0,40)||"OrderDesk";
+  const title=pages.find(p=>p.key===screen)?.path||(screen==="firmi"?"Фирми":"")||document.querySelector('[data-k="'+screen+'"] span')?.textContent?.trim().slice(0,40)||"OrderDesk";
   panel.innerHTML=`<div class="sp-head"><span class="sp-icon">${ICONS.chat}</span><div><strong>AI помощ</strong><small>${esc(title)}</small></div>
     <button type="button" class="sp-clear" title="Изчисти разговора" aria-label="Изчисти разговора">↺</button><button type="button" class="sp-close" aria-label="Затвори помощта">×</button></div>
     <div class="sp-history" role="log" aria-live="polite" aria-label="Разговор"></div>
@@ -110,9 +110,9 @@ export function mountSupport(button,screen,user,incident){
   }
   function render(r){
     const checks=r.checks.map(text=>`<li>${esc(text)}</li>`).join("");
-    const box=add(`<small>${r.ai?"AI помощ":r.action?.kind==="repair"?"Проверка":"Указания от OrderDesk"}</small><p>${esc(r.answer)}</p>
+    const box=add(`<small>${r.ai?"AI помощ":r.diagnosis?"Резултат от проверката":"Указания от OrderDesk"}</small><p>${esc(r.answer)}</p>
       ${checks?`<ul>${checks}</ul>`:""}${r.logged?'<p class="sp-note">Записах сигнал за преглед от собственика на платформата.</p>':""}
-      ${actionForm(r.action)}<div class="sp-links">${helpLink("/start/#"+r.guide,"Виж инструкциите")}
+      ${actionForm(r.action)}<div class="sp-links">${helpLink(r.guide?"/start/#"+r.guide:"/start/","Виж инструкциите")}
       ${!r.logged?'<button type="button" class="sp-report">Сигнал за проблем</button>':""}</div>`);
     const report=box.querySelector(".sp-report");
     if(report)report.onclick=()=>run("Записвам сигнала…",async()=>{
