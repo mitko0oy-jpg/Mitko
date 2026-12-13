@@ -318,6 +318,20 @@ export type NewAd = {
 };
 
 /** Creative (picture + texts + link) and the ad in the ad set. */
+export function newAdTags(link:string,template:string){
+  const base=(link||"").split("#")[0];
+  const qs=new URLSearchParams(base.includes("?")?base.slice(base.indexOf("?")+1):"");
+  const parts=(template||"").replace(/^[?&]/,"").split("&").filter(x=>x && !qs.has(x.split("=")[0]));
+  const params=new URLSearchParams(parts.join("&"));
+  const has=(k:string)=>params.has(k)||qs.has(k);
+  if(!has("utm_source"))parts.push("utm_source=facebook");
+  if(!has("utm_medium")&&!has("utm_id"))parts.push("utm_medium=paid");
+  if(!["od_ad","utm_id","utm_term","utm_content","utm_campaign"].some(k=>(qs.get(k)||params.get(k))==="{{ad.id}}")){
+    if(has("od_ad")) throw new MetaError("Адресът вече съдържа фиксиран od_ad. Използвай чист адрес за новата реклама.");
+    parts.push((has("utm_id")?"od_ad":"utm_id")+"={{ad.id}}");
+  }
+  return parts.join("&");
+}
 export async function createAd(token: string, a: NewAd) {
   const link_data: Record<string, unknown> = {
     image_hash: a.imageHash,
@@ -329,9 +343,10 @@ export async function createAd(token: string, a: NewAd) {
   if (a.description) link_data.description = a.description;
   const spec: Record<string, unknown> = { page_id: a.pageId, link_data };
   if (a.instagramId) spec.instagram_user_id = a.instagramId;
-  const creative: any = await graph(token, "POST", `${a.account}/adcreatives`, { name: a.name.slice(0, 100), object_story_spec: spec, url_tags: a.urlTags });
+  const tags=newAdTags(a.link,a.urlTags);
+  const creative: any = await graph(token, "POST", `${a.account}/adcreatives`, { name: a.name.slice(0, 100), object_story_spec: spec, url_tags: tags });
   const ad: any = await graph(token, "POST", `${a.account}/ads`, { name: a.name.slice(0, 400), adset_id: a.adsetId, creative: { creative_id: creative.id }, status: a.status });
-  return { creativeId: String(creative.id), adId: String(ad.id) };
+  return { creativeId: String(creative.id), adId: String(ad.id),tags };
 }
 
 /** A new banner in place of the old one: a new creative with the old one's texts, link, button, page and URL
@@ -355,7 +370,8 @@ export async function swapBanner(
   // Meta's old name for the Instagram profile is not accepted in new creatives.
   if (spec.instagram_actor_id && !spec.instagram_user_id) spec.instagram_user_id = spec.instagram_actor_id;
   delete spec.instagram_actor_id;
-  const tags = /utm_/i.test(cr.url_tags || "") ? cr.url_tags : a.urlTags;
+  const inherited=/utm_/i.test(cr.url_tags || "") ? cr.url_tags : a.urlTags;
+  const tags=a.mode==="new"?newAdTags(ld.link,cr.url_tags||a.urlTags):inherited;
   const created: any = await graph(token, "POST", `${a.account}/adcreatives`, {
     name: `${String(cr.name || a.name).slice(0, 80)} | нов банер`,
     object_story_spec: spec,

@@ -383,7 +383,7 @@ export function matcher(objs: Obj[]) {
   }
   return (src: any): { ad?: Obj; adset?: Obj; campaign?: Obj } | null => {
     if (!src) return null;
-    const ids = [src.ad_id, src.ad, src.adset, src.campaign].filter(isId);
+    const ids = [src.extra_id,src.ad_id, src.ad, src.adset, src.campaign].filter(isId);
     for (const id of ids) {
       const o = byId.get(String(id).trim());
       if (o?.level === "ad") return { ad: o };
@@ -903,6 +903,12 @@ export async function doAction(a: DoIn, by: string, opts: { auto?: boolean; prop
   const rate = rateFor(acc.currency, await getRates());
   const s = await adsSettings();
   const g = goalsOf(s, a.account);
+  if(opts.auto && (modeOf(s,a.account)!=="auto"||!s.accounts[a.account]?.managed))
+    throw new HttpError(409,"mode","Автономното управление е изключено.");
+  if(opts.proposalId && (modeOf(s,a.account)!=="semi"||!s.accounts[a.account]?.managed))
+    throw new HttpError(409,"mode","Режимът за одобрение е изключен.");
+  if(opts.auto && ((a.kind==="pause"&&!g.allowPause)||(a.kind==="swap"&&(!g.allowReplace||!g.allowLaunch))||(a.kind==="launch_draft"&&!g.allowLaunch)))
+    throw new HttpError(409,"mode","Това действие вече не е разрешено.");
   let before: any = null;
   let after: any = null;
   let name = a.name || "";
@@ -936,7 +942,8 @@ export async function doAction(a: DoIn, by: string, opts: { auto?: boolean; prop
       const want = Math.round(Number(a.to) * 100) / 100;
       if (!Number.isFinite(want) || want < 1) throw new HttpError(400, "budget", "Невалиден бюджет.");
       const fromEur = Math.round((Number(o.daily_budget) / rate) * 100) / 100;
-      if (opts.auto) {
+      if (opts.auto || opts.proposalId) {
+        if(opts.auto && (want>fromEur?!g.allowBudgetUp:!g.allowBudgetDown)) throw new HttpError(409,"budget","Действието вече не е разрешено.");
         if (want > g.maxBudget + 0.01 || want < g.minBudget - 0.01) throw new HttpError(400, "limit", "Извън границите от целите.");
         if (want > fromEur) {
           const t = await one<any>(
@@ -1063,29 +1070,32 @@ const actionText = (a: { kind: string; name: string; from?: any; to?: any }) =>
 const toDo = (a: Action, account: string): DoIn => ({ account, kind: a.kind, level: a.level, id: a.id, to: a.to ?? undefined, name: a.name, draftId: a.draftId, reason: a.reason, verdict: a.verdict, key: a.key });
 
 /** One account, by its mode: proposals (semi) or done (auto). The manual mode only shows them on the page. */
-export async function evaluateAccount(account: string, opts: { force?: boolean; by?: string } = {}) {
+export async function evaluateAccount(account: string, opts: { force?: boolean; by?: string; expectedMode?:string } = {}) {
   const s = await adsSettings();
   const mode = modeOf(s, account);
+  if(opts.expectedMode && opts.expectedMode!==mode)throw new HttpError(409,"mode","Режимът е сменен. Презареди преди проверката.");
   const g = goalsOf(s, account);
   const rep = await accountReport(account, g.lookbackDays);
   const acts = rep.actions as Action[];
   const out = { mode, proposed: 0, done: 0, failed: 0, skipped: 0, notes: [] as string[] };
-  if (mode === "manual") return { ...out, actions: acts.length };
+  if (mode === "manual"||!s.accounts[account]?.managed) return { ...out, actions: acts.length };
   if (!opts.force && !inHours(g)) return { ...out, outside: true };
   const co = companyId();
   const lines: string[] = [];
 
   if (mode === "semi") {
-    const open = await q<any>("SELECT id, key FROM ads_actions WHERE company_id = $1 AND account_id = $2 AND status = 'proposed'", [co, account]);
-    const keys = new Set(acts.map((a) => a.key));
-    // Old suggestions the numbers no longer support.
-    const stale = open.filter((p) => !keys.has(p.key)).map((p) => p.id);
-    if (stale.length) await q("UPDATE ads_actions SET status = 'expired', decided_at = now() WHERE id = ANY($1::bigint[])", [stale]);
-    const have = new Set(open.map((p) => p.key));
+    const open = await q<any>("SELECT id, key, before, after FROM ads_actions WHERE company_id = $1 AND account_id = $2 AND status = 'proposed'", [co, account]);
+    const current=new Map(acts.map(a=>[a.key,a]));
+    // Approval is for the amount displayed. A changed budget gets a new ID.
+    const stale = open.filter(p=>{
+      const a=current.get(p.key);
+      return !a || (a.kind==="budget" && (Number(p.before?.eur)!==a.from||Number(p.after?.eur)!==a.to));
+    }).map(p=>p.id);
+    if (stale.length) await q("UPDATE ads_actions SET status = 'expired', decided_at = now() WHERE id = ANY($1::bigint[]) AND status='proposed'", [stale]);
+    const have = new Set(open.filter(p=>!stale.includes(p.id)).map(p=>p.key));
     for (const a of acts) {
       if (have.has(a.key)) {
-        // Same suggestion, maybe with new numbers.
-        await q("UPDATE ads_actions SET after = $3, reason = $4 WHERE company_id = $1 AND key = $2 AND status = 'proposed'", [co, a.key, JSON.stringify({ eur: a.to ?? null }), a.reason]);
+        await q("UPDATE ads_actions SET reason = $3 WHERE company_id = $1 AND key = $2 AND account_id=$4 AND status = 'proposed'", [co, a.key, a.reason,account]);
         continue;
       }
       if (a.kind === "need_creatives" && !(await fresh(account, a.key, 20))) continue;
@@ -1174,9 +1184,22 @@ export async function decideProposal(id: number, approve: boolean, by: string) {
   if (!p) throw new HttpError(404, "not_found", "Няма такова предложение.");
   if (p.status !== "proposed") throw new HttpError(400, "state", "Предложението вече е решено.");
   if (!approve) {
-    await q("UPDATE ads_actions SET status = 'rejected', by = $2, decided_at = now() WHERE id = $1", [id, by]);
+    await q("UPDATE ads_actions SET status = 'rejected', by = $2, decided_at = now() WHERE id = $1 AND status='proposed'", [id, by]);
     return { id, status: "rejected" };
   }
+  const prefs=await adsSettings();
+  if(modeOf(prefs,p.account_id)!=="semi" || !prefs.accounts[p.account_id]?.managed)
+    throw new HttpError(409,"mode","Избраният профил е в друг режим.");
+  const current=await accountReport(p.account_id,goalsOf(prefs,p.account_id).lookbackDays);
+  const match=current.actions.find(a=>a.key===p.key && a.kind===p.kind && a.id===p.object_id);
+  if(!match || staleAds(current) || (p.kind==="budget"&&(Number(p.before?.eur)!==match.from || Number(p.after?.eur)!==match.to))){
+    await q("UPDATE ads_actions SET status='expired',decided_at=now() WHERE id=$1 AND company_id=$2 AND status='proposed'",[id,companyId()]);
+    throw new HttpError(409,"stale","Предложението вече не е актуално. Обнови данните и направи нова проверка.");
+  }
+  // Single-use claim before contacting Meta, even on a double click. A
+  // completed action changes this to done, an API failure to failed.
+  const claim=await q("UPDATE ads_actions SET status='expired',decided_at=now() WHERE id=$1 AND company_id=$2 AND status='proposed' AND after IS NOT DISTINCT FROM $3::jsonb RETURNING id",[id,companyId(),JSON.stringify(p.after)]);
+  if(!claim.length)throw new HttpError(409,"state","Предложението вече е обработено или променено.");
   const keyParts = String(p.key || "").split(":");
   const draftId = p.kind === "launch_draft" ? Number(keyParts[1]) : p.kind === "swap" ? Number(keyParts[2]) : undefined;
   const r = await doAction(
@@ -1273,7 +1296,7 @@ export async function launchDraft(id: number, status: "ACTIVE" | "PAUSED", by: s
        SELECT $1, $2, 'ad', $3, s.campaign_id, $4, $5, $6, CASE WHEN $6 = 'ACTIVE' THEN 'IN_PROCESS' ELSE 'PAUSED' END, $7::jsonb, now()
          FROM meta_objects s WHERE s.company_id = $1 AND s.id = $4
        ON CONFLICT (company_id, id) DO NOTHING`,
-      [co, r.adId, d.account_id, d.adset_id, d.name || `Реклама ${id}`, status, JSON.stringify({ link: d.link, thumb: d.image_url || "", title: t.headline, body: t.primary, page_id: d.page_id, created: new Date().toISOString() })],
+      [co, r.adId, d.account_id, d.adset_id, d.name || `Реклама ${id}`, status, JSON.stringify({ link: d.link, url_tags:r.tags, thumb: d.image_url || "", title: t.headline, body: t.primary, page_id: d.page_id, created: new Date().toISOString() })],
     );
     if (!fromAction)
       await logAction({ account: d.account_id, kind: "launch_draft", level: "ad", id: r.adId, name: d.name, after: { ad_id: r.adId, draft: id, status }, status: "done", by, reason: "нова реклама от OrderDesk" });

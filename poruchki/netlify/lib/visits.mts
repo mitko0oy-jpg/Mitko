@@ -7,7 +7,7 @@ type Stage = (typeof STAGES)[number];
 const clean = (v: unknown, max: number) =>
   typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f<>]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
 
-export type Utm = { s?: string; m?: string; c?: string; t?: string; n?: string; id?: string; ck?: string; later?: boolean };
+export type Utm = { s?: string; m?: string; c?: string; t?: string; n?: string; id?: string; aid?:string; ck?: string; later?: boolean };
 export type Ping = { sid: string; vid: string; page: string; stage: Stage; device: string; source: string; cart: number; value: string; gone: boolean; utm: Utm | null; lpx: string };
 
 /** The ad a visit came from: utm_source/medium/campaign/term/content, an ad id and which click id (fbclid, gclid, ttclid). */
@@ -18,6 +18,7 @@ export function cleanUtm(input: any): Utm | null {
     const v = clean(input[k], k === "id" ? 40 : 120);
     if (v) u[k] = v;
   }
+  if(typeof input.aid==="string" && /^\d{3,30}$/.test(input.aid))u.aid=input.aid;
   const ck = clean(input.ck, 10);
   if (["fbclid", "gclid", "ttclid"].includes(ck)) u.ck = ck;
   if (!Object.keys(u).length) return null;

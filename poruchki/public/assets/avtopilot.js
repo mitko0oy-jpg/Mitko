@@ -1,3 +1,4 @@
+import {bindDesk,deskHeader,roleView} from "./pilot-desk.js";
 import { knowledgeCard,bindKnowledge,editRule } from "./business-memory.js";
 // Рекламен мениджър → таб „Автопилот“: идеите и банерите (kie.ai), планът на Claude (анализ, ъгли, защо), ъглите с
 // числата им, конкуренцията (библиотеката с реклами на Meta) и настройките. Данните: /api/ads/auto*, /api/ads/ideas/*.
@@ -49,7 +50,14 @@ export async function viewAvtopilot(env) {
 
 function draw() {
   const v = $("view");
-  v.innerHTML = `${headCard()}${knowledgeCard(ov,E.admin)}${resultsCard(ov.results, ov.offerLimits, ov.memory?.target)}${dailyCard(ov.strategy,ov.memory)}<section class="card stack" id="apIdeas"></section>${memoryCard(ov.memory)}${planCard()}${anglesCard()}${marketCard()}${E.admin ? settingsCard() : ""}`;
+  v.innerHTML = `${deskHeader(ov,E)}
+    <div id="pd-flow" data-pane="flow" class="stack" hidden>${roleView(ov)}</div>
+    <div id="pd-ideas" data-pane="ideas" class="stack" hidden>${headCard()}<section class="card stack" id="apIdeas"></section>${dailyCard(ov.strategy,ov.memory)}${planCard()}${anglesCard()}</div>
+    <div id="pd-book" data-pane="book" class="stack" hidden>${knowledgeCard(ov,E.admin)}${memoryCard(ov.memory)}</div>
+    <div id="pd-market" data-pane="market" class="stack" hidden>${marketCard()}</div>
+    ${E.admin?`<div id="pd-gear" data-pane="gear" class="stack" hidden>${settingsCard()}</div>`:""}`;
+  $("pd-home").insertAdjacentHTML("beforeend",`<details class="card pd-faq"><summary>Подробен отчет за печалбата и доставките</summary>${resultsCard(ov.results,ov.offerLimits,ov.memory?.target)}</details>`);
+  bindDesk(ov,E,()=>viewAvtopilot(E));
   drawIdeas();
   bindHead();
   bindMemory(ov, E, planDialog);
@@ -65,24 +73,14 @@ function headCard() {
   const a = E.acc();
   const s = ov.settings;
   const mode = ov.mode;
-  const on = s.enabled && !s.account.off;
-  const what = !ov.kie.connected
-    ? `<div class="note">За да прави банери, автопилотът трябва да е свързан с <b>kie.ai</b> – постави ключа в „Настройки на автопилота“ най-долу.</div>`
-    : !on
-      ? `<p style="margin:0">Изключен – работи само с бутоните.</p>`
-      : mode === "auto"
-        ? `<p style="margin:0">Работи <b>сам</b>: всеки ден чете данните, пише план с ъглите, прави банерите (до ${num(s.perDay)} на ден), проверява ги и ги слага в опашката. Новата реклама влиза, когато ад сет остане с по-малко реклами или реклама се умори – уморената спира. Всичко е в Дневника.</p>`
-        : mode === "semi"
-          ? `<p style="margin:0">Прави плана и банерите сам (до ${num(s.perDay)} на ден), а <b>ти ги одобряваш</b> – „Пусни сега“ или „В опашката“.</p>`
-          : `<p style="margin:0">Профилът е в <b>ръчен</b> режим – автопилотът работи само с бутоните. Избери полуавтоматичен или автоматичен режим от Табло, за да работи сам.</p>`;
+  const scheduled=ov.controls.create && mode!=="manual" && a.managed && ov.kie.connected && s.perDay;
+  const what=scheduled?`По график · до ${num(s.perDay)} банера на ден. ${mode==="semi"?"Публикуването чака одобрение.":"Проверените банери могат да влязат в опашката."}`:ov.kie.connected?"Създаване при поискване. Графикът се управлява от режима на профила.":"Свържи генератора на банери в „Настройки“.";
   const jobs = ov.jobs || [];
   const open = jobs.find((j) => j.status === "waiting" || j.status === "running");
   const lastFail = jobs[0]?.status === "failed" ? jobs[0] : null;
   const need = (ov.need || []).filter(x => x.need > 0 && (!ov.strategy || ov.strategy.decisions.some(d => d.id === x.id && d.need > 0)));
   return `<section class="card stack">
-    <div class="row spread"><h2>🤖 Автопилот за нови реклами</h2>
-      ${E.admin ? `<label class="row small" style="gap:8px">${on ? "Включен" : "Изключен"}<span class="am-sw"><input type="checkbox" id="apOn"${on ? " checked" : ""}${ov.kie.connected ? "" : " disabled"}><span></span></span></label>` : `<span class="pill${on ? " delivered" : ""}">${on ? "Включен" : "Изключен"}</span>`}</div>
-    ${what}
+    <h2>Създаване на реклами</h2><div class="pd-detail">${what}</div>
     <div class="ap-stats">
       <div><span class="muted small">Банери днес</span><b>${num(ov.today.made)} / ${num(ov.today.perDay)}</b></div>
       <div><span class="muted small">kie.ai</span><b>${ov.kie.connected ? (ov.kie.credits != null ? `${num(Math.round(ov.kie.credits))} кредита` : "свързан") : "не е свързан"}</b></div>
@@ -96,8 +94,8 @@ function headCard() {
     ${
       E.admin
         ? `<div class="row wrap">
-        <button class="btn primary" id="apPlan" type="button"${open ? " disabled" : ""}>🧠 Нов план и идеи</button>
-        <button class="btn" id="apRun" type="button"${ov.kie.connected ? "" : " disabled"} title="Банери от чакащите идеи, където ад сетовете имат нужда (и нов план, ако идеите свършат)">▶ Пусни автопилота сега</button>
+        <button class="btn primary" id="apPlan" type="button"${open ? " disabled" : ""}>Нов план и идеи</button>
+        <button class="btn" id="apRun" type="button"${ov.kie.connected ? "" : " disabled"} title="Банери от чакащите идеи, където ад сетовете имат нужда (и нов план, ако идеите свършат)">Подготви банери сега</button>
         <button class="btn" id="apAdd" type="button">+ Своя идея</button></div>`
         : ""
     }
@@ -106,14 +104,6 @@ function headCard() {
 
 function bindHead() {
   if (!E.admin) return;
-  if ($("apOn"))
-    $("apOn").onchange = (e) =>
-      E.busy(null, async () => {
-        const on = e.target.checked;
-        await api("/api/ads/auto/settings", { method: "POST", body: { enabled: on || ov.settings.enabled, accounts: { [E.st.acc]: { off: !on } } } });
-        E.toast(on ? "Автопилотът е включен." : "Автопилотът е изключен за този профил.");
-        await viewAvtopilot(E);
-      });
   $("apPlan").onclick = () => planDialog();
   $("apRun").onclick = (e) =>
     E.busy(e.currentTarget, async () => {
@@ -180,7 +170,7 @@ function drawIdeas() {
               : `<div class="stack" style="gap:8px"><div class="small"><b>${t}</b> <span class="muted">${xs.length}</span></div><div class="am-gal">${xs.map(ideaCard).join("")}</div></div>`,
           )
           .join("")
-      : `<div class="muted">Още няма идеи. ${E.admin ? "Натисни „🧠 Нов план и идеи“ – или включи автопилота и той ще ги направи сам." : ""}</div>`
+      : `<div class="muted">Още няма идеи. ${E.admin ? "Натисни „Нов план и идеи“ – или включи автопилота и той ще ги направи сам." : ""}</div>`
   }`;
   bindIdeas(box);
 }
@@ -479,7 +469,7 @@ function settingsCard() {
   const s = ov.settings;
   const a = s.account || {};
   const k = ov.kie;
-  return `<details class="card" id="apSet"${k.connected ? "" : " open"}><summary><h2 style="display:inline">⚙ Настройки на автопилота</h2></summary>
+  return `<details class="card" id="apSet" open><summary><h2 style="display:inline">Банери · общи настройки</h2></summary>
     <div class="stack" style="margin-top:12px">
       <h3 style="margin:0">kie.ai (банерите)</h3>
       ${
@@ -503,7 +493,6 @@ function settingsCard() {
       <label class="am-f">Факти за марката и офертата – само тях може да ползва в рекламите (цени, пакети, гаранция, доставка)<textarea id="sBrand" rows="4" placeholder="напр. Гел с пчелна отрова 50 мл. Оферта: 2 + 1 подарък. Наложен платеж, доставка 2–3 дни.">${esc(s.brand || "")}</textarea></label>
 
       <h3 style="margin:8px 0 0">Този профил: ${esc(E.acc()?.name || "")}</h3>
-      <label class="am-chk"><input type="checkbox" id="aOff"${a.off ? " checked" : ""}> Без автопилот за този профил</label>
       <label class="am-f">Ключови думи за конкуренцията (на езика на пазара, със запетая)<input type="text" id="aKw" value="${esc(a.keywords || "")}" placeholder="пчелна отрова, гел за стави, болки в коленете"></label>
       <label class="am-f">Страници на конкуренти (линк с ?id=…, номер или име; със запетая)<input type="text" id="aPages" value="${esc(a.pages || "")}"></label>
       <div class="am-grid"><label class="am-f">Държава (2 букви)<input type="text" id="aCountry" maxlength="2" value="${esc(a.country || "")}" placeholder="${esc(ov.country)}"></label></div>
@@ -559,7 +548,7 @@ function bindSettings() {
           qa: $("sQa").checked,
           overlay: $("sOv").checked,
           brand: $("sBrand").value.trim(),
-          accounts: { [E.st.acc]: { off: $("aOff").checked, keywords: $("aKw").value.trim(), pages: $("aPages").value.trim(), country: $("aCountry").value.trim(), notes: $("aNotes").value.trim() } },
+          accounts: { [E.st.acc]: { keywords: $("aKw").value.trim(), pages: $("aPages").value.trim(), country: $("aCountry").value.trim(), notes: $("aNotes").value.trim() } },
         },
       });
       E.toast("Запазено.");

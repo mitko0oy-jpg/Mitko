@@ -98,7 +98,7 @@ export async function bannerMemory(account: string, currency: string, lang: stri
      ), resolved AS MATERIALIZED (
        SELECT o.id, o.stage, o.ordered_at, min(a.id) AS ad_id
        FROM orders o JOIN shops sh ON sh.id = o.shop
-       CROSS JOIN LATERAL unnest(ARRAY[trim(o.src->>'ad_id'), trim(o.src->>'ad'),
+       CROSS JOIN LATERAL unnest(ARRAY[trim(o.src->>'extra_id'),trim(o.src->>'ad_id'), trim(o.src->>'ad'),
                                       trim(o.src->>'adset'), trim(o.src->>'campaign')]) AS candidate(id)
        JOIN meta_objects a ON a.id=candidate.id AND a.company_id=$1 AND a.level='ad'
        WHERE sh.company_id=$1 AND o.src->>'channel'='meta' AND o.archived_at IS NULL

@@ -25,35 +25,6 @@ function row(x) {
     <div class="muted">Примерни номера за търсене в „Памет за банерите“ · ${x.evidence.map(esc).join(", ")}</div>
   </article>`;
 }
-function entries(k) {
-  if(!k.entryAds)return '<div class="am-note small">Данните за входящите реклами не са заредени.</div>';
-  const list=k.entryAds.map(a=>{
-    const manual=k.book.entries.some(e=>e.kind==="entry"&&e.text===a.id&&(!e.until||e.until>=k.today));
-    const r=a.entry||{};
-    return {...a,manual,hold:manual||r.assists>0||r.unclear>0};
-  }).filter(a=>a.hold||a.entry?.first).sort((a,b)=>Number(b.on)-Number(a.on)||Number(b.hold)-Number(a.hold)||(b.entry?.assists||0)-(a.entry?.assists||0));
-  const review=k.entryAds.filter(a=>a.on&&a.entry?.review&&!a.entry?.assists&&!a.entry?.unclear&&!k.book.entries.some(e=>e.kind==="entry"&&e.text===a.id&&(!e.until||e.until>=k.today)));
-  const tags=Object.entries(k.tagged?.byTag||{}).map(([field,n])=>esc(field)+" · "+num(n)).join(", ");
-  const held=list.filter(a=>a.hold&&a.on).length;
-  return `<details class="am-note small" id="kmEntry"><summary><b>Входящи реклами</b> · ${held} защитени активни · ${review.length} за проверка · 30 дни</summary>
-    <p>Първото проследено посещение в този браузър и сайт може да е от различна реклама от последната. Броим поръчки за последните 30 дни. Подпомогнатите не се прибавят към продажбите.</p>
-    <p>При поне една поръчка с различен или неуточнен финал след повторно посещение изключваме автоматичното спиране и замяна до преглед или отпадане на сигнала. Върнатите пратки се виждат отделно. Бюджетните ограничения остават в сила.</p>
-    <p>${k.tagged?`${num(k.tagged.tagged+(k.tagged.alternate||0))} от ${num(k.tagged.active)} активни реклами са с настроен номер. ${tags} `:""}Без точен номер на първата реклама може да пропуснем принос. За ръчна защита избери „Запомни правило“ → „Защити входяща реклама“.</p>
-    ${review.length?`<details><summary>Изискват ръчен преглед (${num(review.length)})</summary><p>Блокирани са автоматичното спиране и замяна. Номерът на рекламата липсва или е в друго поле и още не е потвърден при първо посещение. Това не доказва продажби.</p>
-    ${review.map(a=>`<div style="overflow-wrap:anywhere">${esc(a.name)} · ${esc(a.group)} · ${esc(a.id)} · ${esc(a.entry.tag||"без разпознат номер")}</div>`).join("")}</details>`:""}
-    ${list.map(a=>{
-      const r=a.entry;
-      return `<article class="am-note" style="overflow-wrap:anywhere">
-       <div class="row spread"><b>${esc(a.name)}</b> <span class="am-v ${a.hold?"learn":""}">${a.manual?"Ръчна защита":a.hold?r.assists?"Пази входа":"Провери пътя":"Първи контакт"}</span></div>
-       <div class="muted">${esc(a.group)} · ${esc(a.id)} · ${a.on?"Активна":"Неактивна"}</div>
-       ${r?.first?`<p>Първи контакт при ${num(r.first)} поръчки · ${num(r.single||0)} в едно посещение · ${num(r.assists)} подпомогнати, от тях ${num(r.delivered)} взети и ${num(r.returned)} върнати</p>
-        <div>Финал през друга реклама ${num(r.otherAd)} · друг канал ${num(r.otherChannel)} · неуточнен ${num(r.unclear)}</div>
-        ${r.closers.map(x=>`<div>→ ${esc(x.name)} · ${num(x.orders)} поръчки</div>`).join("")}`:"Няма свързани първи посещения."}
-      </article>`;
-    }).join("")||"Още няма точно свързани първи посещения. Това не изключва принос."}
-  </details>`;
-}
-
 export function knowledgeCard(ov,admin) {
   const k=ov.knowledge;
   if(!k) return "";
@@ -64,7 +35,6 @@ export function knowledgeCard(ov,admin) {
   return `<section class="card stack" id="knowledge">
    <div class="row spread"><h2>AI памет</h2>${admin?'<button type="button" class="btn sm" id="kmAdd">+ Запомни правило</button>':""}</div>
    <div class="small">${num(book.entries.filter(active).length)} активни бележки · ${num(lessons.length)} наблюдения · ${num(repeat)} повтарящи се сигнала в целта</div>
-   ${entries(k)}
    <details class="am-note small" id="kmLessons"><summary><b>Какво научихме от банерите</b> · до 90 дни</summary>
      <p>Сравняваме различни банери за един пазар и страница по послание, мотив или визуален подход. Една поръчка може да участва в няколко наблюдения. Не събирай резултатите им.</p>
      <p>Сигнал в целта изисква поне два успешни банера, 5 приключили поръчки, поне 70% приключили и обща цена в целта. Това не доказва печалба.</p>
@@ -82,7 +52,7 @@ export function knowledgeCard(ov,admin) {
   </section>`;
 }
 
-export function editRule(ov,E,x=null,idea=null) {
+export function editRule(ov,E,x=null,idea=null,adId="") {
   if(!E.admin||!ov.knowledge)return;
   const {book,kinds,today}=ov.knowledge;
   const account=E.st.acc;
@@ -103,6 +73,7 @@ export function editRule(ov,E,x=null,idea=null) {
    <div role="alert" class="err small" id="kmError"></div>
    </form><div class="mf">${x?'<button class="btn" type="button" id="kmDelete">Изтрий</button>':""}<button class="btn primary" type="submit" form="kmForm" id="kmSubmit">Запази в паметта</button></div>`);
   const f=d.querySelector("#kmForm"),a=f.elements;
+  if(adId){a.kind.value="entry";a.entryAd.value=adId;}
   function hint(){
     const ban=a.kind.value==="ban",entry=a.kind.value==="entry";
     a.entryAd.disabled=!entry;
@@ -130,9 +101,11 @@ export function editRule(ov,E,x=null,idea=null) {
       d.close();
       if(account!==E.st.acc||E.st.tab!=="avtopilot")return;
       ov.knowledge.book=result.book;
+      if((adId||x?.kind==="entry"||a.kind.value==="entry")&&E.refreshControl){
+        E.toast(action==="remove"?"Правилото е премахнато.":"Промяната е запазена.");await E.refreshControl();return;
+      }
       document.getElementById("knowledge").outerHTML=knowledgeCard(ov,E.admin);
       bindKnowledge(ov,E);document.getElementById("kmNotes").open=true;
-      if(a.kind.value==="entry"&&document.getElementById("kmEntry"))document.getElementById("kmEntry").open=true;
       E.toast(action==="remove"?"Бележката е изтрита.":"Запазено за следващите задачи.");
     } catch(e) {d.querySelector("#kmError").textContent=e.message;}
     finally {waiting=false;buttons.forEach(b=>b.disabled=false);}

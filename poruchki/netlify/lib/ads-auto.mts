@@ -13,7 +13,7 @@ import { adRules, method } from "./funnel-method.mts";
 //  4) `runAutopilot` (синхронизацията, на 30 мин): във всеки управляван профил гледа колко нови реклами трябват
 //     (резерв на ад сет + уморените), пуска банери от готовите идеи и при нужда поръчва нов план (веднъж на ден);
 //     бавната работа (планът, чакането на kie.ai) е във фоновата функция (`runAdsJob`, `ads_jobs`).
-import { getSetting, one, q, setSetting } from "./db.mts";
+import { getSetting, one, q, setSetting, tx } from "./db.mts";
 import { env, HttpError } from "./http.mts";
 import { cKey, companyId, withCompany } from "./tenant.mts";
 import { notifyTeam } from "./chat.mts";
@@ -36,7 +36,7 @@ import { LANG_EN as LANG_EN_ALL, LANG_NAMES, adsetLang } from "./countries.mts";
 
 // ---------- settings ----------
 
-export type AutoAccount = { off?: boolean; keywords?: string; pages?: string; country?: string; notes?: string };
+export type AutoAccount = { off?: boolean; local?:boolean; keywords?: string; pages?: string; country?: string; notes?: string };
 export type AutoSettings = {
   enabled: boolean; // the autopilot works by itself (semi / auto accounts); off = only by the buttons
   model: string; // kie.ai model
@@ -61,6 +61,7 @@ function cleanAccount(a: any, prev: AutoAccount = {}): AutoAccount {
   const out: AutoAccount = {};
   const off = typeof a?.off === "boolean" ? a.off : prev.off;
   if (off) out.off = true;
+  if(a?.local===true||prev.local===true)out.local=true;
   for (const [k, max] of [["keywords", 500], ["pages", 1000], ["notes", 3000]] as const) {
     const v = typeof a?.[k] === "string" ? a[k].trim().slice(0, max) : prev[k];
     if (v) out[k] = v;
@@ -101,6 +102,40 @@ export async function saveAutoSettings(raw: any) {
   await setSetting(cKey("ads_auto"), next);
   return next;
 }
+
+export function creativeEnabled(s:AutoSettings,id:string){
+  return !s.accounts[id]?.off && (s.enabled||s.accounts[id]?.local===true);
+}
+
+// One explicit choice for one profile. Never switch on another account when
+// the shared creator is disabled. Neither this request nor its preview runs ads.
+export async function saveControl(account:string,b:any){
+  if(!["manual","semi","auto"].includes(b.mode)||typeof b.create!=="boolean"||
+      (b.mode==="auto" && b.confirmed!==true))throw new HttpError(400,"mode","Провери режима и потвърди избора.");
+  const co=companyId(),key=cKey("ads"),ai=cKey("ads_auto");
+  return tx(async db=>{
+    const [acc]=await db("SELECT id FROM meta_accounts WHERE company_id=$1 AND id=$2",[co,account]);
+    if(!acc)throw new HttpError(404,"account","Няма такъв профил.");
+    const read=async (k:string)=>{
+      await db("INSERT INTO settings (key,value) VALUES ($1,'{}') ON CONFLICT DO NOTHING",[k]);
+      return (await db("SELECT value FROM settings WHERE key=$1 FOR UPDATE",[k]))[0].value;
+    };
+    const settings=await read(key),gen=await read(ai);
+    const prev=settings.accounts?.[account]||{shop:"",managed:false};
+    const current=prev.mode||settings.mode||"manual";
+    const old=gen.accounts?.[account]||{};
+    const enabled=creativeEnabled({...gen,accounts:{[account]:old}},account);
+    if(b.previous!==current||b.wasCreating!==enabled)
+      throw new HttpError(409,"stale","Междувременно режимът е променен. Обнови екрана.");
+    const create=b.mode!=="manual" && b.create;
+    settings.accounts={...settings.accounts,[account]:{...prev,mode:b.mode,managed:b.mode!=="manual"||prev.managed===true}};
+    gen.accounts={...gen.accounts,[account]:{...old,off:!create,local:create}};
+    for(const [k,v] of [[key,settings],[ai,gen]])await db("UPDATE settings SET value=$2,updated_at=now() WHERE key=$1",[k,JSON.stringify(v)]);
+    if(b.mode!=="semi")await db("UPDATE ads_actions SET status='expired', decided_at=now() WHERE company_id=$1 AND account_id=$2 AND status='proposed'",[co,account]);
+    return {account,mode:b.mode,create};
+  });
+}
+
 
 type AutoState = { plan?: Record<string, string>; market?: Record<string, { day: string; at: string; saved: number; error: string | null }> };
 const autoState = async () => (await getSetting<AutoState>(cKey("ads_auto_state"))) || {};
@@ -687,7 +722,7 @@ async function toMeta(d: any, buf: Buffer | null, queue: boolean, prefix = "") {
 async function queues(account: string, auto?: AutoSettings) {
   const a = auto || (await autoSettings());
   const s = await adsSettings();
-  return a.enabled && !a.accounts[account]?.off && modeOf(s, account) === "auto";
+  return !!s.accounts[account]?.managed && creativeEnabled(a,account) && modeOf(s, account) === "auto";
 }
 
 /** The banners kie.ai has finished: check → Meta → draft. Returns what happened. */
@@ -1101,7 +1136,7 @@ async function runJob(job: any) {
     }
     if (p.auto) {
       const s = await adsSettings();
-      if (modeOf(s, job.account_id) !== "manual") {
+      if (modeOf(s, job.account_id) !== "manual" && s.accounts[job.account_id]?.managed && creativeEnabled(await autoSettings(),job.account_id)) {
         const st = await autoStart(job.account_id);
         result.started = st.started;
         if (s.notify) {
@@ -1168,7 +1203,7 @@ export async function runAutopilot(deadline: number, opts: { force?: boolean; on
   if (Date.now() > deadline - 3000) return { skipped: "time" };
   out.finished = await finishIdeas(Math.min(deadline - 1000, Date.now() + 25000)).catch((e) => ({ error: e.message }));
   const auto = await autoSettings();
-  if (!auto.enabled && !opts.force) return out;
+  if (!auto.enabled && !opts.force && !Object.keys(auto.accounts).some(id=>creativeEnabled(auto,id))) return out;
   if (!(await kieKey())) return { ...out, skipped: "no kie.ai key" };
   const s = await adsSettings();
   const st = await autoState();
@@ -1176,7 +1211,7 @@ export async function runAutopilot(deadline: number, opts: { force?: boolean; on
   let wake = false;
   for (const [id, a] of Object.entries(s.accounts)) {
     if (opts.only && id !== opts.only) continue;
-    if (!a.managed || auto.accounts[id]?.off) continue;
+    if (!a.managed || (!opts.force && !creativeEnabled(auto,id))) continue;
     if (!opts.force && modeOf(s, id) === "manual") continue;
     if (Date.now() > deadline - 5000) break;
     if (!opts.force && !inHours(goalsOf(s, id))) continue;
@@ -1293,6 +1328,7 @@ export async function autoOverview(account: string) {
     patterns: PATTERNS, decisions: creativeDecisions(recent, (await needOf(account, recent, auto)).sets, memory.rows),
   } : null;
   return {
+    controls:{create:creativeEnabled(auto,account),pending:recent?.proposals||[],actions:recent?.actions||[],goals:recent?.goals,ready:!!recent,sync:recent?.account.synced_at},
     settings: { ...auto, accounts: undefined, account: auto.accounts[account] || {} },
     kie: { connected: Boolean(kc?.sealed) || envKey, fromEnv: envKey, last4: kc?.last4 || "", credits: kc?.credits ?? null, lastOk: kc?.last_ok || null, lastError: kc?.last_error || null },
     lib: { own: Boolean(lib?.sealed), last4: lib?.last4 || "" },
@@ -1305,7 +1341,7 @@ export async function autoOverview(account: string) {
     angles: rep ? angleStats(rep, angleOf) : [],
     memory,
     knowledge:{ book, kinds, method, today:sofiaDay(), tagged:rep?.attribution30,
-      entryAds:rep?flatAds(rep).map((a:any)=>({id:a.id,name:a.name,group:a.adset_name,on:a.on,entry:a.entry})):null, lessons:memory?lessons(memory.rows):[] },
+      entryAds:rep?flatAds(rep).map((a:any)=>({id:a.id,name:a.name,group:a.adset_name,on:a.on,entry:a.entry,video:a.video,kind:a.cards?"Карусел":a.variants>1?"Варианти":"",thumb:a.on||a.entry?.paths?a.thumb:""})):null, lessons:memory?lessons(memory.rows):[] },
     plans,
     jobs,
     market,

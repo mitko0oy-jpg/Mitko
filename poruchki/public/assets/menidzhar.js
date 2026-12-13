@@ -1,3 +1,4 @@
+import {rolePill,controlDialog,roles} from "./pilot-desk.js";
 // Рекламен мениджър: Meta рекламите в OrderDesk – табло с решенията, реклами (банерите като галерия), автопилот
 // (нови реклами от kie.ai по плана на Claude – avtopilot.js), печалба (колко може да струва поръчка – pechalba.js), лендинги (тестове A/B на страниците – lendingi.js), цели и правила, нови реклами, дневник, AI анализ и
 // връзката с Meta. Данните: /api/ads/* (functions/ads.mts).
@@ -33,8 +34,8 @@ const PERIODS = [
 ];
 const MODE = {
   manual: { t: "Ръчен", d: "Показва какво да се направи – ти натискаш бутоните." },
-  semi: { t: "Полуавтоматичен", d: "Подготвя действията на всеки няколко часа – ти ги одобряваш с един клик. Известие в Telegram." },
-  auto: { t: "Автоматичен", d: "Сам спира, пуска и сменя бюджетите няколко пъти на ден, за да стигне целите – в границите, които си задал. Всичко е в Дневника и може да се върне." },
+  semi: { t: "С одобрение", d: "Подготвя действията на всеки няколко часа – ти ги одобряваш с един клик. Известие в Telegram." },
+  auto: { t: "Автономен", d: "Сам спира, пуска и сменя бюджетите няколко пъти на ден, за да стигне целите – в границите, които си задал. Действията се записват в Дневника." },
 };
 const KIND = { pause: "Спри", activate: "Пусни", budget: "Бюджет", launch_draft: "Нова реклама", swap: "Смяна на уморена", need_creatives: "Нужни криейтиви", copy: "Копие", rename: "Ново име", replace: "Нов банер" };
 // Tabs that show the numbers of the report (the period buttons are shown for them).
@@ -125,6 +126,11 @@ function renderTabs() {
         ? ` <span class="n" title="работещи реклами">${num(allAds().filter((x) => x.a.on).length)}</span>`
         : "";
   $("tabs").innerHTML = TABS.map(([k, t]) => `<button type="button" role="tab" data-t="${k}" class="${st.tab === k ? "on" : ""}" aria-selected="${st.tab === k}">${t}${n(k)}</button>`).join("");
+  const bar=$("tabs"),selected=bar.querySelector(".on");
+  if(selected && bar.scrollWidth>bar.clientWidth){
+    const x=selected.getBoundingClientRect().left-bar.getBoundingClientRect().left;
+    if(x<0||x+selected.offsetWidth>bar.clientWidth)bar.scrollLeft+=x-(bar.clientWidth-selected.offsetWidth)/2;
+  }
 }
 $("tabs").onclick = (e) => {
   const b = e.target.closest("button[data-t]");
@@ -163,6 +169,7 @@ function renderHead() {
 }
 $("acc").onchange = () => {
   st.acc = $("acc").value;
+  st.rk.sel.clear(); st.rk.camp="";
   localStorage.setItem("am-acc", st.acc);
   setQs({ a: st.acc });
   st.rep = null;
@@ -198,9 +205,14 @@ async function loadOverview() {
 async function loadReport(quiet = false) {
   if (!st.acc || !WITH_REPORT.includes(st.tab)) return render();
   if (!quiet) $("view").innerHTML = `<div class="loading muted">Зареждам…</div>`;
+  const {acc:id,days}=st;
+  const current=()=>st.acc===id && st.days===days && WITH_REPORT.includes(st.tab);
   try {
-    st.rep = await api(`/api/ads/report?account=${encodeURIComponent(st.acc)}&days=${st.days}`);
+    const report = await api(`/api/ads/report?account=${encodeURIComponent(id)}&days=${days}`);
+    if(!current())return;
+    st.rep=report;
   } catch (e) {
+    if(!current())return;
     st.rep = null;
     $("view").innerHTML = `<div class="card err">${esc(e.message)}</div>`;
     return;
@@ -228,8 +240,14 @@ function render() {
 
 // ---------- Автопилот (avtopilot.js) ----------
 
+async function refreshControl(){
+  st.rep=null;
+  await loadOverview();
+  render();
+}
+
 function viewAuto() {
-  return viewAvtopilot({ st, admin, toast, busy, dialog, money, f2, pctTxt, acc, lightbox });
+  return viewAvtopilot({ st, admin, refreshControl, toast, busy, dialog, money, f2, pctTxt, acc, lightbox });
 }
 
 // ---------- Печалба (pechalba.js) ----------
@@ -281,7 +299,7 @@ function viewTablo() {
   v.innerHTML = `
     ${notManaged ? `<div class="note">Този профил още не се управлява – данните се теглят само при „Обнови от Meta“. ${admin ? `<button class="btn sm" id="manageOn" type="button">Управлявай го</button>` : ""}</div>` : ""}
     ${r.account.last_error ? `<div class="note err">Meta: ${esc(r.account.last_error)}</div>` : ""}
-    ${r.tracking && r.tracking.of && r.tracking.ads < r.tracking.of * 0.8 ? `<div class="note">Само <b>${num(r.tracking.ads)} от ${num(r.tracking.of)}</b> работещи реклами имат utm параметрите – за останалите OrderDesk не знае кои поръчки са техни и ги смята по покупките в Meta. Сложи реда от <a href="#vruzka">„Връзка с Meta“</a> на всички реклами (в Ads Manager се маркират няколко → „Редактиране“ → „Параметри на URL адреса“).</div>` : ""}
+    ${r.attribution30?.review?`<div class="note">${num(r.attribution30.review)} активни реклами са за проверка. <a id="goRoles" href="#avtopilot">Виж ролите и проследяването</a></div>`:""}
     <section class="card am-modebar">
       <div class="am-modes" role="radiogroup" aria-label="Режим">${Object.entries(MODE)
         .map(([k, m]) => `<button type="button" role="radio" aria-checked="${r.mode === k}" data-mode="${k}" class="${r.mode === k ? "on " + k : ""}"${admin ? "" : " disabled"}><b>${m.t}</b></button>`)
@@ -310,6 +328,7 @@ function viewTablo() {
     </section>`;
   renderTodo();
   renderTree();
+  if ($("goRoles")) $("goRoles").onclick=()=>{st.pilotPanel="flow"};
   v.querySelectorAll("[data-mode]").forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
   $("onlyOn").onchange = () => {
     st.onlyOn = $("onlyOn").checked;
@@ -319,7 +338,7 @@ function viewTablo() {
   if ($("runNow"))
     $("runNow").onclick = (e) =>
       busy(e.currentTarget, async () => {
-        const x = await api("/api/ads/run", { method: "POST", body: { account: st.acc } });
+        const x = await api("/api/ads/run", { method: "POST", body: { account: st.acc,expectedMode:r.mode } });
         toast(x.mode === "auto" ? `Направени: ${x.done}${x.failed ? `, неуспешни: ${x.failed}` : ""}.` : x.mode === "semi" ? `Нови предложения: ${x.proposed}.` : "Преизчислено.");
         await loadReport();
       });
@@ -879,6 +898,7 @@ function viewReklami() {
       <div class="seg" id="rkShow" role="radiogroup" aria-label="Кои реклами">${RK_SHOW.map(([k, t]) => `<button type="button" role="radio" aria-checked="${rk.show === k}" data-k="${k}" class="${rk.show === k ? "on" : ""}">${t} <span class="muted">${num(cnt[k])}</span></button>`).join("")}</div>
       <select id="rkCamp" aria-label="Кампания"><option value="">Всички кампании</option>${camps.map((c) => `<option value="${esc(c.id)}"${rk.camp === c.id ? " selected" : ""}>${c.on ? "● " : "○ "}${esc(c.name)}</option>`).join("")}</select>
       <input type="search" id="rkQ" placeholder="Търси по име или текст…" aria-label="Търси реклама" value="${esc(rk.q)}">
+      <select id="rkRole" aria-label="Роля за 30 дни"><option value="">Всички роли · 30 дни</option>${Object.entries(roles).map(([k,[name]])=>`<option value="${k}"${rk.role===k?" selected":""}>${name}</option>`).join("")}</select>
       <select id="rkSort" aria-label="Подреди">${RK_SORT.map(([k, t]) => `<option value="${k}"${rk.sort === k ? " selected" : ""}>${t}</option>`).join("")}</select>
       ${admin ? `<a class="btn sm primary" href="#nova">＋ Нова реклама</a>` : ""}
     </section>
@@ -904,6 +924,7 @@ function viewReklami() {
     rk.q = $("rkQ").value;
     renderGal();
   };
+  $("rkRole").onchange=()=>{rk.role=$("rkRole").value;rk.sel.clear();renderGal()};
   $("rkSort").onchange = () => {
     rk.sort = $("rkSort").value;
     localStorage.setItem("am-rk-sort", rk.sort);
@@ -936,6 +957,7 @@ function shownAds() {
     name: (x, y) => x.a.name.localeCompare(y.a.name, "bg", { numeric: true }),
   }[rk.sort];
   return allAds()
+    .filter(x=>!rk.role||rk.role===(x.a.entry?.role||"unknown"))
     .filter((x) => (rk.show === "on" ? x.a.on : rk.show === "off" ? !x.a.on : true))
     .filter((x) => !rk.camp || x.c.id === rk.camp)
     .filter((x) => !q || `${x.a.name} ${x.s.name} ${x.c.name} ${x.a.title} ${x.a.body}`.toLowerCase().includes(q))
@@ -961,6 +983,7 @@ function adCard({ a, s, c }) {
     <div class="am-cbody">
       <div class="am-ctop"><b class="am-cname" title="${esc(a.name)}">${esc(a.name)}</b>${swHtml(a)}</div>
       <div class="muted small am-cpath" title="${esc(c.name)} › ${esc(s.name)}">${esc(s.name)}</div>
+      ${rolePill(a.entry)}
       ${why ? `<div><span class="pill">${esc(why)}</span></div>` : ""}
       <dl class="am-cnum">
         <div><dt>Разход</dt><dd>${money(a.spend)}</dd></div>
@@ -1055,34 +1078,11 @@ async function bulk(kind, btn) {
   await loadReport(true);
 }
 
-async function setMode(mode) {
-  const a = acc();
-  if (mode === a.mode) return;
-  if (mode === "auto") {
-    const g = st.rep.goals;
-    const d = dialog(`<form method="dialog" class="mh"><h2>Автоматичен режим</h2><button class="iconbtn" value="close" aria-label="Затвори">✕</button></form>
-      <div class="mb"><p style="margin:0">OrderDesk ще управлява <b>${esc(a.name)}</b> сам на всеки ${f2(g.checkEveryHours)} ч между ${g.hoursFrom} и ${g.hoursTo} ч:</p>
-        <ul style="margin:0;padding-left:18px">
-          <li>${g.allowPause ? "спира" : "<s>спира</s>"} реклами над ${money(g.maxCpa)}/поръчка или ${money(g.killSpendX * g.targetCpa)} разход без поръчка;</li>
-          <li>${g.allowBudgetUp ? "вдига" : "<s>вдига</s>"} бюджета на печелившите с ${f2(g.scaleStep)}% (до ${money(g.maxBudget)}/ден на ад сет, не по-често от ${f2(g.scaleEveryHours)} ч);</li>
-          <li>${g.allowBudgetDown ? "сваля" : "<s>сваля</s>"} бюджета на губещите с ${f2(g.cutStep)}% (до ${money(g.minBudget)});</li>
-          <li>${g.allowLaunch ? "пуска" : "<s>пуска</s>"} готовите нови реклами от опашката, когато в ад сет останат под ${g.minActiveAds};</li>
-          <li>${g.allowReplace && g.allowLaunch ? "сменя" : "<s>сменя</s>"} уморените реклами (висока честота, слаб CTR) с готова нова от опашката;</li>
-          <li>никога не минава общо <b>${money(g.dailyCap)}/ден</b> за профила.</li></ul>
-        <p class="muted small" style="margin:0">Границите се сменят в „Цели и правила“. Всичко е в Дневника и може да се върне. ${st.ov.settings.notify ? "Ще получаваш известие в Telegram." : ""}</p></div>
-      <div class="mf"><button class="btn" type="button" id="mNo">Откажи</button><button class="btn primary" type="button" id="mYes">Включи автоматичния</button></div>`);
-    d.querySelector("#mNo").onclick = () => d.close();
-    d.querySelector("#mYes").onclick = (e) =>
-      busy(e.currentTarget, async () => {
-        await saveAccount({ mode: "auto", managed: true });
-        d.close();
-        await loadReport();
-      });
-    return;
-  }
-  await busy(null, async () => {
-    await saveAccount({ mode, managed: true });
-    await loadReport();
+async function setMode(mode){
+  const id=st.acc;
+  await busy(null,async()=>{
+    const ov=await api("/api/ads/auto?account="+encodeURIComponent(id));
+    if(st.acc===id && st.tab==="tablo")controlDialog(ov,{admin,st,acc,dialog,toast},mode,refreshControl);
   });
 }
 
@@ -1551,7 +1551,7 @@ function viewCeli() {
         <label class="am-f am-chk"><input type="checkbox" id="cManaged"${a.managed ? " checked" : ""}${dis}> Управлявай този профил (тегли числата на 30 мин)</label>
         <label class="am-f">Магазин<select id="cShop"${dis}><option value="">– по поръчките –</option>${st.ov.shops.map((x) => `<option value="${esc(x.id)}"${a.shop === x.id ? " selected" : ""}>${esc(x.label)}</option>`).join("")}</select></label>
         <label class="am-f">Език на рекламите<select id="cLang"${dis}>${LANGS.map(([k, t]) => `<option value="${k}"${a.lang === k ? " selected" : ""}>${t}</option>`).join("")}</select></label>
-        <label class="am-f">Режим<select id="cMode"${dis}><option value="">като общия (${MODE[s.mode].t})</option>${Object.entries(MODE).map(([k, m]) => `<option value="${k}"${a.ownMode === k ? " selected" : ""}>${m.t}</option>`).join("")}</select></label>
+        <div class="am-f">Режим на профила<a href="#avtopilot">${MODE[a.mode].t} · Управление</a></div>
       </div>
     </section>
     ${FIELDS.map(
@@ -1567,7 +1567,7 @@ function viewCeli() {
     <section class="card stack">
       <h2>Общи</h2>
       <div class="am-grid">
-        <label class="am-f">Режим по подразбиране<select id="sMode"${dis}>${Object.entries(MODE).map(([k, m]) => `<option value="${k}"${s.mode === k ? " selected" : ""}>${m.t}</option>`).join("")}</select></label>
+        <div class="am-f">Общ режим за профили без настройка<b>${MODE[s.mode].t}</b>Избери режим за всеки профил в „Автопилот“.</div>
         <label class="am-f am-chk"><input type="checkbox" id="sNotify"${s.notify ? " checked" : ""}${dis}> Известия в Telegram (предложения и какво е направено)</label>
         <label class="am-f am-chk"><input type="checkbox" id="sAi"${s.aiDaily ? " checked" : ""}${dis}> AI анализ всяка сутрин (след 8 ч, за всеки управляван профил – ползва AI кредити)</label>
       </div>
@@ -1581,7 +1581,7 @@ function viewCeli() {
     document.querySelectorAll("[data-a]").forEach((i) => (goals[i.dataset.a] = i.checked));
     return goals;
   };
-  const accPatch = () => ({ managed: $("cManaged").checked, shop: $("cShop").value, lang: $("cLang").value, mode: $("cMode").value });
+  const accPatch = () => ({ managed: $("cManaged").checked, shop: $("cShop").value, lang: $("cLang").value });
   $("gSave").onclick = (e) =>
     busy(e.currentTarget, async () => {
       st.ov = await api("/api/ads/settings", { method: "POST", body: { accounts: { [st.acc]: { ...accPatch(), goals: read() } } } });
@@ -1604,7 +1604,7 @@ function viewCeli() {
     });
   $("sSave").onclick = (e) =>
     busy(e.currentTarget, async () => {
-      st.ov = await api("/api/ads/settings", { method: "POST", body: { mode: $("sMode").value, notify: $("sNotify").checked, aiDaily: $("sAi").checked, copyRules: $("sRules").value } });
+      st.ov = await api("/api/ads/settings", { method: "POST", body: { notify: $("sNotify").checked, aiDaily: $("sAi").checked, copyRules: $("sRules").value } });
       st.rep = null;
       toast("Запазено.");
       viewCeli();

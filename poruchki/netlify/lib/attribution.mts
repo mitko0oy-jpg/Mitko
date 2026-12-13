@@ -23,7 +23,7 @@ export function channelFrom(source: string, utm: any): string {
 
 /** An ad of its own: a campaign / ad from the utm parameters, or a paid medium. (Facebook adds fbclid to every
  * link, the posts and the groups too, so fbclid alone does not make an ad; Google's gclid and TikTok's ttclid do.) */
-const isAd = (utm: any) => !!utm && !utm.later && (!!(utm.c || utm.id || utm.n || utm.t) || /paid|cpc|ppc|^ads?$|cpm/i.test(utm.m || ""));
+const isAd = (utm: any) => !!utm && !utm.later && (!!(utm.c || utm.id || utm.aid || utm.n || utm.t) || /paid|cpc|ppc|^ads?$|cpm/i.test(utm.m || ""));
 
 /** The finer channel for Път на клиента: Meta and TikTok split into ads and the rest (posts, groups, bio links). */
 export function fineChannel(source: string, utm: any): string {
@@ -52,6 +52,7 @@ export function srcOf(lead: any, orderedAt?: string | Date): Record<string, unkn
     if (utm.t) src.adset = utm.t;
     if (utm.n) src.ad = utm.n;
     if (utm.id) src.ad_id = utm.id;
+    if (utm.aid) src.extra_id=utm.aid;
     if (utm.m) src.medium = utm.m;
     if (utm.s) src.utm_source = utm.s;
     if (utm.later) src.later = true;
@@ -64,9 +65,17 @@ export function srcOf(lead: any, orderedAt?: string | Date): Record<string, unkn
     const first = trail[0];
     src.touches = trail.length;
     src.trail = trail.map((x: any) => fineChannel(x.s || "", x.u || null));
+    // Only numeric candidates and visit times, without click keys, URLs or
+    // customer details. Resolve against known ads when the report is read.
+    src.ad_path=trail.slice(0,8).map((x:any,i:number)=>{
+      if(src.trail[i]!=="meta_ads" || x.u?.later)return null;
+      const ids=[...new Set([x.u?.aid,x.u?.id,x.u?.n,x.u?.t,x.u?.c].filter(v=>typeof v==="string"&&/^\d{3,30}$/.test(v)))];
+      return ids.length?{t:x.t,ids}:null;
+    });
     src.first = {
       fine: src.trail[0],
       captured:true,
+      ...(first.u?.aid ? {extra_id:first.u.aid} : {}),
       ...(/^\d{3,30}$/.test(first.u?.id) ? {ad_id:first.u.id} : {}),
       ...(/^\d{3,30}$/.test(first.u?.n) ? {ad:first.u.n} : {}),
       ...(/^\d{3,30}$/.test(first.u?.t) ? {adset:first.u.t} : {}),

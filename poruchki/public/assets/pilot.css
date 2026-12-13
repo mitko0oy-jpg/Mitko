@@ -1,0 +1,141 @@
+/* Advertising workspace */
+.ads-desk #app {max-width:1280px}
+.ads-desk #tabs {gap:3px;scrollbar-width:thin}
+.ads-desk #tabs button {font-size:14px;padding:10px clamp(6px,.78vw,13px)}
+.ads-desk #tabs button:hover {background:var(--surface-2)}
+.ads-desk #tabs button.on {background:var(--accent-soft)}
+.ads-desk #view {font-variant-numeric:tabular-nums}
+.ads-desk [class^=pd-] button:focus-visible,.pd-ad summary:focus-visible {outline:3px solid #68a7ec;outline-offset:3px}
+.pd-control {background:radial-gradient(ellipse at 82% 0%,#274f83,transparent 58%),linear-gradient(108deg,#112439,#152f50);color:#fff;border-radius:18px;padding:24px 28px 20px;box-shadow:0 6px 16px #0e254211}
+.pd-top,.pd-heading,.pd-line,.pd-tags,.pd-decisions article,.pd-rights>div {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pd-top,.pd-line,.pd-tags,.pd-decisions article {flex-wrap:wrap}
+.pd-top>div:first-child,.pd-decisions article>div:first-child {min-width:0;flex:1 1 235px;overflow-wrap:anywhere}
+.pd-eyebrow,.pd-kicker {font-size:11px;letter-spacing:1.3px;font-weight:650;text-transform:uppercase;display:block;margin-bottom:4px;color:#accbf2}
+.pd-control h2 {margin:0;color:inherit;font-size:clamp(20px,2.1vw,27px);line-height:1.25;letter-spacing:-.4px}
+.pd-control p {font-size:14px;color:#e3edf9;margin:12px 0 17px}
+.pd-options {display:flex;padding:4px;gap:3px;background:#0d213da6;border-radius:13px;border:1px solid #ffffff24}
+.pd-options button,.pd-nav button,.pd-link,.pd-roles button {display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;font:inherit;color:inherit;border:0;background:transparent;font-size:14px;font-weight:550;transition:background .16s}
+.pd-options button {padding:10px 14px;border-radius:9px;color:#e5efff}
+.pd-options button:disabled {cursor:default}
+.pd-options button:enabled:hover {background:#ffffff18}
+.pd-options button[aria-pressed=true],.pd-options button[aria-pressed=true]:hover {color:#143962;background:#fff;box-shadow:0 1px 5px #0001}
+.pd-meta {display:flex;align-items:center;gap:10px 28px;flex-wrap:wrap;color:#c6d6eb;border-top:1px solid #ffffff2b;padding-top:15px;font-size:13px}
+.pd-meta b {color:white;margin-left:4px}
+.pd-meta a {color:#dbeaff;margin-left:auto;text-underline-offset:4px}
+.pd-nav {display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line);gap:0 7px;scroll-margin-top:100px}
+.pd-nav button {color:var(--text-2);padding:11px 15px 13px;border-bottom:2px solid transparent}
+.pd-nav button:hover,.pd-roles button:hover {background:var(--surface-2)}
+.pd-nav button[aria-pressed=true] {border-color:var(--accent);color:var(--accent)}
+.pd-nav b {background:var(--accent-soft);color:var(--accent);padding:1px 6px;border-radius:10px;font-size:12px}
+.pd-heading h2 {margin:0;font-size:18px;letter-spacing:-.2px}
+.pd-heading>span,.pd-metrics span,.pd-line,.pd-ad small,.pd-labels,.pd-count:before {color:var(--text-2);font-size:12px}
+.pd-metrics,.pd-roles,.pd-grid,.pd-aside,.pd-limits {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.pd-metrics>div,.pd-roles button {border:1px solid var(--line);box-shadow:var(--shadow);border-radius:var(--radius);background:var(--surface);padding:18px 20px;min-width:0}
+.pd-metrics>div>div {display:flex;align-items:center;gap:7px;color:var(--text-2);font-size:14px}
+.pd-metrics svg,.pd-heading svg {color:var(--accent);flex-shrink:0}
+.pd-metrics b {display:block;font-size:clamp(22px,2.1vw,29px);line-height:1.2;letter-spacing:-.7px;margin:10px 0 3px;overflow-wrap:anywhere}
+.pd-grid {grid-template-columns:minmax(0,1.65fr) minmax(295px,1fr);align-items:start}
+.pd-aside {grid-template-columns:100%}
+.pd-grid .card,.pd-journey {padding:21px}
+.pd-decisions article {padding:18px 0;border-bottom:1px solid var(--line);font-size:15px}
+.pd-decisions .pd-kicker {color:var(--accent);letter-spacing:.7px}
+.pd-decisions .pd-detail {margin:5px 0}
+.pd-decisions strong {font-size:13px;color:var(--text-2)}
+.pd-detail,.pd-caution,.pd-faq,.pd-tracks,.pd-rights,.pd-limits,.pd-expanded {font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.pd-detail,.pd-faq,.pd-limits {color:var(--text-2)}
+.pd-detail b,.pd-limits b,.pd-faq summary,.pd-faq b {color:var(--text)}
+.pd-caution {color:var(--warn);font-size:13px}
+.pd-bottom {margin-top:16px}
+.pd-link {color:var(--accent);text-decoration:none;padding:3px 0}
+.pd-link:hover {text-decoration:underline}
+.pd-tracks {display:grid;grid-template-columns:1fr auto;gap:7px;text-align:right;margin-bottom:12px}
+.pd-tracks>span {text-align:left}
+.pd-confirm>p {line-height:1.5}
+.pd-limits,.pd-expanded {padding:16px;background:var(--surface-2);border-radius:12px}
+.pd-limits {grid-template-columns:repeat(3,1fr);gap:6px}
+.pd-limits b,.pd-ad small {display:block}
+.pd-option {display:flex;gap:9px;align-items:center}
+.pd-option input {width:18px;height:18px}
+.pd-rights>div {border-bottom:1px solid var(--line);padding:6px 0}
+.pd-roles {margin:18px 0 12px}
+.pd-roles button {padding:14px;box-shadow:none;border-radius:11px;justify-content:flex-start}
+.pd-roles b {margin-left:auto;font-size:20px}
+.pd-roles button[aria-pressed=true] {border-color:var(--accent);background:var(--accent-soft)}
+[data-role=open] {--tint:#2454ad;--pale:#e7efff}
+[data-role=warm] {--tint:#8c4c0d;--pale:#fff0d6}
+[data-role=close] {--tint:#6c38a3;--pale:#f1e8ff}
+[data-role=full] {--tint:#006951;--pale:#daf6ed}
+.pd-dot {width:8px;height:8px;border-radius:50%;background:var(--tint);flex-shrink:0}
+.pd-pill {display:inline-block;width:fit-content;background:var(--pale,var(--surface-2));color:var(--tint,var(--text-2));font-size:12px;font-weight:600;line-height:1.5;padding:3px 10px;border-radius:20px}
+.pd-faq summary {cursor:pointer;font-weight:550}
+.pd-faq summary:hover {color:var(--accent)}
+.pd-faq[open]>summary {margin-bottom:13px}
+.pd-journey .pd-faq {margin:14px 0 20px;font-size:13px}
+.pd-filters {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;margin-bottom:16px}
+.pd-filters>* {min-width:0;width:100%}
+.pd-row {display:grid;grid-template-columns:minmax(190px,2.4fr) minmax(135px,1.3fr) repeat(4,minmax(60px,.62fr)) 18px;gap:12px;align-items:center;padding:14px 10px;position:relative;text-align:center;list-style:none}
+.pd-row::-webkit-details-marker {display:none}
+.pd-labels {padding:9px 10px;background:var(--surface-2);border-radius:8px}
+.pd-row>:nth-child(-n+2) {text-align:left}
+.pd-ad {border-bottom:1px solid var(--line)}
+.pd-ad summary {cursor:pointer}
+.pd-ad summary:hover {background:var(--surface-2)}
+.pd-ad small {margin-top:4px}
+.pd-count {font-size:15px;font-weight:600}
+.pd-name {display:flex;align-items:center;gap:11px;min-width:0;font-size:14px}
+.pd-name>span:last-child {min-width:0}
+.pd-name b,.pd-name small {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pd-img {width:44px;height:44px;border-radius:9px;position:relative;display:grid;place-items:center;overflow:hidden;flex-shrink:0;background:var(--accent-soft);color:var(--accent)}
+.pd-img img {position:absolute;width:100%;height:100%;object-fit:cover}
+.pd-chevron {display:flex;color:var(--text-2);transform:rotate(90deg)}
+.pd-ad[open] .pd-chevron {transform:rotate(-90deg)}
+.pd-expanded {margin-bottom:12px}
+.pd-expanded .pd-detail {margin:9px 0}
+.pd-expanded button {margin-top:7px}
+@media (max-width:940px){
+  .pd-top {align-items:stretch;flex-direction:column}
+  .pd-top>div:first-child {flex:auto}
+  .pd-options button {flex:1;padding:9px}
+  .pd-nav {display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+  .pd-nav button {border-radius:8px;padding:9px 4px}
+  .pd-nav button[aria-pressed=true] {background:var(--accent-soft);border-color:transparent}
+  .pd-roles button {font-size:13px;padding:9px;gap:6px}
+  .pd-metrics>div {padding:14px}
+}
+@media (max-width:790px){
+  .pd-control {padding:18px}
+  .pd-grid {grid-template-columns:100%}
+  .pd-roles,.pd-metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .pd-filters {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .pd-filters input {grid-column:1/-1}
+  .pd-grid .card,.pd-journey {padding:15px}
+  .pd-row {grid-template-columns:repeat(4,minmax(0,1fr));padding:14px 0;gap:10px 4px}
+  .pd-name,.pd-role {grid-column:1/-1}
+  .pd-name {margin-right:28px}
+  .pd-role {display:flex;align-items:center;gap:8px}
+  .pd-role small {margin-top:0}
+  .pd-count:before {content:attr(data-label);display:block;font-size:11px;font-weight:400}
+  .pd-chevron {position:absolute;right:4px;top:24px}
+  .pd-labels {display:none}
+}
+@media (max-width:560px){
+  .ads-desk #app {padding-inline:11px}
+  .pd-control {padding:16px 13px}
+  .pd-control p {font-size:13px}
+  .pd-options button {gap:5px;flex-direction:column;padding:7px 1px;font-size:12px}
+  .pd-meta {font-size:12px;gap:7px 12px}
+  .pd-meta a {margin-left:0}
+  .pd-nav button {font-size:12px;line-height:1.22;gap:3px;flex-direction:column}
+  .pd-nav b {display:none}
+  .pd-roles button {font-size:12px;gap:4px;padding:10px 7px;flex-wrap:wrap}
+  .pd-roles b {font-size:16px}
+  .pd-metrics b {font-size:20px}
+  .pd-metrics>div>div,.pd-metrics span,.pd-limits {font-size:12px}
+  .pd-metrics>div {padding:11px}
+  .pd-line {gap:4px}
+  .pd-heading h2 {font-size:16px}
+  .pd-heading span {text-align:right}
+  .pd-filters select {font-size:14px}
+  .pd-bottom {gap:12px}
+  .pd-grid .card,.pd-journey {padding:12px}
+}

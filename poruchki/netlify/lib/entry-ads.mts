@@ -8,12 +8,13 @@ import {adTag,exactAd} from "./ad-source.mts";
 
 type Ad={id:string;account_id:string;changed?:string;name:string;tags?:string;link?:string;active?:boolean};
 function empty(){
-  return {first:0,assists:0,otherAd:0,otherChannel:0,unclear:0,delivered:0,returned:0,
+  return {visits:0,paths:0,taken:0,refused:0,closed:0,both:0,middle:0,role:"unknown",repeated:false,first:0,assists:0,otherAd:0,otherChannel:0,unclear:0,delivered:0,returned:0,
     manual:false,hold:false,review:false,captured:0,single:0,tag:"",closers:[] as {id:string;name:string;orders:number}[]};
 }
 export type Entry=ReturnType<typeof empty>;
 
-export function entryRoles(ads:Ad[],account:string,orders:any[],locks:string[]){
+type Visit={u:any;visits:number;at:Date};
+export function entryRoles(ads:Ad[],account:string,orders:any[],locks:string[],visits:Visit[]=[]){
   const known=new Set(ads.map(a=>a.id));
   const own=new Map(ads.filter(a=>a.account_id===account).map(a=>[a.id,a]));
   const roles=new Map<string,Entry>();
@@ -21,58 +22,89 @@ export function entryRoles(ads:Ad[],account:string,orders:any[],locks:string[]){
     if(!roles.has(id))roles.set(id,empty());
     return roles.get(id)!;
   };
+  const eligible=(id:string,at:number)=>{
+    const ad=own.get(id);
+    return !!ad && (!ad.changed || sofiaDay(at)>ad.changed);
+  };
   for(const id of locks) if(own.has(id))row(id).manual=true;
+  for(const v of visits){
+    const u=v.u;
+    if(!u||u.later)continue;
+    const id=exactAd({extra_id:u.aid,ad_id:u.id,ad:u.n,adset:u.t,campaign:u.c},known);
+    if(id&&eligible(id,new Date(v.at).getTime()))row(id).visits+=Number(v.visits);
+  }
   const seen=new Set<string>();
   for(const o of orders){
     const src=o.src,first=src?.first;
-    if(!o.id||seen.has(String(o.id))||first?.fine!=="meta_ads"||o.archived_at||
+    if(!o.id||seen.has(String(o.id))||!src||o.archived_at||
        ["abandoned","duplicate","canceled","archived"].includes(o.stage))continue;
-    const time=Date.parse(first.at),end=new Date(o.ordered_at).getTime();
-    if(!Number.isFinite(time)||!Number.isFinite(end)||time>end||end-time>30*86400e3)continue;
-    // Older orders kept only the campaign. Recover the ID only from a single
-    // unambiguous original form trail with the same first-visit timestamp.
-    const u=o.legacy;
-    const stored=u?{ad_id:u.id,ad:u.n,adset:u.t,campaign:first.campaign}:first;
-    let id=exactAd(stored,known);
-    // On older one-visit orders the same session opened and closed the sale.
-    // Never use this inference when there are two visits or a carried-over tag.
-    const single=src.touches===1 && src.fine==="meta_ads" && !src.later;
-    if(single&&!first.captured&&!id && ![stored.ad_id,stored.ad,stored.adset,stored.campaign].some(x=>known.has(String(x||"").trim())))
-      id=exactAd(src,known);
-    if(single&&exactAd(src,known)&&id!==exactAd(src,known))continue;
-    const ad=own.get(id);
-    if(!ad||ad.changed&&sofiaDay(time)<=ad.changed)continue;
+    const end=new Date(o.ordered_at).getTime();
+    if(!Number.isFinite(end))continue;
     seen.add(String(o.id));
-    const r=row(id);
-    r.first++;
-    if(single)r.single++;
-    if(first.captured)r.captured++;
-    if(!(Number(src.touches)>1))continue;
-    const paid=src.fine==="meta_ads" && !src.later;
+    const time=Date.parse(first?.at);
+    const valid=Number.isFinite(time)&&time<=end+1000&&end-time<=30*86400e3;
+    const paid=(src.fine==="meta_ads"||(!src.fine&&src.channel==="meta"))&&!src.later;
     const last=paid?exactAd(src,known):"";
-    if(last===id)continue;
-    if(last){
-      r.otherAd++;
-      if(own.has(last)){
-        const pair=r.closers.find(c=>c.id===last);
-        if(pair)pair.orders++;
-        else r.closers.push({id:last,name:own.get(last)!.name.slice(0,120),orders:1});
+    const single=valid&&src.touches===1&&paid&&first.fine==="meta_ads";
+    const u=o.legacy;
+    const stored=u?{ad_id:u.id,extra_id:u.aid,ad:u.n,adset:u.t,campaign:first?.campaign}:first;
+    let id=valid&&first.fine==="meta_ads"?exactAd(stored,known):"";
+    if(single&&!first.captured&&!id && ![stored.extra_id,stored.ad_id,stored.ad,stored.adset,stored.campaign].some(x=>known.has(String(x||"").trim())))id=last;
+    if(single&&last&&id&&id!==last)continue;
+
+    // One order, one outcome per distinct ad. A → B → B → C gives B
+    // one middle contact. A returning at checkout is not its own assist.
+    const involved=new Set<string>();
+    const touch=(key:string)=>{
+      const r=row(key);
+      if(!involved.has(key)){
+        involved.add(key);r.paths++;
+        if(o.stage==="delivered")r.taken++;
+        if(o.stage==="returned")r.refused++;
       }
-    } else if(!paid && src.fine && !["unknown","before","meta_ads"].includes(src.fine)){
-      r.otherChannel++;
-    } else {
-      r.unclear++;
-      continue;
+      return r;
+    };
+    if(last&&eligible(last,end))touch(last).closed++;
+    if(valid&&id&&eligible(id,time)){
+      const r=touch(id);
+      r.first++;
+      if(single)r.single++;
+      if(first.captured)r.captured++;
+      if(id===last)r.both++;
+      if(src.touches>1&&last!==id){
+        if(last){
+          r.otherAd++;
+          if(own.has(last)){
+            const pair=r.closers.find(c=>c.id===last);
+            if(pair)pair.orders++;
+            else r.closers.push({id:last,name:own.get(last)!.name.slice(0,120),orders:1});
+          }
+        } else if(!paid && src.fine && !["unknown","before","meta_ads"].includes(src.fine)){
+          r.otherChannel++;
+        } else r.unclear++;
+        if(last||(!paid&&src.fine&&!["unknown","before","meta_ads"].includes(src.fine))){
+          r.assists++;
+          if(o.stage==="delivered")r.delivered++;
+          if(o.stage==="returned")r.returned++;
+        }
+      }
     }
-    r.assists++;
-    if(o.stage==="delivered")r.delivered++;
-    if(o.stage==="returned")r.returned++;
+    const route=src.ad_path;
+    if(valid&&Array.isArray(route)&&route.length===src.touches&&route.length<=8){
+      for(const path of route.slice(1,-1)){
+        if(!Array.isArray(path?.ids)||!Number.isInteger(path.t))continue;
+        const t=path.t*1000;
+        if(t<time||t>end+1000)continue;
+        const candidates=[...new Set<string>(path.ids.filter((key:string)=>known.has(key)))];
+        const mid=candidates[0];
+        if(candidates.length!==1||mid===id||mid===last||!eligible(mid,t)||involved.has(mid))continue;
+        touch(mid).middle++;
+      }
+    }
   }
   for(const ad of own.values()){
     const tag=adTag(ad.id,ad.link,ad.tags);
-    // Missing tags or alternate tags that the first-visit trail has not
-    // observed yet require manual review, not credit as an assisting ad.
-    const check=!tag||(!["utm_id","ad_id"].includes(tag)&&!roles.get(ad.id)?.captured);
+    const check=!tag||(!["utm_id","ad_id","od_ad"].includes(tag)&&!roles.get(ad.id)?.captured);
     if(roles.has(ad.id) || ad.active){
       const r=row(ad.id);
       r.tag=tag;
@@ -81,24 +113,31 @@ export function entryRoles(ads:Ad[],account:string,orders:any[],locks:string[]){
   }
   for(const r of roles.values()){
     r.closers=r.closers.sort((a,b)=>b.orders-a.orders).slice(0,3);
-    // One observed hand-off is enough to require human review, never enough
-    // to declare incremental profit. Unclear exits are reported separately.
-    r.hold=r.manual || r.assists>0 || r.unclear>0;
+    r.hold=r.manual || r.assists>0 || r.middle>0 || r.unclear>0;
+    // Describe positions in observed paths. Never infer causality or add
+    // role counts to revenue. Keep a single-observation label provisional.
+    const opening=r.assists, closing=r.closed;
+    r.role=opening+closing+r.middle===0?"unknown":
+      r.middle>Math.max(opening,closing)?"warm":
+      (r.both>0||opening>0)&&closing>0&&Math.min(opening+r.both,closing)*3>=Math.max(opening+r.both,closing)?"full":
+      opening>closing?"open":"close";
+    r.repeated=r.role==="open"?opening>=3:r.role==="warm"?r.middle>=3:
+      r.role==="full"?Math.min(opening+r.both,closing)>=3:r.role==="close"&&closing>=3;
   }
   return roles;
 }
-
 export const checkEntry="Не е потвърден номерът при първото посещение. Провери проследяването и реши ръчно. Автоматичното спиране и замяна са блокирани.";
 export function entryReason(r:Entry){
   if (!r.hold && r.review)return checkEntry;
   return [r.manual?"Ръчна защита.":"",r.assists?"Първи контакт при "+r.assists+" поръчки с друг финал за 30 дни. Взети "+r.delivered+", върнати "+r.returned+".":"",
+    r.middle?"Междинно посещение при "+r.middle+" поръчки за 30 дни.":"",
     r.unclear?"Неясен последен контакт при "+r.unclear+" повторни посещения.":"",
     "Без автоматично спиране или замяна. Провери разхода и доставките."].filter(Boolean).join(" ");
 }
 
 export async function entryReport(account:string,today:string){
   const co=companyId();
-  const [book,ads,orders]=await Promise.all([
+  const [book,ads,orders,visits]=await Promise.all([
     readBook(account),
     q<Ad>(`SELECT a.id,a.account_id,a.name,a.effective_status='ACTIVE' AS active,
        a.info->>'url_tags' AS tags,a.info->>'link' AS link,
@@ -121,8 +160,13 @@ export async function entryReport(account:string,today:string){
        AND o.archived_at IS NULL AND o.stage NOT IN ('canceled','abandoned','duplicate','archived')
        AND o.ordered_at >= ($2::date AT TIME ZONE 'Europe/Sofia')
        AND o.ordered_at < (($3::date + 1) AT TIME ZONE 'Europe/Sofia')
-       AND o.src->'first'->>'fine'='meta_ads'`,[co,addDays(today,-29),today]),
+       AND (o.src->'first'->>'fine'='meta_ads' OR o.src->>'channel'='meta' OR o.src ? 'ad_path')`,[co,addDays(today,-29),today]),
+    q<Visit>(`SELECT v.utm AS u,count(*)::int AS visits,max(v.first_at) AS at
+       FROM visits v JOIN shops sh ON sh.id=v.shop WHERE sh.company_id=$1
+       AND v.first_at>=now()-interval '24 hours' AND v.utm IS NOT NULL AND NOT (v.utm ? 'later')
+       AND (v.source ~* 'facebook|instagram|^fb|^ig|meta' OR v.utm->>'ck'='fbclid' OR v.utm ? 'aid')
+       GROUP BY v.utm`,[co]),
   ]);
   const locks=applicable(book,today).filter(e=>e.kind==="entry").map(e=>e.text);
-  return entryRoles(ads,account,orders,locks);
+  return entryRoles(ads,account,orders,locks,visits);
 }

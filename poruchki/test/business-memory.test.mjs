@@ -84,7 +84,10 @@ test("first tracked ad guards assists, never a guess, last-click copy or previou
     order(10,{ad_id:"",fine:"meta_ads"}),order(11,{first:{...src.first,at:"2025-11-01"}})
   ],[]);
   const r=rows.get("301");
-  assert.equal(rows.size,1);
+  assert.equal(rows.size,2);
+  assert.equal(rows.get("302").role,"close");
+  assert.equal(rows.has("303"),false);
+  assert.equal(rows.has("304"),false);
   assert.deepEqual([r.hold,r.first,r.assists,r.otherAd,r.otherChannel,r.unclear,r.delivered,r.returned],[true,5,2,1,1,1,1,1]);
   assert.equal(entryRoles(ads,"a",[order(3,{ad_id:"301"})],[]).get("301").hold,false);
   const a={id:"301",adsetId:"123",name:"Ad",ageH:200,active:true,spend:200,conv:0,cpa:null,freq:8,clicks:20,impressions:7000};
@@ -119,4 +122,30 @@ test("alternate tags and missing first touch require review before pausing or sw
     assert.equal(guarded.verdicts.get("309").v,"review");
     assert.equal(guarded.actions.length,0);
   }
+});
+
+import {newAdTags} from "../netlify/lib/meta.mts";
+test("new ad tags do not overwrite a campaign ID, a custom value or an existing macro",()=>{
+  const link="https://shop.test/gel?utm_id=1122&utm_source=fb";
+  const tags=newAdTags(link,"utm_source=facebook&utm_medium=paid&utm_id={{ad.id}}&ref=blue");
+  assert.equal(tags,"utm_medium=paid&ref=blue&od_ad={{ad.id}}");
+  assert.equal(adTag("300",link,tags),"od_ad");
+  assert.equal(newAdTags(link,tags),tags);
+  assert.throws(()=>newAdTags("https://shop.test/?utm_id=555&od_ad=333",""),/od_ad/);
+});
+test("four observed roles, no duplicate middle assists or cross-account leakage",()=>{
+  const ids=["301","302","303","304","305"];
+  const ads=ids.map(id=>({id,account_id:id==="305"?"b":"a",active:true,name:id,tags:"utm_id={{ad.id}}"}));
+  const when=Date.parse("2026-03-05T05:30:00Z");
+  const order=(id,path)=>({id,stage:"delivered",ordered_at:new Date(when+500000),src:srcOf({vsource:"Facebook",utm:{id:path.at(-1)},trail:path.map((a,i)=>({s:"Facebook",t:when/1000+i*5,u:{id:"100",aid:a}}))})});
+  const rows=entryRoles(ads,"a",[order(1,["301","302","302","303"]),order(1,["301","303"]),order(2,["304"]),order(3,["305","303"]),order(4,["301","302","303"]),order(5,["301","302","303"])],[],[{u:{aid:"301"},at:new Date(),visits:2},{u:{aid:"301",later:true},at:new Date(),visits:5}]);
+  assert.deepEqual(ids.map(id=>rows.get(id)?.role),["open","warm","close","full",undefined]);
+  assert.equal(rows.get("302").middle,3);
+  assert.equal(rows.get("302").taken,3);
+  assert.equal(rows.get("302").hold,true);
+  assert.equal(rows.get("301").visits,2);
+  assert.equal(rows.get("302").repeated,true);
+  assert.equal(rows.get("304").repeated,false);
+  assert.equal(rows.get("304").paths,1);
+  assert.equal(rows.get("303").closed,4);
 });

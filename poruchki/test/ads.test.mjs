@@ -369,6 +369,18 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   assert.equal(man.data.mode, "manual");
   assert.equal(writes.length, 0);
 
+  const control=(options)=>api("/api/ads/auto/control",{account:"act_111",previous:"manual",wasCreating:false,create:false,...options});
+  assert.equal((await control({mode:"auto"})).status,400);
+  assert.equal((await control({mode:"semi",create:true})).status,200);
+  assert.equal((await control({mode:"manual"})).status,409);
+  const ownControls=(await api("/api/ads/auto?account=act_111")).data;
+  assert.equal(ownControls.controls.create,true);
+  assert.equal(ownControls.mode,"semi");
+  assert.equal((await api("/api/ads/auto?account=act_222")).data.controls.create,false);
+  assert.equal((await control({previous:"semi",wasCreating:true,mode:"auto",confirmed:true})).status,200);
+  assert.equal((await api("/api/ads/run",{account:"act_111",expectedMode:"semi"})).status,409);
+  assert.equal((await control({previous:"auto",mode:"manual"})).status,200);
+  assert.equal(writes.length,0);
   // Semi-automatic: proposals (once), a note in Telegram, approve one, reject one.
   await api("/api/ads/settings", { accounts: { act_111: { mode: "semi" } } });
   const semi = await api("/api/ads/run", { account: "act_111" });

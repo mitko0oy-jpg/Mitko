@@ -55,8 +55,23 @@
     try {
       utm = JSON.parse(store("session", "pr_utm") || "null");
     } catch (e) {}
+    var uq = new URLSearchParams(location.search);
+    // A second tagged click can open in the very same tab. Keep the previous
+    // visit in the trail but do not reuse its lead, landing or source.
+    if (utm && typeof utm === "object") {
+      var incoming = {id:uq.get("utm_id")||uq.get("ad_id"),n:uq.get("utm_content"),t:uq.get("utm_term"),c:uq.get("utm_campaign"),aid:uq.get("od_ad")||(uq.get("utm_id")&&uq.get("ad_id"))};
+      var newClick = Object.keys(incoming).some(function(k){
+        return /^\d{3,30}$/.test(incoming[k]||"") && (utm.later || incoming[k] !== utm[k]);
+      });
+      if(newClick){
+        store("session","pr_sid",(sid=newId()));
+        store("session","pr_src","");
+        store("session","pr_path","[]");
+        if(noTrack)vid=sid;
+        utm=null;
+      }
+    }
     if (!utm || typeof utm !== "object") {
-      var uq = new URLSearchParams(location.search);
       var pick = { s: "utm_source", m: "utm_medium", c: "utm_campaign", t: "utm_term", n: "utm_content", id: "utm_id" };
       var u = {};
       var any = false;
@@ -67,6 +82,8 @@
           any = true;
         }
       }
+      var aid=uq.get("od_ad")||(u.id && uq.get("ad_id"));
+      if (/^\d{3,30}$/.test(aid||"")) { u.aid=aid; any=true; }
       if (!u.id && uq.get("ad_id")) {
         u.id = String(uq.get("ad_id")).slice(0, 40);
         any = true;
@@ -266,7 +283,7 @@
       } catch (e) {}
       if (ref === location.hostname.replace(/^www\./, "")) ref = "";
       source =
-        qs.get("fbclid") || /facebook|instagram|fb\.com|fb\.me/.test(ref) || /^(fb|facebook|ig|instagram)/i.test(qs.get("utm_source") || "")
+        qs.get("fbclid") || /^\d{3,30}$/.test(qs.get("od_ad")||"") || /facebook|instagram|fb\.com|fb\.me/.test(ref) || /^(fb|facebook|ig|instagram)/i.test(qs.get("utm_source") || "")
           ? "Facebook / Instagram"
           : qs.get("gclid") || qs.get("gbraid") || qs.get("wbraid")
             ? "Google реклама"
@@ -307,7 +324,7 @@
         var tu = {};
         if (adHere) {
           // Preserve alternative numeric ad tags only, never free-form content.
-          ["n","t"].forEach(function(k) {
+          ["n","t","aid"].forEach(function(k) {
             if (/^\d{3,30}$/.test(utm[k] || "")) tu[k] = utm[k];
           });
           ["c", "id", "m", "s", "ck"].forEach(function (k) {

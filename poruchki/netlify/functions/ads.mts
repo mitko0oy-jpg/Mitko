@@ -50,7 +50,7 @@ import {
   rejectIdea,
   runAdsJob,
   runAutopilot,
-  saveAutoSettings,
+  saveAutoSettings,saveControl,
   scanNow,
   importMarketNow,
   useIdea,
@@ -243,7 +243,7 @@ export default handle(async (req, ctx) => {
       );
     }
     case "run":
-      return json(await evaluateAccount(account(b.account), { force: true, by }));
+      return json(await evaluateAccount(account(b.account), { force: true, by, expectedMode:str(b.expectedMode,10) }));
     case "proposals": {
       if (idPart === "all") {
         const acc = account(b.account);
@@ -306,6 +306,8 @@ export default handle(async (req, ctx) => {
     }
     case "auto":
       switch (idPart) {
+        case "control":
+          return json(await saveControl(account(b.account),b));
         case "memory":
           return json({book:await writeBook(account(b.account),b,sofiaDay())});
         case "settings":
