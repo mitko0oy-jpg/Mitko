@@ -34,3 +34,11 @@ test("Excel ZIP has a central directory",()=>{
   assert.equal(f.readUInt32LE(0),0x04034b50);
   assert.equal(f.readUInt32LE(f.length-22),0x06054b50);
 });
+import {netCash,invoiceHints} from "../public/assets/closing-math.js";
+test("net bank flow adds signed expenses and Gmail suggestions rank a document number first",()=>{
+  assert.equal(netCash({in:9.51,out:-10.32}),-0.81);
+  assert.equal(netCash({in:110,out:-10}),100);
+  const hints=invoiceHints({name:"Invoice-ABC-12345.pdf",from:"Vendor Ltd"},[{party:"Vendor"},{entry_doc:"ABC-12345"},{party:"Other"}]);
+  assert.equal(hints.length,2);
+  assert.equal(hints[0].exact,true);
+});

@@ -1,3 +1,4 @@
+import {netCash,invoiceHints} from "./closing-math.js";
 import {api,esc,eur} from "./app.js";
 const path="/api/acc/closing/";
 const get=(m,a)=>api(path+a+"?month="+m);
@@ -11,7 +12,7 @@ const states={open:"За проверка",prepared:"Подготвено",submi
 export async function director(view,m,active){
   const r=await get(m,"director");
   if(!active())return;
-  const [prev,x]=r.months,c=r.cash,flow=c.in-c.out,bank=c.in||c.out,partial=m===r.today.slice(0,7);
+  const [prev,x]=r.months,c=r.cash,flow=netCash(c),bank=c.in||c.out,partial=m===r.today.slice(0,7);
   const rec=[];
   const add=(t,title,detail)=>rec.push(`<div><b>${title}</b><div>${detail} ${link(t,"Преглед")}</div></div>`);
   if(x.cogsMissing)add("prodazhbi","Печалбата може да е завишена",x.cogsMissing+" реда без себестойност. Провери връзките със склада.");
@@ -95,7 +96,7 @@ export async function packet(view,m,active){
   <p class="small muted">EduBel включва доставените продукти със зададени 9% след отстъпки, без доставка и преди възстановяванията. Виж разбивката в Excel.</p></section>
   <section class="card stack"><div class="row spread"><h2>1. Банково извлечение</h2>${link("banka","Банка")}</div>
   ${!r.lines?`<label>Внеси CSV в EUR и потърси в Gmail за ${m}<input id="statement" type="file" accept=".csv,.tsv"></label><div class="small muted">UTF-8 · Отрицателна сума за разход. Уникална референция за всяко движение.<br>Дата;Сума;Валута;Контрагент;Основание;Референция;Сметка<br>${m}-01;-12,50;EUR;Доставчик;Абонамент;TR001;Банка</div>`:"Внесено извлечение · "+r.lines+" движения."}
-  <details ${missing.length?"open":""}><summary>Плащания за проверка (${missing.length})</summary><div class="scroll"><table class="tbl"><thead><tr><th>Дата</th><th>Контрагент и основание</th><th>Сума</th><th>Документ</th></tr></thead><tbody>
+  <details><summary>Плащания за проверка (${missing.length})</summary><div class="scroll"><table class="tbl"><thead><tr><th>Дата</th><th>Контрагент и основание</th><th>Сума</th><th>Документ</th></tr></thead><tbody>
   ${missing.map(b=>`<tr><td>${date(b.day)}</td><td>${esc(b.party)}<br>${esc(b.description)}</td><td>${esc(b.amount)} ${esc(b.currency)}</td><td>${esc(b.entry_doc||b.status)} ${b.suggestions.length?"· вероятен PDF ↓":""}</td></tr>`).join("")}</tbody></table></div></details>
   <div class="muted small">Липсваща връзка с PDF не доказва липсваща фактура. В Excel са отделени и движенията за друг вид документ.</div></section>
   <section class="card stack"><h2>2. Събери фактурите</h2><div class="row"><button id="mailSearch" class="btn sm">Потърси PDF в Gmail</button><label>Добави от платформа или компютър<input id="pdfs" type="file" accept=".pdf" multiple></label></div>
@@ -143,8 +144,12 @@ export async function packet(view,m,active){
     search.textContent="Проверявам Gmail…";
     let x;
     try{x=await post(m,"gmail",{page})}finally{search.textContent=page?"Следващи писма":"Потърси PDF в Gmail"}
-    choices.push(...x.items);page=x.next;search.hidden=!page;search.textContent="Следващи писма";
-    found.innerHTML=`<p>${esc(x.mail)} · ${choices.length} PDF · ${page?"Има още писма":"Край на резултатите"}</p>${choices.map((item,i)=>`<label class="row"><input type="checkbox" value="${i}" ${item.checked?"checked":""}>${esc(item.day)} · ${esc(item.name)} · ${esc(item.from)}</label>`).join("")}<button class="btn sm">Добави избраните PDF</button>`;
+    for(const item of x.items)item.hints=invoiceHints(item,missing);
+    choices.push(...x.items);
+    const rank=x=>x.hints[0]?.exact?2:x.hints.length?1:0;
+    choices.sort((a,b)=>rank(b)-rank(a));
+    page=x.next;search.hidden=!page;search.textContent="Следващи писма";
+    found.innerHTML=`<p>${esc(x.mail)} · ${choices.length} PDF · ${choices.filter(item=>item.hints.length).length} с възможна връзка · ${page?"Има още писма":"Край на резултатите"}</p>${choices.map((item,i)=>`<label class="row"><input type="checkbox" value="${i}" ${item.checked?"checked":""}>${esc(item.day)} · ${esc(item.name)} · ${esc(item.from)} ${item.hints.length?`<small class="muted">По ${item.hints[0].exact?"номер":"име"} · ${item.hints.length} възможни плащания · ${payment(item.hints[0].b)}</small>`:""}</label>`).join("")}<button class="btn sm">Добави избраните PDF</button>`;
     found.onchange=e=>choices[e.target.value].checked=e.target.checked;
     found.querySelector("button").onclick=()=>run(async()=>{
       const selected=choices.filter(x=>x.checked);if(!selected.length)return;
