@@ -91,10 +91,11 @@ function overview(ov,E){
   const a=ov.results?.all,ads=ov.knowledge?.entryAds||[];
   const active=ads.filter(x=>x.on),review=active.filter(x=>x.entry?.review&&!x.entry.hold).length;
   const guarded=active.filter(x=>x.entry?.hold).length;
-  const metrics=[["chart","Разход",money(a?.spend),"за профила"],["order","Свързани поръчки",a?num(a.orders):"—","по точен номер"],["package","Взети пратки",a?num(a.delivered):"—",a?num(a.returned)+" върнати":""],["coin","Цена за взета",money(a?.costDelivered),"по свързани поръчки"]];
+  const metrics=[["chart","Разход",money(a?.spend),"за профила"],["coin","Покупки в Meta",a?num(a.meta):"—",a?.meta?money(a.spend/a.meta)+" за покупка":"по данни на Meta"],["order","Свързани поръчки",a?num(a.orders):"—","по точен номер"],["package","Взети пратки",a?num(a.delivered):"—",a?num(a.returned)+" върнати · само свързани":""]];
   const todo=ov.ideas.filter(i=>i.status==="review"||i.status==="ready").length;
   return `<div class="pd-heading"><h2>Резултати</h2><span>Последни 30 дни</span></div>
   <div class="pd-metrics">${metrics.map(([ic,label,v,sub])=>`<div><div>${icon(ic)}${label}</div><b>${v}</b><span>${sub}</span></div>`).join("")}</div>
+  ${a&&(a.meta>a.orders||review)?'<div class="pd-attribution">Meta и магазинът отчитат покупките по различен начин. Взетите и върнатите пратки тук са само от поръчките с точен номер на реклама.</div>':""}
   <div class="pd-grid">${decisions(ov,E)}<div class="pd-aside">
     <section class="card">${heading("Проследяване",icon("flow"))}
     <p class="pd-detail">${active.length?`Номерът е получен от сайта за <b>${num(active.filter(x=>x.entry?.visits).length)} от ${num(active.length)}</b> активни реклами през последните 24 часа.`:"Няма данни за активни реклами."}</p>
@@ -129,7 +130,7 @@ export function roleView(ov){
   return `<section class="card pd-journey">
     ${heading("Роли на рекламите","Поръчки за 30 дни")}
     <div class="pd-roles">${Object.entries(roles).slice(0,4).map(([k,[name]])=>`<button type="button" data-focusrole="${k}"><span class="pd-dot" data-role="${k}"></span>${name}<b>${num(known.filter(a=>a.entry.role===k).length)}</b></button>`).join("")}</div>
-    <div class="pd-line"><span>${num(known.length)} реклами с наблюдавана роля · включително спрени с поръчки</span><span>За ${num(active.filter(a=>a.entry?.tag).length)} от ${num(active.length)} активни има настроен номер</span></div>
+    <div class="pd-line"><span>${num(known.length)} реклами с наблюдавана роля · включително спрени с поръчки</span><span>За ${num(active.filter(a=>a.entry?.tag).length)} от ${num(active.length)} активни Meta показва параметър за номер на реклама</span></div>
     <details class="pd-faq"><summary>Как се определят ролите и кога пазим реклама</summary>
       ${Object.entries(roles).map(([key,[name,what]])=>`<p><b>${name}</b> · ${what}</p>`).join("")}
       <p>Показваме най-честата позиция. При участие в началото и края отчитаме универсална роля, ако по-рядката позиция е поне една трета от по-честата и междинната не е водеща. Три случая в съответната роля са праг за „повтаря се“, без гаранция за причинност или печалба.</p>

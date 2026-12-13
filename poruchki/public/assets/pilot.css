@@ -139,3 +139,4 @@
   .pd-bottom {gap:12px}
   .pd-grid .card,.pd-journey {padding:12px}
 }
+.pd-attribution {color:var(--text-2);font-size:13px;line-height:1.55;border-left:3px solid var(--bar-soft);padding-left:12px}

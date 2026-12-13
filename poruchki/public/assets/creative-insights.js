@@ -39,13 +39,17 @@ function offerCard(o, enabled, cap) {
 export function resultsCard(r, enabled, cap) {
   if (!r) return '<div class="note">Отчетът за доставките не е достъпен в момента.</div>';
   const a = r.all, t = r.tracking;
+  // Do not display whole-account spend / a partial sample of deliveries as a unit cost.
+  const partial=!!(t?.review||t?.conflicts||t?.group||t?.label||t?.active>t?.tagged+(t?.alternate||0)||a.orders<a.meta);
+  const amount=(x,value)=>partial||x.orders<x.meta?"—":money(value);
   const table = (rows, label) => `<div class="scroll"><table class="tbl"><thead><tr><th>${label}</th>
       ${["Разход","Покупки в Meta","Поръчки по ID","Взети","Върнати","Цена за взета","Остатък"].map(x=>`<th class="r">${x}</th>`).join("")}
     </tr></thead><tbody>${rows.map(x => `<tr><td>${esc(x.kind || x.name)}</td>
-      ${[money(x.spend),num(x.meta),num(x.orders),num(x.delivered),num(x.returned),money(x.costDelivered),money(x.contribution)].map(y=>`<td class="r">${y}</td>`).join("")}
+      ${[money(x.spend),num(x.meta),num(x.orders),num(x.delivered),num(x.returned),amount(x,x.costDelivered),amount(x,x.contribution)].map(y=>`<td class="r">${y}</td>`).join("")}
     </tr>`).join("")}</tbody></table></div>`;
   return `<section class="card stack"><div class="row spread"><h2>Какво остава след реклама</h2><span class="muted small">30 дни · ${esc(r.from)} – ${esc(r.to)}</span></div>
-    <div class="ap-stats">${metric("Остатък",money(a.contribution))}${metric("Реклама",money(a.spend))}${metric("Цена за взета",money(a.costDelivered))}${metric("Взети от приключилите",pct(a.deliveryPct))}${metric("Чакащи",num(a.open))}${metric("Цена на поръчка",money(a.cpa))}</div>
+    ${partial?'<div class="note">Проследяването е непълно или броят покупки се разминава. Скрихме остатъка и цените на поръчка и взета пратка, защото целият разход се сравнява само с разпознатите поръчки.</div>':""}
+    <div class="ap-stats">${metric("Остатък",amount(a,a.contribution))}${metric("Реклама",money(a.spend))}${metric("Цена за взета",amount(a,a.costDelivered))}${metric("Взети от приключилите",pct(a.deliveryPct))}${metric("Чакащи",num(a.open))}${metric("Цена на поръчка",amount(a,a.cpa))}</div>
     <div class="small">По номер на реклама са свързани <b>${num(a.orders)}</b> поръчки. Взети <b>${num(a.delivered)}</b> · върнати <b>${num(a.returned)}</b> · покупки в Meta <b>${num(a.meta)}</b>.</div>
     ${t ? `<div class="note">Проследяване · ${num(t.tagged)} от ${num(t.active)} активни реклами имат точен номер в utm_id или ad_id. В други полета са настроени ${num(t.alternate||0)}. За 30 дни са разпознати ${num(t.other)} поръчки по уникален номер на реклама в друго поле. Извън сметката остават съвпаденията по име или етикет (${num(t.label)}), само по група или кампания (${num(t.group)}) и противоречивите номера (${num(t.conflicts)}).${!a.orders ? " Провери дали utm_id={{ad.id}} стига до поръчката. Без точна връзка не може да се оцени печалбата на банера." : ""}</div>` : ""}
     ${a.costMissing ? '<div class="note">Липсва себестойност или продукт. Попълни данните в „Печалба“, за да видиш остатъка.</div>' : ""}
