@@ -342,6 +342,8 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   assert.equal(loser.verdict.v, "kill");
   const young = s1.ads.find((a) => a.name === "Young");
   assert.equal(young.verdict.v, "learn");
+  assert.equal(young.entry.review,true);
+  assert.equal(rep.attribution30.review,2);
   assert.equal(young.canceled, 1, "found by its own utm_content label");
   const meh = camp.adsets.find((s) => s.name === "Рамо").ads[0];
   assert.equal(meh.orders, 1, "matched by the names");
@@ -406,6 +408,7 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   assert.ok(!r1.proposals.some(a=>a.id===old.id));
   assert.equal((await api(`/api/ads/proposals/${old.id}/approve`,{})).status,409);
   assert.equal((await api("/api/ads/do",{account:"act_111",kind:"swap",id:"3002",level:"ad"})).status,409);
+  assert.equal((await api("/api/ads/do",{account:"act_111",kind:"pause",id:"3005",level:"ad",suggested:true})).status,409);
   assert.equal(writes.length,stopWrites);
   // Recover an old order via the original shop and form, then verify that
   // a manual lock also works for an ad with no usable tracking.

@@ -32,17 +32,21 @@ function entries(k) {
     const r=a.entry||{};
     return {...a,manual,hold:manual||r.assists>0||r.unclear>0};
   }).filter(a=>a.hold||a.entry?.first).sort((a,b)=>Number(b.on)-Number(a.on)||Number(b.hold)-Number(a.hold)||(b.entry?.assists||0)-(a.entry?.assists||0));
+  const review=k.entryAds.filter(a=>a.on&&a.entry?.review&&!a.entry?.assists&&!a.entry?.unclear&&!k.book.entries.some(e=>e.kind==="entry"&&e.text===a.id&&(!e.until||e.until>=k.today)));
+  const tags=Object.entries(k.tagged?.byTag||{}).map(([field,n])=>esc(field)+" · "+num(n)).join(", ");
   const held=list.filter(a=>a.hold&&a.on).length;
-  return `<details class="am-note small" id="kmEntry"><summary><b>Входящи реклами</b> · ${held} защитени активни · 30 дни</summary>
+  return `<details class="am-note small" id="kmEntry"><summary><b>Входящи реклами</b> · ${held} защитени активни · ${review.length} за проверка · 30 дни</summary>
     <p>Първото проследено посещение в този браузър и сайт може да е от различна реклама от последната. Броим поръчки за последните 30 дни. Подпомогнатите не се прибавят към продажбите.</p>
     <p>При поне една поръчка с различен или неуточнен финал след повторно посещение изключваме автоматичното спиране и замяна до преглед или отпадане на сигнала. Върнатите пратки се виждат отделно. Бюджетните ограничения остават в сила.</p>
-    <p>${k.tagged?`${num(k.tagged.tagged)} от ${num(k.tagged.active)} активни реклами са с настроен номер в utm_id или ad_id. `:""}Без точен номер на първата реклама може да пропуснем принос. За ръчна защита избери „Запомни правило“ → „Защити входяща реклама“.</p>
+    <p>${k.tagged?`${num(k.tagged.tagged+(k.tagged.alternate||0))} от ${num(k.tagged.active)} активни реклами са с настроен номер. ${tags} `:""}Без точен номер на първата реклама може да пропуснем принос. За ръчна защита избери „Запомни правило“ → „Защити входяща реклама“.</p>
+    ${review.length?`<details><summary>Изискват ръчен преглед (${num(review.length)})</summary><p>Блокирани са автоматичното спиране и замяна. Номерът на рекламата липсва или е в друго поле и още не е потвърден при първо посещение. Това не доказва продажби.</p>
+    ${review.map(a=>`<div style="overflow-wrap:anywhere">${esc(a.name)} · ${esc(a.group)} · ${esc(a.id)} · ${esc(a.entry.tag||"без разпознат номер")}</div>`).join("")}</details>`:""}
     ${list.map(a=>{
       const r=a.entry;
       return `<article class="am-note" style="overflow-wrap:anywhere">
        <div class="row spread"><b>${esc(a.name)}</b> <span class="am-v ${a.hold?"learn":""}">${a.manual?"Ръчна защита":a.hold?r.assists?"Пази входа":"Провери пътя":"Първи контакт"}</span></div>
        <div class="muted">${esc(a.group)} · ${esc(a.id)} · ${a.on?"Активна":"Неактивна"}</div>
-       ${r?.first?`<p>Първи контакт при ${num(r.first)} поръчки · ${num(r.assists)} подпомогнати, от тях ${num(r.delivered)} взети и ${num(r.returned)} върнати</p>
+       ${r?.first?`<p>Първи контакт при ${num(r.first)} поръчки · ${num(r.single||0)} в едно посещение · ${num(r.assists)} подпомогнати, от тях ${num(r.delivered)} взети и ${num(r.returned)} върнати</p>
         <div>Финал през друга реклама ${num(r.otherAd)} · друг канал ${num(r.otherChannel)} · неуточнен ${num(r.unclear)}</div>
         ${r.closers.map(x=>`<div>→ ${esc(x.name)} · ${num(x.orders)} поръчки</div>`).join("")}`:"Няма свързани първи посещения."}
       </article>`;

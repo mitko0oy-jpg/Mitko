@@ -96,3 +96,27 @@ test("first tracked ad guards assists, never a guess, last-click copy or previou
     assert.equal(guarded.actions.length,0);
   }
 });
+
+import {adTag} from "../netlify/lib/ad-source.mts";
+test("alternate tags and missing first touch require review before pausing or swapping",()=>{
+  assert.equal(adTag("309","","utm_id={{campaign.id}}&utm_content={{ad.id}}"),"utm_content");
+  assert.equal(adTag("309","https://shop.test/?utm_term=%7B%7Bad.id%7D%7D"),"utm_term");
+  assert.equal(adTag("309","","utm_content={{ad.name}}&utm_term={{adset.id}}"),"");
+  assert.equal(adTag("309","","utm_id=405&ad_id=309"),"");
+  assert.equal(adTag("309","","utm_id=309&utm_id=444"),"");
+  const ads=[{id:"309",account_id:"a",active:true,name:"ad",tags:"utm_content={{ad.id}}"}];
+  const order={id:1,ordered_at:"2026-03-06T12:00:00Z",stage:"delivered",src:{fine:"meta_ads",ad:"309",first:{at:"2026-03-06T11:00:00Z",fine:"meta_ads"},touches:1}};
+  const role=(o)=>entryRoles(ads,"a",[o],[]).get("309");
+  const legacy=role(order);
+  assert.deepEqual([legacy.first,legacy.single,legacy.review,legacy.assists],[1,1,true,0]);
+  assert.equal(role({...order,src:{...order.src,touches:2}}).first,0);
+  assert.equal(role({...order,src:{...order.src,later:true}}).first,0);
+  assert.equal(role({...order,src:{...order.src,first:{...order.src.first,captured:true,ad:"309"}}}).review,false);
+  const a={id:"309",adsetId:"123",name:"Ad",ageH:200,active:true,spend:200,conv:0,cpa:null,freq:8,clicks:20,impressions:7000,reviewReason:"Tracking"};
+  const input={goals:DEFAULT_GOALS,days:7,now:new Date(),totalBudget:0,ordersPerDay:0,boxes:[],adsets:[],drafts:[{id:7,adsetId:"123",name:"Swap"}]};
+  for(const spend of [200,1]){
+    const guarded=decide({...input,ads:[{...a,spend}]});
+    assert.equal(guarded.verdicts.get("309").v,"review");
+    assert.equal(guarded.actions.length,0);
+  }
+});

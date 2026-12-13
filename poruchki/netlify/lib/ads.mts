@@ -1,5 +1,5 @@
 import { applicable, forbiddenCopy, readBook } from "./business-memory.mts";
-import {entryReport,entryReason} from "./entry-ads.mts";
+import {entryReport,entryReason,checkEntry} from "./entry-ads.mts";
 import { exactAd } from "./ad-source.mts";
 // Рекламен мениджър: Meta рекламите на фирмата, управлявани от OrderDesk.
 //  - syncMeta(): профилите, кампаниите, ад сетовете, рекламите и числата по дни → meta_* (в синхронизацията на 30 мин).
@@ -489,7 +489,7 @@ export async function accountReport(account: string, days: number, now = new Dat
   // Orders → ads.
   const match = matcher(allObjs);
   const knownAds = new Set<string>(allObjs.filter(a=>a.level==="ad").map(a=>a.id));
-  const tracking = { conflicts: 0, exact: 0, other: 0, label: 0, group: 0, active: 0, tagged: 0 };
+  const tracking = { conflicts: 0, exact: 0, other: 0, label: 0, group: 0, active: 0, tagged: 0, alternate:0, byTag:{} as Record<string,number>, review:0 };
 
   const per = new Map<string, M>(); // object id → orders in the period
   // The correction of Meta's purchases is learnt only where it can be: ads that carry the utm parameters, on the days
@@ -663,11 +663,12 @@ export async function accountReport(account: string, days: number, now = new Dat
   // Check configured parameters, not whether redirects actually preserve them.
   for (const a of ads.filter(isOn)) {
     tracking.active++;
-    const link = String(a.info?.link || "").split("#")[0];
-    const query = new URLSearchParams([link.slice(link.indexOf("?") < 0 ? link.length : link.indexOf("?") + 1),
-      String(a.info?.url_tags || "").replace(/^[?&]/, "")].join("&"));
-    const ids = query.getAll("utm_id").some(Boolean) ? query.getAll("utm_id") : query.getAll("ad_id");
-    if (ids.length && ids.every(v => v === "{{ad.id}}" || v === a.id)) tracking.tagged++;
+    const e=entries.get(a.id);
+    const tag=e?.tag;
+    if(tag==="utm_id"||tag==="ad_id") tracking.tagged++;
+    else if(tag) tracking.alternate++;
+    if(tag)tracking.byTag[tag]=(tracking.byTag[tag]||0)+1;
+    if(e?.review&&!e.hold)tracking.review++;
   }
   const adRows = ads.map((a) => {
     const st: any = statOf.get(a.id) || {};
@@ -789,7 +790,7 @@ export async function accountReport(account: string, days: number, now = new Dat
       const k = own ? a.be! / econ!.be : 1;
       return {
         id: a.id, name: a.name, adsetId: a.adset_id, campaignId: a.campaign_id, active: a.on, ageH: a.ageH, spend: a.spend, impressions: a.impressions,
-        entryReason:a.entry?.hold?entryReason(a.entry):undefined,
+        entryReason:a.entry?.hold?entryReason(a.entry):undefined, reviewReason:a.entry?.review?checkEntry:undefined,
         clicks: a.clicks, freq: a.freq, conv: a.conv, cpa: a.cpa, landingWeak: a.landingWeak,
         ...(a.offerLimit || (own ? { targetCpa: r2(Math.max(0.5, g.targetCpa * k)), maxCpa: r2(Math.max(0.5, g.maxCpa * k)) } : {})),
       };
@@ -840,7 +841,7 @@ export async function accountReport(account: string, days: number, now = new Dat
     daily: daily.map((d: any) => ({ day: d.day, spend: r2(eur(d.spend)), purchases: r2(d.purchases) })),
     tree,
     actions: result.actions,
-    proposals: open.filter(p=>!(["pause","swap","replace"].includes(p.kind) && entries.get(p.object_id)?.hold)),
+    proposals: open.filter(p=>!(["pause","swap","replace"].includes(p.kind) && (entries.get(p.object_id)?.hold||entries.get(p.object_id)?.review))),
     medianConv: medianConv != null ? r2(medianConv * 100) : null,
   };
 }
@@ -912,7 +913,7 @@ export async function doAction(a: DoIn, by: string, opts: { auto?: boolean; prop
     // assisted order. Explicit owner controls and undo stay available.
     if ((opts.auto || opts.proposalId || opts.suggested || a.kind==="swap") && ["pause","swap","replace"].includes(a.kind)){
       const role=(await entryReport(a.account,sofiaDay())).get(a.id);
-      if(role?.hold)throw new HttpError(409,"entry",entryReason(role));
+      if(role?.hold||role?.review)throw new HttpError(409,"entry",entryReason(role));
     }
     if (a.kind === "pause" || a.kind === "activate") {
       const o = await objectOf(a.account, a.id);

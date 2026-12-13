@@ -130,6 +130,7 @@ export type AdIn = {
   conv: number; // real orders (or the corrected Meta purchases)
   cpa: number | null;
   entryReason?: string;
+  reviewReason?:string;
   landingWeak?: boolean; // people click but the page does not sell
   // Its own prices from the profit (more refused parcels = a lower price an order may cost); missing = the goals'.
   targetCpa?: number;
@@ -153,7 +154,7 @@ export type BoxIn = {
 export type AdsetIn = { id: string; name: string; active: boolean; activeAds: number };
 export type DraftIn = { id: number; adsetId: string; name: string };
 
-export type Verdict = "entry" | "learn" | "kill" | "fatigue" | "weak" | "win" | "watch" | "off";
+export type Verdict = "review" | "entry" | "learn" | "kill" | "fatigue" | "weak" | "win" | "watch" | "off";
 export const VERDICTS: Record<Verdict, string> = {
   learn: "Учи се",
   kill: "Спри",
@@ -161,6 +162,7 @@ export const VERDICTS: Record<Verdict, string> = {
   weak: "Слаб криейтив",
   win: "Скалирай",
   entry: "Пази входа",
+  review: "Провери проследяването",
   watch: "Наблюдавай",
   off: "Спряна",
 };
@@ -199,6 +201,10 @@ const hoursSince = (iso: string | null, now: Date) => (iso ? (now.getTime() - Da
 export function judgeAd(a: AdIn, g0: Goals): { v: Verdict; why: string } {
   if (!a.active) return { v: "off", why: "" };
   if (a.entryReason) return { v:"entry",why:a.entryReason };
+  if (a.reviewReason) {
+    const raw=judgeAd({...a,reviewReason:undefined},g0);
+    return ["kill","weak","fatigue"].includes(raw.v)?{v:"review",why:raw.why+". "+a.reviewReason}:raw;
+  }
   const g = a.targetCpa != null && a.maxCpa != null ? { ...g0, targetCpa: a.targetCpa, maxCpa: a.maxCpa } : g0;
   const kill = g.killSpendX * g.targetCpa;
   const young = a.ageH < g.learningHours && a.spend < 2 * g.maxCpa;
