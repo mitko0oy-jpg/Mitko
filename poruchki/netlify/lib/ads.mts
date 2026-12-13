@@ -10,7 +10,10 @@ import { HttpError, env } from "./http.mts";
 import { getRates, rateFor } from "./fx.mts";
 import { dataHold, groupHold, staleAds } from "./creative-strategy.mts";
 import { companyId, cKey } from "./tenant.mts";
-import { LANG_NAMES } from "./countries.mts";
+import { offerPage } from "./banner-memory.mts";
+import { accountResults } from "./creative-results.mts";
+import { budgetLimit, keyFor, localLimit } from "./offer-goals.mts";
+import { adsetLang, LANG_COUNTRY, LANG_NAMES } from "./countries.mts";
 import { clarityPages, pathOf } from "./clarity.mts";
 import { notifyTeam } from "./chat.mts";
 import { accountEcon, breakEven, takeOf, type Econ } from "./profit.mts";
@@ -627,6 +630,9 @@ export async function accountReport(account: string, days: number, now = new Dat
     const adsProfit = under.reduce((a, x) => a + (x.profit || 0) + x.spend, 0);
     return r2(adsProfit + Math.max(0, conv - adsConv) * econ.be - m.spend);
   };
+  const profileLang = s.accounts[account]?.lang || guessLang(acc.name,s.accounts[account]?.shop || "");
+  const offerData = g0.profitGoals ? await accountResults(account,acc.currency,g0.profitKeep,profileLang).then(x=>x.offers).catch(()=>null) : null;
+  const limits = profitOn && !econ?.few && !econ?.missing.length && offerData ? offerData : undefined;
   const adRows = ads.map((a) => {
     const st: any = statOf.get(a.id) || {};
     const m = add(zero(), { spend: eur(st.spend), impressions: st.impressions, clicks: st.clicks, reach: st.reach, purchases: st.purchases, value: eur(st.value), lpv: st.lpv, atc: st.atc, checkouts: st.checkouts });
@@ -637,9 +643,13 @@ export async function accountReport(account: string, days: number, now = new Dat
     const mt = metrics(m);
     const landingWeak = !!lp && mt.clicks >= 80 && ((lp.conv != null && medianConv != null && lp.conv / 100 < medianConv * 0.5) || (lp.scroll != null && lp.scroll < 35));
     const pb = adBe(a.id);
+    const market = LANG_COUNTRY[adsetLang(profileLang,{link:a.info?.link,name:setById.get(a.adset_id)?.name,campaign:campById.get(a.campaign_id)?.name})];
+    const offerKey = keyFor(market,offerPage(a.info?.link || ""));
+    const offerLimit = localLimit(limits,offerKey,g);
     return {
       id: a.id,
       level: "ad",
+      offerKey, offerLimit,
       name: a.name,
       adset_id: a.adset_id,
       campaign_id: a.campaign_id,
@@ -720,9 +730,11 @@ export async function accountReport(account: string, days: number, now = new Dat
     const b = o.info?.budget_up_at || null;
     return a && b ? (a > b ? a : b) : a || b;
   };
+  const budgetPolicy = (rows:typeof adRows) => g0.profitGoals && !limits ? {holdIncrease:true} :
+    budgetLimit(limits,rows.filter(a=>a.on || a.spend>0).map(a=>a.offerKey),g);
   const boxes = [
-    ...setRows.filter((x) => x.budget != null && !x.cbo).map((x) => ({ id: x.id, level: "adset" as const, name: x.name, active: x.on, budget: x.budget, lastUpAt: lastUpOf(setById.get(x.id)), spend: x.spend, conv: x.conv, value: x.value })),
-    ...campRows.filter((c) => c.budget != null).map((c) => ({ id: c.id, level: "campaign" as const, name: c.name, active: c.on, budget: c.budget, lastUpAt: lastUpOf(campById.get(c.id)), spend: c.spend, conv: c.conv, value: c.value })),
+    ...setRows.filter((x) => x.budget != null && !x.cbo).map((x) => ({ ...budgetPolicy(adRows.filter(a=>a.adset_id===x.id)), id: x.id, level: "adset" as const, name: x.name, active: x.on, budget: x.budget, lastUpAt: lastUpOf(setById.get(x.id)), spend: x.spend, conv: x.conv, value: x.value })),
+    ...campRows.filter((c) => c.budget != null).map((c) => ({ ...budgetPolicy(adRows.filter(a=>a.campaign_id===c.id)), id: c.id, level: "campaign" as const, name: c.name, active: c.on, budget: c.budget, lastUpAt: lastUpOf(campById.get(c.id)), spend: c.spend, conv: c.conv, value: c.value })),
   ];
   const totalBudget = r2(boxes.filter((b) => b.active).reduce((a, b) => a + (b.budget || 0), 0));
   const tot = zero();
@@ -742,7 +754,7 @@ export async function accountReport(account: string, days: number, now = new Dat
       return {
         id: a.id, name: a.name, adsetId: a.adset_id, campaignId: a.campaign_id, active: a.on, ageH: a.ageH, spend: a.spend, impressions: a.impressions,
         clicks: a.clicks, freq: a.freq, conv: a.conv, cpa: a.cpa, landingWeak: a.landingWeak,
-        ...(own ? { targetCpa: r2(Math.max(0.5, g.targetCpa * k)), maxCpa: r2(Math.max(0.5, g.maxCpa * k)) } : {}),
+        ...(a.offerLimit || (own ? { targetCpa: r2(Math.max(0.5, g.targetCpa * k)), maxCpa: r2(Math.max(0.5, g.maxCpa * k)) } : {})),
       };
     }),
     boxes,
@@ -777,6 +789,7 @@ export async function accountReport(account: string, days: number, now = new Dat
     days,
     mode,
     goals: g,
+    offerLimits: limits,
     manualGoals: profitOn ? { targetCpa: g0.targetCpa, maxCpa: g0.maxCpa } : null,
     profit: econ
       ? { on: profitOn, wanted: g0.profitGoals, keep: g0.profitKeep, shops: accShops, ...econ }

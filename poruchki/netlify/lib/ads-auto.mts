@@ -261,7 +261,7 @@ export async function planContext(account: string, opts: { adsetId?: string; lin
     marketView(account, 25),
     pastIdeas(account, rep),
     needOf(account, rep, auto),
-    bannerMemory(account, acc.currency, lang, g.targetCpa),
+    bannerMemory(account, acc.currency, lang, g.targetCpa, rep.offerLimits),
   ]);
   const banners = relevantBanners(memory.rows, opts.adsetId, opts.link);
   if (opts.focus) {
@@ -272,7 +272,7 @@ export async function planContext(account: string, opts: { adsetId?: string; lin
   }
   const refs = await referencePictures(banners, shops, products);
   const sameOffer = banners.length && banners[0].page && banners.every(b => b.page === banners[0].page && b.market === banners[0].market);
-  const patterns = sameOffer ? learnPatterns(banners, g.targetCpa, rep.profit).filter(p => p.banners) : [];
+  const patterns = sameOffer ? learnPatterns(banners, banners[0].targetCpa, rep.profit).filter(p => p.banners) : [];
   const keyed = refs.map((r, i) => ({ ...r, key: `${r.k === "ad" ? "r" : "p"}${i + 1}` }));
   const j: any = journey;
   // One account can sell in several countries (Словакия: SK, CZ, PL, RO, GR, HR) – each ad set in the language of its page.
@@ -438,6 +438,7 @@ export async function makePlan(
 - Запиши pattern за всяка идея според този списък: ${JSON.stringify(PATTERNS)}. В една група започни с различни подходи. В banner_memory.patterns good означава, че най-малко два банера и пет приключили поръчки подкрепят този модел. margin е ориентир при средните разходи на профила, не отчетена печалба. За следващия тест използвай и подход без достатъчно наблюдения.
 - За банерите ползвай banner_memory. Това е отделен период. Не събирай числата му с 14-дневния отчет. linked_orders са поръчките с точен номер на рекламата, delivered са взетите, returned са върнатите. Прогнозите от Meta не доказват продажби.
 - repeated_headlines групира по съвпадащи заглавия на един пазар и страница. Виж колко банера са в целта от всички с това заглавие и тествай причината за покупка в различна сцена. Заглавието само по себе си не доказва защо са купили.
+- Използвай target_cpa_eur от конкретния банер за неговата страница и пазар.
 - Само proven е пример с достатъчно доставки и цена в целта. При promising кажи, че е рано. caution предупреждава за висока цена или връщания. Не наричай никой банер печеливш без данни за печалбата. Съпоставяй еднакви пазари и страници. Ако има focus, изходната реклама е тя. Цитирай името, свързаните поръчки, доставките и цената в обосновката. Не пренасяй цени и оферти от стари банери.
 - Предложи различни тестове. Запази една работеща причина за покупка и промени сцената. После избери различен мотив и формат, например демонстрация от първо лице, разглобен комплект в кадър отгоре, отговор на конкретно възражение. За всеки тест назови хипотезата, новата сцена и разликата спрямо миналите идеи. Избягвай близки сцени, еднакви куки и повторения от our_past_ideas, включително отказани идеи.
 - Andromeda (Meta 2025+): в ад сет трябват 3–5 наистина различни концепции (различна сцена, персона, формат, кука), не 5 варианта на един банер.
@@ -1010,7 +1011,7 @@ export async function autoStart(account: string, rep?: any) {
   const need = await needOf(account, report, auto);
   const room = Math.max(0, auto.perDay - (await madeToday(account)));
   const { lang } = await accountInfo(account);
-  const memory = await bannerMemory(account, report.account.currency, lang, report.goals.targetCpa);
+  const memory = await bannerMemory(account, report.account.currency, lang, report.goals.targetCpa, report.offerLimits);
   const decisions = creativeDecisions(report, need.sets, memory.rows);
   const left = new Map(decisions.map(x => [x.id, x.need]));
   const total = decisions.reduce((sum, d) => sum + d.need, 0);
@@ -1263,7 +1264,7 @@ export async function autoOverview(account: string) {
     jobRows(account),
     marketView(account),
     madeToday(account),
-    rep ? bannerMemory(account, rep.account.currency, lang, rep.goals.targetCpa).catch(() => null) : null,
+    rep ? bannerMemory(account, rep.account.currency, lang, rep.goals.targetCpa, rep.offerLimits).catch(() => null) : null,
     rep ? accountResults(account, rep.account.currency, rep.goals.profitKeep, lang).catch(() => null) : null,
   ]);
   const envKey = !kc?.sealed && Boolean(await kieKey());
@@ -1293,6 +1294,6 @@ export async function autoOverview(account: string) {
     marketState: st.market?.[account] || null,
     today: { made, perDay: auto.perDay },
     adsets: rep ? activeSets(rep).map((x: any) => ({ id: x.id, name: x.name, campaign: x.campaign_name })) : [],
-    need, strategy, results,
+    need, strategy, results, offerLimits: !!rep?.offerLimits,
   };
 }

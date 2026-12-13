@@ -34,7 +34,7 @@ function verdict(orders: number, delivered: number, returned: number, spend: num
 
 // Only merge identical image hashes (or the same Meta creative), with the same market
 // and destination. Expiring image URLs, ad names and similar text are not identifiers.
-export function rankBanners(rows: Sample[], lang: string, rate: number, target: number) {
+export function rankBanners(rows: Sample[], lang: string, rate: number, target: number, limits?:import("./offer-goals.mts").GoalsByOffer) {
   const groups = new Map<string, { samples: Sample[]; market: string; page: string }>();
   for (const row of rows) {
     const i = row.info;
@@ -53,6 +53,8 @@ export function rankBanners(rows: Sample[], lang: string, rate: number, target: 
     const orders = sum("orders"), delivered = sum("delivered"), returned = sum("returned");
     const spend = sum("spend") / rate;
     const a = samples.sort((x, y) => y.delivered - x.delivered || y.orders - x.orders || y.spend - x.spend || x.id.localeCompare(y.id))[0];
+    const local=limits?.pages.find(p=>p.name===market+" · "+page && p.ready);
+    const targetCpa=Math.min(target,local?.target ?? target);
     const image = String(a.info.image || a.info.thumb || "");
     return {
       pattern: samples.every(r => r.pattern === a.pattern) ? a.pattern || "" : "",
@@ -63,7 +65,7 @@ export function rankBanners(rows: Sample[], lang: string, rate: number, target: 
       first: samples.map(x => x.first_day).sort()[0], last: samples.map(x => x.last_day).sort().at(-1),
       orders, delivered, returned, meta: round(sum("purchases")), spend: round(spend),
       cpa: orders ? round(spend / orders) : null, costDelivered: delivered ? round(spend / delivered) : null,
-      signal: verdict(orders, delivered, returned, spend, target),
+      targetCpa, signal: verdict(orders, delivered, returned, spend, targetCpa),
     };
   }).sort((a, b) => priority[a.signal] - priority[b.signal] || b.delivered - a.delivered ||
     b.orders - a.orders || (a.cpa ?? Infinity) - (b.cpa ?? Infinity) || b.spend - a.spend || a.id.localeCompare(b.id));
@@ -74,7 +76,7 @@ export type Banner = ReturnType<typeof rankBanners>[number];
 // Attribution here is deliberately stricter than the account report. Only a Meta
 // ad ID is sufficient, never a similar name, a campaign or an estimated purchase.
 // Aggregate spend BEFORE joining orders. Do not mix days before a creative swap.
-export async function bannerMemory(account: string, currency: string, lang: string, target: number) {
+export async function bannerMemory(account: string, currency: string, lang: string, target: number, limits?:import("./offer-goals.mts").GoalsByOffer) {
   const to = sofiaDay(Date.now()), from = addDays(to, 1 - MEMORY_DAYS);
   const rows = await q<Sample>(
     `WITH swaps AS (
@@ -119,7 +121,7 @@ export async function bannerMemory(account: string, currency: string, lang: stri
        LEFT JOIN ads_angles g ON g.company_id = $1 AND g.account_id = $2 AND g.ad_id = a.id`,
     [companyId(), account, from, to],
   );
-  const ranked = rankBanners(rows, lang, rateFor(currency, await getRates()), target);
+  const ranked = rankBanners(rows, lang, rateFor(currency, await getRates()), target, limits);
   return { from, to, target, days: MEMORY_DAYS, rows: ranked, messages: repeatedMessages(ranked).slice(0, 30) };
 }
 
@@ -151,7 +153,7 @@ export function repeatedMessages(rows: Banner[]) {
 // The model sees concise, traceable evidence, not signed image URLs or individual orders.
 export function planEvidence(rows: Banner[]) {
   const take = (a: Banner) => ({
-    ad_id: a.id, ad_sets: a.adsets.slice(0, 8), market: a.market, page: a.page, signal: a.signal,
+    ad_id: a.id, ad_sets: a.adsets.slice(0, 8), market: a.market, page: a.page, signal: a.signal, target_cpa_eur:a.targetCpa,
     name: a.name.slice(0, 110), pattern: a.pattern || undefined, angle: a.angle, headline: String(a.title).slice(0, 110),
     ads: a.ads, first: a.first, last: a.last, spend_eur: a.spend, linked_orders: a.orders,
     delivered: a.delivered, returned: a.returned, cpa_eur: a.cpa, cost_per_delivery_eur: a.costDelivered,

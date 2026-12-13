@@ -136,6 +136,7 @@ export type AdIn = {
 };
 
 export type BoxIn = {
+  targetCpa?: number; maxCpa?: number; holdIncrease?: boolean;
   // Where the budget is: the ad set (ABO) or the campaign (CBO).
   id: string;
   level: "adset" | "campaign";
@@ -223,7 +224,7 @@ export function decide(input: EngineIn) {
   for (const a of input.ads) {
     const j = judgeAd(a, g);
     verdicts.set(a.id, j);
-    if (j.v === "kill" || (j.v === "weak" && a.spend >= g.killSpendX * g.targetCpa * 0.6)) {
+    if (j.v === "kill" || (j.v === "weak" && a.spend >= g.killSpendX * (a.targetCpa ?? g.targetCpa) * 0.6)) {
       killed.add(a.id);
       actions.push({ key: `pause:${a.id}`, kind: "pause", level: "ad", id: a.id, name: a.name, reason: j.why, verdict: j.v, priority: 1 });
     }
@@ -235,14 +236,15 @@ export function decide(input: EngineIn) {
   const roas = (b: BoxIn) => (b.spend ? b.value / b.spend : 0);
   const boxCpa = (b: BoxIn) => (b.conv >= 0.5 ? b.spend / b.conv : null);
   const live = input.boxes.filter((b) => b.active && b.budget != null && b.budget > 0);
-  const kill = g.killSpendX * g.targetCpa;
   const enoughOrders = !g.targetOrdersDay || input.ordersPerDay < g.targetOrdersDay;
   const ups: Action[] = [];
   for (const b of live) {
+    const target = b.targetCpa ?? g.targetCpa, max = b.maxCpa ?? g.maxCpa;
+    const kill = g.killSpendX * target;
     const cpa = boxCpa(b);
     const budget = b.budget as number;
     // Losing money: lower the budget (the bad ads are stopped above; this slows the rest).
-    const losing = (cpa != null && cpa > g.maxCpa && b.spend >= g.maxCpa) || (b.conv < 0.5 && b.spend >= kill);
+    const losing = (cpa != null && cpa > max && b.spend >= max) || (b.conv < 0.5 && b.spend >= kill);
     if (losing && budget > g.minBudget) {
       const to = Math.max(g.minBudget, r2(budget * (1 - g.cutStep / 100)));
       if (budget - to >= 0.5)
@@ -254,13 +256,13 @@ export function decide(input: EngineIn) {
           name: b.name,
           from: budget,
           to,
-          reason: cpa != null ? `цена на поръчка ${e(cpa)} за ${days} дни – над максимума ${e(g.maxCpa)}` : `${e(b.spend)} за ${days} дни без поръчка`,
+          reason: cpa != null ? `цена на поръчка ${e(cpa)} за ${days} дни – над максимума ${e(max)}` : `${e(b.spend)} за ${days} дни без поръчка`,
           priority: 2,
         });
       continue;
     }
     // Winning: raise step by step, not more often than allowed, within the max per budget and the account's cap.
-    const good = cpa != null && b.conv >= g.minOrdersToScale && cpa <= g.targetCpa && (!g.targetRoas || roas(b) >= g.targetRoas);
+    const good = !b.holdIncrease && cpa != null && b.conv >= g.minOrdersToScale && cpa <= target && (!g.targetRoas || roas(b) >= g.targetRoas);
     if (good && enoughOrders && hoursSince(b.lastUpAt, now) >= g.scaleEveryHours && budget < g.maxBudget) {
       const to = Math.min(g.maxBudget, r2(budget * (1 + g.scaleStep / 100)));
       ups.push({
@@ -271,7 +273,7 @@ export function decide(input: EngineIn) {
         name: b.name,
         from: budget,
         to,
-        reason: `${r2(b.conv)} поръчки по ${e(cpa as number)} (цел ${e(g.targetCpa)})${g.targetRoas ? `, ROAS ${r2(roas(b))}` : ""} – вдигни с ${g.scaleStep}%`,
+        reason: `${r2(b.conv)} поръчки по ${e(cpa as number)} (цел ${e(target)})${g.targetRoas ? `, ROAS ${r2(roas(b))}` : ""} – вдигни с ${g.scaleStep}%`,
         verdict: "win",
         priority: 3,
       });

@@ -82,13 +82,14 @@ export function creativeDecisions(rep: any, needs: any[], banners: Banner[], now
     const pages = new Set<string>(destinations);
     const page = [...pages][0];
     const local = banners.filter(b => b.adsets.includes(set.id) && b.page === page);
-    const patterns = learnPatterns(local, g.targetCpa, rep.profit);
+    const targetCpa = active[0]?.offerLimit?.targetCpa ?? g.targetCpa;
+    const patterns = learnPatterns(local, targetCpa, rep.profit);
     const strong = patterns.find(x => x.good);
     const best = local.find(b => b.signal === "proven" && b.pattern === strong?.key) || local.find(b => b.signal === "proven");
     const fatigue = active.some((a: any) => a.verdict?.v === "fatigue");
     const weak = active.some((a: any) => ["kill","weak"].includes(a.verdict?.v));
     const peers = active.filter((a: any) => a.verdict?.v === "learn");
-    const reason = hold || groupHold(set, g.targetCpa) ||
+    const reason = hold || groupHold(set, targetCpa) ||
       (!page || pages.size !== 1 ? "Липсва еднозначна продуктова страница за тази група." :
        !need.need ? "Има достатъчно реклами и резерв." :
        !fatigue && !weak && peers.length > 0 ? "Изчаквам данни за новите реклами." :
@@ -102,7 +103,7 @@ export function creativeDecisions(rep: any, needs: any[], banners: Banner[], now
     const first = weak || fatigue ? explore[0] : strong || explore[0];
     const test = [first, ...explore.filter(x => x !== first), strong].filter(Boolean).slice(0, 3).map(x => x!.key);
     output.push({
-      id: set.id, name: set.name, page, action, direction, need: reason ? 0 : need.need, source: best?.id,
+      id: set.id, name: set.name, page, action, direction, targetCpa, need: reason ? 0 : need.need, source: best?.id,
       pattern: strong?.key, evidence: strong || null, test: reason ? [] : test,
       priority: reason ? 9 : fatigue ? 0 : weak ? 1 : set.activeAds < g.minActiveAds ? 2 : 3,
     });

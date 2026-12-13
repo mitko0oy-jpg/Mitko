@@ -1,3 +1,4 @@
+import { offerGoals } from "./offer-goals.mts";
 import { adsetLang, LANG_COUNTRY } from "./countries.mts";
 import { offerPage } from "./banner-memory.mts";
 import { q } from "./db.mts";
@@ -6,7 +7,7 @@ import { getRates, rateFor } from "./fx.mts";
 import { addDays, sofiaDay } from "./dates.mts";
 import { econOrders, profitIfTaken, lossIfReturned, type EconOrder } from "./profit.mts";
 
-type Ad = { id: string; name: string; kind: string; link?: string; set_name?: string; campaign?: string; spend: number; impressions: number; clicks: number; meta: number };
+type Ad = { id: string; name: string; kind: string; changed?: string; link?: string; set_name?: string; campaign?: string; spend: number; impressions: number; clicks: number; meta: number };
 const r = (x: number) => Math.round(x * 100) / 100;
 export function performance(ads: Ad[], orders: EconOrder[], rate: number, keep: number, lang = "") {
   const ids = new Set(ads.map(a => a.id));
@@ -68,7 +69,7 @@ export async function accountResults(account: string, currency: string, keep: nu
       LEFT JOIN meta_objects c ON c.id=a.campaign_id AND c.company_id=$1 AND c.account_id=$2
       WHERE a.company_id=$1 AND a.account_id=$2 AND a.level='ad')
     SELECT coalesce(a.id,m.ad_id) AS id, coalesce(a.name,m.ad_id) AS name,
-      a.info->>'link' AS link, a.set_name, a.campaign,
+      a.info->>'link' AS link, a.info->>'banner_changed_on' AS changed, a.set_name, a.campaign,
       CASE WHEN a.id IS NULL OR a.info->>'banner_changed_on' >= $3::date::text THEN 'Други / сменени'
            WHEN a.info->>'video' = 'true' THEN 'Видео'
            WHEN (a.info->>'cards')::int > 0 OR (a.info->>'variants')::int > 1 THEN 'Карусел / варианти'
@@ -76,7 +77,7 @@ export async function accountResults(account: string, currency: string, keep: nu
            ELSE 'Други / сменени' END AS kind,
       coalesce(m.spend,0) AS spend, coalesce(m.impressions,0) AS impressions, coalesce(m.clicks,0) AS clicks, coalesce(m.meta,0) AS meta
     FROM objects a FULL JOIN m ON m.ad_id=a.id`, [companyId(),account,from,to]),
-    econOrders({ days: 31 }), getRates(),
+    econOrders({ days: 43 }), getRates(),
   ]);
-  return { from, to, keep, ...performance(ads, economics.list.filter(o => o.day >= from && o.day <= to), rateFor(currency,fx), keep, lang) };
+  return { from, to, keep, offers: offerGoals(ads,economics.list,to,keep,lang), ...performance(ads, economics.list.filter(o => o.day >= from && o.day <= to), rateFor(currency,fx), keep, lang) };
 }

@@ -7,7 +7,23 @@ const labels = {
   costly: ["Над целевата цена","fatigue"], returns: ["Много връщания","kill"], unlinked: ["Без свързани поръчки",""],
 };
 
-export function resultsCard(r) {
+function offerCard(o, enabled, cap) {
+  if (!o) return "";
+  const table = (rows, isPage) => rows.length ? `<div class="scroll"><table class="tbl"><thead><tr>
+    <th>${isPage ? "Пазар и страница" : "Пазар и основен продукт"}</th><th>Взети / върнати</th><th>Чакащи</th>
+    <th>Пределна CPA</th><th>Цел с резерв</th><th>${isPage ? "Приложена цел" : "Оценка"}</th></tr></thead><tbody>
+    ${rows.map(x => `<tr><td>${esc(x.name)}</td><td>${num(x.taken)} / ${num(x.returned)}</td><td>${num(x.orders-x.done)}</td>
+    <td>${money(x.be)}</td><td>${money(x.target)}</td><td>${esc(x.reason || (isPage && enabled && cap != null ? money(Math.min(x.target,cap)) : "Ориентир"))}</td></tr>`).join("")}
+    </tbody></table></div>` : '<p class="muted small">Няма свързани поръчки от този период.</p>';
+  return `<details class="am-note" open><summary><b>Целева цена по пазар и продукт</b> · резерв ${pct(o.keep)}</summary>
+    <p class="small">Поръчки от ${esc(o.from)} до ${esc(o.to)}. Оставяме 12 дни за връщания. Целта е средният остатък преди реклама за приключена поръчка след приспадане на резерва.</p>
+    <p class="small">${enabled ? "Прилагаме по-ниската цел от страницата и профила. При смесени страници или несигурни данни за бюджета няма автоматично увеличение." : "Целите са ориентировъчни. За прилагане са нужни включени цели по печалба и достатъчно данни за разходите на профила."}</p>
+    ${table(o.pages,true)}
+    <details><summary>По продукт в поръчката</summary><p class="small">Всяка поръчка се брои веднъж според основния артикул и пазара на магазина. Сметката включва цялата кошница. Рекламният бюджет се управлява по страница, защото една реклама може да продава различни комплекти.</p>${table(o.products,false)}</details>
+    <p class="small muted">За прилагане са нужни поне 20 приключили поръчки, поне 85% приключили от всички, най-много 20% прогнозни доставки, известна себестойност, съвпадащ пазар и цел от поне 0,50 €. Сумите при непокрити условия са предварителни.</p></details>`;
+}
+
+export function resultsCard(r, enabled, cap) {
   if (!r) return '<div class="note">Отчетът за доставките не е достъпен в момента.</div>';
   const a = r.all;
   const table = (rows, label) => `<div class="scroll"><table class="tbl"><thead><tr><th>${label}</th>
@@ -21,6 +37,7 @@ export function resultsCard(r) {
     ${a.costMissing ? '<div class="note">Липсва себестойност или продукт. Попълни данните в „Печалба“, за да видиш остатъка.</div>' : ""}
     ${a.courierEstimated ? `<div class="small muted">За ${num(a.courierEstimated)} поръчки доставката е изчислена приблизително.</div>` : ""}
     ${a.breakEven != null ? `<div class="small">При завършените поръчки остават средно <b>${money(a.breakEven)}</b> за реклама на поръчка преди достигане на нулев резултат. ${a.target != null ? `При резерв ${pct(r.keep)} ориентирът е <b>${money(a.target)}</b>.` : "Провери разходите и офертата."}</div>` : ""}
+    ${offerCard(r.offers,enabled,cap)}
     ${r.pages?.length ? `<details class="am-note"><summary>По пазар и продуктова страница</summary><p class="small muted">Пазарът е ориентировъчен според страницата, рекламната група, кампанията или езика на профила. При сменена реклама през периода разходът остава отделно.</p>${table(r.pages,"Пазар и страница")}</details>` : ""}
     <details class="am-note"><summary>Формати, видеа и начин на изчисление</summary>
       <p class="small">Приходите без ДДС от взетите пратки се намаляват със стоката, доставката, обработката, връщанията и целия рекламен разход за периода. Включени са само поръчки от Meta с точен номер на рекламата, по дата на поръчка. Чакащите още нямат приход. Фиксираните разходи на фирмата са отделно. Слабото проследяване може да занижи остатъка.</p>
@@ -33,7 +50,7 @@ export function dailyCard(s, memory) {
     const b = memory.rows.find(a=>a.id===d.source);
     const model = d.evidence;
     return `<div class="am-note"><div class="row spread"><b>${esc(d.name)}</b><span class="am-v ${d.need ? "learn" : ""}">${d.need ? "Нужни банери · " + num(d.need) : "Изчакване"}</span></div>
-      <div class="small">${esc(d.direction)}</div>
+      <div class="small">${esc(d.direction)} · Цел ${money(d.targetCpa ?? memory.target)}</div>
       ${d.need && b ? `<div class="small">Основа — ${esc(b.name)} · ${num(b.delivered)} взети · ${money(b.costDelivered)} за взета</div>` : ""}
       ${model ? `<div class="small">Повтарящ се подход — ${esc(model.label)} · ${num(model.banners)} банера · ${num(model.delivered)} взети · ${num(model.returned)} върнати</div>` : ""}
       ${d.test.length ? `<div class="small muted">Следващ тест · ${d.test.map(k => esc(s.patterns[k])).join(" / ")}</div>` : ""}</div>`;
@@ -52,7 +69,7 @@ export function memoryCard(m) {
   if (!m) return '<div class="note">Историята на банерите не се зареди. Обнови след синхронизацията.</div>';
   const markets = [...new Set(m.rows.map(b => b.market))].sort();
   return `<section class="card stack" id="bm"><div class="row spread"><h2>Памет за банерите</h2><span class="muted small">До ${num(m.days)} дни · ${num(m.rows.length)} банера с разход</span></div>
-    <div class="muted small">За пример ползваме банер с поне 3 свързани поръчки, 2 взети, поне половината доставени, повече взети от върнати и цена до ${money(m.target)}. Покупките в Meta са отделно.</div>
+    <div class="muted small">За пример ползваме банер с поне 3 свързани поръчки, 2 взети, поне половината доставени, повече взети от върнати и цена до приложената цел. Цел на профила ${money(m.target)}. Покупките в Meta са отделно.</div>
     ${m.messages?.length ? `<details class="am-note"><summary>Повтарящи се заглавия</summary>
       <p class="small muted">Сравняваме банерите с еднакво заглавие за една и съща страница и пазар. В разхода влизат и неуспешните опити.</p>
       ${m.messages.map(x => `<p class="small"><b>${esc(x.headline)}</b> · ${esc(x.market)} · ${esc(x.page)}<br>В целта ${num(x.proven)} от ${num(x.banners)} банера · взети ${num(x.delivered)} · върнати ${num(x.returned)} · за взета ${money(x.costDelivered)}</p>`).join("")}</details>` : ""}
@@ -86,7 +103,7 @@ export function bindMemory(ov, E, onPlan) {
         <div class="small muted am-cpath" title="${esc(b.page)}">${esc(b.page || "Без страница")}</div>
         ${b.angle ? `<div class="small">${esc(b.angle)}</div>` : ""}
         <dl class="am-cnum">${[["Поръчки",num(b.orders)],["Взети",num(b.delivered)],["Върнати",num(b.returned)],["Разход",money(b.spend)],["За поръчка",money(b.cpa)],["За взета",money(b.costDelivered)]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
-        <div class="muted small">Meta · ${num(b.meta)} покупки</div>
+        <div class="muted small">Цел ${money(b.targetCpa ?? ov.memory.target)} · Meta · ${num(b.meta)} покупки</div>
         ${plan ? `<button type="button" data-plan="${i}" class="btn sm" style="margin-top:auto" ${pending ? "disabled" : ""}>Нови идеи от този банер</button>` : ""}
         </div></article>`;
     }).join("") || '<div class="muted small">Няма съвпадения.</div>';

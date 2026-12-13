@@ -48,7 +48,7 @@ export async function viewAvtopilot(env) {
 
 function draw() {
   const v = $("view");
-  v.innerHTML = `${headCard()}${resultsCard(ov.results)}${dailyCard(ov.strategy,ov.memory)}<section class="card stack" id="apIdeas"></section>${memoryCard(ov.memory)}${planCard()}${anglesCard()}${marketCard()}${E.admin ? settingsCard() : ""}`;
+  v.innerHTML = `${headCard()}${resultsCard(ov.results, ov.offerLimits, ov.memory?.target)}${dailyCard(ov.strategy,ov.memory)}<section class="card stack" id="apIdeas"></section>${memoryCard(ov.memory)}${planCard()}${anglesCard()}${marketCard()}${E.admin ? settingsCard() : ""}`;
   drawIdeas();
   bindHead();
   bindMemory(ov, E, planDialog);

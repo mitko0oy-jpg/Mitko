@@ -135,3 +135,29 @@ test("an incomplete insight window, extra pages and malformed responses cannot r
   mock.mock.mockImplementation(async()=>Response.json({data:[]}));
   assert.deepEqual(await graphAll("test","ads",{}),[]);
 });
+import {offerGoals, budgetLimit, localLimit} from "../netlify/lib/offer-goals.mts";
+import {decide,DEFAULT_GOALS} from "../netlify/lib/ads-engine.mts";
+const baseOrder={stage:"delivered",src:{channel:"meta",ad_id:"101"},day:"2026-11-25",country:"HR",product:"Gel",net:20,cogs:5,courier:4,ret:2,fulfil:1,other:0,physical:true,missing:[]};
+const group=Array.from({length:20},(_,i)=>({...baseOrder,stage:i<16?"delivered":"returned"}));
+const offers=rows=>offerGoals([{id:"101",link:"https://shop.test/gel",set_name:"HR"}],rows,"2026-12-13",25,"bg");
+test("settled offer economics after returns, age, shop, attribution and reserve",()=>{
+ const g=offers([...group,...["2026-12-02","2026-11-01"].map(day=>({...baseOrder,day})),{...baseOrder,src:{channel:"meta",ad_id:"102"}}]);
+ const p=g.pages[0];
+ assert.equal(p.done,20);assert.equal(p.be,6.6);assert.equal(p.target,4.95);assert.equal(p.ready,true);
+ assert.equal(g.products[0].name,"HR · Gel");
+ assert.equal(g.products[0].target,p.target);
+ assert.equal(localLimit(g,p.name,DEFAULT_GOALS).targetCpa,4.95);
+ assert.equal(localLimit(g,p.name,{targetCpa:4,maxCpa:5}).targetCpa,4);
+ assert.equal(banners([sample])[0].signal,"proven");
+ assert.equal(rankBanners([{...sample,spend:26}],"bg",1,8,g)[0].signal,"costly");
+});
+test("no expansion on uncertain or mixed offers",()=>{
+ for(const rows of [group.slice(1),group.map(o=>({...o,country:"BG"})),group.map(o=>({...o,courierGuess:true})),group.map(o=>({...o,missing:["Gel"]})),group.map(o=>({...o,stage:"returned"})),group.concat(Array(4).fill({...baseOrder,stage:"pending"}))])
+ assert.equal(offers(rows).pages[0].ready,false);
+ const g=offers(group),key=g.pages[0].name;
+ const action=(keys,spend)=>decide({goals:DEFAULT_GOALS,days:3,ordersPerDay:1,totalBudget:10,now:new Date(),ads:[],drafts:[],adsets:[],boxes:[{...budgetLimit(g,keys,DEFAULT_GOALS),id:"1",name:"Box",active:true,level:"adset",spend,conv:4,budget:10,lastUpAt:null,value:80}]}).actions[0]?.to;
+ assert.equal(action([key,"other"],10),undefined);
+ assert.equal(action([key],22),undefined);
+ assert.equal(action([key],18),12);
+ assert.equal(action([key],32),7.5);
+});
