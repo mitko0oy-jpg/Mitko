@@ -1553,6 +1553,16 @@ test("abandoned carts take the price from the shop's cart: the old crossed-out p
   await db.end();
 });
 
+test("Foreign limits are admin only, totals match the eligible deliveries", async () => {
+  assert.equal((await fetch(B + "/api/acc/foreign-limits")).status,401);
+  const r=await api("/api/acc/foreign-limits");
+  assert.equal(r.status,200);
+  for(const x of [r.data.period,r.data.annual]){
+    assert.ok(x.countries.every(c=>c.country!=="BG"));
+    assert.equal(x.countries.reduce((n,c)=>n+c.gross,0),x.total.gross);
+  }
+});
+
 test("warehouse: value and days left, a package takes 5, deliveries at the average cost, count and write-off", async () => {
   const r = await api("/api/stock", { name: "Гел с пчелна отрова", grp: "BeeVenom", qty: 100, unit_cost: 1.15, links: [{ product: "BeeVenom Care Gel", units: 1 }] });
   assert.equal(r.status, 200, JSON.stringify(r.data));

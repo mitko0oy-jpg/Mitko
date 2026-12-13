@@ -44,6 +44,8 @@ async function getMeta(force) {
 
 function setTab(t) {
   tab = t;
+  $("month").hidden=t==="limiti";
+  document.querySelector('label[for="month"]').hidden=t==="limiti";
   history.replaceState(null, "", `?m=${month}#${t}`);
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
   render();
@@ -540,7 +542,45 @@ async function nastroiki() {
     });
 }
 
-const TABS = { otchet, prodazhbi, razhodi, banka, nap, nastroiki };
+async function limiti(){
+  const data=await api("/api/acc/foreign-limits");
+  if(tab!=="limiti")return;
+  const cash=v=>eur(v/100,true);
+  function paint(x){
+    const t=x.total, useCost=x.metric==="cost", label=useCost?"Себестойност":"Стоки без доставка";
+    const card=(title,value,cap,partial=false)=>{
+      const pct=value*100/cap,level=value>=cap?"Прагът е достигнат":pct>=90?"Близо до прага":pct>=80?"Внимание":"Използвано";
+      return `<section class="card stack"><div class="row spread"><strong>${title}</strong><span class="muted">от ${cash(cap)}</span></div>
+        <h2>${partial?"поне ":""}${cash(value)}</h2>
+        <progress style="width:100%;height:14px;accent-color:${pct>=90?'#cb4747':pct>=80?'#c08c24':'#16816c'}" aria-label="${title}" max="${cap}" value="${Math.min(cap,Math.max(0,value))}"></progress>
+        <div class="row spread"><strong class="${pct>=90?'err':''}">${level} · ${(Math.floor(pct*100)/100).toLocaleString("bg-BG")}%</strong>
+        <span>${value>cap?"Над прага":partial?"Остават най-много":"Остават"} ${cash(Math.abs(cap-value))}</span></div></section>`;
+    };
+    const f=x.first,unclear=x.unlocated||(useCost&&t.missing);
+    const msg=f?(f.goods&&f.turnover?"Двата прага са достигнати с една поръчка":f.goods?"Първи достигнат праг за стоките":"Първи достигнат праг за оборота")+" · "+day(f.day):
+      unclear?"Непълни данни за проверка на праговете":t[x.metric]*10===t.gross?"Двата прага са използвани в равен дял":(t[x.metric]*10>t.gross?"Стоките са":"Оборотът е")+" по-близо до лимита";
+    view.innerHTML=`<section class="card stack">
+      <div class="row spread"><h2>Малко предприятие · извън България</h2><select aria-label="Период за лимитите" id="foreignRange"><option value="period">От началото на режима през годината</option><option value="annual" ${x===data.annual?"selected":""}>Цялата текуща година до днес</option></select></div>
+      <div class="muted">${day(x.start)} – ${day(x.end)} · ${num(t.orders)} доставени поръчки · по дата на доставка</div>
+      <strong role="status" class="${f?'err':''}">${msg}${f&&unclear?" · предварително":""}</strong>
+      <div class="small">Сигнал при първия достигнат праг. При 80% и 90% се показва предупреждение. Продажбите продължават.</div></section>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px">
+        ${card(label,t[x.metric],1000000,useCost&&t.missing)}${card("Оборот с доставка",t.gross,10000000)}</div>
+      ${t.missing?`<div class="note"><b>${num(t.missing)} поръчки без пълна себестойност.</b> Включени са известните разходи. <a href="/sklad/">Склад</a><details><summary>Продукти за проверка</summary>${x.unknown.map(esc).join(" · ")}</details></div>`:""}
+      ${x.unlocated?`<div class="note err">Изключени поради неясна държава · ${num(x.unlocated)} поръчки</div>`:""}
+      <section class="card stack"><h2>По държава на получаване</h2>
+      <div class="scroll"><table class="tbl"><thead><tr><th>Държава</th><th>Поръчки</th><th>Себестойност</th><th>Продадени стоки</th><th>Оборот</th><th>Без ДДС по настройки</th></tr></thead>
+      <tbody>${[...x.countries,{...t,country:"Общо"}].map(b=>`<tr><td><b>${esc(cname(b.country))}</b></td><td>${num(b.orders)}</td><td>${b.missing?"≥ ":""}${cash(b.cost)}</td><td>${cash(b.goods)}</td><td>${cash(b.gross)}</td><td>${b.vat?"—":cash(b.net)}</td></tr>`).join("")}</tbody></table></div>
+      <div class="small muted">Себестойността ползва текущите складови цени и броя артикули в комплекта. Продадените стоки са физическите артикули след отстъпки. Оборотът включва и дигиталните продажби и доставката, платена от клиента. Двата показателя за продажби са по крайните суми.</div>
+      <div class="small">Резервна дата на доставка · ${t.dates} &nbsp; Липсва настройка за ДДС · ${t.vat} &nbsp; Коригирани суми · ${t.fixed}</div>
+      <div class="note">Вътрешен отчет по данните в OrderDesk. България е изключена. За данъчните прагове са нужни отделна проверка на приложимите доставки, държавата на изпращане и годишният оборот в ЕС.</div>
+      </section>`;
+    $("foreignRange").onchange=e=>paint(data[e.target.value]);
+  }
+  paint(data.period);
+}
+
+const TABS = { limiti, otchet, prodazhbi, razhodi, banka, nap, nastroiki };
 view.addEventListener("click", (e) => {
   const a = e.target.closest("[data-go]");
   if (a) {

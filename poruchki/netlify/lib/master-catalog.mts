@@ -14,6 +14,7 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
    "/api/acc/entries",
    "/api/acc/entries/:x",
    "/api/acc/entries/:x/delete",
+   "/api/acc/foreign-limits",
    "/api/acc/import",
    "/api/acc/nap",
    "/api/acc/nap/csv",

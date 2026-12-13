@@ -1,3 +1,4 @@
+import {foreignReport} from "../lib/foreign-limits.mts";
 import type { Config } from "@netlify/functions";
 import { requireUser } from "../lib/auth.mts";
 import { bad, body, handle, json, notFound, sub } from "../lib/http.mts";
@@ -33,6 +34,7 @@ export default handle(async (req) => {
   const [a, b, c] = sub(req, "/api/acc");
 
   if (req.method === "GET") {
+    if (a === "foreign-limits") return json(await foreignReport());
     if (a === "settings") return json(await settingsView());
     if (a === "months") return json({ months: await months() });
     if (a === "report") return json(await report(url.searchParams.get("from") || "", url.searchParams.get("to") || ""));
