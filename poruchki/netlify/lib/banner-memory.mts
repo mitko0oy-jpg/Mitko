@@ -95,20 +95,23 @@ export async function bannerMemory(account: string, currency: string, lang: stri
        WHERE s.company_id = $1 AND s.account_id = $2 AND a.level = 'ad' AND s.day BETWEEN $3::date AND $4::date
          AND s.day > greatest(w.changed, (a.info->>'banner_changed_on')::date, $3::date - 1)
        GROUP BY s.ad_id HAVING sum(s.spend) > 0
+     ), resolved AS MATERIALIZED (
+       SELECT o.id, o.stage, o.ordered_at, min(a.id) AS ad_id
+       FROM orders o JOIN shops sh ON sh.id = o.shop
+       CROSS JOIN LATERAL unnest(ARRAY[trim(o.src->>'ad_id'), trim(o.src->>'ad'),
+                                      trim(o.src->>'adset'), trim(o.src->>'campaign')]) AS candidate(id)
+       JOIN meta_objects a ON a.id=candidate.id AND a.company_id=$1 AND a.level='ad'
+       WHERE sh.company_id=$1 AND o.src->>'channel'='meta' AND o.archived_at IS NULL
+         AND candidate.id ~ '^[0-9]{3,}$'
+         AND o.stage NOT IN ('canceled','abandoned','duplicate','archived')
+         AND o.ordered_at >= ($3::date AT TIME ZONE 'Europe/Sofia')
+         AND o.ordered_at < (($4::date + 1) AT TIME ZONE 'Europe/Sofia')
+       GROUP BY o.id,o.stage,o.ordered_at HAVING min(a.id)=max(a.id)
      ), linked AS (
        SELECT s.ad_id, count(*)::int AS orders, count(*) FILTER (WHERE o.stage = 'delivered')::int AS delivered,
               count(*) FILTER (WHERE o.stage = 'returned')::int AS returned
-       FROM orders o JOIN shops sh ON sh.id = o.shop
-       JOIN spend s ON s.ad_id IN (trim(o.src->>'ad_id'),trim(o.src->>'ad'),trim(o.src->>'adset'),trim(o.src->>'campaign'))
-         AND s.ad_id ~ '^[0-9]{3,}$'
-         AND NOT EXISTS (SELECT 1 FROM meta_objects other WHERE other.company_id=$1 AND other.level='ad'
-           AND other.id<>s.ad_id AND other.id ~ '^[0-9]{3,}$'
-           AND other.id IN (trim(o.src->>'ad_id'),trim(o.src->>'ad'),trim(o.src->>'adset'),trim(o.src->>'campaign')))
-       WHERE sh.company_id = $1 AND o.src->>'channel' = 'meta' AND o.archived_at IS NULL
-         AND o.stage NOT IN ('canceled','abandoned','duplicate','archived')
-         AND o.ordered_at >= ($3::date AT TIME ZONE 'Europe/Sofia')
-         AND o.ordered_at >= (s.first_day AT TIME ZONE 'Europe/Sofia')
-         AND o.ordered_at < (($4::date + 1) AT TIME ZONE 'Europe/Sofia')
+       FROM resolved o JOIN spend s ON s.ad_id=o.ad_id
+       WHERE o.ordered_at >= (s.first_day AT TIME ZONE 'Europe/Sofia')
        GROUP BY s.ad_id
      )
      SELECT a.id, a.name, a.adset_id AS adset, t.name AS set_name, c.name AS campaign, a.info,
