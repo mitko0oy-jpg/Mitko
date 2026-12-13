@@ -6,7 +6,7 @@ import { q } from "./db.mts";
 import { env } from "./http.mts";
 import { unseal } from "./secret.mts";
 
-export type Site = { id: string; label: string; domain: string; key: string };
+export type Site = { id: string; label: string; domain: string; key: string; request?: typeof fetch };
 
 export function cbSites(): Site[] {
   let list: any[] = [];
@@ -59,7 +59,7 @@ export async function cb(site: Site, path: string, opts: { method?: string; quer
   const qs = opts.query ? `?${new URLSearchParams(Object.entries(opts.query).map(([k, v]) => [k, String(v)]))}` : "";
   // Only the local test server runs without https.
   const scheme = /^(localhost|127\.0\.0\.1):\d+$/.test(site.domain) ? "http" : "https";
-  const res = await fetchImpl(`${scheme}://${site.domain}/api/site${path}${qs}`, {
+  const res = await (site.request ?? fetchImpl)(`${scheme}://${site.domain}/api/site${path}${qs}`, {
     method: opts.method || "GET",
     headers: {
       Authorization: `Bearer ${site.key}`,

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>AI асистент за настройка – OrderDesk</title>
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/onboarding.css">
+  <script src="/assets/theme.js"></script>
+</head>
+<body>
+  <main id="setup">
+    <div class="ob-top">
+      <div><h1>AI асистент за настройка</h1><p id="business"></p></div>
+      <button id="leave" type="button" class="btn" hidden>Продължи по-късно</button>
+    </div>
+    <div id="error" role="alert" hidden></div>
+    <div id="loading" role="status">Проверявам настройките на фирмата…</div>
+    <div id="workspace" hidden>
+      <nav id="route" aria-label="Стъпки за настройка"></nav>
+      <div class="ob-body">
+        <section class="ob-panel">
+          <div id="hint" role="status" hidden></div>
+          <form id="form" autocomplete="off"></form>
+        </section>
+        <section class="ob-panel ob-help">
+          <form id="ask" autocomplete="off">
+            <label for="question">Помощ за тази стъпка</label>
+            <div class="ob-chat"><input id="question" maxlength="600" required placeholder="Например „Къде е ключът?“"><button class="btn" type="submit">Попитай</button></div>
+            <small id="guard">Без пароли, ключове или данни за купувачи.</small>
+          </form>
+          <div id="answer" aria-live="polite" hidden></div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="/assets/onboarding.js"></script>
+</body>
+</html>

@@ -387,6 +387,18 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   ]
  },
  {
+  "fn": "onboarding",
+  "paths": [
+   "/api/onboarding",
+   "/api/onboarding/*"
+  ],
+  "about": "AI асистент за настройка. Само за администратор с активна сесия в OrderDesk. Достъпът чрез външни ключове е изключен.",
+  "routes": [
+   "/api/onboarding",
+   "/api/onboarding/entry"
+  ]
+ },
+ {
   "fn": "orders",
   "paths": [
    "/api/orders",

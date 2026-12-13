@@ -307,6 +307,7 @@ function menuGroups(u) {
       end: true,
       items: [
         ["/nastroiki/", "Общи настройки", "nastroiki", ICONS.gear, "Обновяване, дублирани, nekorekten, Claude"],
+        u.role === "admin" && ["/asistent/", "AI асистент за настройка", "asistent", ICONS.chat, "Свържи магазин и услуги стъпка по стъпка"],
         ["/magazini/", "Магазини", "magazini", ICONS.store, "Свързаните магазини и касата"],
         ["/kurieri/", "Куриери", "kurieri", ICONS.truck, "Спиди, Еконт, изпращане"],
         ["/nastroiki/#sms", "SMS", "sms", ICONS.chat, "Шаблони и автоматични SMS"],
@@ -364,6 +365,7 @@ export async function shell(active) {
           <div class="pop" id="userMenu" hidden>
             <div class="muted small">${esc(u.email)}<br>${esc(ROLE[u.role] || "")}${u.company ? ` · ${esc(u.company)}` : ""}</div>
             ${u.role === "partner" ? "" : `<a href="/nastroiki/">Настройки</a>`}
+            ${u.role === "admin" ? '<a href="/asistent/">AI асистент за настройка</a>' : ""}
             <button type="button" id="logout">Изход</button>
           </div></div>
       </div>
@@ -394,6 +396,19 @@ export async function shell(active) {
   // The bell counts things across every shop and links to pages a partner cannot open.
   if (u.role === "partner") top.querySelector("#bellBtn").closest(".popwrap").hidden = true;
   else bell(top);
+  if (u.role === "admin" && active === "tablo" && !location.search && !location.hash) {
+    api("/api/onboarding/entry").then((entry) => {
+      if (location.search || location.hash) return;
+      if (entry?.start) return location.replace("/asistent/");
+      if (entry?.resume) {
+        const link = document.createElement("a");
+        link.className = "btn";
+        link.href = "/asistent/";
+        link.textContent = "Продължи настройката с AI асистента →";
+        document.querySelector("main#app")?.prepend(link);
+      }
+    }).catch(() => {}); // Dashboard stays usable while the setup service is unavailable.
+  }
   return u;
 }
 
