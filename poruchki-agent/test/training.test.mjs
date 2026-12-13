@@ -17,11 +17,11 @@ test("isolated training: authentication, whitelist, no AI on reads",async()=>{
  assert.equal((await call(input,"bad")).status,404);
  assert.equal((await call({...input,scenario:"constructor"})).status,400);
  assert.equal((await call({...input,variant:3})).status,400);
- assert.equal((await (await call()).json()).cases.length,8);
+ assert.equal((await (await call()).json()).cases.length,11);
  assert.equal(requests.length,0);
  assert.equal(store._dump().size,0);
 });
-test("24 synthetic situations, blind grade maps back, no transcript or production writes",async()=>{
+test("33 synthetic situations, blind grade maps back, no transcript or production writes",async()=>{
  const {call,store,requests,advance}=setup();
  await store.setJSON("coach/lessons",{items:[{text:"approved"}]});
  for(const c of cases)for(const variant of [0,1,2]){
@@ -34,9 +34,9 @@ test("24 synthetic situations, blind grade maps back, no transcript or productio
    assert.equal(JSON.parse(a.user).customer,c.lines[variant]);
    advance();
  }
- assert.equal(requests.length,72);
+ assert.equal(requests.length,99);
  assert.ok(!JSON.stringify(requests).includes("privateData"));
- assert.equal((await (await call()).json()).history.length,24);
+ assert.equal((await (await call()).json()).history.length,30);
  assert.deepEqual([...store._dump().keys()],["coach/lessons","training/bg/v1/lock","training/bg/v1/results"]);
 });
 test("concurrent double click starts only one test and malformed scores never persist",async()=>{

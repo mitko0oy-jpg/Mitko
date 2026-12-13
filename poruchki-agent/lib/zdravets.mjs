@@ -1,10 +1,6 @@
 // zdravets.eu on the phone: the catalogue Стела knows and the totals she says.
 // Same rules as the site (zdravets/src/assets/data.js → agent/pricelist-zdravets.json):
-//   - every product has packs (1, 2, 3 and sometimes 5 pieces); the cheapest split is used;
-//   - from 34,90 € the delivery to an office is free and every further single product is half price
-//     (packs, sets, add-ons and wellness patches count towards the 34,90 € but are never halved);
-//   - wellness patches: 1 box 14,90 €, any 2 boxes 22,90 €, any 3 boxes 29,90 €;
-//   - Black Friday (until the end date): a gift from 3 pieces on;
+// Quantities include gift boxes. Use the site snapshot for available packs.
 //   - phone only: a customer who has ordered before gets 30% off the products (rules.phoneRepeatDiscount).
 // The AI never does arithmetic: it says what quoteZ returns.
 import { moneyBG } from "./format.mjs";
@@ -49,6 +45,8 @@ const ALIASES = {
   "patches-herbal": ["beeherb", 1],
   bf2: ["gel", 2],
   bf3: ["gel", 3],
+  bf4: ["gel", 4],
+  bf7: ["gel", 7],
   bf5: ["gel", 5],
 };
 
@@ -144,7 +142,7 @@ export function quoteZ(pl, order, now = new Date(), { suggest = true, repeat = f
   const lines = []; // { id, name, cb, qty, sum }
   const singles = []; // half-price candidates: { p, price }
   let fixed = 0;
-  let giftPacks = 1;
+  let giftPacks = 1,weeklyGifts=0;
   let wellnessBoxes = 0;
   const wellnessKinds = [];
   for (const [id, n] of units) {
@@ -155,10 +153,13 @@ export function quoteZ(pl, order, now = new Date(), { suggest = true, repeat = f
       wellnessKinds.push(n > 1 ? `${p.say} × ${n}` : p.say); // for Mitko (Telegram)
       continue;
     }
-    const used = splitPacks(p.packs, Math.min(n, 15));
+    if(n>15){errors.push("Голямо количество – за проверка от колега.");continue}
+    const used = splitPacks(p.packs,n);
+    if(!used.length){errors.push("Няма такъв пакет за "+sayName(p)+". Провери каталога и уточни броя.");continue}
     const byN = new Map();
     for (const k of used) byN.set(k.n, { k, count: (byN.get(k.n)?.count || 0) + 1 });
     for (const { k, count } of byN.values()) {
+      weeklyGifts+=(k.giftPacks||0)*count;
       if (k.giftPacks) giftPacks = Math.max(giftPacks, k.giftPacks);
       if (k.n === 1 && p.half) {
         for (let i = 0; i < count; i++) singles.push({ p, price: k.price });
@@ -171,11 +172,22 @@ export function quoteZ(pl, order, now = new Date(), { suggest = true, repeat = f
   }
   for (const [id, count] of setQty) {
     const s = pl.sets.find((x) => x.id === id);
+    weeklyGifts+=(s.giftPacks||0)*count;
     const sum = round(s.price * count);
     fixed += sum;
     lines.push({ id, pack: s.units, name: `${sayBG(s.name)} (${sayBG(s.line)})`, cb: `${s.name} [№${s.store}]`, qty: count, sum });
   }
-  if (wellnessBoxes) {
+  if(wellnessBoxes && pl.wellness.combos.some(x=>x.gift)){
+    const combo=pl.wellness.combos.find(x=>x.n===wellnessBoxes);
+    const single=pl.products.find(p=>p.id===[...units.keys()].find(id=>pl.wellness.ids.includes(id)));
+    if(!combo&&wellnessBoxes!==1)errors.push("Уточни комплект с общо 1, 3, 4 или 5 кутии, включително подаръчните. При 2 платени попитай каква да е третата.");
+    else {
+      const sum=combo?.price??single.price;
+      const name="Уелнес лепенки – "+(combo?combo.paid+" + "+combo.gift+" подарък":"1 кутия");
+      fixed+=sum;
+      lines.push({id:"wellness",pack:wellnessBoxes,name,cb:name+" ("+wellnessKinds.join(", ")+") [№"+(combo?.store??single.store)+"]",qty:1,sum});
+    }
+  } else if (wellnessBoxes) {
     const combos = [...pl.wellness.combos].sort((a, b) => b.n - a.n);
     const c3 = combos.find((c) => c.n === 3);
     const c2 = combos.find((c) => c.n === 2);
@@ -236,7 +248,7 @@ export function quoteZ(pl, order, now = new Date(), { suggest = true, repeat = f
 
   // Black Friday gift.
   const pieces = [...units.entries()].reduce((s, [, n]) => s + n, 0) + [...setQty.entries()].reduce((s, [id, n]) => s + n * pl.sets.find((x) => x.id === id).units, 0) + addonQty.size;
-  let gift = null;
+  let gift = pl.rules.promo&&weeklyGifts?{text:giftText(weeklyGifts),cb:"Подарък: "+weeklyGifts+" × Пластири за стави 12 бр. [№"+pl.rules.giftStore+"]",packs:weeklyGifts}:null;
   // a set with its own gift (giftPacks, e.g. "Спрей + гел" – only 2 products) brings the gift by itself
   const setGift = [...setQty.keys()].reduce((m, id) => Math.max(m, pl.sets.find((x) => x.id === id)?.giftPacks || 0), 0);
   if (setGift) giftPacks = Math.max(giftPacks, setGift);
@@ -306,6 +318,7 @@ function suggestionFor(pl, order, q, units, now, repeat) {
   const alt = (items) => quoteZ(pl, { items, delivery }, now, { suggest: false, repeat });
   const base = order.items || [];
   const withTotal = (r) => r.total;
+  if(pl.wellness.combos.some(x=>x.gift)&&[...units.keys()].some(id=>pl.wellness.ids.includes(id)))return "";
   // 0. Wellness only: one more box of any kind – 2 for 22,90 €, 3 for 29,90 € (+ the gift in Black Friday).
   const wellnessIds = [...units.keys()].filter((id) => pl.wellness.ids.includes(id));
   const boxes = wellnessIds.reduce((s, id) => s + units.get(id), 0);
@@ -379,7 +392,7 @@ export function quoteAnswer(q) {
 const money = (x) => moneyBG(x);
 const packsText = (p, bf) =>
   p.packs
-    .map((k) => `${k.n} ${k.n === 1 ? "брой" : "броя"} – ${money(k.price)}${k.featured ? " (най-избиран)" : ""}${bf && k.giftPacks ? ` (с ${giftText(k.giftPacks)} подарък)` : ""}`)
+    .map((k) => `${k.n} ${k.n === 1 ? "брой" : "броя"} – ${money(k.price)}${k.featured && k.n!==7 ? " (най-избиран)" : ""}${bf && k.giftPacks ? ` (с ${giftText(k.giftPacks)} подарък)` : ""}`)
     .join("; ");
 
 /** The catalogue and offers for Стела's prompt, as of `now` (Black Friday ends by itself). */
@@ -414,7 +427,9 @@ export function renderZdravets(pl, now = new Date()) {
     out.push("", `## ${sayBG(c.name)}`);
     const inCat = pl.products.filter((x) => x.cat === c.id);
     const sameUsage = inCat.length > 1 && inCat.every((x) => x.usage === inCat[0].usage) ? inCat[0].usage : "";
-    if (c.id === "wellness") {
+    if(c.id==="wellness"&&pl.wellness.combos.some(x=>x.gift)){
+      out.push("Една кутия – "+money(inCat[0].price)+". "+pl.wellness.combos.map(x=>x.paid+" + "+x.gift+" подарък, общо "+x.n+" кутии – "+money(x.price)).join("; ")+". Изясни общия брой с подаръците и вида на всяка кутия. Подай всички, включително подаръците, само веднъж. Не обещавай ефект върху здравето.");
+    } else if (c.id === "wellness") {
       const [c2, c3] = [pl.wellness.combos.find((x) => x.n === 2), pl.wellness.combos.find((x) => x.n === 3)];
       out.push(
         `Цени за всички видове уелнес лепенки: една кутия – ${money(pl.products.find((p) => p.cat === "wellness")?.price || 0)}${c2 ? `; две кутии по избор (еднакви или различни) – ${money(c2.price)}` : ""}${c3 ? `; три кутии по избор – ${money(c3.price)}` : ""}. Всяка кутия е 30 лепенки за един месец. В инструмента подаваш всеки вид с броя кутии, а цената за комплекта той смята сам.`,
@@ -426,14 +441,14 @@ export function renderZdravets(pl, now = new Date()) {
       out.push(
         "",
         `### ${sayName(p)}${SPOKEN[p.id] && /[A-Za-z]/.test(p.say) ? ` (казва се „${SPOKEN[p.id]}“)` : ""} [код ${p.id}]`,
-        `${sayBG(p.size)}. ${c.id === "wellness" ? "" : `Цени: ${packsText(p, bfOn(pl, now))}.`}`.trim(),
+        `${sayBG(p.size)}. ${c.id === "wellness" ? "" : `Цени: ${packsText(p, bfOn(pl, now)||r.promo)}.`}`.trim(),
         p.short,
         p.ingredients.length ? `Съставки: ${sayBG(p.ingredients.join("; "))}.` : "",
         p.usage && !sameUsage ? `Употреба: ${p.usage}` : "",
       );
     }
     for (const s of pl.sets.filter((x) => pl.products.find((p) => p.id === x.items[0][0])?.cat === c.id && (!x.bfOnly || bfOn(pl, now)))) {
-      const gift = bfOn(pl, now) && s.giftPacks ? ` С подарък ${giftText(s.giftPacks)}.` : "";
+      const gift = (bfOn(pl, now)||r.promo) && s.giftPacks ? ` С подарък ${giftText(s.giftPacks)}.` : "";
       const apart = s.separate && s.separate > s.price ? ` Поотделно струва ${money(s.separate)}.` : "";
       out.push(
         "",

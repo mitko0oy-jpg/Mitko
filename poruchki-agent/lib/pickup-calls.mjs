@@ -59,8 +59,9 @@ export function officeText(o) {
 }
 
 /** What Елена knows for the call. */
+import {education} from "./catalog.mjs";
 export function pickupVariables(o, { test = false } = {}) {
-  const edu = /edu|еду/i.test(String(o.shop || ""));
+  const edu = education(o)||/edu|еду/i.test(String(o.shop || ""));
   const items = (o.items || []).map((i) => `${Number(i.qty) > 1 ? `${i.qty} броя ` : ""}${String(i.name || "").replace(/\s*[-–]\s*\d.*$/, "").trim()}`).filter(Boolean);
   const amount = String(o.currency || "EUR") === "EUR" ? moneyBG(o.total) : `${o.total} ${o.currency}`;
   return {

@@ -74,7 +74,9 @@ export function platform({ env, fetchImpl = fetch }) {
 }
 
 /** The extra box(es) of herbal plasters as a correction of the order (prices from the price list, never from the AI). */
+import {education} from "./catalog.mjs";
 export function upsellEdit(rec, upsell, pl = priceList) {
+  if(education(rec)||rec.site==="zdravets")return null;
   const u = pl.upsell;
   const n = upsell === "one_box" ? 1 : upsell === "two_boxes" ? 2 : 0;
   if (!u || !n || !rec.items?.length) return null;

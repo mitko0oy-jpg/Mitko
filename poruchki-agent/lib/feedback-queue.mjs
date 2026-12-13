@@ -61,6 +61,7 @@ export function parseLabels(text) {
  * Middleware says whether it was delivered and gives ConvertBuilder's id;
  * ConvertBuilder has the name, phone, address and items.
  */
+import {education} from "./catalog.mjs";
 export async function loadFeedbackOrder(deps, site, label) {
   try {
     const mw = await deps.mw.findOrder(site, label);
@@ -70,6 +71,7 @@ export async function loadFeedbackOrder(deps, site, label) {
     let o = mw.externalId ? await deps.cb.getOrder(site, mw.externalId).catch(() => null) : null;
     if (!o && mw.createdAt && deps.cb.findByNumber) o = await deps.cb.findByNumber(site, label, mw.createdAt);
     if (!o) return { label, error: "няма я в ConvertBuilder" };
+    if(education({...o,site}))return {label,error:"Учебен продукт – извън кампанията за гел."};
     const ship = o.shippingAddress || {};
     const bill = o.billingAddress || {};
     const phone = normalizePhoneBG(ship.phone || bill.phone || "");
@@ -359,7 +361,7 @@ export async function runFeedbackQueue(deps, now = new Date()) {
 }
 
 async function permittedFeedback(store, rec, isRepeat, now) {
-  if (rec.blocked || !rec.order?.phone) return false;
+  if (education(rec.order)||rec.blocked || !rec.order?.phone) return false;
   const [mark, previous] = await Promise.all([
     alreadyCalled(store, rec.label, rec.order.phone),
     store.get(`feedback/fb-${rec.label}`, { type: "json" }),

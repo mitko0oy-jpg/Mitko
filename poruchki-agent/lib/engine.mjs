@@ -5,6 +5,7 @@ import { saveReview, purgeReviews } from "./coach.mjs";
 import { normalizePhoneBG, moneyBG, itemsTextBG, inCallingHours, sofiaNow, formalNameBG } from "./format.mjs";
 import { applyOutcome, buildMessage, labelFor, STALE_CALL_MIN, MAX_LINE_FAULTS, LINE_FAULT_RETRY_MIN } from "./policy.mjs";
 import { readPostCall } from "./elevenlabs.mjs";
+import {education} from "./catalog.mjs";
 import { upsellFor } from "./upsell.mjs";
 import { orderKey, getSettings } from "./store.mjs";
 import { reportBody } from "./platform.mjs";
@@ -54,7 +55,7 @@ async function save(store, key, rec, opts) {
 
 // The site each shop's customers ordered on (what the agent says when asked „откъде имате номера ми?“).
 const SHOP_SITES = { bg: "beevenombg.eu", zdravets: "zdravets.eu", max4: "beeevenom.eu", bioshop: "bioshop.site" };
-export const shopSite = (rec) => SHOP_SITES[rec.site] || "";
+export const shopSite = (rec) => education(rec)?"edubel.bg":SHOP_SITES[rec.site] || "";
 
 // One call per 5-minute run by default: a single PBX extension may carry only one call at a time.
 const MAX_CALLS_PER_RUN = 1;
@@ -101,7 +102,7 @@ export async function syncOrders(/** @type {Deps} */ deps, now = new Date()) {
       phone,
       itemsText: itemsTextBG(o.items),
       totalText: moneyBG(o.total),
-      upsell: upsellFor(o),
+      upsell: education(o)||o.site==="zdravets"?null:upsellFor(o),
       deliveryText: o.deliveryText || "",
       // For OrderDesk: its id, and the lines and delivery so an extra box can be added to the order.
       platformId: o.platformId ?? null,
@@ -236,7 +237,7 @@ export async function runDueCalls(/** @type {Deps} */ deps, now = new Date()) {
         variables: {
           order_key: key,
           test: asTest(rec) ? "yes" : "no",
-          shop_name: config.shopName,
+          shop_name: education(rec)?"Еду БЕЛ":rec.site==="zdravets"?"Здравец Натура":config.shopName,
           customer_name: formalNameBG(rec.name) || rec.firstName || rec.name,
           order_number: String(rec.orderNo),
           order_items: rec.itemsText,
@@ -244,7 +245,7 @@ export async function runDueCalls(/** @type {Deps} */ deps, now = new Date()) {
           delivery_text: rec.deliveryText || "както е посочено в поръчката",
           delivery_days: config.deliveryDays,
           shop_site: shopSite(rec),
-          ...upsellVariables(rec.upsell),
+          ...upsellVariables(education(rec)||rec.site==="zdravets"?null:rec.upsell),
           // „📞 Обади се“ is Александра's call (zdravets.eu tells customers she will call); the A/B split is for the rest.
           ...(rec.manual ? { persona: "aleksandra" } : {}),
         },

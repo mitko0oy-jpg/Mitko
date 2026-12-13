@@ -4,7 +4,7 @@
 //   POST /tools/<TOOLS_SECRET>/submit-order  { customer_name, phone?, caller_phone, items[], delivery, city, office_or_address, note? }
 import type { Config, Context } from "@netlify/functions";
 // The incoming line sells the zdravets.eu catalogue (scripts/build-zdravets-pricelist.mjs).
-import priceList from "../../agent/pricelist-zdravets.json" with { type: "json" };
+import {catalog} from "../../lib/catalog.mjs";
 import { realDeps, env } from "../../lib/config.mjs";
 import { findOrders, submitOrder, quote, repeatCustomer } from "../../lib/inbound.mjs";
 import { quoteAnswer } from "../../lib/zdravets.mjs";
@@ -18,6 +18,8 @@ export default async (req: Request, context: Context) => {
     if (context.params.name === "find-order") {
       return Response.json(await findOrders(deps.cb, body.phone || body.caller_phone, deps.mw));
     }
+    const priceList=await catalog(deps.store,"z");
+    if(!priceList)return Response.json({ok:false,error:"Цените чакат сверяване. Без нова поръчка, нужна е проверка от колега."});
     // A customer who has ordered before gets the repeat discount on a phone order.
     const repeat = () => repeatCustomer(deps, [body.caller_phone, body.phone]).catch(() => false);
     if (context.params.name === "quote-order") {
@@ -27,7 +29,7 @@ export default async (req: Request, context: Context) => {
       if (q.errors.length) return Response.json({ ok: false, error: q.errors.join("; ") });
       return Response.json({
         ...quoteAnswer(q),
-        ...(early ? { delivery_note: "Доставката още не е избрана – сумата е с доставка до офис. До адрес е 5,90 €." } : {}),
+        ...(early ? { delivery_note: "Доставката още не е избрана – сумата е с доставка до офис. За адрес провери отново с доставка до адрес." } : {}),
       });
     }
     if (context.params.name === "submit-order") {

@@ -1,10 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import pl from "../agent/pricelist-zdravets.json" with { type: "json" };
+import current from "../agent/pricelist-zdravets.json" with { type: "json" };
 import { quoteZ, quoteAnswer, renderZdravets, sayBG } from "../lib/zdravets.mjs";
 import { quote, submitOrder } from "../lib/inbound.mjs";
 import { memoryStore } from "../lib/store.mjs";
 
+// Archived November prices for the Black Friday regression tests.
+const pl=Object.assign(structuredClone(current),{"rules": {"freeOfficeFrom": 34.9, "halfFrom": 34.9, "phoneRepeatDiscount": 0.3, "bf": {"label": "Черен петък", "end": "2026-11-30T23:59:59+02:00", "giftFrom": 3, "gift": "12 лепенки за стави и мускули", "giftValue": 14.9, "giftStore": 32, "wellnessGift": "една кутия уелнес лепенки по избор"}}, "wellness": {"ids": ["apetit", "berberin", "energy", "stress", "nad", "focus", "mood", "love"], "combos": [{"n": 2, "price": 22.9, "store": 41}, {"n": 3, "price": 29.9, "store": 42}]}});
+pl.sets.find(x=>x.id==="trio").price=17.9;
+const prior={"gel": {"packs": [{"n": 1, "price": 15.9, "store": 24}, {"n": 2, "price": 19.9, "store": 25, "prev": 22.9}, {"n": 3, "price": 22.9, "store": 26, "prev": 24.9, "featured": true}, {"n": 5, "price": 34.9, "store": 43, "giftPacks": 3}]}, "apetit": {"price": 14.9, "packs": [{"n": 1, "price": 14.9, "store": 13}]}, "berberin": {"price": 14.9, "packs": [{"n": 1, "price": 14.9, "store": 14}]}, "energy": {"price": 14.9, "packs": [{"n": 1, "price": 14.9, "store": 15}]}, "stress": {"price": 14.9, "packs": [{"n": 1, "price": 14.9, "store": 16}]}, "nad": {"price": 14.9, "packs": [{"n": 1, "price": 14.9, "store": 17}]}, "focus": {"price": 14.9, "packs": [{"n": 1, "price": 14.9, "store": 18}]}, "mood": {"price": 14.9, "packs": [{"n": 1, "price": 14.9, "store": 19}]}, "love": {"price": 14.9, "packs": [{"n": 1, "price": 14.9, "store": 20}]}};
+for(const p of pl.products)Object.assign(p,prior[p.id]);
 const BF = new Date("2026-11-22T10:00:00+02:00");
 const AFTER = new Date("2026-12-01T10:00:00+02:00");
 const q = (items, delivery = "econt_office", now = BF) => quoteZ(pl, { items: items.map(([product_id, quantity = 1]) => ({ product_id, quantity })), delivery }, now);

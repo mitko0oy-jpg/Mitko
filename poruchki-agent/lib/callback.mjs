@@ -9,6 +9,7 @@
 //    order's variables plus the order-confirmation agent's script and first
 //    sentence. A caller with no pending call gets the normal incoming line:
 //    Стела with the zdravets.eu catalogue (agent/inbound-zdravets*), filled in per call.
+import {catalog,shortZ,eduGuide,inboundEdu,eduConfirmation,education} from "./catalog.mjs";
 import {readNight,rulesFor} from "./night-state.mjs";
 import { requestCallback } from "./zadarma.mjs";
 import { pickPersona, renamePersona, personaNote, PERSONAS } from "./persona.mjs";
@@ -84,7 +85,7 @@ export function incomingOverride(script = INBOUND_SCRIPT, priceList = inboundPri
   if (!script?.prompt) return null;
   return {
     agent: {
-      prompt: { prompt: script.prompt.replace("[[PRICE_LIST]]", renderPriceList(priceList, now)) },
+      prompt: { prompt: script.prompt.replace("[[PRICE_LIST]]", priceList?renderPriceList(priceList, now):"Каталогът не е проверен. Не приемай нови поръчки и не давай оферти, насочи към колега.") },
       ...(script.firstMessage ? { first_message: script.firstMessage } : {}),
       ...(script.language ? { language: script.language } : {}),
     },
@@ -92,9 +93,9 @@ export function incomingOverride(script = INBOUND_SCRIPT, priceList = inboundPri
 }
 
 export async function initiationData({ store, body, outboundScript, ownNumber = "", lessons = [], feedbackRules = [], aleksandraVoiceId = "", inboundScript = INBOUND_SCRIPT, now = new Date() }) {
-  const night=await readNight(store).catch(()=>({}));
-  const override = incomingOverride(inboundScript, inboundPriceList, now);
-  if(override && inboundScript===INBOUND_SCRIPT)override.agent.prompt.prompt+=rulesFor(night,"inbound");
+  const [night,z,e]=await Promise.all([readNight(store).catch(()=>({})),catalog(store,"z").catch(()=>null),catalog(store,"e").catch(()=>null)]);
+  const override = incomingOverride(inboundScript, z, now);
+  if(override && inboundScript===INBOUND_SCRIPT)override.agent.prompt.prompt+=inboundEdu(e,now)+rulesFor(night,"inbound");
   const inbound = {
     response: { type: "conversation_initiation_client_data", dynamic_variables: {}, ...(override ? { conversation_config_override: override } : {}) },
     orderKey: null,
@@ -120,7 +121,9 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
   // One callback = one conversation: a second call from the same number is a real incoming call.
   await store.delete(key);
   const orderKey = pending.variables?.order_key || null;
-  const bundled = BUNDLED[pending.script] || null;
+  const edu=education(pending.variables||{});
+  const confirmEdu=edu&&!pending.script&&!pending.agentId;
+  const bundled = confirmEdu?eduConfirmation:BUNDLED[pending.script] || null;
   let script = bundled
     ? { prompt: bundled.prompt, firstMessage: bundled.firstMessage, language: bundled.language }
     : await outboundScript(pending.agentId || undefined).catch((err) => {
@@ -129,6 +132,12 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
       });
   // An order-confirmation call (the ElevenLabs order agent): its script plus the hard situations from git.
   if (!bundled && !pending.agentId && script?.prompt) script = { ...script, prompt: `${script.prompt}\n\n${ORDER_SITUATIONS}` };
+  if(script?.prompt&&!pending.agentId){
+    const productInfo=edu?eduGuide(e,now):shortZ(z);
+    const task=confirmEdu?"confirm":pending.script||"confirm";
+    script={...script,prompt:script.prompt+"\n# Справка само при въпрос. Не променяй целта на разговора.\n"+productInfo+
+      (task==="pickup"?"\nСамо за невзета пратка. Не предлагай нова покупка.":task==="feedback"?"\nИзползвай само личната оферта от данните за обратна връзка. Не комбинирай с офертите от сайта.":"\nСумата и подаръците от вече направената поръчка са водещи. Не добавяй нищо от каталога.")};
+  }
   // ElevenLabs refuses to start if a {{variable}} in the script has no value.
   const variables = { ...(pending.variables || {}) };
   // Which voice makes this call (an order keeps its voice on retries); it comes back with the result.
@@ -158,7 +167,7 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
       agent: {
         // Learned rules are about confirming orders: not added to another agent's script.
         // Each script gets the rules learned for it: order rules, or the feedback rules Mitko approved.
-        prompt: { prompt: renamePersona(script.prompt, persona) + personaNote(persona) + (pending.script === "feedback" ? fbRulesSection(feedbackRules) : bundled || pending.agentId ? "" : lessonsSection(lessons)) + (pending.agentId ? "" : rulesFor(night,bundled ? pending.script : "confirm")) },
+        prompt: { prompt: renamePersona(script.prompt, persona) + personaNote(persona) + (pending.script === "feedback" ? fbRulesSection(feedbackRules) : bundled || pending.agentId ? "" : lessonsSection(lessons)) + (pending.agentId ? "" : rulesFor(night,pending.script || "confirm")) },
         ...(script.firstMessage ? { first_message: renamePersona(script.firstMessage, persona) } : {}),
         ...(script.language ? { language: script.language } : {}),
       },
