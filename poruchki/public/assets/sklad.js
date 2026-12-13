@@ -230,7 +230,7 @@ async function itemDialog(id) {
 function linkRow(l) {
   return `<div class="sklink">
     <input type="text" name="product" list="productNames" value="${esc(l.product)}" placeholder="име на продукта в поръчката" aria-label="Продукт в поръчките" ${isOwner ? "" : "disabled"}>
-    <span class="muted">×</span><input type="number" name="units" min="0.01" step="1" value="${l.units}" aria-label="Бройки" title="Колко броя от склада излизат при 1 поръчан" ${isOwner ? "" : "disabled"}>
+    <span class="muted">×</span><input type="number" name="units" min="0.01" max="1000" step="0.01" value="${l.units}" aria-label="Бройки" title="Колко броя от склада излизат при 1 поръчан" ${isOwner ? "" : "disabled"}>
     ${isOwner ? `<button type="button" class="iconbtn" data-unlink aria-label="Махни">✕</button>` : ""}
   </div>`;
 }
@@ -268,7 +268,7 @@ function linkDialog(product) {
     `<div class="note">${esc(product)}</div>
      <div class="grid2">
        <label>От кой продукт в склада е<select name="item" required>${items.map((i) => `<option value="${i.id}">${esc(i.name)}</option>`).join("")}</select></label>
-       <label>Колко броя излизат при 1 поръчан<input type="number" name="units" min="0.01" step="1" value="${guess ? Number(guess[1]) + Number(guess[2]) : 1}" required></label>
+       <label>Колко броя излизат при 1 поръчан<input type="number" name="units" min="0.01" max="1000" step="0.01" value="${guess ? Number(guess[1]) + Number(guess[2]) : 1}" required></label>
      </div>
      <p class="muted small" style="margin:0">Ако продуктът е комплект от два различни (напр. „Литература + Български език“), свържи го и с двата – после отвори втория продукт в склада и го добави и там.</p>`,
     `<button class="btn" data-close>Отказ</button><button class="btn primary" id="save">Свържи</button>`,
