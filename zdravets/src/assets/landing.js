@@ -357,14 +357,14 @@ function smileTop(p, s) {
   const perBox = (PATCH_COMPARE.find(x => x.id === p.id) || {}).n || 0;
   const opts = packs ? packs.map(k => {
     const c = packCalc(p, k);
-    return { kind: 'pack', multi: c.qty > 1, key: k.key, label: k.label, sub: '', price: k.price, was: c.off ? c.regular : 0, off: c.off, per: c.qty > 1 ? k.price / c.qty : 0, hot: !!k.featured, ribbon: k.ribbon || '', store: k.store, flag: k.flag || '', prev: 0, bft: false, bf: false, units: unitsOf(k.store), qty: c.qty };
+    return { kind: 'pack', multi: c.qty > 1, key: k.key, label: k.label, sub: '', price: k.price, was: c.off ? c.regular : 0, off: c.off, per: c.qty > 1 ? k.price / c.qty : 0, hot: !!k.featured, ribbon: k.ribbon || '', store: k.store, flag: freeShipFor(k.price) ? 'Безплатно до офис' : '', prev: 0, bft: false, bf: false, units: unitsOf(k.store), qty: c.qty };
   }) : [{ kind: 'qty', key: 'one', label: '1 кутия', sub: '30 пластира · за 1 месец', price: p.price, boxes: 1 }].concat(comboReady() ? wellCombos(p) : []);
   const sel = packs ? (opts.find(o => o.hot) || opts[0]).key : opts[0].key;
   const maxSlots = Math.max(0, ...opts.filter(o => o.kind === 'combo').map(o => o.boxes - 1));
   const slotName = x => SLOT_NAME[x.id] || x.shortName;
   const slotOpts = PRODUCTS.filter(x => x.wellness).map(x => `<option value="${x.id}"${x.id === p.id ? ' selected' : ''}>${esc(slotName(x))}</option>`).join('');
   const best = (s.bestKey && opts.find(o => o.key === s.bestKey)) || opts.reduce((m, o) => (o.off || 0) > (m.off || 0) ? o : m, opts[0]);
-  const notice = s.notice === 'HALF' ? (halfOn() ? ['🛒', `От ${fmt(HALF_FROM)} –${FREE_FROM && Math.abs(FREE_FROM - HALF_FROM) < 0.01 ? ' безплатна доставка до офис и' : ''} всеки следващ продукт е с −50%.`, 'Добавяш го направо от количката – и гела, и кремовете.'] : null) : s.notice;
+  const notice = s.notice === 'HALF' ? (halfOn() ? ['🛒', `От ${fmt(HALF_FROM)} –${FREE_FROM && Math.abs(FREE_FROM - HALF_FROM) < 0.01 ? ' безплатна доставка до офис и' : ''} избрани допълнителни продукти с −50%.`, 'Добавяш го направо от количката – и гела, и кремовете.'] : null) : s.notice;
   const card = o => {
     const days = (o.boxes || 1) * 30;
     const title = o.kind === 'pack' ? `Купи ${o.label}` : o.kind === 'qty' ? 'Купи 1 кутия' : o.gift ? `Купи ${o.n} Вземи ${o.gift} Безплатно` : `Купи ${o.n} кутии`;
@@ -378,7 +378,7 @@ function smileTop(p, s) {
         <b class="sm-card__t">${esc(title)}</b>
         <span class="sm-card__days">${o.kind === 'pack' ? (perBox ? `${perBox * cnt} пластира` : esc(o.label)) : `За ${days} дни`}</span>
         <span class="sm-card__save">${o.off ? `Спестяваш ${fmt(o.was - o.price)}` : 'За да пробваш'}</span>
-        ${o.free ? '<span class="sm-card__ship">🚚 Безплатна доставка</span>' : ''}
+        ${o.free ? '<span class="sm-card__ship">🚚 Безплатно до офис</span>' : ''}
         <b class="sm-card__price">${fmt(o.price)}</b>
         ${o.off ? `<s class="sm-card__was">${fmt(o.was)}</s>` : '<span class="sm-card__was">&nbsp;</span>'}
       </label>`;
@@ -868,7 +868,7 @@ function renderLanding(p) {
       </div>
       <div class="bv-packs bv-packs--n${packs ? packs.length : wellN || 1}${packs || wellN ? '' : ' bv-packs--one'}">${landingOffers(p, d)}</div>
       ${packs || wellN ? bfTimer() : ''}
-      ${halfOn() ? `<p class="bv-half">🛒 <span>При поръчка от <b>${fmt(HALF_FROM)}</b>${FREE_FROM && Math.abs(FREE_FROM - HALF_FROM) < 0.01 ? ' – безплатна доставка до офис и' : ' –'} <b>всеки следващ продукт е с</b> <b class="zn-50">−50%</b>. Добавяш го направо от количката.</span></p>` : ''}
+      ${halfOn() ? `<p class="bv-half">🛒 <span>При поръчка от <b>${fmt(HALF_FROM)}</b>${FREE_FROM && Math.abs(FREE_FROM - HALF_FROM) < 0.01 ? ' – безплатна доставка до офис и' : ' –'} <b>избрани допълнителни продукти с</b> <b class="zn-50">−50%</b>. Добавяш го направо от количката.</span></p>` : ''}
       <div class="bv-pay"><span>🔒 Без данни за карта в сайта</span><span>💶 Наложен платеж</span><span>🛡️ ${days} дни гаранция</span></div>
     </div>
   </section>`;
@@ -1568,10 +1568,11 @@ function addonSelect(p, o = {}) {
     <select id="sp-addon-${esc(p.id)}" data-addon aria-label="Добави и друг продукт"><option value="">– не, благодаря –</option>${top}${groups}</select></div>`;
 }
 // менюто „Добави и друг продукт“ на страницата на продукта: връща () => номерата в магазина за количката
-// onChange(сумата на добавките) – за „Общо при получаване“ в pdpTop; кремовете с отметка ([data-addon-cb]) са в същия списък
+// onChange(сумата на добавките) – за „Общо до офис“ в pdpTop; кремовете с отметка ([data-addon-cb]) са в същия списък
 function bindAddons(top, onChange) {
   const sel = $('[data-addon]', top), list = $('[data-addon-list]', top);
   const chosen = []; // номерата от менюто, по реда на избора
+  let basket = [];
   let inCart = [];   // кремовете със специална цена, които вече са в количката (id), и номерата на останалите
   let sum = 0;
   if (!sel) return { stores: () => [], done: () => {}, sum: () => 0 };
@@ -1619,6 +1620,7 @@ function bindAddons(top, onChange) {
     draw();
   }));
   const refresh = () => Cart.get().then(o => {
+    basket = (o.items || []).slice();
     inCart = [];
     (o.items || []).forEach(i => { const id = addonIdOf(i.productId); if (id && !inCart.includes(id)) inCart.push(id); });
     // каквото вече е влязло в количката, излиза от списъка
@@ -1627,7 +1629,9 @@ function bindAddons(top, onChange) {
   }, () => {});
   sel.addEventListener('change', () => { const s = +sel.value; if (s && !chosen.includes(s)) chosen.push(s); sel.value = ''; draw(); });
   refresh();
-  return { stores: () => chosen.slice(), done: refresh, sum: () => sum };
+  window.addEventListener('zn-basket', refresh);
+  window.addEventListener('pageshow', e => { if (e.persisted) refresh(); });
+  return { basket: () => basket, stores: () => chosen.slice(), done: refresh, sum: () => sum };
 }
 /* Уелнес пластирите: „Купи 2 + 1 подарък“ и „Купи 3 + 2 подарък“ – еднакви или различни, по избор.
    Като при конкурентите: „за N месеца“, цена на кутия, а големият комплект е с безплатна доставка до офис. */
@@ -1670,7 +1674,7 @@ function productTop(p, d, ctx) {
   const opts = [];
   if (packs) packs.forEach(k => {
     const c = packCalc(p, k);
-    opts.push({ kind: 'pack', multi: c.qty > 1 || !!c.bundle, key: k.key, label: k.label, sub: String(k.sub || '').replace(/ · най-(избиран|изгодно)$/, ''), price: k.price, was: c.off ? c.regular : 0, off: c.off, per: c.qty > 1 ? k.price / c.qty : 0, hot: !!k.featured, ribbon: k.ribbon || '', store: k.store, flag: k.flag || '', prev: bfOn() ? k.prev || 0 : 0, bft: bfOn() && !!k.bfTag, bf: !!(k.bundle && B(k.bundle).bf !== false), units: unitsOf(k.store) });
+    opts.push({ kind: 'pack', multi: c.qty > 1 || !!c.bundle, key: k.key, label: k.label, sub: String(k.sub || '').replace(/ · най-(избиран|изгодно)$/, ''), price: k.price, was: c.off ? c.regular : 0, off: c.off, per: c.qty > 1 ? k.price / c.qty : 0, hot: !!k.featured, ribbon: k.ribbon || '', store: k.store, flag: freeShipFor(k.price) ? 'Безплатно до офис' : '', prev: bfOn() ? k.prev || 0 : 0, bft: bfOn() && !!k.bfTag, bf: !!(k.bundle && B(k.bundle).bf !== false), units: unitsOf(k.store) });
   });
   else {
     opts.push({ kind: 'qty', key: 'one', label: p.wellness ? '1 кутия' : '1 брой', sub: p.wellness ? '30 пластира · за 1 месец' : p.size, price: p.price });
@@ -1757,7 +1761,7 @@ function productTop(p, d, ctx) {
 }
 /* ---------- Горната част на гела – като чуждите страници на BeeVenom (vcelijed.eu и др.) ----------
    Снимките вляво (първата е сцената с тубата, печата и пчелата), под тях четирите съставки; вдясно заглавие,
-   цена, комплектите, кремовете със специална цена с отметки, подаръкът, „Общо при получаване“ и червеният бутон.
+   цена, комплектите, кремовете със специална цена с отметки, подаръкът, „Общо до офис“ и червеният бутон.
    Връзките за bindTop са същите като в productTop (#sp-top, .sp-slide, .sp-opt, data-sp-…).            */
 // „3 гела (2+1)“ → „2 + 1 безплатно“ и „3 гела · 8,30 € за гел“
 function pdpName(k) {
@@ -1792,7 +1796,7 @@ function pdpTop(p, d, ctx) {
       sub: nm.n ? `${nm.n} гела · ${fmt(k.price / nm.n)} за гел` : String(k.sub || '').replace(/ · най-(избиран|изгодно)$/, ''),
       price: k.price, was: c.off ? c.regular : 0, off: c.off, per: c.qty > 1 ? k.price / c.qty : 0, store: k.store,
       tag: k.featured ? 'Най-изгодно' : /най-избиран/.test(k.sub || '') ? 'Най-избиран' : '', gold: !!k.featured,
-      flag: k.flag || '', prev: bfOn() ? k.prev || 0 : 0, bf: !!(k.bundle && B(k.bundle).bf !== false), units: unitsOf(k.store) };
+      flag: freeShipFor(k.price) ? 'Безплатно до офис' : '', prev: bfOn() ? k.prev || 0 : 0, bf: !!(k.bundle && B(k.bundle).bf !== false), units: unitsOf(k.store) };
   });
   if (!opts.length) opts.push({ kind: 'qty', key: 'one', label: '1 брой', name: '1 брой', sub: p.size, price: p.price });
   const sel = (opts.find(o => o.gold) || opts[0]).key;
@@ -1855,7 +1859,7 @@ function pdpTop(p, d, ctx) {
         ${bfOn() || giftOn() ? `<div class="bv-giftbox" data-gift-yes hidden><span class="bv-giftbox__img"><img src="${GIFT_IMG}" alt="" width="52" height="52" loading="lazy"></span><span class="bv-giftbox__t"><b data-gift-what>+ 12 пластира за стави и мускули подарък</b><span>към тази поръчка<span data-gift-was>${giftWas()}</span></span></span></div>
         <div class="bv-giftbox bv-giftbox--no" data-gift-no hidden><span class="bv-giftbox__img"><img src="${GIFT_IMG}" alt="" width="52" height="52" loading="lazy"></span><span class="bv-giftbox__t"><b>Подарък: 12 пластира за стави</b><span>към 3 и 4 гела, а към 5 и 7 гела – 24 пластира</span></span></div>` : ''}
         <div class="bv-total" data-bv-total>
-          <p class="bv-total__row"><span>Общо при получаване</span><b data-bv-sum></b></p>
+          <p class="bv-total__row"><span>Общо до офис</span><b data-bv-sum></b></p>
           <p class="bv-total__det" data-bv-sum-det></p>
           <p class="bv-total__hint" data-bv-sum-hint hidden></p>
         </div>
@@ -1914,17 +1918,65 @@ function bindTop(root, p) {
   const combo = $('.sp-combo', top);
   const o = () => opts.find(x => x.key === sel);
   let addons = null;
-  // „Общо при получаване“ (само в pdpTop): комплектът + кремовете с отметка/от менюто + доставката до офис
-  const totalBox = $('[data-bv-total]', top), shipEl = $('[data-bv-ship]', top);
+  const ctaWrap = $('.sp-ctas', top);
+  if (!$('[data-bv-total]', top) && ctaWrap) {
+    ctaWrap.insertAdjacentHTML('beforebegin','<div class="bv-total zn-total" data-bv-total><p class="bv-total__row"><span>Общо до офис</span><b data-bv-sum></b></p><p class="bv-total__det" data-bv-sum-det></p><p class="bv-total__hint" data-bv-sum-hint hidden></p></div>');
+  }
+  const totalBox = $('[data-bv-total]',top);
+  const selectedExtras = () => {
+    const extras = addons ? addons.stores() : [];
+    const half = $('[data-ghalf].on',top), unlocked = $('[data-gift-yes]',top);
+    if (half && unlocked && !unlocked.hidden) extras.push(HALF[half.dataset.ghalf]);
+    return extras;
+  };
+  const proposal = (x, extras) => quoteCart(addons && addons.basket ? addons.basket() : [], {
+    store:x.store || p.store, qty:x.kind === 'qty' ? qty : 1, price:x.price * (x.kind === 'qty' ? qty : 1), bf:x.bf
+  },extras);
   const drawTotal = () => {
     if (!totalBox) return;
-    const x = o(), pack = x.kind === 'qty' ? x.price * qty : x.price, add = addons ? addons.sum() : 0, sub = pack + add;
-    const ship = shipEl ? +shipEl.dataset.bvShip || 0 : 0, free = FREE_FROM > 0 && sub >= FREE_FROM - .001;
-    $('[data-bv-sum]', top).textContent = fmt(sub + (free ? 0 : ship));
-    $('[data-bv-sum-det]', top).textContent = `комплект ${fmt(pack)}${add ? ` + добавки ${fmt(add)}` : ''} + доставка до офис ${free ? '0,00 € (безплатна)' : fmt(ship)}`;
+    const x = o(), extras = selectedExtras(), q = proposal(x,extras);
+    const toAddress = local.get('zn_ship',null) === 'address';
+    const dest = toAddress ? 'адрес' : 'офис';
+    const amount = toAddress ? q.address : q.office;
+    const label = x.kind === 'qty' ? (p.wellness && qty===1 ? '1 кутия' : qty+' бр.') : x.kind === 'combo' ? x.boxes+' кутии' : x.label.split(' (')[0];
+    $('[data-bv-sum]',top).textContent = fmt(amount);
+    $('.bv-total__row span',top).textContent = 'Общо до '+dest;
+    $('[data-bv-sum-det]',top).textContent = (q.prior ? 'С количката · ' : '') + 'Продукти '+fmt(q.sub)+' · '+(toAddress ? 'доставка '+fmt(ADDR_PRICE) : q.ship ? 'доставка '+fmt(q.ship) : 'безплатна доставка') + (q.saved ? ' · спестяваш '+fmt(q.saved)+' с −50%' : '') + (toAddress ? ' · до офис '+fmt(q.office) : ' · до адрес '+fmt(q.address));
     const hint = $('[data-bv-sum-hint]', top);
-    hint.hidden = !FREE_FROM;
-    hint.textContent = free ? '🚚 Доставката до офис е безплатна' : `🚚 Добави още за ${fmt(FREE_FROM - sub)} и доставката до офис е безплатна`;
+    hint.hidden = true;
+    const larger = opts.find(z => (x.key === 'bf5' && z.key === 'bf7') || (x.kind === 'combo' && x.boxes === 4 && z.boxes === 5));
+    if (larger) {
+      const next = proposal(larger,extras);
+      const delta = money((toAddress ? next.address : next.office)-amount);
+      if (delta>0) {
+        hint.hidden=false;
+        hint.textContent = 'За още '+fmt(delta)+' до '+dest+' получаваш '+(x.kind === 'combo' ? 'пета кутия' : 'още 2 гела')+'.';
+      }
+    }
+    const bar = $('.sp-sticky:not(.sm-sticky)',root);
+    if (bar) {
+      $('[data-sp-sticky-price]',bar).textContent = fmt(amount);
+      $('[data-sp-sticky-lbl]',bar).textContent = label+' · до '+dest;
+    }
+    $$('[data-addon-rm]',top).forEach(btn=>{
+      const id=+btn.dataset.addonRm, product=regProduct(id);
+      const el=$('.sp-addon-list__p',btn.parentElement);
+      if(!product || !el) return;
+      const discounted=money(q.sub-proposal(x,extras.filter(n=>n!==id)).sub);
+      if(discounted===halfPriceOf(product) && q.saved>0) el.innerHTML='<s>'+fmt(product.price)+'</s> <b>'+fmt(discounted)+'</b>';
+      else el.textContent=fmt(product.price);
+    });
+    $$('[data-addon] option',top).forEach(opt=>{
+      const id=+opt.value, product=regProduct(id);
+      if(!product || !HALF_REG[id] || opt.disabled) return;
+      const delta=money(proposal(x,extras.concat(id)).sub-q.sub);
+      opt.textContent=product.shortName+' – '+(delta===halfPriceOf(product) ? fmt(delta)+' (−50%)' : fmt(product.price));
+    });
+    const main = $('[data-zn-hero-qty]',top);
+    if(main) {
+      main.textContent=label+' по 20 г'+(hasGift(x.store) ? ' + '+12*giftPacksFor(x.store)+' пластира подарък' : '');
+      $('[data-zn-hero-ship]',top).textContent=freeShipFor(x.price) ? 'Безплатна доставка до офис' : 'С доставка до офис '+fmt(delivered(x.price).office);
+    }
   };
   const draw = () => {
     const x = o();
@@ -1967,7 +2019,7 @@ function bindTop(root, p) {
     $('[data-sp-sticky-price]', root).textContent = fmt(price);
     drawTotal();
   };
-  $$('.sp-opt input', top).forEach(r => r.addEventListener('change', () => { sel = r.value; draw(); }));
+  $$('.sp-opt input', top).forEach(r => r.addEventListener('change', () => { sel = r.value; draw(); mark('package_' + sel); }));
   $$('[data-q]', top).forEach(b => b.addEventListener('click', () => { qty = Math.max(1, Math.min(20, qty + +b.dataset.q)); $('[data-qty]', top).textContent = qty; draw(); }));
   if (combo) $$('[data-slot-sel]', combo).forEach(s => s.addEventListener('change', () => {
     const li = s.closest('.sp-slot'), x = P(s.value);
@@ -1979,13 +2031,12 @@ function bindTop(root, p) {
     const on = !b.classList.contains('on');
     $$('[data-ghalf]', top).forEach(x => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
     if (on) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }
+    drawTotal();
   }));
   addons = bindAddons(top, drawTotal);
   const act = (goNow, btn) => {
     const x = o();
-    const extra = addons.stores();
-    const gh = $('[data-ghalf].on', top);
-    if (gh && !$('[data-gift-yes]', top).hidden) extra.push(HALF[gh.dataset.ghalf]);
+    const extra = selectedExtras();
     const run = x.kind === 'pack' ? addFlow({ store: x.store, qty: 1, go: goNow, btn, value: x.price, contentId: x.key, bf: x.bf, extra })
       : x.kind === 'qty' ? addFlow({ store: p.store, qty, go: goNow, btn, value: p.price * qty, contentId: p.id, extra })
       : addCombo(x.store, [p.id].concat(slotIds(x.boxes - 1)), { go: goNow, btn, extra });

@@ -1,0 +1,46 @@
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+import {Script, runInNewContext} from "node:vm";
+const base=new URL("../landing/zdravets/",import.meta.url);
+const file=name=>readFileSync(new URL(name,base),"utf8");
+const list=JSON.parse(file("pages.json"));
+for(const {out} of list){
+  const blocks=[...file(out+".html").matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  for(const [,body] of blocks) new Script(body,{filename:out+".html"});
+}
+const js=file('produkt.html').split('<script>').pop().split('</script>')[0];
+const source=js.slice(0,js.indexOf('/* ---------- init ---------- */'));
+const doc={dataset:{page:'product'},querySelector:()=>null,querySelectorAll:()=>[],classList:{add(){},remove(){}},addEventListener(){}};
+const ctx={document:{...doc,currentScript:{previousElementSibling:doc}},window:{clarity(){},addEventListener(){}},URLSearchParams,location:{pathname:'/gel-za-stavi',search:''},assert,console,setTimeout,clearTimeout,setInterval:()=>{},localStorage:{getItem(){},setItem(){}}};
+runInNewContext(source+`
+const main=(store,price,bf=true)=>({store,price,qty:1,bf});
+for(const [id,office,gifts] of [['bf2',24.8,0],['bf3',29.8,1],['bf4',32.8,1],['bf5',34.8,2],['bf7',37.9,2]]){
+ const b=B(id);
+ assert.equal(quoteCart([],main(b.store,b.price),[]).office,office);
+ assert.equal(hasGift(b.store)?giftPacksFor(b.store):0,gifts);
+}
+const spray=P('spray').store, combo=main(87,37.9), five=main(43,29.9);
+assert.equal(quoteCart([],combo,[spray]).office,46.85);
+assert.equal(quoteCart([],combo,[spray]).address,52.75);
+assert.equal(quoteCart([],five,[77]).office,40.7);
+assert.equal(quoteCart([],five,[77]).address,41.7);
+assert.equal(quoteCart([],five,[77,78]).sub,44.7);
+assert.equal(quoteCart([{productId:43,price:29.9,quantity:1}],combo,[spray]).office,46.85);
+assert.equal(quoteCart([{productId:65,price:8.95,quantity:1}],combo,[]).office,46.85);
+assert.equal(quoteCart([{productId:65,price:8.95,quantity:1}],five,[]).office,47.8);
+for(const id of [45,60]) assert.equal(quoteCart([],main(id,34.9,false),[]).office,39.8);
+assert.equal(delivered(35.9).ship,0);
+assert.equal(delivered(35.89).ship,4.90);
+assert.equal(money(27.90/4),6.98);
+const boxes=[{productId:91,quantity:1},{productId:33,quantity:2},{productId:34,quantity:1}];
+assert.equal(comboState(boxes).valid,false);
+boxes.push({productId:35,quantity:1});
+assert.ok(comboState(boxes).valid);
+assert.equal(comboState(boxes.concat({productId:36,quantity:1})).valid,false);
+assert.equal(delivered(PATCH_COMBOS.find(c=>c.store===91).price).office,34.80);
+assert.equal(delivered(PATCH_COMBOS.find(c=>c.store===42).price).office,35.90);
+console.log("prices, gift counts, thresholds, combo guard OK");
+const gel=P('gel'), markup=pdpTop(gel,LANDING.gel,{packs:PACKS.gel,theme:THEMES.gel,reviewsOn:true});
+assert.ok(markup.includes('data-sp-buy') && markup.includes('data-bv-total'));
+console.log("gel HTML",markup.length);
+})();`,ctx,{timeout:3500});

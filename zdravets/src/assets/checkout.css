@@ -50,3 +50,13 @@
 
 /* под бутона „Завърши поръчката“: доставката, когато поръчката е с безплатен офис (app.js → drawShipHint) */
 #zn-shiphint{clear:both;margin:12px 0 4px;text-align:center;font:800 18px/1.35 'Manrope','Segoe UI',Arial,sans-serif;color:#2c5a2c}
+
+.cart-row:is(.zn-pack,.zn-component) :is(.number-pad,.cart-row-quantity,.quantity-wrapper),
+.cart-row:is(.zn-component,.zn-gift-row) :is(.fa-trash-o,.fa-trash,.remove-product,.remove-from-cart,a:has(.fa-trash-o)){display:none!important}
+.zn-count{font-weight:800;color:#135448}
+#zn-boxes .zn-mix{margin:12px auto 18px;max-width:640px;padding:14px 18px;background:#fff;border:1px solid #d5dfd9;border-radius:12px;font:16px/1.45 Manrope,sans-serif}
+#zn-boxes [hidden]{display:none!important}
+#zn-boxes button{border:0;background:#165041;color:white;cursor:pointer;font:700 16px/1.4 Manrope,sans-serif;padding:12px;border-radius:8px}
+#zn-boxes .zn-edit{color:#14493b;background:#e8f4ed;width:100%}
+#zn-boxes label,#zn-boxes select{display:block;width:100%;margin:7px 0}
+#zn-boxes select{padding:10px;font-size:16px;background:white;border:1px solid #97ada5;border-radius:6px}

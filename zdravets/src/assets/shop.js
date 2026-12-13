@@ -47,17 +47,23 @@ async function addCombo(store, ids, { go = false, btn = null, extra = [] } = {})
   if (!c || ids.length !== comboBoxes(c)) return;
   await addFlow({ store: c.store, qty: 1, btn, value: c.price, contentId: `combo${c.n}+${comboGift(c)}:${ids.join('+')}`, extra: ids.map(id => PATCH_IN_COMBO[id]).concat(extra), go });
 }
-// всеки вид в комплект трябва да има свой комплект: без комплекта редовете за 0 € се махат
-async function syncCombos() {
-  if (!cbReady() || !PATCH_COMBOS.some(c => c.store)) return;
-  const o = await Cart.get();
-  const items = o.items || [];
-  const allowed = items.reduce((s, i) => { const c = comboOf(i.productId); return s + (c ? comboBoxes(c) * (i.quantity || 1) : 0); }, 0);
-  const inCombo = items.filter(i => inComboOf(i.productId));
-  const have = inCombo.reduce((s, i) => s + (i.quantity || 1), 0);
-  if (have > allowed) for (const i of inCombo) await Cart.remove(i.productId);
+// Only clear orphaned components after the final pack is removed. Partial sets are repaired at checkout.
+function comboState(items) {
+  let allowed = 0;
+  const boxes = [];
+  for (const i of items) {
+    const n = Math.max(1,Number(i.quantity)||1);
+    const group = comboOf(+i.productId);
+    if (group) allowed += n * comboBoxes(group);
+    if (inComboOf(+i.productId)) for (let k=0;k<n;k++) boxes.push(+i.productId);
+  }
+  return { allowed, boxes, valid: boxes.length===allowed };
 }
-
+async function syncCombos() {
+  if (!cbReady() || !PATCH_COMBOS.some(c=>c.store)) return;
+  const state = comboState((await Cart.get()).items||[]);
+  if (!state.allowed) for (const id of new Set(state.boxes)) await Cart.remove(id,true);
+}
 /* ---------- всичко в количката по номера в магазина ---------- */
 function storeInfo(id) {
   if (HALF_OF[id]) { const hp = regProduct(HALF_OF[id]); return { name: hp.name, img: productLook(hp).img, url: productUrl(hp.id), p: hp, half: true }; }
@@ -87,10 +93,10 @@ function announceHtml() {
   const msgs = [];
   if (!bfOn() && giftOn()) msgs.push(`🎄 <b>${esc(PROMO.toUpperCase())}:</b> 7 гела + ${12 * giftPacks(B('bf7'))} пластира подарък за ${fmt(B('bf7').price)} + безплатна доставка до офис · само ${fmt(B('bf7').price / 7)} за гел · <a href="${productUrl('gel')}">Виж офертата →</a>`);
   if (bfOn()) msgs.push(`⚫ <b>ЧЕРЕН ПЕТЪК:</b> 5 гела + ${12 * giftPacks(B('bf5'))} пластира за ${fmt(B('bf5').price)} + безплатна доставка до офис · остават <span class="cd-mini" data-cd-mini></span> · <a href="${L.bf}">Виж офертите →</a>`);
-  if (halfOn() && FREE_FROM && Math.abs(FREE_FROM - HALF_FROM) < 0.01) msgs.push(`🛒 От ${fmt(HALF_FROM)}: <b>безплатна доставка до офис</b> и <b>всеки следващ продукт с</b> <b class="zn-50">−50%</b>`);
+  if (halfOn() && FREE_FROM && Math.abs(FREE_FROM - HALF_FROM) < 0.01) msgs.push(`🛒 От ${fmt(HALF_FROM)}: <b>безплатна доставка до офис</b> и <b>избрани допълнителни продукти с</b> <b class="zn-50">−50%</b>`);
   else {
     if (FREE_FROM) msgs.push(`🚚 <b>Безплатна доставка до офис</b> при поръчка от ${fmt(FREE_FROM)}`);
-    if (halfOn()) msgs.push(`🛒 От ${fmt(HALF_FROM)} <b>всеки следващ продукт е с</b> <b class="zn-50">−50%</b>`);
+    if (halfOn()) msgs.push(`🛒 От ${fmt(HALF_FROM)} <b>избрани допълнителни продукти с</b> <b class="zn-50">−50%</b>`);
   }
   msgs.push(`💶 Плащаш при получаване · 🛡️ <b>${CONFIG.guaranteeDays} дни гаранция</b>`);
   msgs.push(`📞 Поръчка и по телефона: <a href="tel:${CONFIG.phoneHref}"><b>${CONFIG.phone}</b></a>`);
@@ -109,7 +115,7 @@ function xmasStripHtml() {
   const big = cs[cs.length - 1], free = FREE_FROM && big.price >= FREE_FROM - 0.001;
   const gift = c => comboGift(c) === 1 ? `Купи ${c.n} – <b>${c.n + 1}-тата е подарък</b>` : `Купи ${c.n} – <b>още ${comboGift(c)} подарък</b>`;
   const long = cs.slice().reverse().map((c, i) => gift(c) + (!i && free ? ' + безплатна доставка' : '')).join(' · ');
-  const short = `<b>${big.n} + ${comboGift(big)} подарък</b>${free ? ' и безплатна доставка' : ''}`;
+  const short = `<b>${big.n} + ${comboGift(big)} подарък</b>${free ? ' и безплатна доставка до офис' : ''}`;
   return `<div class="sp-xmas" role="note" aria-label="${esc(XMAS.label || 'Коледна оферта')}"><div class="sp-xmas__in">
     <span class="sp-xmas__tag">🎄 ${esc(XMAS.label || 'Коледна оферта')}</span>
     <span class="sp-xmas__t sp-xmas__t--l">${long}</span><span class="sp-xmas__t sp-xmas__t--s">${short}</span>
@@ -266,7 +272,7 @@ function drawCart(o) {
         ${c ? `<small>${parts.map(esc).join(' · ')}${comboGift(c) ? ` <span class="sp-line__giftbox">🎁 ${comboGift(c) === 1 ? '1 кутия е подарък' : `${comboGift(c)} кутии са подарък`}</span>` : ''}</small>` : ''}
         ${info.half ? `<small class="sp-half-tag"><b class="zn-50">−50%</b> – поръчката е от ${fmt(HALF_FROM)} нагоре</small>` : ''}
         ${info.addon ? `<small class="sp-half-tag">${info.tier ? `Специална цена · ${['', '2-ри', '3-ти'][info.tier] || `${info.tier + 1}-ти`} крем` : 'Специална цена към поръчката'}</small>` : ''}
-        <div class="sp-line__row">${c ? '<span class="sp-line__fixed">1 комплект</span>' : info.addon ? '<span class="sp-line__fixed">1 бр.</span>' : `<div class="sp-qty"><button type="button" data-q="-1" aria-label="По-малко">−</button><span>${i.quantity || 1}</span><button type="button" data-q="1" aria-label="Повече">+</button></div>`}
+        <div class="sp-line__row">${c ? `<span class="sp-line__fixed">${i.quantity || 1} комплект</span>` : info.addon ? '<span class="sp-line__fixed">1 бр.</span>' : `<div class="sp-qty"><button type="button" data-q="-1" aria-label="По-малко">−</button><span>${i.quantity || 1}</span><button type="button" data-q="1" aria-label="Повече">+</button></div>`}
           <span class="sp-line__price">${info.half || info.addon ? `<s>${fmt(info.p.price * (i.quantity || 1))}</s> ` : ''}${fmt(+i.price || 0)}</span></div>
         <button class="sp-line__rm" type="button" data-rm>${ICON.trash} Премахни</button></div></div>`;
   };
@@ -279,7 +285,7 @@ function drawCart(o) {
     </div>
     ${offers.length
       ? `<div class="sp-recs sp-recs--half"><p class="sp-recs__lbl">Добави с <b class="zn-50">−50%</b></p>${offers.map(halfRow).join('')}</div>`
-      : `<div class="sp-recs"><p class="sp-recs__lbl">Добави и…</p>${halfOn() ? `<p class="sp-recs__hint">От ${fmt(HALF_FROM)} всеки следващ продукт е с <b class="zn-50">−50%</b>.</p>` : ''}${recs(items).slice(0, 2).map(recRow).join('')}</div>`}`;
+      : `<div class="sp-recs"><p class="sp-recs__lbl">Добави и…</p>${halfOn() ? `<p class="sp-recs__hint">От ${fmt(HALF_FROM)} избрани допълнителни продукти с <b class="zn-50">−50%</b>.</p>` : ''}${recs(items).slice(0, 2).map(recRow).join('')}</div>`}`;
   foot.innerHTML = `
     <div class="sp-total"><span>Междинна сума</span><b>${fmt(sub)}</b></div>
     <p class="sp-note">${FREE_FROM && sub >= FREE_FROM - EPS ? `🚚 ${shipHint()} – избираш в следващата стъпка.` : `Доставката (от ${fmt(SHIP_FROM)}) избираш в следващата стъпка.`}</p>
@@ -309,6 +315,7 @@ async function setQty(id, q, row) {
   const o = await Cart.get();
   updateCount(o);
   drawCart(o);
+  window.dispatchEvent(new Event('zn-basket'));
 }
 // предложения в количката: към ставите – пластири и спрей, към пластир – друг пластир, иначе най-поръчваните
 function recs(items) {

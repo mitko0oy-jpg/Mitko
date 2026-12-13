@@ -9,7 +9,8 @@ ROOT.dataset.znOn = '1';
 /* ---------- helpers ---------- */
 const $ = (s, r = ROOT) => r.querySelector(s);
 const $$ = (s, r = ROOT) => [...r.querySelectorAll(s)];
-const fmt = n => n.toFixed(2).replace('.', ',') + ' €';
+const money = n => Math.round((Number(n) + 1e-9) * 100) / 100;
+const fmt = n => money(n).toFixed(2).replace('.', ',') + ' €';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // продуктите от каталога и тези, които се продават само в комплект (BUNDLE_ONLY в data.js)
 const P = id => PRODUCTS.find(p => p.id === id) || (typeof BUNDLE_ONLY === 'object' ? BUNDLE_ONLY.find(p => p.id === id) : undefined);
@@ -41,7 +42,7 @@ const XMAS_END = XMAS.until ? new Date(XMAS.until).getTime() : 0;
 const xmasOn = () => !!XMAS.active && (!XMAS_END || Date.now() < XMAS_END);
 const xmasFor = p => xmasOn() && !!(p && p.wellness && !p.packs);
 const FREE_FROM = CONFIG.freeOfficeShippingFrom || 0;
-const freeShipFor = price => FREE_FROM > 0 && price >= FREE_FROM;
+const freeShipFor = price => FREE_FROM > 0 && money(price) >= FREE_FROM;
 const SHIP_FROM = Math.min(...CONFIG.shipping.filter(m => m.office).map(m => m.price));
 const GIFT_TEXT = '12 пластира подарък';
 // подаръкът (тъмните пластири за стави) се продава и отделно – стойността му се показва задраскана до подаръка
@@ -59,6 +60,10 @@ const giftTextFor = store => `${giftLabel(giftPacksFor(store))} подарък`;
 // цената до адрес – за подсказката „Безплатно до офис · до адрес +5,90 €“
 const ADDR_PRICE = (CONFIG.shipping.find(m => !m.office) || {}).price || 0;
 const shipHint = () => `Безплатно до офис · до адрес +${fmt(ADDR_PRICE)}`;
+function delivered(price) {
+  const sub = money(price), ship = freeShipFor(sub) ? 0 : SHIP_FROM;
+  return { sub, ship, office: money(sub + ship), address: money(sub + ADDR_PRICE) };
+}
 const BF_STORE_IDS = BUNDLES.filter(b => b.bf !== false).map(b => b.store);
 
 /* ---------- font size (за по-лесно четене) ---------- */
@@ -239,6 +244,32 @@ function addonTier(id, k) {
   while (t > 0 && !a.stores[t]) t--;
   return { store: a.stores[t], price: a.prices[t] };
 }
+// Reprice the proposed basket without touching the actual cart. halfPlan is also used by syncHalf.
+function quoteCart(existing, main, extras) {
+  const rows = existing.filter(i => !isGift(i) && !inComboOf(i.productId) && !(main.bf && BF_STORE_IDS.includes(i.productId)));
+  const prior = rows.length > 0;
+  rows.push({productId: main.store, quantity: main.qty, price: main.price});
+  const creams = rows.filter(i => addonIdOf(i.productId)).map(i => addonIdOf(i.productId));
+  for (const id of extras) {
+    const cream = addonIdOf(id);
+    if (cream) {
+      if (creams.includes(cream)) continue;
+      const t = addonTier(cream, creams.length);
+      rows.push({productId:t.store, quantity:1, price:t.price});
+      creams.push(cream);
+    } else {
+      const p = regProduct(HALF_OF[id] || id);
+      if (p) rows.push({productId:id, quantity:1, price:p.price});
+    }
+  }
+  const plan = halfPlan(rows);
+  const gross = rows.reduce((v,i) => {
+    const id = i.productId;
+    const product = (HALF_OF[id] || HALF_REG[id]) && regProduct(HALF_OF[id] || id);
+    return v + (product ? product.price * (i.quantity || 1) : Number(i.price) || 0);
+  },0);
+  return {...delivered(gross-plan.saved), saved:money(plan.saved), prior, plan};
+}
 const isAddon = i => !!ADDON_OF[i.productId];
 async function syncAddons() {
   if (!cbReady() || !Object.keys(ADDON_OF).length) return false;
@@ -277,7 +308,7 @@ async function syncHalf() {
     if (full !== w.full) { changed = true; if (full) await Cart.remove(reg, true); if (w.full) await Cart.add(reg, w.full, true); }
     if (half !== w.half) { changed = true; if (half) await Cart.remove(hs, true); if (w.half) await Cart.add(hs, w.half, true); }
   }
-  if (had && !plan.unlocked) halfNote = `Поръчката вече е под ${fmt(HALF_FROM)}, затова върнахме редовната цена. Добави още ${fmt(plan.left)} и пак получаваш <b class="zn-50">−50%</b> на следващия продукт.`;
+  if (had && !plan.unlocked) halfNote = `Поръчката вече е под ${fmt(HALF_FROM)}, затова върнахме редовната цена. Добави още ${fmt(plan.left)} и пак получаваш <b class="zn-50">−50%</b> за избрани допълнителни продукти.`;
   else if (plan.unlocked || !Object.keys(plan.want).length) halfNote = '';
   return changed;
 }
@@ -294,9 +325,9 @@ function dealsMsg(items) {
   const same = FREE_FROM && Math.abs(FREE_FROM - HALF_FROM) < 0.01;
   const pct = plan.unlocked ? 100 : Math.min(100, Math.round((HALF_FROM - plan.left) / HALF_FROM * 100));
   let text;
-  if (plan.unlocked) text = `${shipFree ? '<b>Доставката до офис е безплатна</b>, а ' : ''}<b>всеки следващ продукт е с</b> <b class="zn-50">−50%</b>${plan.saved > EPS ? ` · спестяваш <b>${fmt(plan.saved)}</b>` : ''}`;
-  else if (same) text = `Още <b>${fmt(plan.left)}</b> до <b>безплатна доставка</b> и <b class="zn-50">−50%</b> на следващия продукт`;
-  else text = `${FREE_FROM && !shipFree ? `Още <b>${fmt(FREE_FROM - sub)}</b> до <b>безплатна доставка</b>. ` : ''}Още <b>${fmt(plan.left)}</b> до <b class="zn-50">−50%</b> на следващия продукт`;
+  if (plan.unlocked) text = `${shipFree ? '<b>Доставката до офис е безплатна</b>, а ' : ''}<b>избрани допълнителни продукти с</b> <b class="zn-50">−50%</b>${plan.saved > EPS ? ` · спестяваш <b>${fmt(plan.saved)}</b>` : ''}`;
+  else if (same) text = `Още <b>${fmt(plan.left)}</b> до <b>безплатна доставка</b> и <b class="zn-50">−50%</b> за избрани допълнителни продукти`;
+  else text = `${FREE_FROM && !shipFree ? `Още <b>${fmt(FREE_FROM - sub)}</b> до <b>безплатна доставка</b>. ` : ''}Още <b>${fmt(plan.left)}</b> до <b class="zn-50">−50%</b> за избрани допълнителни продукти`;
   return { done: plan.unlocked, pct, text, plan };
 }
 // продуктите, които да предложим на половин цена: първо подходящите за поръчката, после останалите
@@ -347,8 +378,15 @@ function toast(msg, bad) {
 let busy = false;
 async function addFlow({ store, qty = 1, go = false, btn = null, value = 0, contentId = '', bf = false, extra = [] }) {
   if (busy || !store) return;
-  // без магазина на страницата: поръчката го добавя сама (?add=)
-  if (!cbReady()) { location.href = `${L.checkout}?add=${store}&q=${qty}`; return; }
+  // A slow store must not turn a mixed selection into an order missing its options.
+  if (!cbReady()) {
+    if (btn) btn.disabled = true;
+    busy = true;
+    for (let tries = 0; tries < 40 && !cbReady(); tries++) await new Promise(resolve => setTimeout(resolve, 200));
+    busy = false;
+    if (btn) btn.disabled = false;
+    if (!cbReady()) { toast('Магазинът още зарежда. Изборът ти е запазен на тази страница. Опитай пак или се обади:', true); return; }
+  }
   busy = true;
   const label = btn ? btn.innerHTML : '';
   if (btn) { btn.disabled = true; btn.classList.add('loading'); btn.innerHTML = 'Добавяме…'; }
@@ -371,6 +409,7 @@ async function addFlow({ store, qty = 1, go = false, btn = null, value = 0, cont
     if (go) { location.href = L.checkout; return; }
     busy = false;
     if (btn) { btn.disabled = false; btn.classList.remove('loading'); btn.innerHTML = label; }
+    window.dispatchEvent(new Event('zn-basket'));
     openCart();
     return;
   } catch (e) {
@@ -665,7 +704,10 @@ function renderProduct() {
   // дългата страница в стила на beeevenom.eu (landing.js)
   if (renderLanding) {
     renderLanding(p);
-    track('ViewContent', { content_ids: [p.id], content_type: 'product', value: p.price, currency: 'EUR' });
+    const initial = $('.sp-opts-data');
+    const config = initial && JSON.parse(initial.textContent);
+    const selected = config && config.opts.find(o => o.key === config.sel);
+    track('ViewContent', {content_ids:[p.id], content_type:'product', value:selected ? selected.price : p.price, currency:'EUR', content_name:p.shortName, variant:selected ? selected.key : p.id});
     return;
   }
   const cat = CATEGORIES.find(c => c.id === p.cat);
@@ -742,10 +784,72 @@ function renderCheckoutHelper() {
   if (L.checkout !== '/poruchka' && location.pathname.replace(/\/$/, '') === '/poruchka') { location.replace(L.checkout + location.search); return; }
   const storeName = id => { const x = PRODUCTS.find(p => p.store === id) || BUNDLES.find(b => b.store === id); return x ? (x.title || x.name) : ''; };
   let working = false;
+  let packCheck = {valid:true,allowed:0,boxes:[]}, packEditing = false, packSaving = false;
+  function packForm(items) {
+    packCheck = comboState(items);
+    let node = document.getElementById('zn-boxes');
+    if (!packCheck.allowed) { if (node) node.remove(); packEditing=false; return; }
+    if (!node) {
+      node = document.createElement('section');
+      node.id = 'zn-boxes';
+      node.className = 'wrap';
+      box.after(node);
+    }
+    const {allowed, boxes, valid} = packCheck;
+    const signature = [allowed, ...boxes].join('/');
+    if (packSaving || (node.dataset.signature === signature && node.childElementCount)) return;
+    node.dataset.signature=signature;
+    packEditing = !valid;
+    const names=Object.entries(PATCH_IN_COMBO);
+    node.innerHTML = '<div class="zn-mix">'+
+      (valid ? '<button type="button" class="zn-edit">Промени видовете лепенки</button>' :
+       '<b role="alert">Провери комплекта. Избери точно '+allowed+' кутии и запази избора.</b>')+
+      '<div class="zn-edit-body" '+(valid?'hidden':'')+'>'+
+      Array.from({length:allowed},(_,i)=>'<label>Кутия '+(i+1)+'<select><option value="">Избери вид</option>'+names.map(([key,id])=>'<option value="'+id+'" '+(boxes[i]===id?'selected':'')+'>'+esc(P(key).shortName)+'</option>').join('')+'</select></label>').join('')+
+      '<button class="zn-apply" type="button">Запази избора</button> <span role="status"></span></div></div>';
+    const edit = node.querySelector('.zn-edit'), panel=node.querySelector('.zn-edit-body'), apply=node.querySelector('.zn-apply');
+    if (edit) edit.onclick=()=>{packEditing=!packEditing; panel.hidden=!packEditing; edit.textContent=packEditing?'Откажи промените':'Промени видовете лепенки';};
+    apply.onclick=async()=>{
+      if (working || packSaving) return;
+      const fields=[...node.querySelectorAll('select')], status=node.querySelector('[role=status]');
+      const missing=fields.find(field=>!inComboOf(+field.value));
+      if (missing) {status.textContent='Избери вид за всяка кутия.';missing.focus();return;}
+      const desired=fields.map(field=>+field.value);
+      apply.disabled=true; working=packSaving=true; status.textContent='Запазваме…';
+      try {
+        const before=comboState((await Cart.get()).items||[]);
+        if(before.allowed!==allowed) throw Error('changed');
+        for(const id of new Set(before.boxes.concat(desired))){
+          const n=desired.filter(x=>x===id).length, was=before.boxes.filter(x=>x===id).length;
+          if(n===was) continue;
+          if(was) await Cart.remove(id,true);
+          if(n) await Cart.add(id,n,true);
+        }
+        const check=comboState((await Cart.get()).items||[]);
+        if (!check.valid || check.boxes.sort().join()!==desired.sort().join()) throw Error('incomplete');
+        packEditing=false; node.dataset.signature='';
+      } catch(e) { status.textContent='Провери избора и натисни „Запази избора“ отново.'; }
+      finally { working=packSaving=false; apply.disabled=false; await draw(); }
+    };
+  }
+  function stopInvalid(e) {
+    if (e.type==='click' && !e.target.closest('.payment-step-wrapper .next-prev-buttons')) return;
+    if (e.type==='submit' && !e.target.closest('.payment-step-wrapper') && !e.target.querySelector('.payment-step-wrapper')) return;
+    if (!packEditing && !packSaving && packCheck.valid && !working) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (packEditing || !packCheck.valid) {
+      const node=document.getElementById('zn-boxes');
+      if(node) {node.scrollIntoView({block:'center'}); const status=node.querySelector('[role=status]'); if(status) status.textContent='Първо запази избора на лепенки.';}
+    }
+  }
+  document.addEventListener('click',stopInvalid,true);
+  document.addEventListener('submit',stopInvalid,true);
 
   async function draw() {
+    if (packSaving) return;
     await syncCombos();
     const o = await Cart.get();
+    packForm(o.items||[]);
     const items = o.items || [];
     const ids = items.map(i => i.productId);
     const main = items.filter(i => !isGift(i));
@@ -873,10 +977,32 @@ function renderCheckoutHelper() {
   // снимките на редовете във формата: магазинът показва общата снимка на гела (3 туби) и на старите пластири –
   // слагаме точния брой туби и тъмните пликове на подаръка
   const ROW_IMG = {};
-  ['bf2', 'bf3', 'bf5'].forEach(id => { const b = B(id); if (b) ROW_IMG[b.store] = znM(PACK_IMG[id] || (id === 'bf3' ? 'pack-gel-3-solo.webp' : '')); });
+  ['bf2', 'bf3', 'bf4', 'bf5', 'bf7'].filter(id => PACK_IMG[id] || id === 'bf3').forEach(id => { const b = B(id); if (b) ROW_IMG[b.store] = znM(PACK_IMG[id] || (id === 'bf3' ? 'pack-gel-3-solo.webp' : '')); });
   function markRows() {
+    document.querySelectorAll('.cart-row').forEach(r=>{
+      const id=+r.dataset.product, heading=r.querySelector('h4'), label=heading ? heading.textContent : '';
+      const part=!!inComboOf(id) || /\(в комплект\)/i.test(label);
+      const group=!!comboOf(id) || /комплект лепенки по избор/i.test(label);
+      r.classList.toggle('zn-component',part);
+      r.classList.toggle('zn-pack',group);
+      if (part || group) {
+        const input=r.querySelector('input[type=number]');
+        if(input) input.readOnly=true;
+        const count=input ? (+input.value||1) : 1;
+        let badge=r.querySelector('.zn-count');
+        if (heading && !badge) {badge=document.createElement('span');badge.className='zn-count';heading.appendChild(badge);}
+        const amount=count>1 ? ' × '+count : '';
+        if(badge && badge.textContent!==amount) badge.textContent=amount;
+      }
+      if(heading && /към поръчка над 34[,.]90/.test(label)) heading.textContent=label.replace(/към поръчка над 34[,.]90\s*€/,'за допълнителен продукт');
+    });
     document.querySelectorAll('.payment-step-wrapper .cart-row[data-product]').forEach(r => {
       const id = +r.dataset.product, img = r.querySelector('.image img');
+      const name = r.querySelector('h4');
+      if (name && isHalf({productId:id})) {
+        const label = regProduct(HALF_OF[id]).shortName + ' · −50%';
+        if (name.textContent !== label) name.textContent = label;
+      }
       if (!img) return;
       let src = ROW_IMG[id];
       if (id === CONFIG.giftStoreId) { const inp = r.querySelector('input[type=number]'); src = (inp && +inp.value > 1) ? znM('pack-plastiri-3.webp') : GIFT_IMG; }
@@ -933,14 +1059,14 @@ function renderCheckoutHelper() {
     // всяка промяна в поръчката (бутоните + и − във формата) обновява блока
     const S = W().Store, set = S.Orders.set;
     if (!set.znWrapped) {
-      S.Orders.set = function (id, order) { const r = set.apply(this, arguments); if (id === 'cart') { updateCount(order); markGiftRow(); noteMenu(order); clearTimeout(start.t); start.t = setTimeout(() => { if (!working) syncGift().catch(() => {}).then(draw); }, 400); } return r; };
+      S.Orders.set = function (id, order) { const r = set.apply(this, arguments); if (id === 'cart') { packCheck=comboState(order.items||[]); updateCount(order); markGiftRow(); noteMenu(order); clearTimeout(start.t); start.t = setTimeout(() => { if (!working && !packSaving) syncGift().catch(() => {}).then(draw); }, 400); } return r; };
       S.Orders.set.znWrapped = true;
     }
     draw();
     markGiftRow();
     const o = await Cart.get();
     noteMenu(o);
-    track('InitiateCheckout', { value: (o.items || []).reduce((s, i) => s + (+i.price || 0), 0), currency: 'EUR', num_items: countOf(o) }); // цената на реда е вече по броя
+    if ((o.items || []).some(i => !isGift(i) && !inComboOf(i.productId))) track('InitiateCheckout', { value: (o.items || []).reduce((s, i) => s + (+i.price || 0), 0), currency: 'EUR', num_items: countOf(o) }); // цената на реда е вече по броя
   }
   start();
 }
