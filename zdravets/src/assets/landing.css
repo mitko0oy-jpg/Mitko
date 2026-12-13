@@ -1805,3 +1805,10 @@
   .zp .zp-direct{display:none}
   .zp .sp-sticky .sp-sticky__btn{padding:10px 5px!important;font-size:1rem;width:100%}
 }
+/* Keep the primary price and pack link clear of the mobile chat control. */
+@media(max-width:719px){
+  .zp .zp-deal a.zp-link{margin:5px 64px 0 0;width:fit-content;max-width:calc(100% - 64px);font-size:clamp(16px,.96rem,20px)}
+  .zp .zp-deal .zp-terms,.zp .zp-deal [data-zn-hero-ship]{padding-right:60px}
+  .bvp .bv-total .bv-total__row{padding-right:50px;justify-content:flex-start;column-gap:13px;row-gap:0}
+  .bvp .bv-total .bv-total__row b{font-size:clamp(20px,5.55vw,24px)}
+}

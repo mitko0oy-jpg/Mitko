@@ -1436,7 +1436,7 @@ function pdpTop(p, d, ctx) {
         <div class="zp-price"><strong data-sp-price>${fmt(first.price)}</strong><span data-sp-per></span><s data-sp-was hidden></s><span data-sp-off hidden></span></div>
         <p data-zn-hero-ship></p>
         <p class="zp-terms">Плащаш на куриера · ${CONFIG.guaranteeDays} дни гаранция</p>
-        <button class="zp-buy zp-direct" data-sp-buy type="button">Поръчай ${first.label}</button><a class="zp-link" href="#bv-offers">Виж всички пакети от ${fmt(opts[0].price)} ↓</a>
+        <button class="zp-buy zp-direct" data-sp-buy type="button">Поръчай ${first.label}</button><a class="zp-link" href="#bv-offers">Пакети от ${fmt(opts[0].price)} ↓</a>
       </div>
     </div>
     <section class="zp-benefit"><div class="bv-wrap zp-duo">
