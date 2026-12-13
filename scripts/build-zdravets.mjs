@@ -122,7 +122,14 @@ async function script(landing) {
   const data = await read("data.js");
   const app = await read("app.js");
   // landing-data.js (цветовете и 3D сцените на продуктите) е на всяка страница – картите на продуктите ги ползват
-  const extra = `${await read("landing-data.js")}\n${await read("shop.js")}\n` + (landing ? `${await read("landing.js")}\n` : "const renderLanding = null, renderHomeBv = null;\n");
+  let catalog = await read("landing-data.js");
+  if (!landing) {
+    const start = catalog.indexOf("const ING_ICON ="), themes = catalog.indexOf("const THEMES =");
+    const end = catalog.indexOf("/* ---------- Страниците на уелнес", themes);
+    if (start < 0 || themes <= start || end <= themes) throw Error("Unexpected catalog sections");
+    catalog = catalog.slice(0,start) + catalog.slice(themes,catalog.indexOf("const STEP_IMG =")) + catalog.slice(catalog.indexOf("const ZONES ="),end);
+  }
+  const extra = `${catalog}\n${await read("shop.js")}\n` + (landing ? `${await read("landing.js")}\n` : "const renderLanding = null, renderHomeBv = null;\n");
   // one function: two blocks on one page (поръчка + долу) must not clash
   return `(function(){"use strict";\n${data}\n${extra}${app}\n})();`;
 }

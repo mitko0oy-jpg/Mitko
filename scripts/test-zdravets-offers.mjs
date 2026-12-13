@@ -12,6 +12,11 @@ const js=file('produkt.html').split('<script>').pop().split('</script>')[0];
 const source=js.slice(0,js.indexOf('/* ---------- init ---------- */'));
 const doc={dataset:{page:'product'},querySelector:()=>null,querySelectorAll:()=>[],classList:{add(){},remove(){}},addEventListener(){}};
 const ctx={document:{...doc,currentScript:{previousElementSibling:doc}},window:{clarity(){},addEventListener(){}},URLSearchParams,location:{pathname:'/gel-za-stavi',search:''},assert,console,setTimeout,clearTimeout,setInterval:()=>{},localStorage:{getItem(){},setItem(){}}};
+for (const {out} of list) {
+  const block=file(out+'.html').split('<script>').pop().split('</script>')[0];
+  const root={...doc,dataset:{page:out}};
+  runInNewContext(block.slice(0,block.indexOf('/* ---------- init ---------- */'))+' productLook(P("gel")); productLook(P("vein")); })();',{...ctx,document:{...ctx.document,currentScript:{previousElementSibling:root}}},{timeout:2000});
+}
 runInNewContext(source+`
 const main=(store,price,bf=true)=>({store,price,qty:1,bf});
 for(const [id,office,gifts] of [['bf2',24.8,0],['bf3',29.8,1],['bf4',32.8,1],['bf5',34.8,2],['bf7',37.9,2]]){

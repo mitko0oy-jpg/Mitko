@@ -647,3 +647,20 @@ body{padding-bottom:0}
 /* разликата между двете лепенки с берберин – на страницата на продукта */
 .sp-twin{margin:12px 0 4px;padding:12px 14px;border-radius:14px;background:#fff7e3;border:1px solid #f0d9a0;font-size:.95rem;line-height:1.45}
 .sp-twin a{color:inherit}
+
+.sp-sticky:not(.sm-sticky) .sp-sticky__txt{display:block;min-width:0}
+.sp-sticky:not(.sm-sticky) .sp-sticky__txt span{display:block;color:#193e30;font-size:.88rem;font-weight:800}
+@media(max-width:719px){
+  .sp-sticky:not(.sm-sticky){padding:9px 0 calc(9px + env(safe-area-inset-bottom))}
+  .sp-sticky:not(.sm-sticky) .sp-sticky__in{display:grid;grid-template-columns: minmax(0,1fr) minmax(124px,46%);grid-template-rows:auto auto;gap:0 6px}
+  .sp-sticky:not(.sm-sticky) img,.sp-sticky:not(.sm-sticky) .sp-sticky__txt b{display:none}
+  .sp-sticky:not(.sm-sticky) .sp-sticky__txt span{font-size:clamp(13px,3.8vw,16px);line-height:1.2}
+  .sp-sticky:not(.sm-sticky) .sp-sticky__price{grid-column:1;grid-row:2;font-size:21px;line-height:1.2}
+  .sp-sticky:not(.sm-sticky) .sp-sticky__btn{grid-column:2;grid-row:1/3;min-height:50px!important;padding:8px 10px!important;font-size:16px!important;line-height:1.13!important}
+}
+.bvp .bv-total{padding:14px;background:#f2f7ee;color:#173b29;text-align:left;border-radius:12px}
+.bvp .bv-total .bv-total__row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;font-size:17px;font-weight:800}
+.bvp .bv-total .bv-total__row b{font-size:22px;color:#17452e}
+.bvp .bv-total .bv-total__det{font-size:15px;line-height:1.5;color:#394b3c}
+.bvp .bv-total .bv-total__hint{font-size:16px;color:#164434}
+.bv-total [hidden]{display:none!important}

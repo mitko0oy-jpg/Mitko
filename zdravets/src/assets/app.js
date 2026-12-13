@@ -1004,8 +1004,9 @@ function renderCheckoutHelper() {
         if (name.textContent !== label) name.textContent = label;
       }
       if (!img) return;
-      let src = ROW_IMG[id];
-      if (id === CONFIG.giftStoreId) { const inp = r.querySelector('input[type=number]'); src = (inp && +inp.value > 1) ? znM('pack-plastiri-3.webp') : GIFT_IMG; }
+      const pack = BUNDLES.find(b=>b.store===id);
+      let src = pack && pack.media && hasGift(id) ? znM(pack.media) : ROW_IMG[id];
+      if (id === CONFIG.giftStoreId) src = GIFT_IMG;
       if (src && img.getAttribute('src') !== src) { img.setAttribute('src', src); img.removeAttribute('srcset'); img.style.objectFit = 'contain'; }
     });
   }
