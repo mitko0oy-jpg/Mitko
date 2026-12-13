@@ -154,12 +154,12 @@ test("the queue: one call at a time, no answer → once more an hour later, answ
   assert.match(await feedbackStatus(d), /#1641 Иван – ✅ говорихме/);
 });
 
-test("the queue does not call outside its hours (Sunday only 11:00–18:00), when stopped or while another call connects", async () => {
+test("the queue does not call outside its hours (daily 10:00–19:00), when stopped or while another call connects", async () => {
   const d = deps();
   await prepareFeedback(d, "1649", T0);
   await startFeedback(d, T0);
-  assert.equal((await runFeedbackQueue(d, new Date("2026-11-22T08:30:00Z"))).feedback, "outside hours"); // Sunday 10:30
-  assert.equal((await runFeedbackQueue(d, new Date("2026-11-22T16:30:00Z"))).feedback, "outside hours"); // Sunday 18:30
+  assert.equal((await runFeedbackQueue(d, new Date("2026-11-22T07:59:00Z"))).feedback, "outside hours"); // Sunday 09:59
+  assert.equal((await runFeedbackQueue(d, new Date("2026-11-22T17:00:00Z"))).feedback, "outside hours"); // Sunday 19:00
   assert.equal((await runFeedbackQueue(d, new Date("2026-11-21T18:00:00Z"))).feedback, "outside hours"); // 20:00
   await d.store.setJSON("pending/359888000111", { variables: {}, at: min(-2).toISOString() });
   assert.equal((await runFeedbackQueue(d, T0)).feedback, "another call is connecting");

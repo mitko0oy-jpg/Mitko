@@ -3,7 +3,7 @@
 //   /obratna 1649 1641 …  → reads each order (Middleware: delivered?, ConvertBuilder:
 //                            name, phone, address, items) and shows the list
 //   /obratna_test 1649    → the same call, but to Mitko's test phone
-//   /obratna_start        → calls them one after another (Mon–Sat 10:00–19:30): the next
+//   /obratna_start        → calls them one after another (daily 10:00–19:00): the next
 //                            call starts as soon as the previous result arrives; a customer
 //                            who did not answer is noticed by the tick (every 5 minutes)
 //   /obratna_stop, /obratna_status
@@ -11,7 +11,7 @@
 // initiation webhook marks it answered and the result (lib/feedback.mjs) marks it done.
 import { NIKOLAY_VOICE, PERSONAS } from "./persona.mjs";
 import { feedbackVariables } from "./feedback.mjs";
-import { normalizePhoneBG, sofiaNow, inCallingHours } from "./format.mjs";
+import { normalizePhoneBG, sofiaNow, BG_HOURS, inCallingHours } from "./format.mjs";
 import { getSettings, saveSettings } from "./store.mjs";
 import { phoneDigits } from "./callback.mjs";
 import { noAnswerRecord, pushCalls } from "./calls-push.mjs";
@@ -19,9 +19,9 @@ import { lineBusy } from "./line.mjs";
 import { salesStats, salesText } from "./sales-coach.mjs";
 import { requestedCallback, alreadyCalled, agreedCallback, dateBG } from "./feedback-callbacks.mjs";
 
-export const FEEDBACK_HOURS = "10:00-19:30"; // Monday to Saturday
-export const FEEDBACK_HOURS_SUNDAY = "11:00-18:00";
-const HOURS_TEXT = "пон–съб 10:00–19:30, нед 11:00–18:00";
+export const FEEDBACK_HOURS = BG_HOURS;
+export const FEEDBACK_HOURS_SUNDAY = BG_HOURS;
+const HOURS_TEXT = "10:00–19:00";
 
 /** May a feedback call start now (Sofia time)? */
 export function feedbackHoursOpen(now = new Date()) {
@@ -349,6 +349,10 @@ export async function runFeedbackQueue(deps, now = new Date()) {
     return { feedback: `calling #${next.rec.label} (try ${tries})` };
   } catch (err) {
     const entry = await store.getWithMetadata(next.key, { type: "json" });
+    if(err.outsideHours && entry?.data?.status==="calling"){
+      await update(store,{key:next.key,etag:entry.etag,rec:entry.data},{status:"waiting",tries:tries-1,startedAt:null});
+      return {feedback:"outside hours"};
+    }
     if (entry?.data) await update(store, { key: next.key, etag: entry.etag, rec: entry.data }, { status: tries < MAX_TRIES ? "waiting" : "failed", error: String(err.message).slice(0, 200), notBefore: new Date(now.getTime() + 10 * 60_000).toISOString() });
     return { feedback: `call failed #${next.rec.label}: ${err.message}` };
   }

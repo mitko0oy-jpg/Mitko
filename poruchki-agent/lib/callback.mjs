@@ -2,13 +2,14 @@
 //
 // 1. startCallbackCall(): saves what the agent needs to know (the order's
 //    dynamic variables) under pending/<phone> and asks Zadarma to ring the customer.
-// 2. When the customer answers, Zadarma connects them to +359 2 437 0192,
+// 2. When the customer answers, Zadarma connects them to the configured number,
 //    which forwards to ElevenLabs. Before the agent speaks, ElevenLabs asks
 //    our initiation webhook who is calling (caller_id).
 // 3. initiationData(): finds the pending call by that number and returns the
 //    order's variables plus the order-confirmation agent's script and first
 //    sentence. A caller with no pending call gets the normal incoming line:
 //    Стела with the zdravets.eu catalogue (agent/inbound-zdravets*), filled in per call.
+import {readNight,rulesFor} from "./night-state.mjs";
 import { requestCallback } from "./zadarma.mjs";
 import { pickPersona, renamePersona, personaNote, PERSONAS } from "./persona.mjs";
 import { lessonsSection } from "./coach.mjs";
@@ -51,7 +52,7 @@ function cleanVariables(vars) {
  * Start a call through Zadarma.
  * @returns {Promise<{conversationId: null, route: "zadarma"}>}
  */
-export async function startCallbackCall({ store, zadarma, to, variables, agentId = "", script = "", now = new Date(), fetchImpl }) {
+export async function startCallbackCall({ store, zadarma, to, variables, agentId = "", script = "", now = new Date(), beforeDial, fetchImpl }) {
   const digits = phoneDigits(to);
   if (!digits) {
     const err = new Error(`invalid phone number: ${to}`);
@@ -61,6 +62,7 @@ export async function startCallbackCall({ store, zadarma, to, variables, agentId
   // agentId: whose script the agent follows on this call (empty = the order-confirmation agent);
   // script: a script bundled in the code instead ("feedback").
   await store.setJSON(pendingKey(digits), { variables: cleanVariables(variables), agentId, script, at: now.toISOString() });
+  try{beforeDial?.()}catch(err){await store.delete(pendingKey(digits));throw err}
   await requestCallback({ ...zadarma, to: digits, fetchImpl });
   return { conversationId: null, route: "zadarma" };
 }
@@ -90,7 +92,9 @@ export function incomingOverride(script = INBOUND_SCRIPT, priceList = inboundPri
 }
 
 export async function initiationData({ store, body, outboundScript, ownNumber = "", lessons = [], feedbackRules = [], aleksandraVoiceId = "", inboundScript = INBOUND_SCRIPT, now = new Date() }) {
+  const night=await readNight(store).catch(()=>({}));
   const override = incomingOverride(inboundScript, inboundPriceList, now);
+  if(override && inboundScript===INBOUND_SCRIPT)override.agent.prompt.prompt+=rulesFor(night,"inbound");
   const inbound = {
     response: { type: "conversation_initiation_client_data", dynamic_variables: {}, ...(override ? { conversation_config_override: override } : {}) },
     orderKey: null,
@@ -154,7 +158,7 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
       agent: {
         // Learned rules are about confirming orders: not added to another agent's script.
         // Each script gets the rules learned for it: order rules, or the feedback rules Mitko approved.
-        prompt: { prompt: renamePersona(script.prompt, persona) + personaNote(persona) + (pending.script === "feedback" ? fbRulesSection(feedbackRules) : bundled || pending.agentId ? "" : lessonsSection(lessons)) },
+        prompt: { prompt: renamePersona(script.prompt, persona) + personaNote(persona) + (pending.script === "feedback" ? fbRulesSection(feedbackRules) : bundled || pending.agentId ? "" : lessonsSection(lessons)) + (pending.agentId ? "" : rulesFor(night,bundled ? pending.script : "confirm")) },
         ...(script.firstMessage ? { first_message: renamePersona(script.firstMessage, persona) } : {}),
         ...(script.language ? { language: script.language } : {}),
       },

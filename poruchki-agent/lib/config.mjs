@@ -1,4 +1,5 @@
 // Wire the engine to the real services, from environment variables.
+import { BG_HOURS,inCallingHours } from "./format.mjs";
 import { openStore, getSettings } from "./store.mjs";
 import { startCall, ringSeconds, conversationState } from "./elevenlabs.mjs";
 import { sendTelegram } from "./telegram.mjs";
@@ -13,8 +14,8 @@ export function readConfig() {
   return {
     mode: env("MODE", "test"), // test | live | off
     testPhone: env("TEST_PHONE"),
-    hours: env("CALL_HOURS", "09:00-21:00"),
-    hoursSunday: env("CALL_HOURS_SUNDAY", "10:00-19:00"),
+    hours: BG_HOURS,
+    hoursSunday: BG_HOURS,
     shopName: env("SHOP_NAME", "магазина с пчелната отрова"),
     deliveryDays: env("DELIVERY_DAYS", "един до два работни дни"),
     sites: env("SITES", "bg").split(",").map((s) => s.trim()).filter(Boolean),
@@ -39,8 +40,8 @@ export function zadarmaConfig() {
   return {
     key: env("ZADARMA_KEY"),
     secret: env("ZADARMA_SECRET"),
-    from: env("ZADARMA_FROM"), // the agent's number, e.g. +35924370192
-    sip: env("ZADARMA_SIP"), // PBX extension, e.g. 100
+    from: env("ZADARMA_FROM"),
+    sip: env("ZADARMA_SIP"),
   };
 }
 
@@ -52,10 +53,20 @@ export function telegramNotify(store) {
   };
 }
 
-export function realCall(store) {
+export function realCall(store, clock=()=>new Date()) {
+  const dial=makeDialer(store);
+  return async args=>{
+    assertOpen(clock());
+    return dial(args);
+  };
+}
+function assertOpen(now){
+  if(!inCallingHours(BG_HOURS,now))throw Object.assign(new Error("Обаждания само между 10:00 и 19:00 ч."),{status:503,outsideHours:true});
+}
+function makeDialer(store) {
   if (callRoute() === "zadarma") {
     // script: "feedback" = the feedback script bundled in the code (lib/scripts.generated.mjs).
-    return ({ to, variables, script = "" }) => startCallbackCall({ store, zadarma: zadarmaConfig(), to, variables, script });
+    return ({ to, variables, script = "" }) => startCallbackCall({ store, beforeDial:()=>assertOpen(new Date()), zadarma: zadarmaConfig(), to, variables, script });
   }
   return ({ to, variables, script = "" }) =>
     startCall({

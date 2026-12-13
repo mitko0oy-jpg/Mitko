@@ -21,7 +21,7 @@ const NO_ANSWER_MIN = 2;
 const RESULT_WAIT_MIN = 15;
 const REFRESH_MIN = 30;
 const KEEP_DAYS = 14;
-const HOURS_TEXT = "пон–съб 10:00–19:30, нед 11:00–18:00";
+const HOURS_TEXT = "10:00–19:00";
 
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const first = (name) => String(name || "").trim().split(/\s+/)[0] || "?";
@@ -181,6 +181,10 @@ export async function runPickupQueue(deps, now = new Date()) {
     return { pickup: `calling #${next.rec.order.orderNo} (try ${tries})`, refreshed };
   } catch (err) {
     const entry = await store.getWithMetadata(next.key, { type: "json" });
+    if(err.outsideHours && entry?.data?.status==="calling"){
+      await update(store,{key:next.key,etag:entry.etag,rec:entry.data},{status:"waiting",tries:tries-1,startedAt:null});
+      return {pickup:"outside hours"};
+    }
     if (entry?.data) await update(store, { key: next.key, etag: entry.etag, rec: entry.data }, { status: tries < MAX_TRIES ? "waiting" : "failed", error: String(err.message).slice(0, 200), notBefore: new Date(now.getTime() + 10 * 60_000).toISOString(), ...(tries < MAX_TRIES ? {} : { finishedAt: now.toISOString() }) });
     return { pickup: `call failed #${next.rec.order.orderNo}: ${err.message}`, refreshed };
   }

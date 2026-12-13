@@ -1,4 +1,5 @@
 // Telegram commands from Mitko: стоп / пусни / статус / тест.
+import {nightCommand} from "./night-state.mjs";
 import { getSettings, saveSettings } from "./store.mjs";
 import { labelFor } from "./policy.mjs";
 import { personaFromText, voiceFromText, PERSONAS, ALEKSANDRA_VOICES } from "./persona.mjs";
@@ -11,6 +12,7 @@ const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").
 
 const HELP = [
   "Команди:",
+  "/tren – вечерна тренировка и уроци · /tren_off пауза · /tren_on включване",
   "/stop – спира всички обаждания веднага",
   "/pusni – пуска ги отново",
   "/status – какво става в момента",
@@ -24,7 +26,7 @@ const HELP = [
   "Обратна връзка от стари клиенти:",
   "/obratna 1649 1641 … – подготвя тези поръчки (само доставени)",
   "/obratna_test 1649 – Елена звъни на теб като на този клиент; /obratna_test 1649 николай – Николай",
-  "/obratna_start – звъни на всички, по един (пон–съб 10:00–19:30, нед 11:00–18:00); на жените – половината Николай, половината Елена",
+  "/obratna_start – звъни на всички, по един (10:00–19:00); на жените – половината Николай, половината Елена",
   "/obratna_stop, /obratna_status (с продажбите спрямо целта 20–25%)",
   "/obratna_obeshtani – на кого обещахме да звъннем пак и кога (звъня сама в този ден)",
   "/da_N, /ne_N – добави или откажи правило, предложено след разговор без продажба",
@@ -82,6 +84,10 @@ export async function handleTelegram(deps, update, opts = {}) {
   if (!owner || String(chatId) !== owner) return {}; // strangers get no answer
 
   const cmd = text.toLowerCase().split(/\s+/)[0].replace(/@.*$/, "");
+  if(/^\/(tren(_on|_off)?|(priema|otkaz|maham)_\d{8})$/.test(cmd)){
+    if(msg.chat.type && msg.chat.type!=="private")return {};
+    return {chatId,reply:await nightCommand(store,cmd)};
+  }
   if (["/stop", "стоп", "спри"].includes(cmd)) {
     await saveSettings(store, { ...settings, paused: true });
     return { chatId, reply: "⏸ Спрях обажданията. Новите поръчки се събират и ще се обадим, когато напишеш /pusni." };

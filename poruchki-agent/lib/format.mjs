@@ -100,11 +100,13 @@ export function sofiaNow(date = new Date()) {
   return { hour: Number(get("hour")), minute: Number(get("minute")), weekday: days.indexOf(get("weekday")) };
 }
 
+export const BG_HOURS="10:00-19:00";
 /**
- * Is it OK to call now? `hours` like "10:00-20:00" (Sofia time, every day).
+ * Is it OK to call now? `hours` like "10:00-19:00" (Sofia time, every day).
  * @param {string} hours
  */
-export function inCallingHours(hours = "10:00-20:00", date = new Date()) {
+
+export function inCallingHours(hours = BG_HOURS, date = new Date()) {
   const m = /^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$/.exec(String(hours).trim());
   if (!m) return false;
   const from = Number(m[1]) * 60 + Number(m[2]);

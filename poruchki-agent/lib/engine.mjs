@@ -212,7 +212,7 @@ export async function runDueCalls(/** @type {Deps} */ deps, now = new Date()) {
   if (config.ready === false) return { ...report, reason: "ElevenLabs not configured yet" };
   if (settings.paused || config.pausedByEnv) return { ...report, reason: "paused" };
   const hours = sofiaNow(now).weekday === 0 ? config.hoursSunday || config.hours : config.hours;
-  if (!inCallingHours(hours, now)) return { ...report, reason: "outside hours" };
+  if (!inCallingHours(undefined, now) || !inCallingHours(hours, now)) return { ...report, reason: "outside hours" };
   if (testMode && !config.testPhone) {
     if (!manualDue.length) return { ...report, reason: "test mode without TEST_PHONE" };
     callable = manualDue;
