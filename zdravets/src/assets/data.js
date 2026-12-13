@@ -586,7 +586,7 @@ const BUNDLES = [
     items: [['gel', 4]],
     gift: [['plastiri', 1]],
     price: 27.90,
-    perUnit: '6,97\u00a0€ за гел',
+    perUnit: '6,98\u00a0€ за гел',
     line: '4 гела по 20 г',
     note: 'Около 2 месеца грижа',
     freeShip: false,
@@ -605,7 +605,7 @@ const BUNDLES = [
     media: 'pack-gel-5-gift2.webp'
   },
   {
-    id: 'bf7', store: 87, tier: 'Най-ниска цена за гел', badge: 'Безплатна доставка',
+    id: 'bf7', store: 87, tier: 'Най-ниска цена за гел', badge: 'Безплатно до офис',
     title: '7 гела за стави (5+2)',
     items: [['gel', 7]],
     gift: [['plastiri', 2]], // 2 пакета = 24 пластира
@@ -776,16 +776,16 @@ const PACKS = {
   gel: [
     { key: 'bf2', label: '2 гела (1+1)', sub: '9,95\u00a0€ за гел', bundle: 'bf2', store: 25, price: 19.90 },
     { key: 'bf3', label: '3 гела (2+1)', sub: '8,30\u00a0€ за гел · най-избиран', bundle: 'bf3', store: 26, price: 24.90 },
-    { key: 'bf4', label: '4 гела (3+1)', sub: '6,97\u00a0€ за гел', bundle: 'bf4', store: 86, price: 27.90 },
+    { key: 'bf4', label: '4 гела (3+1)', sub: '6,98\u00a0€ за гел', bundle: 'bf4', store: 86, price: 27.90 },
     { key: 'bf5', label: '5 гела (4+1)', sub: '5,98\u00a0€ за гел', bundle: 'bf5', store: 43, price: 29.90 },
-    { key: 'bf7', label: '7 гела (5+2)', sub: '5,41\u00a0€ за гел – най-ниската цена', bundle: 'bf7', store: 87, price: 37.90, featured: true, ribbon: 'Най-изгодно – 5+2', flag: 'Безплатно до офис · до адрес +5,90\u00a0€' }
+    { key: 'bf7', label: '7 гела (5+2)', sub: '5,41\u00a0€ за гел – най-ниската цена', bundle: 'bf7', store: 87, price: 37.90, featured: true, ribbon: 'Най-изгодно – 5+2' }
   ],
   skin: [
     { key: 'skin1', label: '1 крем', sub: 'За да опиташ', store: 4, price: 15.90 },
     { key: 'skin2', label: '2 крема', sub: '9,95\u00a0€ за крем', store: 54, price: 19.90 },
     // 3 крема: цената реално пада от 24,90 (до 21.11.) – затова се показва задраскана; при 1 и 2 крема цената се вдигна
     { key: 'skin3', label: '3 крема', sub: '7,63\u00a0€ за крем · най-избиран', bundle: 'skin3', store: 28, price: 22.90, prev: 24.90, featured: true },
-    { key: 'skin5', label: '5 крема', sub: '6,98\u00a0€ за крем', bundle: 'skin5', store: SKIN5_STORE, price: 34.90, flag: 'Безплатна доставка' }
+    { key: 'skin5', label: '5 крема', sub: '6,98\u00a0€ за крем', bundle: 'skin5', store: SKIN5_STORE, price: 34.90 }
   ],
   // тъмните пластири за стави: 3 плика – оферта за Черния петък (bfTag показва „Черен петък“ без стара цена)
   plastiri: [
@@ -796,12 +796,12 @@ const PACKS = {
   spray: [
     { key: 'spray1', label: '1 спрей', sub: 'За да опиташ', store: 5, price: 17.90 },
     { key: 'spray2', label: '2 спрея', sub: '13,95\u00a0€ за спрей', store: 44, price: 27.90 },
-    { key: 'spray3', label: '3 спрея', sub: '11,63\u00a0€ за спрей · най-изгодно', store: 45, price: 34.90, featured: true, flag: 'Безплатна доставка' }
+    { key: 'spray3', label: '3 спрея', sub: '11,63\u00a0€ за спрей · най-изгодно', store: 45, price: 34.90, featured: true }
   ],
   hyal: [
     { key: 'hyal1', label: '1 крем', sub: 'За да опиташ', store: 11, price: 19.90 },
     { key: 'hyal2', label: '2 крема', sub: '14,95\u00a0€ за крем', store: 55, price: 29.90 },
-    { key: 'hyal3', label: '3 крема', sub: '13,30\u00a0€ за крем · най-изгодно', store: 56, price: 39.90, featured: true, flag: 'Безплатна доставка' }
+    { key: 'hyal3', label: '3 крема', sub: '13,30\u00a0€ за крем · най-изгодно', store: 56, price: 39.90, featured: true }
   ],
   beeherb: [
     { key: 'beeherb1', label: '1 кутия', sub: 'За да опиташ', store: 6, price: 9.90 },
@@ -826,7 +826,7 @@ const PACKS = {
   ghk: [
     { key: 'ghk1', label: '1 балсам', sub: 'За да опиташ', store: 10, price: 19.90 },
     { key: 'ghk2', label: '2 балсама', sub: '14,95\u00a0€ за балсам', store: 57, price: 29.90 },
-    { key: 'ghk3', label: '3 балсама', sub: '13,30\u00a0€ за балсам · най-изгодно', store: 58, price: 39.90, featured: true, flag: 'Безплатна доставка' }
+    { key: 'ghk3', label: '3 балсама', sub: '13,30\u00a0€ за балсам · най-изгодно', store: 58, price: 39.90, featured: true }
   ],
   vein: [
     { key: 'vein1', label: '1 крем', sub: 'За да опиташ', store: 9, price: 12.90 },
