@@ -51,7 +51,7 @@ export function initRecovery(owner,reload){
       <div id="rcError" class="err" role="alert"></div>
       <div class="rc-summary">${[["waiting","Чакат клиент"],["approval","За одобрение"],["review","За преглед"],["sent","Приети от склада"]].map(([k,t])=>`<div>${t}<b>${count(k)}</b></div>`).join("")}</div>
       <div class="row wrap"><button type="button" class="btn sm" data-rc="refresh">Обнови</button>
-       ${connected?'<button type="button" class="btn sm" data-rc="check">Провери отговорите</button>':""}
+       ${connected?'<button type="button" class="btn sm" data-rc="verify">Провери връзката с Gmail</button><button type="button" class="btn sm" data-rc="check">Провери отговорите</button>':""}
        ${live?'<button type="button" class="btn sm" data-rc="off">Спри новите писма</button>':""}
        ${d.check?`<span class="small muted">${d.check.ok?"Последна проверка":"Провери достъпа до Gmail"} · ${esc(when(d.check.at))}</span>`:""}</div>
       ${d.rows.length?`<div>${d.rows.map(card).join("")}<small class="muted">Последни 30 дни · до 120 разговора с приоритет за одобренията.</small></div>`:""}
@@ -68,7 +68,9 @@ export function initRecovery(owner,reload){
          <label>Client secret<input id="rcSecret" type="password" autocomplete="new-password"></label></div>
          <p class="small">Въведи данните само тук. Google ще поиска достъп за изпращане и четене на пощата. OrderDesk проверява само разговорите, които е започнал. Избери същия имейл в Google. Свързването не включва изпращането.</p>
          <button class="btn primary" type="button" data-rc="connect">Продължи към Google</button>
-       </div></details>`:`<button type="button" class="btn sm" data-rc="unlink">Изключи връзката с Gmail</button>`}
+       </div></details>`:`<div class="row wrap"><button type="button" class="btn sm" data-rc="renew">Поднови достъпа през Google</button>
+       <button type="button" class="btn sm" data-rc="unlink">Изключи връзката с Gmail</button></div>
+       <div class="small muted">В тестов режим на Google достъпът изтича след 7 дни. След подновяване провери магазините и включи писмата отново.</div>`}
        <div class="small">За нови колички след включването · най-рано 20 минути след последната промяна, при синхронизация на 30 минути между 9 и 21 ч. Едно писмо за 72 часа на имейл. При неясен отговор проверяваш лично.</div>
        ${connected?`<label class="rc-check"><input type="checkbox" id="rcAccept">Избраните магазини предлагат наложен платеж до адрес и имам основание да изпращам тези писма. Проверих сумите и доставката.</label>
        <button class="btn primary" type="button" data-rc="on">${live?"Приложи за нови колички":"Включи автоматичните писма"}</button>`:""}
@@ -83,7 +85,20 @@ export function initRecovery(owner,reload){
       let submitted=false;waiting=true;btn.disabled=true;el("rcError").textContent="";
       try{
         let message="";
-        if(a==="plan"||a==="connect"){
+        if(a==="verify"){
+          panel.querySelector("[role=status]")?.remove();
+          const result=await post("verify");
+          if(!result.mail||result.mail!==d.mail)throw Error("Пощата е променена. Обнови настройките.");
+          const status=el("rcError");
+          const note=document.createElement("div");
+          note.className="note";note.setAttribute("role","status");
+          note.textContent="Връзката с "+result.mail+" работи. Проверката не изпраща писма.";
+          status.before(note);return;
+        }else if(a==="renew"){
+          if(live&&!confirm("След успешно подновяване автоматичните писма ще спрат, докато ги включиш отново. Да продължа ли?"))return;
+          const result=await post("renew");
+          location.assign(result.url);return;
+        }else if(a==="plan"||a==="connect"){
           await post("plan",{mail,shops});
           if(a==="connect"){
             const result=await post("connect",{mail,client:el("rcClient").value,secret:el("rcSecret").value});

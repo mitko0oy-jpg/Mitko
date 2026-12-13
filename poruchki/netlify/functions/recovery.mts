@@ -3,7 +3,7 @@ import type {Config} from "@netlify/functions";
 import {requireUser} from "../lib/auth.mts";
 import {handle,getCookie,sub,bad,body,forbidden,json,notFound} from "../lib/http.mts";
 import {savePlan,activate,approve,dismiss,recoveryDesk,runRecovery} from "../lib/recovery.mts";
-import {startGoogle,finishGoogle,disableRecovery,unlink} from "../lib/recovery-mail.mts";
+import {startGoogle,finishGoogle,disableRecovery,unlink,verifyGmail,renewGoogle} from "../lib/recovery-mail.mts";
 
 export default handle(async req=>{
   const user=await requireUser(req,["admin"]),session=getCookie(req,"pr_s");
@@ -19,6 +19,8 @@ export default handle(async req=>{
   if(req.method!=="POST")throw notFound();
   const b=await body(req);
   if(route==="connect")return json(await startGoogle(b,user.id,session));
+  if(route==="renew")return json(await renewGoogle(user.id,session),200,{"Cache-Control":"no-store"});
+  if(route==="verify")return json(await verifyGmail(),200,{"Cache-Control":"no-store"});
   if(route==="plan")await savePlan(b);
   else if(route==="on")await activate(b);
   else if(route==="off")await disableRecovery();

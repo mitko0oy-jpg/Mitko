@@ -23,6 +23,7 @@ export async function disableRecovery(){
 export async function unlink(){
   await disableRecovery();
   await setSetting(cKey("recovery_oauth"),{});
+  await setSetting(cKey("recovery_check"),null);
   await setSetting(key(),"");
 }
 const tokenUrl="https://oauth2.googleapis.com/token",root="https://gmail.googleapis.com/gmail/v1/users/me/";
@@ -45,6 +46,23 @@ export function redirectUri(){
   const url=new URL(env("URL")||"https://mitko-poruchki.netlify.app");
   return url.origin+"/api/recovery/callback";
 }
+// Exercise the offline grant even before the first cart. No mailbox listing or message send.
+export async function verifyGmail(g=google()){
+  const cfg=await gmailConfig();
+  if(!cfg)throw fail("Първо свържи Gmail.");
+  try{
+    const profile=await g.api(await g.access(cfg),"profile");
+    if(String(profile?.emailAddress||"").toLowerCase()!==cfg.mail)throw fail("Различна поща.");
+  }catch{
+    throw fail("Не успях да потвърдя пощата. Опитай отново или поднови достъпа през Google.");
+  }
+  return {mail:cfg.mail};
+}
+export async function renewGoogle(uid:number,session:string){
+  const cfg=await gmailConfig();
+  if(!cfg)throw fail("Първо свържи Gmail.");
+  return startGoogle({client:cfg.client,secret:cfg.secret,mail:cfg.mail},uid,session);
+}
 export async function startGoogle(input:any,uid:number,session:string){
   const client=str(input.client,260),secret=str(input.secret,300),mail=str(input.mail,220).toLowerCase();
   if(!/^[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(client)||!secret||!validEmail(mail))throw fail("Провери имейла и данните от Google Cloud.");
@@ -65,6 +83,7 @@ export async function finishGoogle(p:URLSearchParams,uid:number,session:string,g
   const profile=await g.api(t.access_token,"profile");
   if(String(profile.emailAddress||"").toLowerCase()!==mail)throw fail("Избрана е друга поща.");
   await disableRecovery();
+  await setSetting(cKey("recovery_check"),null);
   await setSetting(key(),seal({client,secret,mail,refresh:t.refresh_token}));
 }
 export const copy:Record<Lang,string[]>={

@@ -5,7 +5,7 @@ import {createHash} from "node:crypto";
 import assert from "node:assert/strict";
 import {NetlifyDB} from "@netlify/database-dev";
 import {createServer} from "node:http";
-import {readReply,copy,letter,startGoogle,finishGoogle,gmailConfig} from "../netlify/lib/recovery-mail.mts";
+import {readReply,copy,letter,startGoogle,finishGoogle,gmailConfig,verifyGmail,unlink} from "../netlify/lib/recovery-mail.mts";
 import {savePlan,activate,runRecovery,recoveryDesk,approve,warehouseOrder} from "../netlify/lib/recovery.mts";
 import {q,setSetting,closeDatabase} from "../netlify/lib/db.mts";
 import {syncAbandoned} from "../netlify/lib/abandoned.mts";
@@ -66,6 +66,10 @@ test("Gmail to human approval to warehouse, explicit one-shot confirmation and t
       for(const [id,token] of [[1,"owner-session"],[2,"staff-session"]])
         await q("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '1 hour')",[createHash("sha256").update(token).digest("hex"),id]);
       assert.equal((await route("staff-session","/approve",{confirm:true})).status,403);
+      for(const path of ["/renew","/verify"]){
+        assert.equal((await route("staff-session",path,{})).status,403);
+        assert.equal((await route("owner-session",path,{})).status,400);
+      }
       assert.equal((await route("owner-session","/plan",{mail,shops:["sk"]})).status,200);
       const preview=await (await route("owner-session")).json();
       assert.equal(preview.plan.mail,mail);assert.equal(preview.mail,"");assert.equal(preview.settings.shops.length,0);
@@ -82,6 +86,23 @@ test("Gmail to human approval to warehouse, explicit one-shot confirmation and t
       await finishGoogle(state,1,"me",g);
       await assert.rejects(()=>finishGoogle(state,1,"me",g));
       assert.equal((await gmailConfig()).mail,mail);
+      const calls=[];
+      assert.deepEqual(await verifyGmail({...g,access:async cfg=>{assert.equal(cfg.refresh,"rt");calls.push("refresh");return "t"},
+        api:async(token,path,body)=>{assert.equal(token,"t");assert.equal(body,undefined);calls.push(path);return {emailAddress:mail}}}),{mail});
+      assert.deepEqual(calls,["refresh","profile"]);
+      await assert.rejects(()=>verifyGmail({...g,api:async()=>({emailAddress:customer})}),/поднови/);
+      await assert.rejects(()=>verifyGmail({...g,access:async()=>{throw Error("token expired")}}),/поднови/);
+      await assert.rejects(()=>withCompany(2,()=>verifyGmail(g)),/свържи/);
+      const renewal=await (await route("owner-session","/renew",{mail:customer,client:"other.apps.googleusercontent.com"})).json();
+      const renewURL=new URL(renewal.url);
+      assert.equal(renewURL.origin,"https://accounts.google.com");
+      assert.equal(renewURL.searchParams.get("login_hint"),mail);
+      assert.equal(renewURL.searchParams.get("client_id"),"test.apps.googleusercontent.com");
+      assert.ok(!JSON.stringify(renewal).includes("placeholder"));
+      renewURL.searchParams.set("code","auth");
+      await assert.rejects(()=>finishGoogle(renewURL.searchParams,1,"other",g));
+      await finishGoogle(renewURL.searchParams,1,"owner-session",g);
+      assert.equal(sendCount,0);
       await savePlan({shops:["sk"],mail});
       const draft=await recoveryDesk();
       assert.equal(draft.plan.mail,mail);assert.equal(draft.settings.shops.length,0);
@@ -139,6 +160,9 @@ test("Gmail to human approval to warehouse, explicit one-shot confirmation and t
       assert.equal((await recoveryDesk()).rows.find(row=>row.id===x.id).state,"uncertain");
       await assert.rejects(()=>approve(later,user,g2,verify,submit));assert.equal(posts,2);
       setCbFetch(null);
+      await unlink();
+      await assert.rejects(()=>verifyGmail(g),/свържи/);
+      assert.equal((await recoveryDesk()).settings.shops.length,0);
     });
   }finally{server.close();await closeDatabase();await db.stop()}
 });
