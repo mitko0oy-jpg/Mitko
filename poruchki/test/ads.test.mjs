@@ -677,6 +677,15 @@ test("profit: what an order may cost, by shop, offer, country and ad; the goals 
   assert.equal(rep.goals.targetCpa, Math.round(rep.profit.be * 0.8 * 100) / 100);
   assert.deepEqual(rep.manualGoals, { targetCpa: 12, maxCpa: 20 });
   assert.equal(rep.profit.keep, 20);
+  await api("/api/ads/settings",{accounts:{act_111:{mode:"manual",managed:true}}});
+  const badCycle=await api("/api/ads/settings",{reviewProfiles:["act_111","act_9999999"]});
+  assert.equal(badCycle.status,409);
+  const preset=await api("/api/ads/settings",{reviewProfiles:["act_111"]});
+  assert.equal(preset.status,200,JSON.stringify(preset.data).slice(0,200));
+  const selected=(await api("/api/ads/report?account=act_111&days=3")).data;
+  assert.deepEqual([selected.mode,selected.goals.checkEveryHours,selected.goals.lookbackDays,selected.goals.profitKeep],["semi",72,3,20]);
+  const cycle=(await api("/api/ads/report?account=act_111&days=3")).data;
+  assert.equal(cycle.to,YDAY);assert.ok(cycle.cycle);
   await db.end();
 });
 

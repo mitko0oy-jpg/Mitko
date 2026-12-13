@@ -19,6 +19,7 @@ import { budgetLimit, keyFor, localLimit } from "./offer-goals.mts";
 import { adsetLang, LANG_COUNTRY, LANG_NAMES } from "./countries.mts";
 import { clarityPages, pathOf } from "./clarity.mts";
 import { notifyTeam } from "./chat.mts";
+import {dueReview,reviewActions} from "./review-window.mts";
 import { adFinance } from "./ad-finance.mts";
 import { accountLedger, breakEven, takeOf, type Econ } from "./profit.mts";
 import {
@@ -95,6 +96,31 @@ export async function adsSettings(): Promise<AdsSettings> {
 
 export const goalsOf = (s: AdsSettings, account: string): Goals => cleanGoals(s.accounts[account]?.goals || {}, s.defaults);
 export const modeOf = (s: AdsSettings, account: string): Mode => s.accounts[account]?.mode || s.mode;
+
+// Atomic, owner-selected set. Only proposal generation, never a Meta write.
+export async function setReviewCycle(ids:string[]){
+  if(!ids.length||new Set(ids).size!==ids.length)throw new HttpError(400,"profiles","Провери списъка.");
+  const co=companyId(),key=cKey("ads"),ai=cKey("ads_auto");
+  return tx(async db=>{
+    const found=await db("SELECT id FROM meta_accounts WHERE company_id=$1 AND id=ANY($2::text[])",[co,ids]);
+    if(found.length!==ids.length)throw new HttpError(409,"profiles","Обнови списъка.");
+    const read=async(k:string)=>{
+      await db("INSERT INTO settings (key,value) VALUES ($1,'{}') ON CONFLICT DO NOTHING",[k]);
+      return (await db("SELECT value FROM settings WHERE key=$1 FOR UPDATE",[k]))[0].value;
+    };
+    const s=await read(key),gen=await read(ai);
+    gen.accounts ||= {};
+    for(const id of ids){
+      const prev=s.accounts?.[id];
+      if(!prev?.managed||!["manual","semi"].includes(prev.mode||s.mode||"manual"))throw new HttpError(409,"mode","Провери режима на профила.");
+      prev.mode="semi";
+      prev.goals={...prev.goals,checkEveryHours:72,lookbackDays:3,scaleEveryHours:72,learningHours:72};
+      gen.accounts[id]={...gen.accounts[id],local:false,off:true};
+    }
+    for(const [k,v] of [[key,s],[ai,gen]])await db("UPDATE settings SET value=$2,updated_at=now() WHERE key=$1",[k,JSON.stringify(v)]);
+    await db("UPDATE ads_actions SET status='expired', decided_at=now() WHERE company_id=$1 AND account_id=ANY($2::text[]) AND status='proposed'",[co,ids]);
+  });
+}
 
 export async function saveAdsSettings(raw: any) {
   const cur = await adsSettings();
@@ -441,7 +467,8 @@ export async function accountReport(account: string, days: number, now = new Dat
   const mode = modeOf(s, account);
   const rate = rateFor(acc.currency, await getRates());
   const eur = (x: unknown) => (Number(x) || 0) / rate;
-  const today = sofiaDay(now);
+  const cycle=mode==="semi" && g0.checkEveryHours===72 && days===3;
+  const today = cycle?addDay(sofiaDay(now),-1):sofiaDay(now);
   const from = addDay(today, -(days - 1));
   const from30 = addDay(today, -29);
 
@@ -504,6 +531,7 @@ export async function accountReport(account: string, days: number, now = new Dat
   let taken30 = 0;
   const fate30 = new Map<string, { t: number; r: number }>(); // ad → taken / returned parcels in 30 days (for its refusals)
   for (const o of orders) {
+    if(cycle&&(o.day>today||o.archived_at))continue;
     const m = match(o.src);
     const obj = m?.ad || m?.adset || m?.campaign;
     if (!obj || obj.account_id !== account) continue;
@@ -802,6 +830,8 @@ export async function accountReport(account: string, days: number, now = new Dat
     drafts: drafts.map((d: any) => ({ id: Number(d.id), adsetId: d.adset_id, name: d.name })),
   });
 
+  const finance=ledger ? adFinance(ledger.orders,adRows,knownAds,from,today,g0.profitKeep,totals.spend,ledger.econ.takePct) : null;
+  if(cycle)result.actions=reviewActions(result.actions,adRows,finance,staleAds({account:acc}),g.minOrdersToScale);
   const strip = ({ m, ...rest }: any) => rest;
   const verdict = (id: string) => {
     const v = result.verdicts.get(id);
@@ -829,7 +859,7 @@ export async function accountReport(account: string, days: number, now = new Dat
     days,
     mode,
     goals: g,
-    finance: ledger ? adFinance(ledger.orders,adRows,knownAds,from,today,g0.profitKeep,totals.spend,ledger.econ.takePct) : null,
+    finance,cycle,
     attribution30: tracking, offerLimits: limits,
     manualGoals: profitOn ? { targetCpa: g0.targetCpa, maxCpa: g0.maxCpa } : null,
     profit: econ
@@ -844,7 +874,7 @@ export async function accountReport(account: string, days: number, now = new Dat
     daily: daily.map((d: any) => ({ day: d.day, spend: r2(eur(d.spend)), purchases: r2(d.purchases) })),
     tree,
     actions: result.actions,
-    proposals: open.filter(p=>!(["pause","swap","replace"].includes(p.kind) && (entries.get(p.object_id)?.hold||entries.get(p.object_id)?.review))),
+    proposals: open.filter(p=>(!cycle||result.actions.some(a=>a.key===p.key))&&!(["pause","swap","replace"].includes(p.kind) && (entries.get(p.object_id)?.hold||entries.get(p.object_id)?.review))),
     medianConv: medianConv != null ? r2(medianConv * 100) : null,
   };
 }
@@ -1079,6 +1109,7 @@ export async function evaluateAccount(account: string, opts: { force?: boolean; 
   if(opts.expectedMode && opts.expectedMode!==mode)throw new HttpError(409,"mode","Режимът е сменен. Презареди преди проверката.");
   const g = goalsOf(s, account);
   const rep = await accountReport(account, g.lookbackDays);
+  if(rep.cycle&&staleAds(rep))return {mode,skipped:"stale"};
   const acts = rep.actions as Action[];
   const out = { mode, proposed: 0, done: 0, failed: 0, skipped: 0, notes: [] as string[] };
   if (mode === "manual"||!s.accounts[account]?.managed) return { ...out, actions: acts.length };
@@ -1228,7 +1259,7 @@ export async function runAds(deadline: number) {
     if (mode === "manual") continue;
     const g = goalsOf(s, id);
     const last = st.lastEval?.[id];
-    if (last && Date.now() - Date.parse(last) < g.checkEveryHours * 3600e3 - 5 * 60e3) continue;
+    if (!dueReview(last,g.checkEveryHours,Date.now())) continue;
     if (!inHours(g)) continue;
     evals[id] = await evaluateAccount(id).catch((e) => ({ error: e.message }));
   }

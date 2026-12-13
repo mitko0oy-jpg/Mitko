@@ -176,7 +176,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 /** Claude reads the account's numbers and writes what is happening and what to do today. Saved in ads_notes. */
 export async function analyzeAccount(account: string) {
   const s = await adsSettings();
-  const rep: any = await accountReport(account, 7);
+  const rep: any = await accountReport(account, goalsOf(s,account).checkEveryHours===72?3:7);
   const g = rep.goals || goalsOf(s, account);
   const today = sofiaDay();
   const journey: any = await journeyReport(addDay(today, -29), today).catch(() => null);

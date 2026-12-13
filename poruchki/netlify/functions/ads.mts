@@ -19,7 +19,7 @@ import {
   launchDraft,
   listDrafts,
   previewAd,
-  saveAdsSettings,
+  saveAdsSettings,setReviewCycle,
   saveDraft,
   syncAccounts,
   syncMeta,
@@ -216,6 +216,10 @@ export default handle(async (req, ctx) => {
       await forgetToken();
       return json({ ok: true });
     case "settings": {
+      if(Array.isArray(b.reviewProfiles)){
+        await setReviewCycle(b.reviewProfiles.map(account));
+        return json(await overview());
+      }
       const before = await adsSettings();
       const s = await saveAdsSettings(b);
       // Newly managed profiles: their numbers come with the background sync, started now.

@@ -85,7 +85,7 @@ export const GOAL_LIMITS: [keyof Goals, number, number][] = [
   ["learningHours", 0, 240],
   ["minActiveAds", 0, 20],
   ["collectRate", 0, 100],
-  ["checkEveryHours", 1, 24],
+  ["checkEveryHours", 1, 168],
   ["hoursFrom", 0, 23],
   ["hoursTo", 1, 24],
   ["profitKeep", 0, 80],

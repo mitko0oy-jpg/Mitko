@@ -64,7 +64,7 @@ const LANGS = [
 const st = {
   tab: TABS.some(([k]) => k === location.hash.slice(1)) ? location.hash.slice(1) : "tablo",
   acc: qs().get("a") || localStorage.getItem("am-acc") || "",
-  days: Number(qs().get("d")) || 7,
+  days: Number(qs().get("d")) || 3,
   onlyOn: localStorage.getItem("am-all") !== "1",
   open: new Set(JSON.parse(localStorage.getItem("am-open") || "[]")),
   ov: null,
@@ -320,6 +320,7 @@ function viewTablo() {
       }
     </section>
     ${financePanel(r)}
+    ${r.cycle?`<section class="card stack"><strong>Преглед на 72 часа · ${esc(r.from)} – ${esc(r.to)}</strong><div>Три завършени дни по София. Пазим новите и входящите реклами и техните бюджети. При несигурно проследяване първо провери данните. Увеличение се предлага само при достатъчно приключили поръчки и положителен резултат при повече връщания.</div><div class="muted small">Промените изискват одобрение. Числата се обновяват отделно.</div></section>`:""}
     ${chart(r.daily)}
     <section class="card stack" id="todo"></section>
     <section class="card stack">
@@ -1519,14 +1520,14 @@ const FIELDS = [
   ["Кога се спира и скалира", [
     ["killSpendX", "Спри реклама без поръчка след разход", "× целевата", ""],
     ["minOrdersToScale", "Поръчки, за да се скалира", "", ""],
-    ["lookbackDays", "Дни, по които се съди", "дни", "включително днес"],
+    ["lookbackDays", "Дни, по които се съди", "дни", "при тридневен преглед с одобрение днес се изключва"],
     ["maxFrequency", "Максимална честота (7 дни)", "", "над нея – смени криейтива"],
     ["minCtr", "Минимален CTR", "%", "под него при 3000+ показа – слаб криейтив"],
     ["learningHours", "Нова реклама не се пипа", "часа", "освен ако харчи над 2 × макс. цена"],
     ["minActiveAds", "Работещи реклами в ад сет", "", "Andromeda: 3–5 различни концепции"],
   ]],
   ["Автоматика", [
-    ["checkEveryHours", "Проверка на всеки", "часа", ""],
+    ["checkEveryHours", "Проверка на всеки", "часа", "При 72 ч с одобрение анализът е за 3 завършени дни, ако периодът е 3 дни"],
     ["hoursFrom", "Действа от", "ч", ""],
     ["hoursTo", "до", "ч", ""],
     ["collectRate", "% взети пратки", "%", "0 = от поръчките в OrderDesk"],
@@ -1568,6 +1569,10 @@ function viewCeli() {
     ${admin ? `<div class="row"><button class="btn primary" id="gSave" type="button">Запази за ${esc(a.name)}</button><button class="btn" id="gAll" type="button">Запази като общи (за всички профили)</button><button class="btn link" id="gReset" type="button">Върни общите за този профил</button></div>` : ""}
     <section class="card stack">
       <h2>Общи</h2>
+      ${admin?`<details><summary style="cursor:pointer">Настрой преглед на 72 часа</summary>
+      <p>Три завършени дни, 72 часа обучение и интервал за увеличение. Само с одобрение. Старите предложения изтичат. Автоматичното създаване на нови реклами се изключва. Запазват се сумите и целите на всеки профил.</p>
+      ${st.ov.accounts.filter(x=>x.managed&&x.mode!=="auto").map(x=>`<label class="row"><input type="checkbox" data-review-profile="${esc(x.id)}"> ${esc(x.name)} · ${esc(MODE[x.mode].t)} · ${x.goals.checkEveryHours} ч</label>`).join("")}
+      <button class="btn" type="button" id="cycleApply">Приложи за избраните профили</button></details>`:""}
       <div class="am-grid">
         <div class="am-f">Общ режим за профили без настройка<b>${MODE[s.mode].t}</b>Избери режим за всеки профил в „Автопилот“.</div>
         <label class="am-f am-chk"><input type="checkbox" id="sNotify"${s.notify ? " checked" : ""}${dis}> Известия в Telegram (предложения и какво е направено)</label>
@@ -1577,6 +1582,13 @@ function viewCeli() {
       ${admin ? `<div class="row"><button class="btn primary" id="sSave" type="button">Запази общите</button><button class="btn link" id="sRulesReset" type="button">Върни правилата по подразбиране</button></div>` : ""}
     </section>`;
   if (!admin) return;
+  $("cycleApply").onclick=e=>busy(e.currentTarget,async()=>{
+    const reviewProfiles=Array.from(document.querySelectorAll("[data-review-profile]:checked"),el=>el.dataset.reviewProfile);
+    if(!reviewProfiles.length)return toast("Избери профили.");
+    st.ov=await api("/api/ads/settings",{method:"POST",body:{reviewProfiles}});
+    st.rep=null;
+    renderHead();viewCeli();toast("Запазено с одобрение.");
+  });
   const read = () => {
     const goals = {};
     document.querySelectorAll("[data-g]").forEach((i) => (goals[i.dataset.g] = i.value));
@@ -1645,7 +1657,7 @@ async function viewAi() {
   v.innerHTML = `<div class="loading muted">Зареждам…</div>`;
   const { notes } = await api(`/api/ads/notes?account=${encodeURIComponent(st.acc)}`);
   v.innerHTML = `<section class="card stack"><div class="row spread"><h2>AI анализ и план</h2>${admin ? `<button class="btn primary" id="aiGo" type="button">✨ Направи анализ сега</button>` : ""}</div>
-    <p class="muted small" style="margin:0">Claude чете последните 7 дни на профила: разход от Meta, реалните поръчки и взетите пари от OrderDesk, лендингите (Clarity) и пътя на клиента, и пише какво става и какво да се направи днес. Около минута.</p>
+    <p class="muted small" style="margin:0">Claude чете 3 дни при преглед на 72 часа и 7 дни при останалите настройки на профила: разход от Meta, реалните поръчки и взетите пари от OrderDesk, лендингите (Clarity) и пътя на клиента, и пише какво става и какво да се направи днес. Около минута.</p>
     ${notes.length ? notes.map((n, i) => `<details class="am-note"${i === 0 ? " open" : ""}><summary><b>${esc(when(n.created_at))}</b></summary><div class="am-pre">${esc(n.text)}</div></details>`).join("") : `<div class="muted">Още няма анализ.</div>`}</section>`;
   if ($("aiGo"))
     $("aiGo").onclick = (e) =>
