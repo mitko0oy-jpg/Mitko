@@ -1748,7 +1748,13 @@
 .zp .zp-row small{display:block;color:#405849;font-size:.81rem;font-weight:600;line-height:1.3;margin-top:5px}
 .zp .zp-row em{display:block;font-size:.78rem;color:#824500;font-style:normal;font-weight:800;margin-top:3px}
 .zp details{border-bottom:1px solid #d5dacd;text-align:left}
-.zp summary{padding:15px 0;cursor:pointer;font-weight:800;display:list-item}
+.zp summary{padding:15px 54px 15px 14px;cursor:pointer;font-weight:800;display:block;line-height:1.42}
+.zp summary::after{right:11px}
+.zp details>p{padding:0 15px 15px;margin:0}
+.zp .bv-bump__price{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.zp .bv-bump__price small{font-weight:800;color:#155239;white-space:nowrap}
+.zp .zp-addons .sp-addon{padding:12px}
+.zp .zp-addons .bv-bump{margin-inline:6px}
 .zp .zp-options details{margin-bottom:16px}
 .zp .zp-options details[open]{padding-bottom:10px}
 .zp .zp-options .bv-total__row b,.zp .sp-sticky__price{color:#155239}
@@ -1790,6 +1796,9 @@
   .zp .zp-row{padding:12px 9px;gap:8px;font-size:1rem}
   .zp .zp-row small{font-size:.78rem}
   .zp .zp-row strong{max-width:111px}
+  .zp .bv-bump__price{justify-content:flex-start}
+  .zp .zp-addons .bv-bump{column-gap:8px}
+  .zp .zp-deal .zp-terms{padding-right:36px}
   .zp .zp-use ol{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 }
 @media(max-width:719px){

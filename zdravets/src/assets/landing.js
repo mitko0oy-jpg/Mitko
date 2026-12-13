@@ -1420,7 +1420,7 @@ function pdpTop(p, d, ctx) {
     <div class="bv-wrap zp-grid">
       <div class="zp-intro">
         <p class="zp-over">BeeVenom · Гел с пчелна отрова</p>
-        <h1>След цял ден на крак <em>стълбите ти идват в повече?</em></h1>
+        <h1>Усещаш всяко стъпало <em>след цял ден на крак?</em></h1>
         <p>Масажирай коленете, кръста или раменете с BeeVenom. Гелът попива бързо и не оставя мазни следи.</p>
       </div>
       <div class="zp-visual">
@@ -1436,7 +1436,7 @@ function pdpTop(p, d, ctx) {
         <div class="zp-price"><strong data-sp-price>${fmt(first.price)}</strong><span data-sp-per></span><s data-sp-was hidden></s><span data-sp-off hidden></span></div>
         <p data-zn-hero-ship></p>
         <p class="zp-terms">Плащаш на куриера · ${CONFIG.guaranteeDays} дни гаранция</p>
-        <button class="zp-buy zp-direct" data-sp-buy type="button">Поръчай ${first.label}</button><a class="zp-link" href="#bv-offers">Виж пакетите от ${fmt(opts[0].price)} ↓</a>
+        <button class="zp-buy zp-direct" data-sp-buy type="button">Поръчай ${first.label}</button><a class="zp-link" href="#bv-offers">Виж всички пакети от ${fmt(opts[0].price)} ↓</a>
       </div>
     </div>
     <section class="zp-benefit"><div class="bv-wrap zp-duo">
@@ -1579,7 +1579,7 @@ function bindTop(root, p) {
       const delta = money((toAddress ? next.address : next.office)-amount);
       if (delta>0) {
         hint.hidden=false;
-        hint.textContent = 'За още '+fmt(delta)+' до '+dest+' получаваш '+(x.kind === 'combo' ? 'пета кутия' : 'още 2 гела')+'.';
+        hint.textContent = (x.kind === 'combo' ? 'Пета кутия' : 'Още 2 гела')+' за '+fmt(delta)+' повече с доставка до '+dest+'.';
       }
     }
     const bar = $('.sp-sticky:not(.sm-sticky)',root);
@@ -1610,7 +1610,7 @@ function bindTop(root, p) {
       });
       $('[data-sp-per]',top).textContent=fmt(x.per)+' за гел';
       $('[data-zn-hero-ship]',top).textContent=(pack.ship ? fmt(pack.office)+' общо до офис' : 'Безплатно до офис')+' · '+fmt(pack.address)+' до адрес';
-      $('.zp-direct',top).textContent='Поръчай '+label;
+      $('.zp-direct',top).textContent=q.prior || extras.length ? 'Поръчай всичко за '+fmt(amount)+' до '+dest : 'Поръчай '+label;
       $('[data-zn-end-pack]',root).textContent=main.textContent;
       $('[data-zn-end-price]',root).textContent=(q.prior || extras.length ? 'С всички избрани продукти · ' : '')+fmt(amount)+' общо до '+dest;
     
