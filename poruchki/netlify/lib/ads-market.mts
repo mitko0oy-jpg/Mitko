@@ -1,8 +1,9 @@
 // Автопилот → конкуренцията: работещите реклами на другите в същата ниша от библиотеката с реклами на Meta
 // (Ad Library API, `GET /ads_archive`). В ЕС библиотеката дава всички реклами (не само политическите) с текстовете,
 // откога вървят и обхвата. Търси се по ключови думи (на езика на пазара) и по страниците на конкурентите, само в
-// държавата на профила. Дълго вървяща реклама = най-вероятно печели. Нашите страници се пропускат.
+// държавата на профила. Продължителността не показва приходи. Нашите страници се пропускат.
 // Токенът: отделен потребителски токен за библиотеката (settings `ads_lib@<фирма>`), иначе токенът на Meta.
+import { marketSignals } from "./market-signals.mts";
 import { getSetting, one, q, setSetting } from "./db.mts";
 import { HttpError } from "./http.mts";
 import { seal, unseal } from "./secret.mts";
@@ -127,6 +128,7 @@ export async function scanMarket(account: string, conf: { keywords?: string; pag
       saved++;
     }
   }
+  await q("DELETE FROM ads_market_days WHERE company_id = $1 AND account_id = $2 AND day < current_date - 90", [co, account]);
   // Ads not seen for 30 days are gone from the market.
   await q("DELETE FROM ads_market WHERE company_id = $1 AND seen_at < now() - interval '30 days'", [co]);
   if (!saved && errors.length) throw new HttpError(502, "meta", errors[0]);
@@ -138,7 +140,7 @@ async function saveAd(co: number, account: string, a: any, by: string, country: 
   await q(
     `INSERT INTO ads_market (company_id, id, account_id, page_id, page_name, found_by, country, bodies, titles, descriptions, captions, snapshot_url, platforms, reach, started_at, stopped_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10::jsonb, $11::jsonb, $12, $13::jsonb, $14, $15, $16)
-     ON CONFLICT (company_id, id) DO UPDATE SET account_id = EXCLUDED.account_id, page_name = EXCLUDED.page_name, found_by = EXCLUDED.found_by, bodies = EXCLUDED.bodies,
+     ON CONFLICT (company_id, id) DO UPDATE SET account_id = EXCLUDED.account_id, country = EXCLUDED.country, page_name = EXCLUDED.page_name, found_by = EXCLUDED.found_by, bodies = EXCLUDED.bodies,
        titles = EXCLUDED.titles, descriptions = EXCLUDED.descriptions, captions = EXCLUDED.captions, snapshot_url = EXCLUDED.snapshot_url, platforms = EXCLUDED.platforms,
        page_id = coalesce(EXCLUDED.page_id, ads_market.page_id), reach = coalesce(EXCLUDED.reach, ads_market.reach),
        started_at = coalesce(EXCLUDED.started_at, ads_market.started_at), stopped_at = EXCLUDED.stopped_at, seen_at = now()`,
@@ -147,6 +149,16 @@ async function saveAd(co: number, account: string, a: any, by: string, country: 
       JSON.stringify(arr(a.ad_creative_link_captions)), libraryLink(String(a.id)), JSON.stringify(arr(a.publisher_platforms)),
       Number.isFinite(Number(a.eu_total_reach)) && a.eu_total_reach !== null && a.eu_total_reach !== "" ? Number(a.eu_total_reach) : null,
       a.ad_delivery_start_time || null, a.ad_delivery_stop_time || null],
+  );
+  const reach = a.eu_total_reach;
+  await q(
+    `INSERT INTO ads_market_days (company_id,account_id,country,ad_id,day,reach,headline,body,platforms)
+     VALUES ($1,$2,$3,$4,(now() AT TIME ZONE 'Europe/Sofia')::date,$5,$6,$7,$8)
+     ON CONFLICT (company_id,account_id,country,ad_id,day)
+     DO UPDATE SET seen_at = now(), reach = coalesce(excluded.reach, ads_market_days.reach),
+       headline = excluded.headline, body = excluded.body, platforms = excluded.platforms`,
+    [co, account, country, String(a.id), /^\d{1,15}$/.test(String(reach)) ? Number(reach) : null,
+      arr(a.ad_creative_link_titles).join(" · "), arr(a.ad_creative_bodies).join(" · "), arr(a.publisher_platforms).sort().join(",")],
   );
 }
 
@@ -188,7 +200,7 @@ export async function importMarket(account: string, ads: any[], country: string)
       ad_creative_link_descriptions: x.description ? [String(x.description)] : [],
       ad_creative_link_captions: [],
       publisher_platforms: Array.isArray(x.platforms) ? x.platforms.map(String).slice(0, 6) : [],
-      eu_total_reach: null,
+      eu_total_reach: /^\d{1,15}$/.test(String(x.eu_total_reach)) ? Number(x.eu_total_reach) : null,
       ad_delivery_start_time: started ? `${started}T00:00:00Z` : null,
       ad_delivery_stop_time: null,
     }, `${BROWSER_MARK}${x.query ? `: ${String(x.query).slice(0, 60)}` : ""}`, c);
@@ -206,21 +218,22 @@ export async function removeMarket(account: string, ids: unknown[], pages: unkno
     `DELETE FROM ads_market WHERE company_id = $1 AND account_id = $2 AND (id = ANY($3) OR page_name = ANY($4)) AND found_by LIKE '${BROWSER_MARK}%' RETURNING id`,
     [companyId(), account, list, names],
   );
+  if (r.length) await q("DELETE FROM ads_market_days WHERE company_id = $1 AND account_id = $2 AND ad_id = ANY($3::text[])", [companyId(), account, r.map(x => x.id)]);
   return { removed: r.length };
 }
 
 // Still „on the market“: seen by the API in the last 4 days, or read in the browser in the last 14.
 const FRESH = `seen_at > now() - (CASE WHEN found_by LIKE '${BROWSER_MARK}%' THEN interval '14 days' ELSE interval '4 days' END)`;
 
-/** The market of a profile as seen lately: the longest running ads first (they pay off), and the pages behind them. */
+/** The market of a profile as seen lately: including changes since the last observations, and the pages behind them. */
 export async function marketView(account: string, limit = 40) {
   const co = companyId();
   const ads = await q<any>(
     `SELECT id, page_id, page_name, found_by, country, bodies, titles, descriptions, captions, snapshot_url, platforms, reach, started_at, first_seen, seen_at,
             greatest(0, extract(epoch FROM (coalesce(stopped_at, now()) - started_at)) / 86400)::int AS days
        FROM ads_market WHERE company_id = $1 AND account_id = $2 AND ${FRESH}
-      ORDER BY started_at ASC NULLS LAST LIMIT $3`,
-    [co, account, limit],
+      ORDER BY seen_at DESC, id LIMIT $3`,
+    [co, account, Math.max(limit, 500)],
   );
   const pages = await q<any>(
     `SELECT max(page_id) AS page_id, max(page_name) AS page_name, count(*)::int AS ads,
@@ -229,5 +242,11 @@ export async function marketView(account: string, limit = 40) {
     [co, account],
   );
   const last = await one<any>("SELECT max(seen_at) AS at, count(*)::int AS n FROM ads_market WHERE company_id = $1 AND account_id = $2", [co, account]);
-  return { ads, pages: pages.map((p) => ({ ...p, reach: Number(p.reach) || 0 })), lastAt: last?.at || null, total: last?.n || 0 };
+  const history = ads.length ? await q<any>(
+    `SELECT country, ad_id, day::text, seen_at, reach, headline, body, platforms FROM (
+        SELECT d.*, row_number() OVER (PARTITION BY country, ad_id ORDER BY day DESC) AS n
+        FROM ads_market_days d WHERE company_id = $1 AND account_id = $2 AND day >= current_date - 30 AND ad_id = ANY($3::text[])
+     ) ranked WHERE n <= 3`, [co,account,ads.map(a => a.id)]) : [];
+  const signals = marketSignals(ads, history);
+  return { ads: ads.sort((a,b) => (b.days || 0) - (a.days || 0)).slice(0, limit), signals: signals.slice(0, 20), pages: pages.map((p) => ({ ...p, reach: Number(p.reach) || 0 })), lastAt: last?.at || null, total: last?.n || 0 };
 }

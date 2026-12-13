@@ -347,7 +347,9 @@ export default handle(async (req, ctx) => {
         case "plan": {
           const acc = account(b.account);
           const adset = str(b.adset, 30);
-          const job = await enqueuePlan(acc, { n: Number(b.n) || 4, adsetId: ID.test(adset) ? adset : undefined, brief: str(b.brief, 2000) || undefined, auto: b.auto === true }, by);
+          const focus = str(b.focus, 30);
+          if (focus && (!ID.test(focus) || !ID.test(adset))) throw bad("banner", "Избери банер и рекламна група.");
+          const job = await enqueuePlan(acc, { n: Number(b.n) || 4, focus: focus || undefined, adsetId: ID.test(adset) ? adset : undefined, brief: str(b.brief, 2000) || undefined, auto: b.auto === true }, by);
           return json({ job, run: await kick(ctx) });
         }
         case "scan":

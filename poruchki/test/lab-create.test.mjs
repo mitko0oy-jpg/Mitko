@@ -117,7 +117,7 @@ const fake = createServer(async (req, res) => {
             type: "tool_use",
             id: "t2",
             name: "banner_check",
-            input: bad ? { score: 4, text_ok: false, product_ok: true, rules_ok: true, problems: ["грешна буква"], fix: "Spell it right" } : { score: 8, text_ok: true, product_ok: true, rules_ok: true, problems: [] },
+            input: bad ? { score: 4, ratings: { hook: 1, product: 2, value: 1, mobile: 0, distinctive: 1, action: 2 }, text_ok: false, product_ok: true, rules_ok: true, problems: ["грешна буква"], fix: "Spell it right" } : { score: 8, ratings: { hook: 2, product: 2, value: 2, mobile: 2, distinctive: 2, action: 1 }, text_ok: true, product_ok: true, rules_ok: true, problems: [] },
           },
         ]),
       );

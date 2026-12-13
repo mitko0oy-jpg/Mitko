@@ -702,7 +702,7 @@ async function stepPictures(t: any) {
     const d = await poll(key, b);
     if (!d) continue;
     let qa: any = null;
-    if (auto.qa) qa = await checkBanner(d0, d.buf, d.mime, t.lang, LAB_RULES).catch((e) => ({ skipped: `не е проверен (${String(e.message).slice(0, 120)})`, verdict: "ok" }));
+    if (auto.qa) qa = await checkBanner(d0, d.buf, d.mime, t.lang, LAB_RULES).catch((e) => ({ problems: ["Непълна проверка."], verdict: "review" }));
     if (qa?.verdict === "retry" && b.tries < MAX_TRIES) {
       b.fix = qa.fix || (qa.problems || []).join("; ");
       b.qa = qa;
@@ -713,7 +713,7 @@ async function stepPictures(t: any) {
     b.qa = qa;
     // After two bad tries the banner is kept for the owner to see, but does not become an ad (if others are fine).
     b.state = "ok";
-    b.use = !qa || qa.verdict !== "retry";
+    b.use = !qa || qa.verdict === "ok";
   }
   const left = m.banners.filter((b: any) => ["new", "waiting"].includes(b.state)).length + (["new", "waiting"].includes(m.extra.state) ? 1 : 0);
   if (left) {

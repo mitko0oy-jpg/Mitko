@@ -41,6 +41,15 @@ let planAsks = 0;
 // The second answer to a plan sends its lists as text („[{…}]“) – OrderDesk turns them back into lists.
 const listsAsText = (m) => {
   const u = m.content.find((c) => c.type === "tool_use");
+  // The fake planner used to replay the same three concepts for every request.
+  if (u?.input.ideas && planAsks > 2) {
+    const scenes = planAsks === 3 ? ["Mountain hike", "Calendar close-up", "Travel bag"] : ["Kitchen counter", "Unboxing overhead", "Winter street"];
+    for (const [j, idea] of u.input.ideas.entries()) {
+      idea.visual = "";
+      idea.image_prompt = scenes[j];
+      idea.hook = scenes[j];
+    }
+  }
   if (u && planAsks === 2) for (const k of ["ideas", "angles"]) u.input[k] = JSON.stringify(u.input[k]);
   return m;
 };
@@ -108,11 +117,11 @@ const fake = createServer(async (req, res) => {
                 { ad_id: "9999", angle: "чужда реклама" },
               ],
               ideas: [
-                { angle: "Сутрешна скованост", kind: "iterate", adset_id: "2001", why: "Winner – 6 поръчки по 3,5 €; ъгълът „зимна болка“ печели.", test: "дали сутринта е по-силна кука",
+                { angle: "Сутрешна скованост", kind: "iterate", pattern: "situation", adset_id: "2001", why: "Winner – 6 поръчки по 3,5 €; ъгълът „зимна болка“ печели.", test: "дали сутринта е по-силна кука",
                   hook: "Ставаш ли сутрин като робот?", primary: "Първите крачки сутрин са най-трудни. Гелът с пчелна отрова…", headline: "Сутрин без скованост", description: "Наложен платеж",
-                  overlay: "Сутрин без скованост", visual: "Жена на 60 сяда на ръба на леглото", image_prompt: "A woman in her 60s sitting on the edge of her bed in the morning, holding the product from the reference image", refs: ["r1", "p3", "nope"], priority: 1 },
+                  overlay: "Сутрин без скованост", visual: "Жена на 60 сяда на ръба на леглото", image_prompt: "A woman in her 60s sitting on the edge of her bed in the morning, holding the product from the reference image", refs: ["r1", "p2", "nope"], priority: 1 },
                 { angle: "Цена на ден", kind: "gap", adset_id: "9999", why: "Конкурентите не казват цената на ден.", hook: "По-малко от кафе на ден.", primary: "По-малко от кафе на ден.", headline: "0,99 € на ден", overlay: "", image_prompt: "Coffee cup next to the product", refs: [] },
-                { angle: "Подарък за мама", kind: "new", adset_id: "2001", why: "Декември – подаръци.", hook: "Подарък, който ще ползва.", primary: "Подарък, който ще ползва всеки ден.", headline: "Подарък за мама", image_prompt: "Gift box with the product", refs: ["p3"] },
+                { angle: "Подарък за мама", kind: "new", adset_id: "2001", why: "Декември – подаръци.", hook: "Подарък, който ще ползва.", primary: "Подарък, който ще ползва всеки ден.", headline: "Подарък за мама", image_prompt: "Gift box with the product", refs: ["p2"] },
               ],
             },
           },
@@ -128,8 +137,8 @@ const fake = createServer(async (req, res) => {
             id: "t2",
             name: "banner_check",
             input: bad
-              ? { score: 5, text_seen: "Сутрин без сковансот", text_ok: false, product_ok: true, rules_ok: true, problems: ["грешна буква в текста"], fix: "Spell the words exactly: Сутрин без скованост" }
-              : { score: 8, text_seen: "Сутрин без скованост", text_ok: true, product_ok: true, rules_ok: true, problems: [], fix: "" },
+              ? { score: 5, ratings: { hook: 1, product: 2, value: 1, mobile: 0, distinctive: 1, action: 2 }, text_seen: "Сутрин без сковансот", text_ok: false, product_ok: true, rules_ok: true, problems: ["грешна буква в текста"], fix: "Spell the words exactly: Сутрин без скованост" }
+              : { score: 8, ratings: { hook: 2, product: 2, value: 2, mobile: 2, distinctive: 2, action: 1 }, text_seen: "Сутрин без скованост", text_ok: true, product_ok: true, rules_ok: true, problems: [], fix: "" },
           },
         ]),
       );
@@ -253,9 +262,30 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
 
   assert.equal((await api("/api/ads/sync", { account: "act_111" })).status, 200);
 
+  // This account has six matching orders. Three are delivered. The other
+  // ad has Meta stats but no provable link to an actual order.
+  await db.query("UPDATE orders SET parcel_status = 'delivered' WHERE cb_id IN (501,502,503) AND shop = 'bg'");
   // Nothing yet: kie.ai is not connected.
   let ov = (await api("/api/ads/auto?account=act_111")).data;
   assert.equal(ov.kie.connected, false);
+  assert.equal(ov.memory.days, 90);
+  assert.equal(ov.results.all.spend, 13);
+  assert.equal(ov.results.all.orders, 6);
+  assert.equal(ov.results.all.delivered, 3);
+  assert.equal(ov.results.all.costDelivered, 4.33);
+  assert.equal(ov.results.all.contribution, null, "missing unit costs");
+  assert.equal(ov.results.formats[0].kind, "Банер");
+  assert.equal(ov.strategy.decisions[0].action, "refresh");
+  assert.equal(ov.strategy.decisions[0].source, "3001");
+  assert.equal(ov.strategy.decisions[0].test.length, 3);
+  assert.deepEqual(ov.memory.rows.map(b => [b.id, b.orders, b.delivered, b.signal]), [
+    ["3001", 6, 3, "proven"], ["3002", 0, 0, "unlinked"],
+  ]);
+  assert.equal(ov.memory.rows[0].cpa, 1.67);
+  assert.equal(ov.memory.rows[0].costDelivered, 3.33);
+  assert.equal(ov.memory.rows[0].page, "shop.test/gel");
+  assert.equal(ov.memory.rows[1].cpa, null);
+  assert.equal((await api("/api/ads/auto/plan", { account: "act_111", focus: "3001" })).status, 400);
   assert.equal(ov.settings.enabled, false);
   assert.ok(ov.models.some((m) => m.id === "gpt-image-2-6/flare"));
   assert.equal(ov.settings.model, "gpt-image-2-6/flare", "GPT Image 2.6 Flare by default");
@@ -286,6 +316,7 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   assert.deepEqual(JSON.parse(library[0].ad_reached_countries), ["BG"]);
   ov = (await api("/api/ads/auto?account=act_111")).data;
   assert.equal(ov.market.ads.length, 2);
+  assert.ok(ov.market.signals.every(x => x.daysSeen === 1 && x.perDay === null));
   assert.equal(ov.market.ads[0].page_name, "Конкурент Гел", "the longest running first");
   assert.ok(ov.market.ads[0].days >= 39);
   assert.ok(!ov.market.ads.some((a) => a.page_id === "555"));
@@ -320,7 +351,7 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   assert.equal(ov.market.ads.length, 2);
 
   // The plan (in the background – here, right away).
-  const plan = await api("/api/ads/auto/plan", { account: "act_111", n: 3, brief: "Повече за сутринта." });
+  const plan = await api("/api/ads/auto/plan", { account: "act_111", n: 3, adset: "2001", focus: "3001", brief: "Повече за сутринта." });
   assert.equal(plan.status, 200, JSON.stringify(plan.data));
   const call = claude.find((c) => c.tools?.[0]?.name === "creative_plan");
   assert.ok(call, "Claude was asked for a plan");
@@ -334,6 +365,12 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   assert.match(again.messages.at(-1).content, /creative_plan/);
   const data = call.messages[0].content;
   assert.match(data, /Повече за сутринта/);
+  const sent = JSON.parse(data.split("Данни (JSON):\n")[1]);
+  assert.equal(sent.banner_memory.focus.ad_id, "3001");
+  assert.equal(sent.banner_memory.examples[0].delivered, 3);
+  assert.equal(sent.banner_memory.examples.length, 1);
+  assert.ok(!JSON.stringify(sent.banner_memory).includes("img.test"));
+  assert.equal(sent.reference_pictures.filter(p => p.key.startsWith("r")).length, 1);
   assert.match(data, /Конкурент Гел/, "the competitors are in the data");
   assert.match(data, /Winner/);
   assert.match(data, /products_sold_30d/);
@@ -349,6 +386,7 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   const morning = ov.ideas.find((i) => i.angle === "Сутрешна скованост");
   assert.equal(morning.status, "idea");
   assert.equal(morning.kind, "iterate");
+  assert.equal(morning.texts.pattern, "situation");
   assert.equal(morning.adset_id, "2001");
   assert.equal(morning.texts.primary.startsWith("Ставаш ли сутрин като робот?"), true, "the text starts with the hook");
   assert.deepEqual(morning.refs.map((r) => r.k).sort(), ["ad", "product"], "only pictures from the list");
@@ -427,6 +465,8 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   ov = (await api("/api/ads/auto?account=act_111")).data;
   assert.equal(ov.ideas.find((i) => i.id === price.id).status, "ready");
   assert.equal(ov.plans.length, 2);
+  assert.equal(ov.jobs[0].params.adsetId, "2001");
+  assert.match(ov.jobs[0].params.brief, /Смени сцената/);
   assert.equal(ov.today.made, 3);
   assert.equal((await api("/api/ads/auto/run", { account: "act_111" })).data.act_111.start.started, 0, "the day's limit");
   assert.ok(kie.some((k) => k.input.prompt.includes('"Под 1 € на ден"')), "the edited words on the banner");
@@ -567,6 +607,16 @@ test("„Нова реклама“ → banners with AI: built on what worked, i
   assert.deepEqual((await api("/api/ads/nova?account=act_111")).data.ideas, []);
   assert.equal((await api(`/api/ads/drafts/${q.data.id}/delete`, {})).status, 200);
   assert.equal((await db.query("SELECT status FROM ads_ideas WHERE id = $1", [b.id])).rows[0].status, "rejected");
+
+  // A return changes the rating without regenerating the plan. A reported
+  // replacement on the same ad ID must not inherit the previous banner's data.
+  await db.query("UPDATE orders SET parcel_status = 'returned' WHERE cb_id IN (501,502) AND shop = 'bg'");
+  const updated = (await api("/api/ads/auto?account=act_111")).data.memory.rows.find(x => x.id === "3001");
+  assert.equal(updated.signal, "returns");
+  ads.a1.creative = creative(44);
+  await api("/api/ads/sync", { account: "act_111" });
+  const changed = (await api("/api/ads/auto?account=act_111")).data.memory;
+  assert.ok(!changed.rows.some(x => x.id === "3001"));
   badScene = "";
   await db.end();
 });

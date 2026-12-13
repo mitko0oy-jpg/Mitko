@@ -123,9 +123,12 @@ export async function graphAll<T = any>(token: string, path: string, params: Par
   };
   let page: any = await get(null);
   for (;;) {
-    out.push(...(page?.data || []));
+    if (!Array.isArray(page?.data)) throw new MetaError("Невалиден отговор от Meta. Запазвам предишната статистика.");
+    out.push(...page.data);
     const next = page?.paging?.next;
-    if (!next || out.length >= max || Date.now() > deadline) break;
+    if (!next) break;
+    if (out.length >= max || Date.now() > deadline)
+      throw new MetaError("Непълни данни от Meta. Остават още страници за зареждане.");
     page = await get(next);
   }
   return out;
@@ -198,16 +201,16 @@ export async function adInsights(token: string, account: string, since: string, 
     return x.toISOString().slice(0, 10);
   };
   const out: any[] = [];
-  // Newest week first, so the days that matter most are in even if time runs out.
+  // Never let an incomplete window overwrite previously complete daily data.
   for (let to = until; to >= since; to = day(to, -7)) {
-    if (Date.now() > deadline) break;
+    if (Date.now() > deadline) throw new MetaError("Непълна статистика от Meta за периода.");
     const from = day(to, -6) < since ? since : day(to, -6);
     try {
       out.push(...(await ask(from, to)));
     } catch (e) {
       if (!tooMuch(e) && !(e instanceof MetaError && /изтече времето/.test(e.message))) throw e;
       for (let d = to; d >= from; d = day(d, -1)) {
-        if (Date.now() > deadline) break;
+        if (Date.now() > deadline) throw new MetaError("Непълна статистика от Meta за периода.");
         out.push(...(await ask(d, d)));
       }
     }
@@ -252,6 +255,7 @@ export function creativeInfo(c: any) {
   const pageId = s.page_id || (c.effective_object_story_id ? String(c.effective_object_story_id).split("_")[0] : "");
   return {
     creative_id: c.id || "",
+    image_hash: String(ld.image_hash || c.image_hash || feed.images?.[0]?.hash || "").slice(0, 100),
     link: String(link || "").slice(0, 500),
     thumb: String(c.thumbnail_url || c.image_url || ld.picture || vd.image_url || "").slice(0, 1000),
     // The banner itself, in full size (the thumbnail is 64 px): the picture, the first card of a carousel,

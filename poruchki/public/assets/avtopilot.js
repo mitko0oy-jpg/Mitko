@@ -1,5 +1,6 @@
 // Рекламен мениджър → таб „Автопилот“: идеите и банерите (kie.ai), планът на Claude (анализ, ъгли, защо), ъглите с
 // числата им, конкуренцията (библиотеката с реклами на Meta) и настройките. Данните: /api/ads/auto*, /api/ads/ideas/*.
+import { resultsCard, dailyCard, memoryCard, bindMemory, trendsCard } from "./creative-insights.js";
 import { api, esc, num, when, ago } from "./app.js";
 
 const KINDS = { iterate: ["Развива печеливш ъгъл", "win"], new: ["Нов ъгъл", "learn"], gap: ["Празнина при конкуренцията", "fatigue"] };
@@ -30,10 +31,14 @@ export async function viewAvtopilot(env) {
   clearTimeout(pollT);
   const v = $("view");
   if (loadedFor !== E.st.acc || !ov) v.innerHTML = `<div class="loading muted">Зареждам…</div>`;
+  const account = E.st.acc;
   try {
-    ov = await api(`/api/ads/auto?account=${encodeURIComponent(E.st.acc)}`);
-    loadedFor = E.st.acc;
+    const next = await api(`/api/ads/auto?account=${encodeURIComponent(account)}`);
+    if (account !== E.st.acc || E.st.tab !== "avtopilot") return;
+    ov = next;
+    loadedFor = account;
   } catch (e) {
+    if (account !== E.st.acc || E.st.tab !== "avtopilot") return;
     v.innerHTML = `<div class="card err">${esc(e.message)}</div>`;
     return;
   }
@@ -43,9 +48,10 @@ export async function viewAvtopilot(env) {
 
 function draw() {
   const v = $("view");
-  v.innerHTML = `${headCard()}<section class="card stack" id="apIdeas"></section>${planCard()}${anglesCard()}${marketCard()}${E.admin ? settingsCard() : ""}`;
+  v.innerHTML = `${headCard()}${resultsCard(ov.results)}${dailyCard(ov.strategy,ov.memory)}<section class="card stack" id="apIdeas"></section>${memoryCard(ov.memory)}${planCard()}${anglesCard()}${marketCard()}${E.admin ? settingsCard() : ""}`;
   drawIdeas();
   bindHead();
+  bindMemory(ov, E, planDialog);
   bindMarket();
   if (E.admin) bindSettings();
   schedule();
@@ -70,7 +76,7 @@ function headCard() {
   const jobs = ov.jobs || [];
   const open = jobs.find((j) => j.status === "waiting" || j.status === "running");
   const lastFail = jobs[0]?.status === "failed" ? jobs[0] : null;
-  const need = (ov.need || []).filter((x) => x.need > 0);
+  const need = (ov.need || []).filter(x => x.need > 0 && (!ov.strategy || ov.strategy.decisions.some(d => d.id === x.id && d.need > 0)));
   return `<section class="card stack">
     <div class="row spread"><h2>🤖 Автопилот за нови реклами</h2>
       ${E.admin ? `<label class="row small" style="gap:8px">${on ? "Включен" : "Изключен"}<span class="am-sw"><input type="checkbox" id="apOn"${on ? " checked" : ""}${ov.kie.connected ? "" : " disabled"}><span></span></span></label>` : `<span class="pill${on ? " delivered" : ""}">${on ? "Включен" : "Изключен"}</span>`}</div>
@@ -119,19 +125,28 @@ function bindHead() {
   $("apAdd").onclick = () => ideaDialog(null);
 }
 
-function planDialog() {
+function planDialog(source = null) {
+  const account = E.st.acc;
+  const sets = (ov.adsets || []).filter(x => !source || source.adsets.includes(x.id));
   const d = E.dialog(`<form method="dialog" class="mh"><h2>Нов план и идеи</h2><button class="iconbtn" value="close" aria-label="Затвори">✕</button></form>
     <div class="mb stack">
       <p class="small" style="margin:0">Claude чете всичко за профила: разхода и рекламите от Meta, реалните поръчки и взетите пари, продуктите, лендингите (Clarity), откъде идват клиентите, ъглите досега и конкуренцията – и пише анализ и идеи за нови реклами, всяка с причината в числата.</p>
       <label class="am-f">Колко идеи<select id="pN">${[2, 3, 4, 5, 6].map((n) => `<option${n === 4 ? " selected" : ""}>${n}</option>`).join("")}</select></label>
-      <label class="am-f">Ад сет<select id="pSet"><option value="">където има нужда</option>${(ov.adsets || []).map((x) => `<option value="${esc(x.id)}">${esc(x.name)} · ${esc(x.campaign)}</option>`).join("")}</select></label>
+      <label class="am-f">Ад сет<select id="pSet">${source ? "" : '<option value="">където има нужда</option>'}${sets.map((x) => `<option value="${esc(x.id)}">${esc(x.name)} · ${esc(x.campaign)}</option>`).join("")}</select></label>
       <label class="am-f">Задача (по желание)<textarea id="pBrief" rows="3" placeholder="напр. „Коледа – подарък за родителите“ или „повече за болката сутрин“"></textarea></label>
     </div>
     <div class="mf"><button class="btn" type="button" id="pNo">Откажи</button><button class="btn primary" type="button" id="pGo">🧠 Напиши плана</button></div>`);
+  if (source) {
+    d.querySelector("#pN").value = "3";
+    d.querySelector("h2").textContent = "Идеи от „" + source.name + "“";
+    d.querySelector("#pBrief").value = "Развий причината за покупка в различна сцена. После провери друг мотив и отговори на конкретно възражение. За всеки тест посочи какво измерваме.";
+    d.querySelector("p").textContent = `${source.market} · ${source.page} · ${num(source.orders)} свързани поръчки, ${num(source.delivered)} взети и ${num(source.returned)} върнати. След „Напиши плана“ AI ще създаде идеи. При включен автопилот той може да ги използва според режима на профила.`;
+  }
   d.querySelector("#pNo").onclick = () => d.close();
   d.querySelector("#pGo").onclick = (e) =>
     E.busy(e.currentTarget, async () => {
-      await api("/api/ads/auto/plan", { method: "POST", body: { account: E.st.acc, n: Number(d.querySelector("#pN").value), adset: d.querySelector("#pSet").value, brief: d.querySelector("#pBrief").value.trim() } });
+      if (account !== E.st.acc) throw new Error("Профилът се промени. Отвори плана отново.");
+      await api("/api/ads/auto/plan", { method: "POST", body: { account, focus: source?.id, n: Number(d.querySelector("#pN").value), adset: d.querySelector("#pSet").value, brief: d.querySelector("#pBrief").value.trim() } });
       d.close();
       E.toast("Пиша плана – около минута-две. Страницата ще се обнови сама.");
       await viewAvtopilot(E);
@@ -201,6 +216,7 @@ function ideaCard(i) {
       ${i.adset_name ? `<div class="muted small am-cpath">${esc(i.adset_name)}</div>` : ""}
       ${i.why ? `<div class="small ap-why"><b>Защо:</b> ${esc(i.why)}</div>` : ""}
       ${i.test ? `<div class="small muted"><b>Проверява:</b> ${esc(i.test)}</div>` : ""}
+      ${qa?.ratings ? `<details class="small"><summary>Проверка на визията · ${num(qa.sum)}/12</summary>${Object.entries({ hook:"Внимание", product:"Яснота на продукта", value:"Полза", mobile:"Четимост", distinctive:"Отличимост", action:"Следваща стъпка" }).map(([k,v])=>`<div>${v} · ${num(qa.ratings[k])}/2</div>`).join("")}</details>` : ""}
       ${qa && (qa.problems || []).length && i.status !== "launched" ? `<div class="small ${qa.verdict === "ok" ? "muted" : "err"}">${i.status === "review" ? "Проверката: " : "Първият опит: "}${esc(qa.problems.join("; "))}</div>` : ""}
       ${i.error && i.status !== "launched" ? `<div class="small err">${esc(i.error)}</div>` : ""}
       ${i.draft_error ? `<div class="small err">${esc(i.draft_error)}</div>` : ""}
@@ -406,7 +422,8 @@ function marketCard() {
   const ms = ov.marketState;
   const kw = ov.settings.account.keywords || ov.settings.account.pages;
   return `<section class="card stack"><div class="row spread"><h2>Конкуренцията</h2>${E.admin && kw ? `<button class="btn sm" id="apScan" type="button">🔎 Провери сега</button>` : ""}</div>
-    <p class="muted small" style="margin:0">Работещите реклами на другите от библиотеката с реклами на Meta (${esc(ov.country)}). Реклама, която върви от седмици, най-вероятно печели. Проверява се веднъж на ден${kw ? ` по „${esc(kw)}“` : ""}.</p>
+    <p class="muted small" style="margin:0">Работещите реклами на другите от библиотеката с реклами на Meta (${esc(ov.country)}). Следим промените в обхвата и посланията. При активен автопилот се проверява до веднъж дневно${kw ? ` по „${esc(kw)}“` : ""}.</p>
+    ${trendsCard(m)}
     ${!kw ? `<div class="note">Напиши ключови думи или страниците на конкурентите в „Настройки на автопилота“ (за този профил).</div>` : ""}
     ${ms?.error ? `<div class="err small">${esc(ms.error)}</div>` : ""}
     ${ms?.browser && !ms.error ? `<div class="muted small">Прочетено от библиотеката с реклами в браузъра ${esc(ago(ms.at))} (важи 14 дни). Автоматичната проверка тръгва, когато сложиш „Токен за библиотеката с реклами“ в настройките.</div>` : ""}
@@ -477,7 +494,7 @@ function settingsCard() {
         <label class="am-f">Банери на ден (за профил)<input type="number" id="sPer" min="0" max="20" value="${s.perDay}"></label>
         <label class="am-f">Резерв на ад сет<input type="number" id="sRes2" min="0" max="5" value="${s.reserve}"></label>
       </div>
-      <label class="am-chk"><input type="checkbox" id="sQa"${s.qa ? " checked" : ""}> Claude проверява всеки банер (текст, продукт, правила) – при грешка го прави пак</label>
+      <label class="am-chk"><input type="checkbox" id="sQa"${s.qa ? " checked" : ""}> Проверка на текст, продукт и правила. Минимум 9 от 12 точки по шест критерия, без нулева оценка. До един повторен опит.</label>
       <label class="am-chk"><input type="checkbox" id="sOv"${s.overlay ? " checked" : ""}> Думи върху банера (кука до 6 думи)</label>
       <label class="am-f">Факти за марката и офертата – само тях може да ползва в рекламите (цени, пакети, гаранция, доставка)<textarea id="sBrand" rows="4" placeholder="напр. Гел с пчелна отрова 50 мл. Оферта: 2 + 1 подарък. Наложен платеж, доставка 2–3 дни.">${esc(s.brand || "")}</textarea></label>
 
@@ -579,8 +596,9 @@ async function poll() {
       api("/api/ads/auto/kick", { method: "POST", body: {} }).catch(() => {});
     }
     const was = busyIdeas(ov.ideas, ov.jobs);
-    const x = await api(`/api/ads/auto/light?account=${encodeURIComponent(E.st.acc)}`);
-    if (E.st.tab !== "avtopilot") return;
+    const account = E.st.acc;
+    const x = await api(`/api/ads/auto/light?account=${encodeURIComponent(account)}`);
+    if (E.st.tab !== "avtopilot" || account !== E.st.acc || loadedFor !== account) return;
     const planDone = (ov.jobs || []).some((j) => j.status === "waiting" || j.status === "running") && !x.jobs.some((j) => j.status === "waiting" || j.status === "running");
     // A finished plan brings a new analysis and new angles: everything again. Otherwise only the cards.
     if (planDone || (was && !busyIdeas(x.ideas, x.jobs))) return viewAvtopilot(E);

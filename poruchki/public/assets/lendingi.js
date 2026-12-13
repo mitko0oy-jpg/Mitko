@@ -169,6 +169,7 @@ function changeHtml(c, t) {
       <div class="row wrap" style="gap:6px"><span class="pill">${esc(TYPE[c.type] || c.type)}</span>${c.off ? `<span class="pill canceled">махната${c.offWhy ? `: ${esc(c.offWhy)}` : ""}</span>` : ""}${m?.qa && m.qa.verdict !== "ok" ? `<span class="pill at_office" title="${esc((m.qa.problems || []).join("; "))}">провери снимката</span>` : ""}</div>
       ${what}
       ${c.why ? `<div class="muted small ap-why">Защо: ${esc(c.why)}</div>` : ""}
+      ${m?.kind === "video" && m.qa ? `<div class="small ${m.qa.verdict === "ok" ? "ok" : "err"}">${m.qa.frames ? `Прегледани ${num(m.qa.frames)} кадъра · ${num(m.qa.score)}/10` : "За преглед"} ${esc((m.qa.problems || []).join(" "))}</div>` : ""}
       ${canEdit && m ? `<div><button class="btn sm" type="button" data-regen="${t.id}:${c.i}">↻ ${m.kind === "video" ? "Нов клип" : "Нова снимка"}</button></div>` : ""}
     </div>
   </div>`;

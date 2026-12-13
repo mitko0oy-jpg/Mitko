@@ -8,6 +8,7 @@
 import { getSetting, one, q, setSetting } from "./db.mts";
 import { HttpError, env } from "./http.mts";
 import { getRates, rateFor } from "./fx.mts";
+import { dataHold, groupHold, staleAds } from "./creative-strategy.mts";
 import { companyId, cKey } from "./tenant.mts";
 import { LANG_NAMES } from "./countries.mts";
 import { clarityPages, pathOf } from "./clarity.mts";
@@ -181,7 +182,14 @@ async function upsertObjects(rows: any[][]) {
        ON CONFLICT (company_id, id) DO UPDATE SET level = excluded.level, account_id = excluded.account_id, campaign_id = excluded.campaign_id, adset_id = excluded.adset_id,
          name = excluded.name, status = excluded.status, effective_status = excluded.effective_status, lifetime_budget = excluded.lifetime_budget,
          -- A budget raised outside OrderDesk counts as an increase too (the automatic mode waits before raising it again).
-         info = meta_objects.info || excluded.info || CASE WHEN excluded.daily_budget > coalesce(meta_objects.daily_budget, 0) AND meta_objects.daily_budget IS NOT NULL
+         info = meta_objects.info || excluded.info ||
+           -- A new creative on the same ad ID must not inherit yesterday's sales.
+           CASE WHEN excluded.level = 'ad' AND coalesce(meta_objects.info->>'creative_id','') <> ''
+                  AND coalesce(excluded.info->>'creative_id','') <> ''
+                  AND meta_objects.info->>'creative_id' <> excluded.info->>'creative_id'
+                THEN jsonb_build_object('banner_changed_on', (now() AT TIME ZONE 'Europe/Sofia')::date)
+                ELSE '{}'::jsonb END ||
+           CASE WHEN excluded.daily_budget > coalesce(meta_objects.daily_budget, 0) AND meta_objects.daily_budget IS NOT NULL
                   THEN jsonb_build_object('budget_up_at', now()) ELSE '{}'::jsonb END,
          daily_budget = excluded.daily_budget, seen_at = now()`,
       params,
@@ -215,7 +223,8 @@ export async function syncAccount(token: string, acc: { id: string; currency: st
   const full = !quick && (!acc.full_at || Date.now() - Date.parse(acc.full_at) > 20 * 3600e3);
   const since = addDay(today, full ? -34 : -2);
   let stats = 0;
-  if (Date.now() < deadline) {
+  if (Date.now() >= deadline) throw new Error("Няма време за статистиката от Meta. Изчаквам следващото обновяване.");
+  {
     const ins = await adInsights(token, acc.id, since, today, deadline);
     // One row per ad and day (the weeks may overlap at the edges).
     const seen = new Set<string>();
@@ -1038,6 +1047,22 @@ export async function evaluateAccount(account: string, opts: { force?: boolean; 
                 ? g.allowBudgetUp
                 : g.allowBudgetDown
               : false;
+    // Stale inputs cannot justify automatic changes. If profit goals are enabled,
+    // a missing cost blocks expansion, never an owner-authorized reduction.
+    const hold = dataHold(rep);
+    const sets = rep.tree.flatMap(c => c.adsets);
+    const blocked = new Set(sets.filter(x => groupHold(x, rep.goals.targetCpa)).map(x => x.id));
+    const canExpand = (a: Action) => {
+      if (hold) return false;
+      const group = a.level === "campaign" ? rep.tree.find(c => c.id === a.id) : null;
+      const affected = group ? group.adsets.filter(x => x.on) :
+        sets.filter(x => x.id === a.id || (a.kind === "swap" && x.ads.some(ad => ad.id === a.id)));
+      if (!affected.length || affected.some(x => blocked.has(x.id))) return false;
+      if (a.kind !== "budget") return true;
+      const box = group || affected[0];
+      return !box.estimated && box.orders >= rep.goals.minOrdersToScale &&
+        (!rep.goals.profitGoals || (box.profit != null && box.profit > 0));
+    };
     let n = 0;
     for (const a of acts) {
       if (a.kind === "need_creatives") {
@@ -1047,7 +1072,8 @@ export async function evaluateAccount(account: string, opts: { force?: boolean; 
         }
         continue;
       }
-      if (!allowed(a) || n >= 25) {
+      const expanding = a.kind === "swap" || a.kind === "launch_draft" || (a.kind === "budget" && Number(a.to) > Number(a.from));
+      if (!allowed(a) || n >= 25 || (expanding && !canExpand(a)) || staleAds(rep)) {
         out.skipped++;
         continue;
       }

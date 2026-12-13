@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
+    "@ffmpeg/core": "0.12.10",
     "@netlify/database": "^2.0.1",
     "@pdf-lib/fontkit": "^1.1.1",
     "pdf-lib": "^1.17.1"
