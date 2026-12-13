@@ -2,6 +2,7 @@ import type { Config } from "@netlify/functions";
 import { timingSafeEqual } from "node:crypto";
 import { burnPasswordCheck, createSession, destroySession, getUser, hashPassword, validEmail, verifyPassword } from "../lib/auth.mts";
 import { hit, one, q, tx } from "../lib/db.mts";
+import { register, registrationOpen } from "../lib/registration.mts";
 import { bad, body, clientIp, env, forbidden, handle, json, notFound, str, sub, tooMany, unauthorized } from "../lib/http.mts";
 
 const sameText = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -20,10 +21,15 @@ export default handle(async (req, ctx) => {
     return json({
       user: user && { name: user.name, email: user.email, role: user.role, company: user.companyName, owner: user.owner, ...(shops ? { shops } : {}) },
       needsSetup: !user && !any,
+      ...(!user && { registrationOpen: !!any && await registrationOpen() }),
     });
   }
 
   if (req.method !== "POST") throw notFound();
+  if (action === "register") {
+    if (new URL(req.url).pathname !== "/api/auth/register") throw notFound();
+    return register(req, ip, await body(req, 4096));
+  }
   const b = await body(req);
 
   // The very first account. Needs SETUP_CODE from the Netlify settings, so nobody else can take the empty site.

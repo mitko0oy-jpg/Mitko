@@ -33,11 +33,19 @@ export const burnPasswordCheck = (password: string) => verifyPassword(password, 
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
-export async function createSession(req: Request, userId: number): Promise<string> {
+export function newSession(req: Request) {
   const token = randomBytes(32).toString("base64url");
-  await q("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + make_interval(days => $3))", [sha256(token), userId, SESSION_DAYS]);
+  return {
+    hash: sha256(token), days: SESSION_DAYS,
+    cookie: cookieHeader(COOKIE, token, SESSION_DAYS * 86400, new URL(req.url).protocol === "https:")
+  };
+}
+
+export async function createSession(req: Request, userId: number): Promise<string> {
+  const session = newSession(req);
+  await q("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + make_interval(days => $3))", [session.hash, userId, session.days]);
   if (Math.random() < 0.05) await q("DELETE FROM sessions WHERE expires_at < now()");
-  return cookieHeader(COOKIE, token, SESSION_DAYS * 86400, new URL(req.url).protocol === "https:");
+  return session.cookie;
 }
 
 export async function destroySession(req: Request): Promise<string> {

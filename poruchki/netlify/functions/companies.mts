@@ -5,11 +5,13 @@
 import type { Config } from "@netlify/functions";
 import { hashPassword, requireUser, validEmail } from "../lib/auth.mts";
 import { one, q, tx } from "../lib/db.mts";
-import { bad, body, forbidden, handle, json, notFound, str, sub } from "../lib/http.mts";
+import { bad, body, forbidden, getCookie, handle, json, notFound, str, sub } from "../lib/http.mts";
+import { changeRegistration, registrationOpen } from "../lib/registration.mts";
 
 async function list() {
   return q<any>(
     `SELECT c.id, c.name, c.created_at, c.archived_at,
+            EXISTS(SELECT 1 FROM settings WHERE key='signup@'||c.id) AS self_registered,
             (SELECT count(*) FROM users u WHERE u.company_id = c.id)::int AS users,
             (SELECT count(*) FROM shops s WHERE s.company_id = c.id)::int AS shops,
             (SELECT string_agg(u.email, ', ' ORDER BY u.id) FROM users u WHERE u.company_id = c.id AND u.role = 'admin') AS owners
@@ -21,9 +23,13 @@ export default handle(async (req) => {
   const user = await requireUser(req, ["admin"]);
   if (!user.owner) throw forbidden("Само собственикът на платформата управлява фирмите.");
   const [idStr] = sub(req, "/api/companies/");
-  if (req.method === "GET" && !idStr) return json({ companies: await list() });
+  if (req.method === "GET" && !idStr) return json({ companies: await list(), registrationOpen: await registrationOpen() });
   if (req.method !== "POST") throw notFound();
   const b = await body(req);
+  if (idStr === "registration") {
+    if (!getCookie(req,"pr_s")) throw forbidden();
+    return json({ registrationOpen: await changeRegistration(b?.open) });
+  }
 
   if (!idStr) {
     const name = str(b.name, 120);

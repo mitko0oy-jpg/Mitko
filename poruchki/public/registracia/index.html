@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Регистрация – OrderDesk</title>
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/registration.css">
+  <script src="/assets/theme.js"></script>
+</head>
+<body>
+  <main class="center login" id="signup">
+    <section class="card logincard">
+      <div class="loginbrand">
+        <img src="/assets/icon.svg" alt="" width="44" height="44">
+        <div>Order<span class="b2">Desk</span></div>
+        <span class="pill">Без карта</span>
+      </div>
+      <p id="status" role="status">Зареждам регистрацията…</p>
+      <noscript>Включи JavaScript в браузъра, за да продължиш.</noscript>
+      <div id="ready" hidden>
+        <h1>Създай безплатен профил</h1>
+        <p class="description">Виж <a href="/start/">как работи OrderDesk</a>. След регистрацията AI асистентът ще ти помогне да свържеш магазина си.</p>
+        <form class="form" id="register" method="post" action="/api/auth/register">
+          <label>Име на фирмата или магазина
+            <input type="text" name="company" required minlength="2" maxlength="120" autocomplete="organization">
+          </label>
+          <label>Твоето име
+            <input type="text" name="name" required minlength="2" maxlength="80" autocomplete="name">
+          </label>
+          <label>Имейл за вход
+            <input name="email" type="email" required maxlength="200" autocomplete="username" autocapitalize="none" spellcheck="false">
+          </label>
+          <div class="password">
+            <label for="password">Парола</label>
+            <div class="secret">
+              <input id="password" name="password" type="password" required minlength="6" maxlength="200" autocomplete="new-password" placeholder="Поне 6 знака">
+              <button type="button" id="show" aria-controls="password" aria-pressed="false">Покажи</button>
+            </div>
+          </div>
+          <label class="chk"><input type="checkbox" name="terms" required>
+            <span>Приемам <a href="/terms/" target="_blank" rel="noopener">условията за ползване</a> и се запознах с <a href="/privacy/" target="_blank" rel="noopener">политиката за поверителност</a>.</span>
+          </label>
+          <div class="err small" id="error" role="alert" hidden></div>
+          <button type="submit" class="btn primary" id="create">Създай профил и продължи →</button>
+        </form>
+      </div>
+      <div id="account" hidden>
+        <h1>Вече си в OrderDesk</h1>
+        <p id="current" class="description"></p>
+        <p>За да пробваш нова регистрация, отвори този адрес в прозорец инкогнито. Сегашният ти профил ще остане отворен.</p>
+        <button id="copy" type="button" class="btn">Копирай линка за регистрация</button>
+        <p id="copied" role="status" class="small"></p>
+        <a href="/firmi/" id="manage" hidden>Управление на регистрациите</a>
+      </div>
+      <p id="signin" class="foot">Вече имаш профил? <a href="/vhod/">Вход</a></p>
+      <p id="dashboard" class="foot" hidden><a href="/">Към таблото</a></p>
+    </section>
+  </main>
+  <script type="module" src="/assets/registration.js"></script>
+</body>
+</html>

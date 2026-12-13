@@ -33,12 +33,14 @@ export const providers = [
 ];
 const choices=providers.map(a=>a.id);
 export const progressKey=(user:User)=>cKey("onboarding:v1:"+user.id);
+export const guideKey=(user:User)=>cKey("onboarding:guide:"+user.id);
 export async function entry(user:User) {
   const saved=await getSetting<any>(progressKey(user));
   if(saved)return {start:false,resume:!saved.finished};
   const anyShop=(companyId()===ENV_COMPANY && cbSites().length>0) ||
     !!await one("SELECT 1 FROM shops WHERE company_id=$1 LIMIT 1",[companyId()]);
-  return {start:!anyShop,resume:false};
+  if(anyShop)return {start:false,resume:false};
+  return {start:true,resume:false,guide:!(await getSetting(guideKey(user)))};
 }
 
 const currencies=[...new Set(Object.values(MARKETS).map(m=>m.currency).concat(["USD","GBP"]))];

@@ -13,7 +13,7 @@ function render(list) {
   $("list").innerHTML = `<thead><tr><th>Фирма</th><th>Собственик</th><th class="r">Хора</th><th class="r">Магазини</th><th>Създадена</th><th></th></tr></thead><tbody>${list
     .map(
       (c) => `<tr${c.archived_at ? ' class="muted"' : ""}>
-        <td><b>${esc(c.name)}</b>${c.id === 1 ? ' <span class="muted small">(твоята)</span>' : ""}${c.archived_at ? ' <span class="badge archived">спряна</span>' : ""}</td>
+        <td><b>${esc(c.name)}</b>${c.id === 1 ? ' <span class="muted small">(твоята)</span>' : ""}${c.self_registered ? ' <span class="pill">Саморегистрация</span>' : ""}${c.archived_at ? ' <span class="badge archived">спряна</span>' : ""}</td>
         <td>${esc(c.owners || "–")}</td>
         <td class="r">${num(c.users)}</td>
         <td class="r">${num(c.shops)}</td>
@@ -26,9 +26,38 @@ function render(list) {
     .join("")}</tbody>`;
 }
 
+function showRegistration(open) {
+  if (typeof open !== "boolean") return;
+  $("registrationLink").textContent = $("registrationLink").href;
+  $("registrationState").textContent = open ? "Отворена" : "Спряна";
+  $("registrationNote").textContent = open
+    ? "Всеки с линка може да създаде отделна фирма без карта и да започне настройка с AI асистента. Имейлът служи за вход и не се потвърждава с код."
+    : "Нови регистрации през линка са спрени. Съществуващите профили и ръчното добавяне на фирми продължават да работят.";
+  $("toggleRegistration").textContent = open ? "Спри новите регистрации" : "Разреши регистрациите";
+  $("toggleRegistration").onclick = async () => {
+    $("toggleRegistration").disabled = true;
+    $("registrationMessage").textContent = "";
+    try {
+      const state = await api("/api/companies/registration", {method:"POST",body:{open:!open}});
+      showRegistration(state.registrationOpen);
+    } catch (e) {
+      $("registrationMessage").textContent = e.message;
+    } finally { $("toggleRegistration").disabled = false; }
+  };
+  $("copyRegistration").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($("registrationLink").href);
+      $("registrationMessage").textContent = "Линкът е копиран.";
+    } catch { $("registrationMessage").textContent = "Маркирай и копирай адреса на страницата."; }
+  };
+  $("registrationPanel").hidden = false;
+}
+
 async function load() {
   try {
-    render((await api("/api/companies")).companies);
+    const data = await api("/api/companies");
+    render(data.companies);
+    showRegistration(data.registrationOpen);
   } catch (e) {
     $("list").innerHTML = `<tbody><tr><td class="err">${esc(e.message)}</td></tr></tbody>`;
   }
@@ -69,3 +98,21 @@ $("list").onclick = async (e) => {
 };
 
 load();
+
+async function reports(resolve) {
+  $("refreshReports").disabled=true;
+  $("reportList").querySelectorAll("button").forEach(b=>b.disabled=true);
+  try{
+    const body=resolve?{action:"resolve",key:resolve.key,count:resolve.count}:{action:"reports"};
+    const {reports:items}=await api("/api/onboarding/support",{method:"POST",body});
+    $("reportList").innerHTML=items.length?`<table class="tbl"><thead><tr><th>Фирма</th><th>Екран</th><th>Сигнал</th><th>Повторения</th><th>Последно</th><th></th></tr></thead>
+      <tbody>${items.map((r,i)=>`<tr><td>${esc(r.company)}</td><td>${esc(r.screen)}</td>
+      <td>${esc(r.kind)}${r.status?" · HTTP "+esc(r.status):""}<br><span class="muted small">${esc(r.detail)}</span></td>
+      <td>${num(r.count)}</td><td>${when(r.at)}</td><td><button class="btn sm" type="button" data-report="${i}">Отбележи като решен</button></td></tr>`).join("")}</tbody></table>`
+      :'<p class="muted small">Няма отворени сигнали.</p>';
+    $("reportList").querySelectorAll("button").forEach(b=>b.onclick=()=>reports(items[Number(b.dataset.report)]));
+  }catch(e){$("reportList").textContent=e.message;}
+  finally{$("refreshReports").disabled=false;}
+}
+$("refreshReports").onclick=()=>reports();
+reports();

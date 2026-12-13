@@ -3,13 +3,23 @@
 export const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+// Only retry reads that cannot trigger a sync, a charge or an outgoing communication.
+const safeRead = /^\/api\/(?:orders(?:\/\d+)?|klienti|leads|stock|stats\/summary|live|pat|calls\/stats|acc\/months|shops|onboarding\/entry)(?:\?|$)/;
+let incident;
+const rememberFailure = (check, status=0) => { incident={check,status,at:Date.now()}; };
 export async function api(path, { method = "GET", body } = {}) {
-  const res = await fetch(path, {
+  const load = () => fetch(path, {
     method,
     credentials: "same-origin",
     headers: body !== undefined ? { "content-type": "application/json" } : {},
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+  let res = await load();
+  if (method === "GET" && safeRead.test(path) && [502,503,504].includes(res.status)) {
+    await new Promise(resolve=>setTimeout(resolve,350));
+    res = await load();
+  }
+  if(res.status >= 500 && !path.startsWith("/api/onboarding/support"))rememberFailure("server",res.status);
   let data = null;
   try {
     data = await res.json();
@@ -191,6 +201,7 @@ function themeButton(btn) {
 
 const I = (d, extra = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
 export const ICONS = {
+  guide: I('<path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1zm0 0v14"/>'),
   home: I('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'),
   cart: I('<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11.5l2-8H6.2"/>'),
   live: I('<circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/>'),
@@ -256,7 +267,8 @@ function popup(btn, menu) {
  */
 function menuGroups(u) {
   // Външна фирма (e.g. a call centre that confirms orders): only the orders of its shops.
-  if (u.role === "partner") return [{ k: "poruchki", t: "Поръчки", h: "/poruchki/", ic: ICONS.cart }];
+  const guide = { k: "guide", t: "Инструкции за работа", h: "/start/", ic: ICONS.guide, phone: "Помощ" };
+  if (u.role === "partner") return [{ k: "poruchki", t: "Поръчки", h: "/poruchki/", ic: ICONS.cart },guide];
   return [
     { k: "tablo", t: "Табло", h: "/", ic: ICONS.home },
     {
@@ -301,6 +313,7 @@ function menuGroups(u) {
         u.role === "admin" && ["/schetovodstvo/", "Счетоводство", "schetovodstvo", ICONS.ledger, "Печалба, ДДС, НАП, банка"],
       ],
     },
+    guide,
     {
       t: "Настройки",
       ic: ICONS.gear,
@@ -356,6 +369,7 @@ export async function shell(active) {
   top.innerHTML = `<div class="bar">
       <a class="brand" href="/" aria-label="OrderDesk – начало">${ICONS.logo}<span>Order<span class="b2">Desk</span></span></a>
       <div class="tools">
+        <button type="button" class="topbtn" id="supportBtn" aria-label="AI помощ" aria-expanded="false" title="AI помощ">${ICONS.chat}<span>AI помощ</span></button>
         <div class="popwrap"><button class="topbtn" id="bellBtn" type="button" aria-label="Известия" aria-expanded="false">${ICONS.bell}<span class="dot" id="bellN" hidden></span></button>
           <div class="pop" id="bellMenu" hidden></div></div>
         <button class="topbtn" id="themeBtn" type="button"></button>
@@ -365,6 +379,7 @@ export async function shell(active) {
           <div class="pop" id="userMenu" hidden>
             <div class="muted small">${esc(u.email)}<br>${esc(ROLE[u.role] || "")}${u.company ? ` · ${esc(u.company)}` : ""}</div>
             ${u.role === "partner" ? "" : `<a href="/nastroiki/">Настройки</a>`}
+            <a href="/start/">Инструкции за работа</a>
             ${u.role === "admin" ? '<a href="/asistent/">AI асистент за настройка</a>' : ""}
             <button type="button" id="logout">Изход</button>
           </div></div>
@@ -378,6 +393,22 @@ export async function shell(active) {
       })
       .join("")}</nav>`;
   document.body.prepend(top);
+  const supportBtn=top.querySelector("#supportBtn");
+  const style=document.createElement("link");
+  style.rel="stylesheet";
+  style.href="/assets/support.css";
+  document.head.append(style);
+  addEventListener("error",event=>{if(event.error)rememberFailure("script");});
+  addEventListener("unhandledrejection",()=>{if(!incident)rememberFailure("script");});
+  supportBtn.onclick=async()=>{
+    supportBtn.disabled=true;
+    try {
+      const {mountSupport}=await import("./support.js");
+      mountSupport(supportBtn,location.pathname==="/poruchka/"?"poruchka":hereOf(active),u,()=>
+        incident && Date.now()-incident.at<300000 ? incident : null);
+    } catch {location.assign("/start/");}
+    finally {supportBtn.disabled=false;}
+  };
   groups.forEach((g, i) => g.items && navMenu(top.querySelector(`.nav a[data-g="${i}"]`), g.items, here));
   phoneMenu(groups, here);
   themeButton(top.querySelector("#themeBtn"));
@@ -399,7 +430,7 @@ export async function shell(active) {
   if (u.role === "admin" && active === "tablo" && !location.search && !location.hash) {
     api("/api/onboarding/entry").then((entry) => {
       if (location.search || location.hash) return;
-      if (entry?.start) return location.replace("/asistent/");
+      if (entry?.start) return location.replace(entry.guide ? "/start/" : "/asistent/");
       if (entry?.resume) {
         const link = document.createElement("a");
         link.className = "btn";
@@ -524,6 +555,7 @@ function phoneMenu(groups, here) {
     else if (!PHONE_MAIN.includes(g.k)) part(g.phone || g.t).items.push([g.h, g.t, g.k, g.ic]);
   }
   const shown = parts.filter((p) => p.items.length);
+  shown.sort((a,b) => Number(b.t === "Помощ") - Number(a.t === "Помощ"));
   const cur = shown.some((p) => p.items.some(([, , k]) => k === here));
   const bar = document.createElement("nav");
   bar.className = "tabbar";

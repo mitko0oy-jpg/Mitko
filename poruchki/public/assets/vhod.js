@@ -6,6 +6,7 @@ const go = () => (location.href = next && next.startsWith("/") && !next.startsWi
 
 const me = await api("/api/auth/me");
 if (me.user) go();
+if (!me.user && me.registrationOpen) $("register").hidden = false;
 if (me.needsSetup) {
   $("login").hidden = true;
   $("setup").hidden = false;

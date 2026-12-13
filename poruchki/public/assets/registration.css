@@ -1,0 +1,21 @@
+body { padding-bottom:env(safe-area-inset-bottom,0px); }
+#signup { min-height:100svh; padding-block:28px; grid-template-columns:minmax(0,1fr); }
+#signup .logincard { width:min(478px,100%); padding:clamp(20px,4vw,36px); }
+#signup .loginbrand { font-size:24px; font-weight:700; letter-spacing:-.7px; gap:11px; margin-bottom:22px; }
+#signup .loginbrand .pill { margin-left:auto; background:var(--accent-soft); color:var(--accent); padding:5px 10px; letter-spacing:0; }
+#signup h1 { font-size:clamp(21px,4vw,26px); line-height:1.2; letter-spacing:-.7px; }
+#signup p { overflow-wrap:anywhere; }
+#signup .description { color:var(--text-2); font-size:14px; margin:9px 0 20px; line-height:1.55; }
+#signup .form { max-width:none; gap:14px; grid-template-columns:minmax(0,1fr); }
+#signup label { gap:6px; font-weight:550; }
+#signup .password { display:grid; gap:6px; }
+#signup .secret { position:relative; }
+#signup .secret button { position:absolute; inset:2px 3px 2px auto; color:var(--accent); background:transparent; border:0; border-radius:8px; padding:0 10px; cursor:pointer; font:inherit; font-size:13px; font-weight:600; }
+#signup input:not([type=checkbox]) { min-width:0; width:100%; min-height:44px; padding:10px 12px; font-size:16px; }
+#signup input#password { padding-right:86px; }
+#signup .chk { align-items:flex-start; font-weight:400; font-size:13px; line-height:1.55; gap:10px; }
+#signup input[type=checkbox] { margin:2px 0; width:17px; height:17px; flex:none; accent-color:var(--accent); }
+#signup .btn { font-size:15px; min-height:46px; white-space:normal; }
+#signup .foot { margin:20px 0 0; padding-top:16px; border-top:1px solid var(--line); text-align:center; font-size:14px; }
+#signup a { font-weight:550; }
+@media (max-width:480px) { #signup { padding:14px 10px; } #signup .loginbrand { font-size:21px; margin-bottom:17px; } #signup .form { gap:12px; } }

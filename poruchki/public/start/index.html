@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Инструкции за работа · OrderDesk</title>
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/guide.css">
+  <script src="/assets/theme.js"></script>
+</head>
+<body class="tour">
+  <header class="g-top">
+    <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="34" height="34"><span>Order<span class="b2">Desk</span></span></a>
+    <strong>Инструкции за работа</strong>
+    <button id="topics" type="button" aria-haspopup="dialog">Всички теми</button>
+    <button id="skip" type="button">Пропусни →</button>
+  </header>
+  <main class="g-main">
+    <section id="slide" aria-label="Инструкции за работа"></section>
+    <footer>
+      <button id="prev" type="button">← Назад</button>
+      <div id="progress"><span id="meter"></span><span id="counter"></span></div>
+      <button id="next" type="button">Напред →</button>
+    </footer>
+    <p id="g-error" role="alert" hidden></p>
+  </main>
+  <dialog id="contents" aria-labelledby="topicsTitle">
+    <div class="g-head"><h2 id="topicsTitle">Инструкции за работа</h2><button aria-label="Затвори" type="button">×</button></div>
+    <div id="chapters"></div>
+  </dialog>
+  <dialog id="zoom" aria-labelledby="zoomTitle">
+    <div class="g-head"><h2 id="zoomTitle"></h2><button aria-label="Затвори" type="button">×</button></div>
+    <div id="enlarge"></div>
+  </dialog>
+  <script type="module" src="/assets/guide.js"></script>
+</body>
+</html>

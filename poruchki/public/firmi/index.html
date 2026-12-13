@@ -32,9 +32,29 @@
     <div class="row spread">
       <div class="row"><h1>Фирми</h1><span class="muted small" id="count"></span></div>
     </div>
-    <p class="muted small" style="margin:0">Всяка фирма работи отделно: свои магазини, куриери, SMS, настройки и поръчки. Хората от една фирма не виждат другите – и ти не виждаш техните поръчки. Тук само създаваш фирма и първия ѝ потребител; той после добавя магазините и колегите си.</p>
+    <p class="muted small" style="margin:0">Всяка фирма има свои магазини, поръчки и настройки. Администраторът ѝ добавя колегите си.</p>
+    <section class="card" id="registrationPanel" hidden>
+      <div class="row spread">
+        <h2>Самостоятелна регистрация</h2>
+        <span class="pill" id="registrationState" role="status"></span>
+      </div>
+      <p class="small" id="registrationNote"></p>
+      <div class="row">
+        <a href="/registracia/" id="registrationLink" target="_blank" rel="noopener" style="overflow-wrap:anywhere">Страница за регистрация</a>
+        <button class="btn sm" type="button" id="copyRegistration">Копирай линка</button>
+        <button class="btn sm" type="button" id="toggleRegistration"></button>
+      </div>
+      <div id="registrationMessage" class="small" role="status"></div>
+    </section>
     <section class="card">
-      <h2>Нова фирма</h2>
+      <div class="row spread">
+        <h2>Сигнали от AI помощ</h2>
+        <button class="btn sm" type="button" id="refreshReports">Обнови</button>
+      </div>
+      <div id="reportList" class="scroll" aria-live="polite"></div>
+    </section>
+    <section class="card">
+      <h2>Ръчно добавяне на фирма</h2>
       <form class="grid2" id="newCompany">
         <label class="form">Име на фирмата<input type="text" name="name" required maxlength="120" placeholder="напр. Иван Петров ЕООД"></label>
         <label class="form">Име на човека<input type="text" name="userName" maxlength="80" placeholder="напр. Иван Петров"></label>
