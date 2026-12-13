@@ -254,14 +254,18 @@ export function companyTake(list: EconOrder[], today = sofiaDay()) {
 }
 
 /** Рентабилната цена за рекламен профил: поръчките на магазините му. */
-export async function accountEcon(shops: string[], keep: number): Promise<Econ | null> {
+export async function accountLedger(shops: string[], keep: number) {
   if (!shops.length) return null;
   const { list } = await econOrders();
   const today = sofiaDay();
   const prior = companyTake(list, today);
   const mine = list.filter((o) => shops.includes(o.shop));
   if (!mine.length) return null;
-  return summarize(mine, { prior, keep, today });
+  return {orders:list, econ:summarize(mine, { prior, keep, today })};
+}
+
+export async function accountEcon(shops: string[], keep: number): Promise<Econ | null> {
+  return (await accountLedger(shops,keep))?.econ ?? null;
 }
 
 /** Таб „Печалба“: по магазини и оферти, по държави, и какво липсва. */

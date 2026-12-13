@@ -19,7 +19,8 @@ import { budgetLimit, keyFor, localLimit } from "./offer-goals.mts";
 import { adsetLang, LANG_COUNTRY, LANG_NAMES } from "./countries.mts";
 import { clarityPages, pathOf } from "./clarity.mts";
 import { notifyTeam } from "./chat.mts";
-import { accountEcon, breakEven, takeOf, type Econ } from "./profit.mts";
+import { adFinance } from "./ad-finance.mts";
+import { accountLedger, breakEven, takeOf, type Econ } from "./profit.mts";
 import {
   DEFAULT_GOALS,
   MODES,
@@ -548,7 +549,8 @@ export async function accountReport(account: string, days: number, now = new Dat
 
   // Profit: what an order may cost (the shops of the account – set in the goals, or where its ads' orders went).
   const accShops = s.accounts[account]?.shop ? [s.accounts[account].shop] : [...shopsSeen.keys()];
-  const econ: Econ | null = await accountEcon(accShops, g0.profitKeep).catch(() => null);
+  const ledger = await accountLedger(accShops, g0.profitKeep).catch(() => null);
+  const econ: Econ | null = ledger?.econ ?? null;
   const profitOn = !!(g0.profitGoals && econ && econ.be >= 0.5 && econ.orders >= 10);
   if (profitOn) g = { ...g0, targetCpa: Math.max(0.5, econ!.target), maxCpa: Math.max(0.5, econ!.be) };
   // One ad: its own share of taken parcels (pulled to the account's while it has few) → its break-even price.
@@ -827,6 +829,7 @@ export async function accountReport(account: string, days: number, now = new Dat
     days,
     mode,
     goals: g,
+    finance: ledger ? adFinance(ledger.orders,adRows,knownAds,from,today,g0.profitKeep,totals.spend,ledger.econ.takePct) : null,
     attribution30: tracking, offerLimits: limits,
     manualGoals: profitOn ? { targetCpa: g0.targetCpa, maxCpa: g0.maxCpa } : null,
     profit: econ

@@ -1,3 +1,4 @@
+import {financePanel} from "./ad-finance.js";
 import {rolePill,controlDialog,roles} from "./pilot-desk.js";
 // Рекламен мениджър: Meta рекламите в OrderDesk – табло с решенията, реклами (банерите като галерия), автопилот
 // (нови реклами от kie.ai по плана на Claude – avtopilot.js), печалба (колко може да струва поръчка – pechalba.js), лендинги (тестове A/B на страниците – lendingi.js), цели и правила, нови реклами, дневник, AI анализ и
@@ -314,10 +315,11 @@ function viewTablo() {
       ${tile("Очаквани взети пари", money(t.value), `ROAS ${f2(t.roas)}${g.targetRoas ? ` (цел ${f2(g.targetRoas)})` : ""} · взети пратки ${f2(r.collect)}% · ср. поръчка ${money(r.avgOrder)}`)}
       ${
         t.profit != null
-          ? `<a class="tile" href="#pechalba"><div class="lbl">Печалба след рекламата</div><div class="big ${t.profit >= 0 ? "ok" : "err"}">${money(t.profit)}</div><div class="sub">${esc(`поръчка може да струва до ${money(r.profit.be)} · ${f2(r.profit.takePct)}% взети`)}${r.profit.on ? "" : ` · <span class="${r.profit.be < g.maxCpa ? "err" : ""}">целите не са по печалба ›</span>`}</div></a>`
+          ? `<a class="tile" href="#pechalba"><div class="lbl">Моделна прогноза след реклама</div><div class="big ${t.profit >= 0 ? "ok" : "err"}">${money(t.profit)}</div><div class="sub">${esc(`поръчка може да струва до ${money(r.profit.be)} · ${f2(r.profit.takePct)}% взети`)}${r.profit.on ? "" : ` · <span class="${r.profit.be < g.maxCpa ? "err" : ""}">целите не са по печалба ›</span>`}</div></a>`
           : ""
       }
     </section>
+    ${financePanel(r)}
     ${chart(r.daily)}
     <section class="card stack" id="todo"></section>
     <section class="card stack">

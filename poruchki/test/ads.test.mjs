@@ -318,6 +318,9 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   assert.ok(insightCalls[0].until > insightCalls[0].since);
 
   let rep = (await api("/api/ads/report?account=act_111&days=3")).data;
+  assert.equal(rep.finance.orders,4);
+  assert.equal(rep.finance.details.find(a=>a.id==="3001").orders,4);
+  assert.equal(rep.finance.forecast,null,"No cost for orders without items");
   assert.equal(rep.attribution30.exact, 4);
   assert.equal(rep.attribution30.label, 1);
   assert.equal(rep.attribution30.other, 0);
