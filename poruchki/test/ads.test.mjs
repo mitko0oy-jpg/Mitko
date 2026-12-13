@@ -318,6 +318,10 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   assert.ok(insightCalls[0].until > insightCalls[0].since);
 
   let rep = (await api("/api/ads/report?account=act_111&days=3")).data;
+  assert.equal(rep.attribution30.exact, 4);
+  assert.equal(rep.attribution30.label, 1);
+  assert.equal(rep.attribution30.other, 0);
+  assert.ok(rep.attribution30.tagged === 3 && rep.attribution30.active === 5);
   assert.equal(rep.totalBudget, 35, "10 + 5 (ad sets) + 20 (CBO campaign)");
   const camp = rep.tree.find((c) => c.name === "ABO Гел");
   const s1 = camp.adsets.find((s) => s.name === "Коляно");

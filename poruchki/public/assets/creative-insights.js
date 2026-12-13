@@ -38,7 +38,7 @@ function offerCard(o, enabled, cap) {
 
 export function resultsCard(r, enabled, cap) {
   if (!r) return '<div class="note">Отчетът за доставките не е достъпен в момента.</div>';
-  const a = r.all;
+  const a = r.all, t = r.tracking;
   const table = (rows, label) => `<div class="scroll"><table class="tbl"><thead><tr><th>${label}</th>
       ${["Разход","Покупки в Meta","Поръчки по ID","Взети","Върнати","Цена за взета","Остатък"].map(x=>`<th class="r">${x}</th>`).join("")}
     </tr></thead><tbody>${rows.map(x => `<tr><td>${esc(x.kind || x.name)}</td>
@@ -47,6 +47,7 @@ export function resultsCard(r, enabled, cap) {
   return `<section class="card stack"><div class="row spread"><h2>Какво остава след реклама</h2><span class="muted small">30 дни · ${esc(r.from)} – ${esc(r.to)}</span></div>
     <div class="ap-stats">${metric("Остатък",money(a.contribution))}${metric("Реклама",money(a.spend))}${metric("Цена за взета",money(a.costDelivered))}${metric("Взети от приключилите",pct(a.deliveryPct))}${metric("Чакащи",num(a.open))}${metric("Цена на поръчка",money(a.cpa))}</div>
     <div class="small">По номер на реклама са свързани <b>${num(a.orders)}</b> поръчки. Взети <b>${num(a.delivered)}</b> · върнати <b>${num(a.returned)}</b> · покупки в Meta <b>${num(a.meta)}</b>.</div>
+    ${t ? `<div class="note">Проследяване · ${num(t.tagged)} от ${num(t.active)} активни реклами имат параметър за точен номер в запазените връзки или настройки. За 30 дни по име или етикет са съпоставени ${num(t.label)} поръчки, само по група или кампания — ${num(t.group)}, с номер в друго поле — ${num(t.other)}. Тези съвпадения не участват в сметката по номер.${!a.orders ? " Провери дали utm_id={{ad.id}} стига до поръчката. Без точна връзка не може да се оцени печалбата на банера." : ""}</div>` : ""}
     ${a.costMissing ? '<div class="note">Липсва себестойност или продукт. Попълни данните в „Печалба“, за да видиш остатъка.</div>' : ""}
     ${a.courierEstimated ? `<div class="small muted">За ${num(a.courierEstimated)} поръчки доставката е изчислена приблизително.</div>` : ""}
     ${a.breakEven != null ? `<div class="small">При завършените поръчки остават средно <b>${money(a.breakEven)}</b> за реклама на поръчка преди достигане на нулев резултат. ${a.target != null ? `При резерв ${pct(r.keep)} ориентирът е <b>${money(a.target)}</b>.` : "Провери разходите и офертата."}</div>` : ""}

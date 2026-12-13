@@ -461,7 +461,7 @@ export async function accountReport(account: string, days: number, now = new Dat
       [co, account, today],
     ),
     q<any>(
-      `SELECT o.id, o.shop, o.stage, o.total_eur::float AS total, (o.ordered_at AT TIME ZONE 'Europe/Sofia')::date::text AS day, o.src
+      `SELECT o.id, o.shop, o.stage, o.archived_at, o.total_eur::float AS total, (o.ordered_at AT TIME ZONE 'Europe/Sofia')::date::text AS day, o.src
          FROM orders o JOIN shops sh ON sh.id = o.shop
         WHERE sh.company_id = $1 AND o.src->>'channel' = 'meta' AND o.stage NOT IN ('abandoned', 'duplicate', 'archived')
           AND o.ordered_at >= ($2::date AT TIME ZONE 'Europe/Sofia')`,
@@ -484,6 +484,8 @@ export async function accountReport(account: string, days: number, now = new Dat
 
   // Orders → ads.
   const match = matcher(allObjs);
+  const tracking = { exact: 0, other: 0, label: 0, group: 0, active: 0, tagged: 0 };
+
   const per = new Map<string, M>(); // object id → orders in the period
   // The correction of Meta's purchases is learnt only where it can be: ads that carry the utm parameters, on the days
   // since orders are tied to ads. Elsewhere a missing order means "not tracked", not "not real".
@@ -501,6 +503,14 @@ export async function accountReport(account: string, days: number, now = new Dat
     if (!obj || obj.account_id !== account) continue;
     shopsSeen.set(o.shop, (shopsSeen.get(o.shop) || 0) + 1);
     const real = o.stage !== "canceled";
+    if (real && !o.archived_at && o.day >= from30 && o.day <= today) {
+      const src = o.src;
+      const key = String(src.ad_id || "").trim() || String(src.ad || "").trim();
+      if (!m?.ad) tracking.group++;
+      else if (key === m.ad.id) tracking.exact++;
+      else if ([src.ad, src.adset, src.campaign].some(v => String(v || "").trim() === m.ad!.id)) tracking.other++;
+      else tracking.label++;
+    }
     if (m?.ad && (o.stage === "delivered" || o.stage === "returned")) {
       const f = fate30.get(m.ad.id) || (fate30.set(m.ad.id, { t: 0, r: 0 }), fate30.get(m.ad.id)!);
       if (o.stage === "delivered") f.t++;
@@ -636,6 +646,15 @@ export async function accountReport(account: string, days: number, now = new Dat
   const profileLang = s.accounts[account]?.lang || guessLang(acc.name,s.accounts[account]?.shop || "");
   const offerData = g0.profitGoals ? await accountResults(account,acc.currency,g0.profitKeep,profileLang).then(x=>x.offers).catch(()=>null) : null;
   const limits = profitOn && !econ?.few && !econ?.missing.length && offerData ? offerData : undefined;
+  // Check configured parameters, not whether redirects actually preserve them.
+  for (const a of ads.filter(isOn)) {
+    tracking.active++;
+    const link = String(a.info?.link || "").split("#")[0];
+    const query = new URLSearchParams([link.slice(link.indexOf("?") < 0 ? link.length : link.indexOf("?") + 1),
+      String(a.info?.url_tags || "").replace(/^[?&]/, "")].join("&"));
+    const ids = query.getAll("utm_id").some(Boolean) ? query.getAll("utm_id") : query.getAll("ad_id");
+    if (ids.length && ids.every(v => v === "{{ad.id}}" || v === a.id)) tracking.tagged++;
+  }
   const adRows = ads.map((a) => {
     const st: any = statOf.get(a.id) || {};
     const m = add(zero(), { spend: eur(st.spend), impressions: st.impressions, clicks: st.clicks, reach: st.reach, purchases: st.purchases, value: eur(st.value), lpv: st.lpv, atc: st.atc, checkouts: st.checkouts });
@@ -792,7 +811,7 @@ export async function accountReport(account: string, days: number, now = new Dat
     days,
     mode,
     goals: g,
-    offerLimits: limits,
+    attribution30: tracking, offerLimits: limits,
     manualGoals: profitOn ? { targetCpa: g0.targetCpa, maxCpa: g0.maxCpa } : null,
     profit: econ
       ? { on: profitOn, wanted: g0.profitGoals, keep: g0.profitKeep, shops: accShops, ...econ }

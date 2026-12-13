@@ -1294,6 +1294,6 @@ export async function autoOverview(account: string) {
     marketState: st.market?.[account] || null,
     today: { made, perDay: auto.perDay },
     adsets: rep ? activeSets(rep).map((x: any) => ({ id: x.id, name: x.name, campaign: x.campaign_name })) : [],
-    need, strategy, results, offerLimits: !!rep?.offerLimits,
+    need, strategy, results: results ? { ...results, tracking: rep?.attribution30 } : null, offerLimits: !!rep?.offerLimits,
   };
 }
