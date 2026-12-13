@@ -256,7 +256,7 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   for (let i = 1; i <= 6; i++)
     await db.query(
       `INSERT INTO orders (shop, cb_id, order_no, ordered_at, day, cb_status, total, total_eur, src, items) VALUES ('bg', $1, $2, now() - interval '3 hours', (now() AT TIME ZONE 'Europe/Sofia')::date, 'pending', 39, 39, $3, $4)`,
-      [500 + i, String(500 + i), JSON.stringify({ channel: "meta", ad_id: "3001" }), JSON.stringify([{ name: "Гел с пчелна отрова", qty: 2 }])],
+      [500 + i, String(500 + i), JSON.stringify(i === 1 ? {channel:"meta", ad_id:"1001", ad:"3001"} : { channel: "meta", ad_id: "3001" }), JSON.stringify([{ name: "Гел с пчелна отрова", qty: 2 }])],
     );
   await db.query(`INSERT INTO products (shop, cb_id, title, image) VALUES ('bg', 1, 'Гел с пчелна отрова', 'https://shop.test/p/gel.jpg')`);
 
@@ -285,6 +285,7 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   assert.equal(ov.memory.days, 90);
   assert.equal(ov.results.all.spend, 13);
   assert.equal(ov.results.all.orders, 6);
+  assert.equal(ov.results.tracking.other, 1);
   assert.equal(ov.results.all.delivered, 3);
   assert.equal(ov.results.all.costDelivered, 4.33);
   assert.equal(ov.results.all.contribution, null, "missing unit costs");

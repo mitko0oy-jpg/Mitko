@@ -1,3 +1,4 @@
+import { exactAd } from "./ad-source.mts";
 // Рекламен мениджър: Meta рекламите на фирмата, управлявани от OrderDesk.
 //  - syncMeta(): профилите, кампаниите, ад сетовете, рекламите и числата по дни → meta_* (в синхронизацията на 30 мин).
 //  - accountReport(): дървото кампания › ад сет › реклама с разхода от Meta, реалните поръчки и взетите пари от
@@ -484,7 +485,8 @@ export async function accountReport(account: string, days: number, now = new Dat
 
   // Orders → ads.
   const match = matcher(allObjs);
-  const tracking = { exact: 0, other: 0, label: 0, group: 0, active: 0, tagged: 0 };
+  const knownAds = new Set<string>(allObjs.filter(a=>a.level==="ad").map(a=>a.id));
+  const tracking = { conflicts: 0, exact: 0, other: 0, label: 0, group: 0, active: 0, tagged: 0 };
 
   const per = new Map<string, M>(); // object id → orders in the period
   // The correction of Meta's purchases is learnt only where it can be: ads that carry the utm parameters, on the days
@@ -507,8 +509,11 @@ export async function accountReport(account: string, days: number, now = new Dat
       const src = o.src;
       const key = String(src.ad_id || "").trim() || String(src.ad || "").trim();
       if (!m?.ad) tracking.group++;
-      else if (key === m.ad.id) tracking.exact++;
-      else if ([src.ad, src.adset, src.campaign].some(v => String(v || "").trim() === m.ad!.id)) tracking.other++;
+      else if (exactAd(src,knownAds) === m.ad.id) {
+        if (key === m.ad.id) tracking.exact++;
+        else tracking.other++;
+      }
+      else if ([src.ad_id, src.ad, src.adset, src.campaign].some(v => String(v || "").trim() === m.ad!.id)) tracking.conflicts++;
       else tracking.label++;
     }
     if (m?.ad && (o.stage === "delivered" || o.stage === "returned")) {

@@ -161,3 +161,13 @@ test("no expansion on uncertain or mixed offers",()=>{
  assert.equal(action([key],18),12);
  assert.equal(action([key],32),7.5);
 });
+
+import {exactAd} from "../netlify/lib/ad-source.mts";
+test("resolve alternate UTM fields without names, false campaign matches or conflicting ads",()=>{
+  const known=new Set(["123456789012345678","789"]);
+  assert.equal(exactAd({ad_id:"456",ad:" 123456789012345678 "},known),"123456789012345678");
+  assert.equal(exactAd({ad_id:"456",adset:"789",campaign:"789"},known),"789");
+  assert.equal(exactAd({ad_id:"789",ad:"123456789012345678"},known),"");
+  assert.equal(exactAd({ad_id:"456",ad:"ad 789"},known),"");
+  assert.equal(exactAd(null,known),"");
+});

@@ -1,3 +1,4 @@
+import { exactAd } from "./ad-source.mts";
 import { reviewHistory } from "./decision-review.mts";
 import { offerGoals } from "./offer-goals.mts";
 import { adsetLang, LANG_COUNTRY } from "./countries.mts";
@@ -60,7 +61,7 @@ export function performance(ads: Ad[], orders: EconOrder[], rate: number, keep: 
 // Current order status is applied to the order-date cohort, so pending parcels stay visible.
 export async function accountResults(account: string, currency: string, keep: number, lang: string, reviewFresh?:boolean) {
   const to = sofiaDay(Date.now()), from = addDays(to,-29);
-  const [ads, economics, fx] = await Promise.all([
+  const [ads, economics, fx, objects] = await Promise.all([
     q<Ad>(`WITH m AS (
       SELECT ad_id, sum(spend)::float AS spend, sum(clicks)::float AS clicks, sum(impressions)::float AS impressions,
              sum(purchases)::float AS meta FROM meta_stats WHERE company_id=$1 AND account_id=$2 AND day BETWEEN $3 AND $4 GROUP BY ad_id
@@ -79,7 +80,14 @@ export async function accountResults(account: string, currency: string, keep: nu
       coalesce(m.spend,0) AS spend, coalesce(m.impressions,0) AS impressions, coalesce(m.clicks,0) AS clicks, coalesce(m.meta,0) AS meta
     FROM objects a FULL JOIN m ON m.ad_id=a.id`, [companyId(),account,from,to]),
     econOrders({ days: 43 }), getRates(),
+    q<{id:string}>(`SELECT id FROM meta_objects WHERE company_id=$1 AND level='ad'`,[companyId()]),
   ]);
-  const reviews=reviewFresh===undefined ? undefined : await reviewHistory(account,to,economics.list,rateFor(currency,fx),reviewFresh).catch(()=>null);
-  return { from, to, keep, reviews, offers: offerGoals(ads,economics.list,to,keep,lang), ...performance(ads, economics.list.filter(o => o.day >= from && o.day <= to), rateFor(currency,fx), keep, lang) };
+  const known = new Set([...objects, ...ads].map(a=>a.id));
+  const linked = economics.list.flatMap(o => {
+    if(o.src?.channel !== "meta") return [];
+    const id = exactAd(o.src,known);
+    return id ? [{...o,src:{...o.src,ad_id:id}}] : [];
+  });
+  const reviews=reviewFresh===undefined ? undefined : await reviewHistory(account,to,linked,rateFor(currency,fx),reviewFresh).catch(()=>null);
+  return { from, to, keep, reviews, offers: offerGoals(ads,linked,to,keep,lang), ...performance(ads, linked.filter(o => o.day >= from && o.day <= to), rateFor(currency,fx), keep, lang) };
 }

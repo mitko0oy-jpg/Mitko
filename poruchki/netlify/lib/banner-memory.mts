@@ -99,7 +99,11 @@ export async function bannerMemory(account: string, currency: string, lang: stri
        SELECT s.ad_id, count(*)::int AS orders, count(*) FILTER (WHERE o.stage = 'delivered')::int AS delivered,
               count(*) FILTER (WHERE o.stage = 'returned')::int AS returned
        FROM orders o JOIN shops sh ON sh.id = o.shop
-       JOIN spend s ON s.ad_id = coalesce(nullif(trim(o.src->>'ad_id'), ''), trim(o.src->>'ad'))
+       JOIN spend s ON s.ad_id IN (trim(o.src->>'ad_id'),trim(o.src->>'ad'),trim(o.src->>'adset'),trim(o.src->>'campaign'))
+         AND s.ad_id ~ '^[0-9]{3,}$'
+         AND NOT EXISTS (SELECT 1 FROM meta_objects other WHERE other.company_id=$1 AND other.level='ad'
+           AND other.id<>s.ad_id AND other.id ~ '^[0-9]{3,}$'
+           AND other.id IN (trim(o.src->>'ad_id'),trim(o.src->>'ad'),trim(o.src->>'adset'),trim(o.src->>'campaign')))
        WHERE sh.company_id = $1 AND o.src->>'channel' = 'meta' AND o.archived_at IS NULL
          AND o.stage NOT IN ('canceled','abandoned','duplicate','archived')
          AND o.ordered_at >= ($3::date AT TIME ZONE 'Europe/Sofia')
