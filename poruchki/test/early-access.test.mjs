@@ -27,3 +27,13 @@ test("No plan or shop count is required, and no credentials are retained",()=>{
   assert.equal(r.data.source,"direct");assert.ok(!("password" in r.data));
   for(let plan=0;plan<=4;plan++) for(let shops=0;shops<=6;shops++)assert.ok(parseInterest({...input,plan,shops}).data);
 });
+
+test("Exact store counts supplement the legacy bands without changing duplicates",()=>{
+ for(const [shopCount,band] of [[0,1],[1,2],[3,3],[4,4],[10,5],[11,6],[20,6],[50,6],[51,6],[2000,6]]) {
+   const r=parseInterest({...input,shopCount});
+   assert.equal(r.data.shopCount,shopCount);assert.equal(r.data.shops,band);
+   assert.equal(r.key,parseInterest(input).key);
+ }
+ for(const v of [-1,1.3,"999",NaN,Number.MAX_SAFE_INTEGER+1])assert.ok(parseInterest({...input,shopCount:v}).error);
+ assert.equal(parseInterest({...input,shopCount:null}).data.shops,2);
+});

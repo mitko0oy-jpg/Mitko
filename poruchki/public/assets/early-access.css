@@ -44,3 +44,7 @@ footer{padding:19px 0;border-top:1px solid #ffffff29;font-size:13px}
 @media(max-width:820px){header,footer,main{width:min(92vw,570px)}header{padding:18px 0}main{grid-template-columns:1fr;gap:21px;padding:14px 0 32px}.intro h1{font-size:clamp(36px,8.5vw,47px)}.intro .tag{margin-bottom:10px}.intro p{margin-top:10px;font-size:16px}.summary{margin-top:16px;padding:12px 16px}.summary>div:first-child{display:none}.summary>div+div{border:0;padding:0;margin:0}.summary small{font-size:13px;margin:0}.summary>div+div strong{font-size:22px}.box{padding:23px 18px;border-radius:20px}.fields{margin:18px 0}.brand{font-size:19px}.brand img{width:29px;height:29px}.back,footer{font-size:12px}h2{font-size:25px}.thanks p{font-size:16px}.fields label span{float:none;margin-left:4px}}
 @media(max-width:380px){.fields label span{display:block;margin-left:0}select{padding:0 5px}header{gap:4px}.box{padding-inline:14px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.box,.fields,.fields label,.intro{min-width:0}
+#quote{background:#f4effe;color:#532594;border-radius:12px;padding:12px 14px;line-height:1.45;font-weight:650;font-size:15px}
+input[type=number]::placeholder{font-size:13px}

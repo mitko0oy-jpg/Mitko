@@ -18,7 +18,7 @@ export default handle(async (req,ctx)=>{
          count(*) FILTER (WHERE updated_at>=NOW()-interval '7 days')::int AS recent
          FROM settings WHERE key LIKE 'platform:interest:v1:%' GROUP BY 1`),
       q(`SELECT updated_at AS created, value->>'name' AS name, value->>'email' AS email,
-         (value->>'plan')::int AS plan,(value->>'shops')::int AS shops,value->>'source' AS source
+         (value->>'plan')::int AS plan,(value->>'shops')::int AS shops,value->>'shopCount' AS shop_count,value->>'source' AS source
          FROM settings WHERE key LIKE 'platform:interest:v1:%'
          ORDER BY updated_at DESC,key LIMIT $1 OFFSET $2`,[size,(page-1)*size]),
       one(`SELECT coalesce((SELECT (value->>'n')::bigint FROM settings WHERE key='platform:interest-opens'),0) AS opens,

@@ -49,7 +49,7 @@ async function loadInterest(page=1){
     ].map(([label,n])=>`<div class="card" style="flex:1 1 155px"><div class="small muted">${label}</div><b style="font-size:26px">${num(n)}</b></div>`).join("");
     $("planStats").innerHTML=[1,2,3,4,0].map(i=>`<span class="pill">${esc(planNames[i])} · ${num(counts.get(i)||0)}</span>`).join("");
     $("interestTable").innerHTML=items.length?`<table class="tbl"><thead><tr><th>Получена</th><th>Име</th><th>Имейл</th><th>План</th><th>Магазини</th><th>Откъде</th></tr></thead><tbody>${
-      items.map(r=>`<tr><td>${esc(when(r.created))}</td><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td>${esc(planNames[r.plan])}</td><td>${esc(shopBands[r.shops]||"–")}</td><td>${esc(sources[r.source]||"Директно")}</td></tr>`).join("")
+      items.map(r=>`<tr><td>${esc(when(r.created))}</td><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td>${esc(planNames[r.plan])}</td><td>${esc(r.shop_count==="0"?"Подготвя първия си магазин":r.shop_count??(shopBands[r.shops]||"–"))}</td><td>${esc(sources[r.source]||"Директно")}</td></tr>`).join("")
     }</tbody></table>`:'<p class="muted">Още няма заявки за достъп.</p>';
     interestPage=page;
     $("interestNav").hidden=total<=size;

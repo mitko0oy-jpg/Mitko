@@ -17,6 +17,10 @@ export function parseInterest(input:any) {
   if(!Number.isInteger(plan) || !planNames[plan] || !Number.isInteger(shops) || shops<0 || shops>=shopBands.length)
     return {error:"Провери избрания план и броя магазини."} as const;
   if(input?.notify!==true) return {error:"Потвърди, че искаш да ти пишем, когато OrderDesk е готов."} as const;
+  const shopCount=input?.shopCount??null;
+  if(shopCount!==null&&(!Number.isSafeInteger(shopCount)||shopCount<0))
+    return {error:"Въведи цял брой магазини, без отрицателни стойности."} as const;
+  const band=shopCount==null?shops:shopCount===0?1:shopCount===1?2:shopCount<=3?3:shopCount<=5?4:shopCount<=10?5:6;
   const source=sources.includes(input.source) ? input.source : "direct";
-  return {key:"platform:interest:v1:"+digest(email),data:{name,email,plan,shops,source,notice:"launch-offer-v1"}} as const;
+  return {key:"platform:interest:v1:"+digest(email),data:{name,email,plan,shops:band,shopCount,source,notice:"launch-offer-v1"}} as const;
 }

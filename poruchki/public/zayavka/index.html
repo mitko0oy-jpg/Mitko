@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Заяви своя достъп · OrderDesk</title>
-  <link rel="icon" href="/assets/icon.svg"><link rel="stylesheet" href="/assets/early-access.css">
-  <script defer src="/assets/early-access.js"></script>
+  <link rel="icon" href="/assets/icon.svg"><link rel="stylesheet" href="/assets/early-access.css?v=plans2">
+  <script defer src="/assets/early-access.js?v=plans2"></script>
 </head>
 <body>
 <header><a class="brand" href="https://dimitrov-73.convertbuilder.com/"><img src="/assets/icon.svg" width="36" height="36" alt="">Order<span>Desk</span></a><a class="back" href="https://dimitrov-73.convertbuilder.com/#od-faq">← Към плановете</a></header>
@@ -27,14 +27,13 @@
       <label>Имейл<input name="email" type="email" required autocomplete="email" maxlength="200" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="name@example.com"></label>
       <label>Кой план те интересува?
         <select name="plan">
-          <option value="0">Още не съм решил</option><option value="1">Старт · до 3 магазина</option><option value="2">Растеж · до 5 магазина</option><option value="3">Бизнес · до 10 магазина</option><option value="4">Макс · без лимит</option>
+          <option value="0">Още не съм решил</option><option value="1">Старт</option><option value="2">Растеж</option><option value="3">Бизнес</option><option value="4">Макс</option>
         </select>
       </label>
-      <label>Колко магазина имаш? <span>По желание</span>
-        <select name="shops">
-          <option value="0">Избери от списъка</option><option value="1">Подготвям първия си магазин</option><option value="2">1 магазин</option><option value="3">2–3 магазина</option><option value="4">4–5 магазина</option><option value="5">6–10 магазина</option><option value="6">11 или повече</option>
-        </select>
+      <label>Брой активни магазини <span>По желание</span>
+        <input type="number" inputmode="numeric" name="shopCount" min="0" step="1" placeholder="0, ако подготвяш първия си магазин">
       </label>
+      <output id="quote" aria-live="polite" hidden></output>
       <div hidden><label>Остави празно<input name="website" tabindex="-1" autocomplete="off"></label></div>
     </div>
     <label class="consent"><input type="checkbox" name="notify" required><span>Искам да получа имейл с покана и преференциална оферта, когато OrderDesk е готов.</span></label>
