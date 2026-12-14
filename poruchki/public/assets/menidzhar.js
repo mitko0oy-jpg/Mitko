@@ -187,9 +187,10 @@ $("period").onclick = (e) => {
 };
 $("syncBtn").onclick = (e) =>
   busy(e.currentTarget, async () => {
-    const r = await api("/api/ads/sync", { method: "POST", body: { account: st.acc } });
-    const x = r[st.acc];
-    if (x?.error) toast(x.error, true);
+    const selected=st.acc;
+    const r = await api("/api/ads/sync", { method: "POST", body: { account: selected } });
+    const x = r[selected];
+    if (!x || x.error || r.error) toast(x?.error||r.error||"Няма потвърдено обновяване. Провери връзката с Meta.", true);
     else toast(`Обновено от Meta: ${num(x?.ads || 0)} реклами, ${num(x?.stats || 0)} реда с числа.`);
     await loadOverview();
     await loadReport();
@@ -203,17 +204,30 @@ async function loadOverview() {
 }
 /** The numbers of the account. `quiet`: the page stays as it is while they come (after a switch or a copy – the
  * place on the page is kept). */
+let requestNumber=0;
+function dataWarning(r){
+  const at=Date.parse(r.account.synced_at||"");
+  if(!r.account.last_error&&Number.isFinite(at)&&Date.now()-at<=10800000)return "";
+  const time=Number.isFinite(at)?new Date(at).toLocaleString("bg-BG",{timeZone:"Europe/Sofia"}):"няма успешна синхронизация";
+  return `<div role="alert" class="note err"><b>Непълни данни · печалбата е предварителна.</b> Последни данни от Meta · ${esc(time)}. ${esc(r.account.last_error||"Нужно е обновяване.")} Новите решения са задържани.</div>`;
+}
 async function loadReport(quiet = false) {
   if (!st.acc || !WITH_REPORT.includes(st.tab)) return render();
   if (!quiet) $("view").innerHTML = `<div class="loading muted">Зареждам…</div>`;
   const {acc:id,days}=st;
-  const current=()=>st.acc===id && st.days===days && WITH_REPORT.includes(st.tab);
+  const n=++requestNumber;
+  const current=()=>n===requestNumber && st.acc===id && st.days===days && WITH_REPORT.includes(st.tab);
   try {
     const report = await api(`/api/ads/report?account=${encodeURIComponent(id)}&days=${days}`);
     if(!current())return;
+    report.readDay=new Date().toLocaleDateString("en-CA",{timeZone:"Europe/Sofia"});
     st.rep=report;
   } catch (e) {
     if(!current())return;
+    if(st.rep?.account?.id===id && st.rep.days===days && st.rep.readDay===new Date().toLocaleDateString("en-CA",{timeZone:"Europe/Sofia"})){
+      st.rep={...st.rep,account:{...st.rep.account,last_error:"Грешка при четене на отчета. Виждаш последните налични данни."},actions:[],proposals:[]};
+      return render();
+    }
     st.rep = null;
     $("view").innerHTML = `<div class="card err">${esc(e.message)}</div>`;
     return;
@@ -299,14 +313,14 @@ function viewTablo() {
   const cpaCls = t.cpa == null ? "" : t.cpa <= g.targetCpa ? "ok" : t.cpa > g.maxCpa ? "err" : "";
   v.innerHTML = `
     ${notManaged ? `<div class="note">Този профил още не се управлява – данните се теглят само при „Обнови от Meta“. ${admin ? `<button class="btn sm" id="manageOn" type="button">Управлявай го</button>` : ""}</div>` : ""}
-    ${r.account.last_error ? `<div class="note err">Meta: ${esc(r.account.last_error)}</div>` : ""}
+    ${dataWarning(r)}
     ${r.attribution30?.review?`<div class="note">${num(r.attribution30.review)} активни реклами са за проверка. <a id="goRoles" href="#avtopilot">Виж ролите и проследяването</a></div>`:""}
     <section class="card am-modebar">
       <div class="am-modes" role="radiogroup" aria-label="Режим">${Object.entries(MODE)
         .map(([k, m]) => `<button type="button" role="radio" aria-checked="${r.mode === k}" data-mode="${k}" class="${r.mode === k ? "on " + k : ""}"${admin ? "" : " disabled"}><b>${m.t}</b></button>`)
         .join("")}</div>
       <div class="small muted am-modetxt">${esc(MODE[r.mode].d)}</div>
-      ${admin ? `<button class="btn sm" id="runNow" type="button">${r.mode === "auto" ? "Провери и действай сега" : r.mode === "semi" ? "Подготви предложения сега" : "Преизчисли"}</button>` : ""}
+      ${admin && !dataWarning(r) ? `<button class="btn sm" id="runNow" type="button">${r.mode === "auto" ? "Провери и действай сега" : r.mode === "semi" ? "Подготви предложения сега" : "Преизчисли"}</button>` : ""}
     </section>
     <section class="tiles am-tiles">
       ${tile("Разход", money(t.spend), `${r.days === 1 ? "днес" : `${r.days} дни`} · ${money(r.totalBudget)}/ден бюджет · таван ${money(g.dailyCap)}`)}
@@ -342,6 +356,7 @@ function viewTablo() {
     $("runNow").onclick = (e) =>
       busy(e.currentTarget, async () => {
         const x = await api("/api/ads/run", { method: "POST", body: { account: st.acc,expectedMode:r.mode } });
+        if(x.skipped==="stale"){toast("Непълни данни. Изчакай успешно обновяване.",true);return loadReport()}
         toast(x.mode === "auto" ? `Направени: ${x.done}${x.failed ? `, неуспешни: ${x.failed}` : ""}.` : x.mode === "semi" ? `Нови предложения: ${x.proposed}.` : "Преизчислено.");
         await loadReport();
       });
@@ -896,7 +911,7 @@ function viewReklami() {
   const camps = r.tree.filter((c) => c.adsets.some((s) => s.ads.length));
   const v = $("view");
   v.innerHTML = `
-    ${r.account.last_error ? `<div class="note err">Meta: ${esc(r.account.last_error)}</div>` : ""}
+    ${dataWarning(r)}
     <section class="card am-rkbar">
       <div class="seg" id="rkShow" role="radiogroup" aria-label="Кои реклами">${RK_SHOW.map(([k, t]) => `<button type="button" role="radio" aria-checked="${rk.show === k}" data-k="${k}" class="${rk.show === k ? "on" : ""}">${t} <span class="muted">${num(cnt[k])}</span></button>`).join("")}</div>
       <select id="rkCamp" aria-label="Кампания"><option value="">Всички кампании</option>${camps.map((c) => `<option value="${esc(c.id)}"${rk.camp === c.id ? " selected" : ""}>${c.on ? "● " : "○ "}${esc(c.name)}</option>`).join("")}</select>

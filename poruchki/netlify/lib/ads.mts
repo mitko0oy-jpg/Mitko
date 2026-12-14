@@ -1,3 +1,4 @@
+import {checkStats,outdated} from "./reliable-read.mts";
 import { applicable, forbiddenCopy, readBook } from "./business-memory.mts";
 import {entryReport,entryReason,checkEntry} from "./entry-ads.mts";
 import { exactAd } from "./ad-source.mts";
@@ -234,7 +235,7 @@ async function upsertObjects(rows: any[][]) {
 export async function syncAccount(token: string, acc: { id: string; currency: string; full_at: string | null }, deadline: number, quick = false) {
   const co = companyId();
   const cur = acc.currency || "EUR";
-  const [camps, sets, ads] = await Promise.all([listCampaigns(token, acc.id), listAdsets(token, acc.id), listAds(token, acc.id)]);
+  const [camps, sets, ads] = await Promise.all([listCampaigns(token, acc.id, deadline), listAdsets(token, acc.id, deadline), listAds(token, acc.id, deadline)]);
   const rows: any[][] = [];
   for (const c of camps)
     rows.push([co, String(c.id), "campaign", acc.id, String(c.id), null, String(c.name || "").slice(0, 400), c.status, c.effective_status, fromMinor(c.daily_budget, cur), fromMinor(c.lifetime_budget, cur),
@@ -245,6 +246,10 @@ export async function syncAccount(token: string, acc: { id: string; currency: st
   for (const a of ads)
     rows.push([co, String(a.id), "ad", acc.id, String(a.campaign_id), String(a.adset_id), String(a.name || "").slice(0, 400), a.status, a.effective_status, null, null,
       JSON.stringify({ ...creativeInfo(a.creative), created: a.created_time || null })]);
+  if(!camps.length||!sets.length||!ads.length){
+    const previous=await q<any>("SELECT DISTINCT level FROM meta_objects WHERE company_id=$1 AND account_id=$2 AND status <> 'ARCHIVED'",[co,acc.id]);
+    if(previous.some(x=>!rows.some(r=>r[2]===x.level)))throw Error("Meta върна празен списък за познат профил. Запазени са старите данни.");
+  }
   await upsertObjects(rows);
   // Gone from Meta (deleted / archived): kept for the history, marked.
   await q(`UPDATE meta_objects SET status = 'ARCHIVED', effective_status = 'ARCHIVED' WHERE company_id = $1 AND account_id = $2 AND seen_at < now() - interval '2 minutes' AND status <> 'ARCHIVED'`, [co, acc.id]);
@@ -274,7 +279,10 @@ export async function syncAccount(token: string, acc: { id: string; currency: st
     });
     // A report must see either the entire previous window or the entire new one.
     await tx(async (write) => {
-      await write(`DELETE FROM meta_stats WHERE company_id = $1 AND account_id = $2 AND day >= $3::date`, [co, acc.id, since]);
+      await write("SELECT pg_advisory_xact_lock(hashtext($1))",["meta-stats:"+co+":"+acc.id]);
+      const known=await write<{day:string}>("SELECT DISTINCT day::text AS day FROM meta_stats WHERE company_id=$1 AND account_id=$2 AND day BETWEEN $3::date AND $4::date AND spend>0",[co,acc.id,since,today]);
+      checkStats(rowsIn,known,since,today);
+      await write("DELETE FROM meta_stats WHERE company_id=$1 AND account_id=$2 AND day BETWEEN $3::date AND $4::date",[co,acc.id,since,today]);
       for (let i = 0; i < vals.length; i += 150) {
         const part = vals.slice(i, i + 150);
         const params: unknown[] = [];
@@ -498,7 +506,7 @@ export async function accountReport(account: string, days: number, now = new Dat
           AND o.ordered_at >= ($2::date AT TIME ZONE 'Europe/Sofia')`,
       [co, from30 < from ? from30 : from],
     ),
-    q<any>("SELECT id, label, domain FROM shops WHERE company_id = $1", [co]),
+    q<any>("SELECT id, label, domain, active, synced_at, last_error FROM shops WHERE company_id = $1", [co]),
     q<any>(
       `SELECT object_id, max(created_at) AS at FROM ads_actions
         WHERE company_id = $1 AND account_id = $2 AND kind = 'budget' AND status = 'done' AND (after->>'eur')::numeric > (before->>'eur')::numeric GROUP BY 1`,
@@ -577,6 +585,9 @@ export async function accountReport(account: string, days: number, now = new Dat
 
   // Profit: what an order may cost (the shops of the account – set in the goals, or where its ads' orders went).
   const accShops = s.accounts[account]?.shop ? [s.accounts[account].shop] : [...shopsSeen.keys()];
+  const missingSources=shops.filter(sh=>sh.active&&(!accShops.length||accShops.includes(sh.id))&&outdated(sh)).map(sh=>sh.label);
+  if(missingSources.length)acc.last_error=[acc.last_error,"Непотвърдени поръчки от "+missingSources.join(", ")].filter(Boolean).join(" · ");
+  const hold=staleAds({account:acc});
   const ledger = await accountLedger(accShops, g0.profitKeep).catch(() => null);
   const econ: Econ | null = ledger?.econ ?? null;
   const profitOn = !!(g0.profitGoals && econ && econ.be >= 0.5 && econ.orders >= 10);
@@ -834,6 +845,7 @@ export async function accountReport(account: string, days: number, now = new Dat
   if(cycle)result.actions=reviewActions(result.actions,adRows,finance,staleAds({account:acc}),g.minOrdersToScale);
   const strip = ({ m, ...rest }: any) => rest;
   const verdict = (id: string) => {
+    if(hold)return null;
     const v = result.verdicts.get(id);
     return v ? { v: v.v, label: VERDICTS[v.v], why: v.why } : null;
   };
@@ -873,8 +885,8 @@ export async function accountReport(account: string, days: number, now = new Dat
     totals,
     daily: daily.map((d: any) => ({ day: d.day, spend: r2(eur(d.spend)), purchases: r2(d.purchases) })),
     tree,
-    actions: result.actions,
-    proposals: open.filter(p=>(!cycle||result.actions.some(a=>a.key===p.key))&&!(["pause","swap","replace"].includes(p.kind) && (entries.get(p.object_id)?.hold||entries.get(p.object_id)?.review))),
+    actions: hold?[]:result.actions,
+    proposals: hold?[]:open.filter(p=>(!cycle||result.actions.some(a=>a.key===p.key))&&!(["pause","swap","replace"].includes(p.kind) && (entries.get(p.object_id)?.hold||entries.get(p.object_id)?.review))),
     medianConv: medianConv != null ? r2(medianConv * 100) : null,
   };
 }
@@ -1109,7 +1121,7 @@ export async function evaluateAccount(account: string, opts: { force?: boolean; 
   if(opts.expectedMode && opts.expectedMode!==mode)throw new HttpError(409,"mode","Режимът е сменен. Презареди преди проверката.");
   const g = goalsOf(s, account);
   const rep = await accountReport(account, g.lookbackDays);
-  if(rep.cycle&&staleAds(rep))return {mode,skipped:"stale"};
+  if(staleAds(rep))return {mode,skipped:"stale"};
   const acts = rep.actions as Action[];
   const out = { mode, proposed: 0, done: 0, failed: 0, skipped: 0, notes: [] as string[] };
   if (mode === "manual"||!s.accounts[account]?.managed) return { ...out, actions: acts.length };

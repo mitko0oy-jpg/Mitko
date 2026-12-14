@@ -1,3 +1,4 @@
+import {orderPage,readAgain} from "./reliable-read.mts";
 // ConvertBuilder shop API (docs: https://websitebuilder.app-sources.com).
 // Base: https://<shop domain>/api/site, header "Authorization: Bearer <key>".
 // The key is per shop: Website Settings → Applications → API Key.
@@ -88,8 +89,10 @@ export const PAGE = 50;
 
 /** One page of orders created between min and max (Unix seconds, inclusive). */
 export async function listOrders(site: Site, min: number, max: number, skip = 0): Promise<{ items: any[]; totalCount: number }> {
-  const d = await cb(site, "/orders", { query: { created_at_min: min, created_at_max: max, limit: PAGE, skip } });
-  return { items: Array.isArray(d?.items) ? d.items : [], totalCount: Number(d?.totalCount) || 0 };
+  return readAgain(async remaining=>{
+    const d=await cb(site,"/orders",{query:{created_at_min:min,created_at_max:max,limit:PAGE,skip},timeoutMs:Math.min(8000,remaining)});
+    return orderPage(d,skip,PAGE);
+  },Date.now()+15000);
 }
 
 export async function getOrder(site: Site, id: number | string) {

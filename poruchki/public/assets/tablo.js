@@ -118,13 +118,25 @@ function topQuery() {
   return state.top ? `shop=${encodeURIComponent(state.top)}` : "";
 }
 
+let topRun=0,periodRun=0,shownTop="",shownPeriod="";
+function sourceText(h){
+  const list=rows=>rows.map(r=>r.label+" ("+(r.at?ago(r.at):"без потвърдено обновяване")+")").join(", ");
+  return [h?.orders?.length?"Поръчки • "+list(h.orders):"",h?.meta?.length?"Meta • "+list(h.meta):""].filter(Boolean).join(" · ");
+}
 async function loadTop() {
+  const request=++topRun;
+  try {
   const s = await api(`/api/stats/summary?${topQuery()}`);
+  if(request!==topRun)return;
   shopsList = s.shops || [];
-  $("synced").textContent = `Обновено ${ago(s.syncedAt)}`;
+  const issues=sourceText(s.sources);
+  $("synced").textContent = issues?"Непълни данни · "+issues:"Обновено "+ago(s.syncedAt);
+  $("synced").classList.toggle("err",!!issues);
   renderDay(s);
   renderOrders(s);
   fillShopChoices();
+  shownTop=topQuery()+"|"+s.today;
+  }catch(e){if(request===topRun)showTopError(e)}
 }
 
 function renderDay(s) {
@@ -194,7 +206,12 @@ function renderOrders(s) {
 }
 
 function showTopError(e) {
-  $("ordersCard").innerHTML = `<div class="err">${esc(e.message)}</div>`;
+  $("synced").textContent="Обновяването не успя. "+e.message;
+  $("synced").classList.add("err");
+  if(shownTop!==topQuery()+"|"+periods().today.from){
+    $("dayCard").textContent="Няма потвърдени данни за този избор.";
+    $("ordersCard").textContent="Обнови отново.";shownTop="";
+  }else $("synced").textContent+=" Показани са последните запазени поръчки.";
 }
 
 // The choices below: countries and shops come with the summary.
@@ -214,6 +231,8 @@ function fillShopChoices() {
 
 // ---------- the chosen period ----------
 async function loadPeriod() {
+  const request=++periodRun;
+  const key=JSON.stringify([state.from,state.to,state.region,state.courier,state.shop]);
   setQs({ region: state.region, courier: state.courier, from: state.from, to: state.to, shop: state.shop });
   $("from").value = state.from;
   $("to").value = state.to;
@@ -222,6 +241,8 @@ async function loadPeriod() {
   document.getElementById("app").classList.add("loading");
   try {
     const d = await api(`/api/stats?from=${state.from}&to=${state.to}&region=${encodeURIComponent(state.region)}&courier=${state.courier}&shop=${encodeURIComponent(state.shop)}`);
+    if(request!==periodRun)return;
+    shownPeriod=key;
     last = d;
     renderCards(d);
     renderStages(d);
@@ -229,9 +250,17 @@ async function loadPeriod() {
     renderShops(d);
     renderProducts(d);
   } catch (e) {
-    $("cards3").innerHTML = `<div class="err">${esc(e.message)}</div>`;
+    if(request!==periodRun)return;
+    if(last&&shownPeriod===key){
+      renderCards(last);
+      $("cards3").insertAdjacentHTML("afterbegin",'<div class="note err">Обновяването не успя. Виждаш запазени данни. Печалбата е предварителна.</div>');
+    }else{
+      $("cards3").innerHTML = `<div class="err">Няма потвърдени данни за периода. ${esc(e.message)}</div>`;
+      last=null;
+      for(const id of ["stages","daysTable","chart","shops","products","happened"])if($(id))$(id).replaceChildren();
+    }
   } finally {
-    document.getElementById("app").classList.remove("loading");
+    if(request===periodRun)document.getElementById("app").classList.remove("loading");
   }
 }
 
@@ -293,7 +322,9 @@ function renderCards(d) {
       : c.adsScoped
         ? `<div class="cl zero" title="Рекламните профили не са по магазини – разходът е само при „всички“"><span>Реклама Meta</span><b>само за всички</b></div>`
         : "";
+  const issues=sourceText(d.sources);
   const costs = `<div class="tcard cost">
+    ${issues?`<div role="alert" class="note err">Непълни данни · ${esc(issues)}. Печалбата е предварителна.</div>`:""}
     <div class="lbl">Разходи ${INFO(`Куриерите и стоката са за поръчките от периода (стоката – за взетите и тези в процес, по доставната цена от Склад). Рекламата и SMS-ите – за дните на периода. Стрелката: спрямо ${prevTxt}.`)}</div>
     <div class="hero">${eurx(c.total)}</div>
     <div class="vs">${chg(c.total, d.prev.costs, "cost")}</div>
@@ -305,7 +336,7 @@ function renderCards(d) {
       ${c.calls && c.calls.n ? `<div class="cl aside" title="ElevenLabs кредитите не са в евро и не са в сумата"><span>AI обаждания <small>${num(c.calls.talked)} разговора</small></span><b>${num(c.calls.credits)} кредита</b></div>` : ""}
     </div>
     <div class="profit ${pr.all < 0 ? "neg" : ""}">
-      <div class="cl"><span>Брутна печалба ${INFO("Взетите + тези, които още са в процес (без тези без движение), минус разходите горе. Ако всичко в процес бъде взето.")}</span><b>${eurx(pr.all)}</b></div>
+      <div class="cl"><span>${issues?"Предварителна печалба":"Брутна печалба"} ${INFO("Взетите + тези, които още са в процес (без тези без движение), минус разходите горе. Ако всичко в процес бъде взето.")}</span><b>${eurx(pr.all)}</b></div>
       <div class="cl sub"><span>при ${pr.rate}% взети${pr.rateGuess ? " (обичайно)" : ""}</span><b>≈ ${eurx(pr.likely)}</b></div>
     </div>
   </div>`;

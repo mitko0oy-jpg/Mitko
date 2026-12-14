@@ -1,3 +1,4 @@
+import {outdated} from "./reliable-read.mts";
 // Numbers for the dashboard. All money in EUR, all days in Sofia time.
 // Every order is in exactly one stage, so the stages always add up to the total.
 import { attentionCount, callsCost, smsCost } from "./calls.mts";
@@ -187,6 +188,16 @@ async function costsFor(f: { from: string; to: string } & Scope, cutoff: string 
   return c;
 }
 
+async function sourceHealth(f: Scope, includeAds:boolean){
+  const [shops,ads]=await Promise.all([
+    q<any>("SELECT id,label,region,synced_at,last_error FROM shops WHERE active AND company_id=$1",[companyId()]),
+    includeAds?q<any>("SELECT name AS label,synced_at,last_error FROM meta_accounts WHERE company_id=$1 AND (synced_at IS NOT NULL OR last_error IS NOT NULL)",[companyId()]):Promise.resolve([])
+  ]);
+  const selected=shops.filter(s=>(!f.region||f.region===s.region)&&(!f.shop||f.shop===s.id)&&(!f.shops||f.shops.includes(s.id)));
+  const warnings=(rows:any[])=>rows.filter(r=>outdated(r)).map(r=>({label:r.label,at:r.synced_at}));
+  return {orders:warnings(selected),meta:warnings(ads),last:selected.map(r=>r.synced_at).filter(Boolean).sort((a,b)=>Date.parse(b)-Date.parse(a))[0]||null};
+}
+
 export async function dashboard(f0: Filter) {
   const f = { ...f0, ...(await resolveScope(f0)) };
   const w = where(f);
@@ -282,6 +293,7 @@ export async function dashboard(f0: Filter) {
 
   const totals = totalsOf(stages);
   return {
+    sources: await sourceHealth(f,!costs.adsScoped),
     filter: { from: f.from, to: f.to, region: f0.region || "", shop: f.shop || "", courier: f.courier || "", shops: f.shops },
     // In the period itself: taken by the customers, sent back, sent (whenever the orders were made).
     happened: period,
@@ -380,7 +392,7 @@ export async function summary(opts: { region?: string; shop?: string } = {}) {
   }
   // The shops (for the choice) with their country, and which had orders in the last 30 days (= „N сайта“, „N държави“).
   const [sync, set, shopRows, recent] = await Promise.all([
-    one<any>("SELECT max(synced_at) AS at FROM shops WHERE active AND company_id = $1", [companyId()]),
+    sourceHealth(scope,false),
     accSettings(),
     companyShops(),
     q<any>(
@@ -393,7 +405,7 @@ export async function summary(opts: { region?: string; shop?: string } = {}) {
   const shops = shopRows
     .filter((s) => s.active)
     .map((s) => ({ id: s.id, label: s.label, region: s.region, country: shopAcc(set, s).country, orders30: n30.get(s.id) || 0 }));
-  return { today, periods: out, syncedAt: sync?.at || null, shops };
+  return { today, periods: out, sources:sync,syncedAt:sync.last, shops };
 }
 
 /** The bell in the top bar: orders and leads waiting for someone, and labels waiting for the printer.

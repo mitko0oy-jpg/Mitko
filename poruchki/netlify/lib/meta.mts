@@ -1,3 +1,4 @@
+import {readAgain} from "./reliable-read.mts";
 // Meta Marketing API (Graph API) for Рекламен мениджър: read the ad accounts, campaigns, ad sets, ads and their
 // numbers, and change them (pause / start, daily budget, copies, new ads). Only Meta's official API.
 // The token is a System User token from Business Manager (Settings → System users → Generate token, never expires),
@@ -95,7 +96,7 @@ export async function graph<T = any>(token: string, method: "GET" | "POST" | "DE
   const data: any = await res.json().catch(() => null);
   if (!res.ok || data?.error) {
     const err = data?.error || {};
-    throw new MetaError(metaMessage({ ...err, message: err.error_user_msg || err.message || `HTTP ${res.status}` }), Number(err.code) || res.status, Number(err.error_subcode) || 0);
+    throw Object.assign(new MetaError(metaMessage({ ...err, message: err.error_user_msg || err.message || `HTTP ${res.status}` }), Number(err.code) || res.status, Number(err.error_subcode) || 0),{transient:err.is_transient===true || res.status>=500});
   }
   return data as T;
 }
@@ -111,10 +112,10 @@ export async function graphAll<T = any>(token: string, path: string, params: Par
   const get = async (url: string | null) => {
     for (;;) {
       try {
-        if (!url) return await graph(token, "GET", path, { ...params, limit }, timeoutMs);
+        if (!url) return await readAgain(ms=>graph(token, "GET", path, { ...params, limit }, Math.min(timeoutMs,ms)),deadline);
         const u = new URL(url);
         u.searchParams.set("limit", String(limit));
-        return await graph(token, "GET", u.toString(), {}, timeoutMs);
+        return await readAgain(ms=>graph(token, "GET", u.toString(), {}, Math.min(timeoutMs,ms)),deadline);
       } catch (e) {
         if (!tooMuch(e) || limit <= 5) throw e;
         limit = Math.max(5, Math.floor(limit / 2));
@@ -144,21 +145,21 @@ export async function listAdAccounts(token: string) {
 
 const NOT_GONE = [{ field: "effective_status", operator: "NOT_IN", value: ["DELETED", "ARCHIVED"] }];
 
-export async function listCampaigns(token: string, account: string) {
+export async function listCampaigns(token: string, account: string, deadline=Date.now()+90000) {
   return graphAll<any>(token, `${account}/campaigns`, {
     fields: "id,name,status,effective_status,daily_budget,lifetime_budget,objective,bid_strategy,created_time",
     filtering: NOT_GONE,
     limit: 200,
-  });
+  },5000,deadline);
 }
 
-export async function listAdsets(token: string, account: string) {
+export async function listAdsets(token: string, account: string, deadline=Date.now()+90000) {
   const fields = "id,name,campaign_id,status,effective_status,daily_budget,lifetime_budget,optimization_goal,bid_strategy,created_time";
   try {
-    return await graphAll<any>(token, `${account}/adsets`, { fields: `${fields},learning_stage_info`, filtering: NOT_GONE, limit: 200 });
+    return await graphAll<any>(token, `${account}/adsets`, { fields: `${fields},learning_stage_info`, filtering: NOT_GONE, limit: 200 },5000,deadline);
   } catch (e: any) {
     // An older API or a missing permission for the learning phase: the rest still works.
-    if (e instanceof MetaError && e.code === 100) return graphAll<any>(token, `${account}/adsets`, { fields, filtering: NOT_GONE, limit: 200 });
+    if (e instanceof MetaError && e.code === 100) return graphAll<any>(token, `${account}/adsets`, { fields, filtering: NOT_GONE, limit: 200 },5000,deadline);
     throw e;
   }
 }
@@ -167,8 +168,8 @@ const AD_FIELDS =
   "id,name,adset_id,campaign_id,status,effective_status,created_time," +
   "creative{id,name,title,body,thumbnail_url,image_url,object_story_spec,effective_object_story_id,asset_feed_spec,call_to_action_type,link_url,url_tags}";
 
-export async function listAds(token: string, account: string) {
-  return graphAll<any>(token, `${account}/ads`, { fields: AD_FIELDS, filtering: NOT_GONE, limit: 100 });
+export async function listAds(token: string, account: string, deadline=Date.now()+90000) {
+  return graphAll<any>(token, `${account}/ads`, { fields: AD_FIELDS, filtering: NOT_GONE, limit: 100 },5000,deadline);
 }
 
 /** One ad with its creative (the same fields as the list) – e.g. a copy just made. */
