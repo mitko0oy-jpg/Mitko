@@ -11,21 +11,22 @@ const policy = process.features.typescript ? await import(file) : await (async()
 const {apiLevel,validSelection,describePlan,fits}=policy;
 
 test("The four monthly plans and active-store limits are cumulative",()=>{
-  for(const [i,[price,limit]] of [[19,3],[39,10],[79,25],[149,50]].entries()){
+  for(const [i,[price,limit]] of [[19,3],[39,5],[79,10],[149,null]].entries()){
     const x={level:i+1,extra:0};
     assert.ok(validSelection(x));
     const p=describePlan(x);
     assert.equal(p.price,price);
     assert.equal(p.limit,limit);
+    if(limit===null){assert.ok(fits(p.limit,100)&&fits(p.limit,10000));continue;}
     assert.ok(fits(p.limit,limit));
     assert.ok(!fits(p.limit,limit+1));
   }
 });
-test("A single extension is available on Max only",()=>{
+test("Max includes all shops, old selections migrate and extra charges are disabled",()=>{
   for(const extra of [10,20,30,"custom"]) {
-    assert.equal(describePlan({level:4,extra}).price,({10:168,20:184,30:198,custom:null})[extra]);
-    assert.equal(describePlan({level:4,extra}).limit,extra==="custom"?null:50+extra);
-    for(const level of [1,2,3]) assert.ok(!validSelection({level,extra}));
+    assert.equal(describePlan({level:4,extra}).price,149);
+    assert.equal(describePlan({level:4,extra}).limit,null);
+    for(const level of [1,2,3,4])assert.ok(!validSelection({level,extra}));
   }
   for(const x of [null,{}, {level:4,extra:40},{level:4,extra:-10},{level:"4",extra:0},{level:4,extra:"10"},{level:5,extra:0}])assert.ok(!validSelection(x));
   assert.equal(describePlan(null).legacy,true);

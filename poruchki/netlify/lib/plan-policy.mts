@@ -1,27 +1,22 @@
 // Monthly prices in EUR. Keeping missing records separate protects existing installations.
 export const tiers = [
   {level:1, name:"Старт", price:19, shops:3, features:"Поръчки, товарителници, печат на етикети и склад"},
-  {level:2, name:"Растеж", price:39, shops:10, features:"Табло, незавършени колички, напомняния и клиенти"},
-  {level:3, name:"Бизнес", price:79, shops:25, features:"Печалба, счетоводство, фактури и проформи"},
-  {level:4, name:"Макс", price:149, shops:50, features:"Реклами, AI асистент, кол център, чат и анализ на посещенията"},
+  {level:2, name:"Растеж", price:39, shops:5, features:"Табло, незавършени колички, напомняния и клиенти"},
+  {level:3, name:"Бизнес", price:79, shops:10, features:"Печалба, счетоводство, фактури и проформи"},
+  {level:4, name:"Макс", price:149, shops:null, features:"Реклами, AI асистент, кол център, чат и анализ на посещенията"},
 ];
-export const packages = [
-  {extra:0, price:0}, {extra:10, price:19}, {extra:20, price:35}, {extra:30, price:49},
-  {extra:"custom", price:null}
-];
-export type Selection = {level:number; extra:number|"custom"};
+// Kept as a zero-cost entry for previously opened clients. No paid add-ons.
+export const packages = [{extra:0,price:0}];
+export type Selection = {level:number;extra:0};
 export function validSelection(x:any): x is Selection {
-  return !!x && tiers.some(t=>t.level===x.level) &&
-    (x.extra===0 || (x.level===4 && packages.some(p=>p.extra===x.extra)));
+  return !!x && tiers.some(t=>t.level===x.level) && x.extra===0;
 }
 export function describePlan(record:any) {
   const legacy=record==null;
-  const pick:Selection = legacy ? {level:4,extra:"custom"} : validSelection(record) ? record : {level:1,extra:0};
-  const tier=tiers[pick.level-1];
-  const pack=packages.find(p=>p.extra===pick.extra)!;
-  return {level:tier.level, name:legacy?"Пълен достъп":tier.name, legacy, extra:pick.extra,
-    limit:pick.extra==="custom"?null:tier.shops+pick.extra,
-    price:legacy || pack.price===null?null:tier.price+pack.price};
+  const previousMax=record?.level===4&&[10,20,30,"custom"].includes(record.extra);
+  const tier=tiers[legacy||previousMax ? 3 : validSelection(record)?record.level-1:0];
+  return {level:tier.level,name:legacy?"Пълен достъп":tier.name,legacy,extra:0,
+    limit:tier.shops,price:legacy?null:tier.price};
 }
 export function fits(limit:number|null, count:number) {
   return Number.isSafeInteger(count) && count>=0 && (limit===null || count<=limit);

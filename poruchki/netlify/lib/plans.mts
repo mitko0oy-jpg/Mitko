@@ -3,7 +3,7 @@ import { bad, notFound } from "./http.mts";
 import { describePlan, validSelection, fits, type Selection } from "./plan-policy.mts";
 
 export function selection(value:unknown):Selection {
-  if(!validSelection(value)) throw bad("plan","Избери валидно ниво и пакет за магазини.");
+  if(!validSelection(value)) throw bad("plan","Избери валидно абонаментен план.");
   return {level:value.level,extra:value.extra};
 }
 export async function planFor(id:number, run:Q=q) {
