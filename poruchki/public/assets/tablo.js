@@ -518,7 +518,7 @@ function showMarket(data){
   const money=n=>n==null?"—":eurx(n);
   const flag=code=>/^[A-Z]{2}$/.test(code)?String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0))):"";
   const name=c=>esc(countryName(c));
-  const pctOf=(n,d)=>d?Math.round(1000*n/d)/10+"%":"—";
+  const pctOf=(n,d)=>d?(Math.round(1000*n/d)/10).toLocaleString("bg-BG")+"%":"—";
   const duration=m=>`<b>${timeText(m.hours)}</b><small>${m.n?num(m.n)+" пратки":"Няма данни"}</small>`;
   const rate=r=>r.orders+r.canceled?r.canceled/(r.orders+r.canceled):null;
   const cols=[
@@ -532,12 +532,13 @@ function showMarket(data){
       ...(data.bankVisible?[["bank","Изплатени НП",r=>r.bank,r=>money(r.bank)]]:[]),
       ...(data.finance?[
         ["cost","Разходи",r=>r.cost,r=>money(r.cost)],
-        ["profit","Печалба",r=>r.profit,r=>`<b class="${r.profit<0?"od-loss":""}">${money(r.profit)}</b><small>${r.issues.length?"Непълни данни":"По получени"}</small>`]
+        ["profit","Печалба",r=>r.profit,r=>`<b class="${r.profit<0?"od-loss":""}">${money(r.profit)}</b><small>${r.issues.length?"Междинна сума":"По получени"}</small>`]
       ]:[])
     ]:[["sent","Изпратени",r=>r.sent,r=>num(r.sent)]]),
     ["dispatch","До изпращане",r=>r.time.dispatch.hours,r=>duration(r.time.dispatch)],
     ["office","До офис",r=>r.time.office.hours,r=>duration(r.time.office)],
-    ["delivery","До клиент",r=>r.time.delivery.hours,r=>duration(r.time.delivery)]
+    ["delivery","До клиент",r=>r.time.delivery.hours,r=>duration(r.time.delivery)],
+    ...(!international?[["full","Целият срок",r=>r.time.full.hours,r=>duration(r.time.full)]]:[])
   ];
   const active=cols.find(c=>c[0]===sortKey)||cols[1];
   function compare(a,b){
@@ -551,12 +552,13 @@ function showMarket(data){
     if(row&&metric(row)>0)highlights.push(`<div><small>${label}</small><b>${name(row.code)} · ${render(row)}</b></div>`);
   }
   if(international){
-    max("Най-висок дял откази",rate,r=>pctOf(r.canceled,r.canceled+r.orders)+" · "+num(r.canceled)+" бр.");
+    max("Най-висок дял откази",rate,r=>pctOf(r.canceled,r.canceled+r.orders)+" · "+num(r.canceled)+" от "+num(r.canceled+r.orders));
     max("Най-много върнати",r=>r.returned,r=>num(r.returned)+" бр.");
   }else{
     max("Най-бавно изпращане",r=>r.time.dispatch.hours,r=>timeText(r.time.dispatch.hours));
     max("Най-дълго до офис",r=>r.time.office.hours,r=>timeText(r.time.office.hours));
   }
+  if(international&&!rows.some(r=>r.time.delivery.n))max("От поръчка до получаване",r=>r.time.full.hours,r=>timeText(r.time.full.hours)+" · "+num(r.time.full.n)+" бр.");
   max("Най-дълго до клиент",r=>r.time.delivery.hours,r=>timeText(r.time.delivery.hours)+" · "+num(r.time.delivery.n)+" бр.");
   const detail=r=>{
     const d=r.detail;
@@ -575,14 +577,14 @@ function showMarket(data){
     data.adsNoRate?data.adsNoRate+" рекламни профила без курс":""
   ].filter(Boolean);
   $("markets").innerHTML=`<div class="od-highlights">${highlights.join("")}</div>
-    <div class="small muted od-caption">${international?"Подреди по колона."+(data.finance?" Избери държава за разбивка на разходите. Печалбата е по известните разходи.":""):"Средно време за пратките, изпратени през периода. Под всяка стойност е броят пратки с двете дати."}</div>
+    <div class="small muted od-caption">${international?"Подреди по колона."+(data.finance?" Избери държава за разбивка на разходите. Междинната сума е преди липсващите разходи.":""):"Средно време за пратките, изпратени през периода. Под всяка стойност е броят пратки с двете дати."}</div>
     <div class="od-scroll" tabindex="0"><table class="od-market"><thead><tr>${cols.map(([key,label])=>`<th scope="col" aria-sort="${active[0]===key?(sortDir===1?"ascending":"descending"):"none"}"><button data-sort="${key}">${label} ${active[0]===key?(sortDir===1?"↑":"↓"):""}</button></th>`).join("")}</tr></thead>
     <tbody>${rows.slice().sort(compare).map(r=>`<tr>${cols.map(([key,,,render],i)=>i===0?`<th scope="row">${data.finance?`<button data-code="${esc(r.code)}" aria-expanded="false">${render(r)} <span>＋</span></button>`:render(r)}</th>`:`<td>${render(r)}</td>`).join("")}</tr>${detail(r)}`).join("")}</tbody></table></div>
     ${notices.length?`<div class="note">${notices.join(" · ")}</div>`:""}
-    <div class="small muted od-caption">До изпращане се брои от поръчката. До офис и до клиент се брои от записаното изпращане, което при някои куриери е датата на товарителницата. Доставките до адрес са извън средното до офис. Липсващите дати се пропускат.</div>
+    <div class="small muted od-caption">До изпращане се брои от поръчката. До офис и до клиент се брои от записаното изпращане, което при някои куриери е датата на товарителницата. Доставките до адрес са извън средното до офис. Липсващите дати се пропускат. ${international?"":"Целият срок е от поръчката до получаването за доставените през периода."}</div>
     ${international?`<details class="od-why"><summary>Как се изчисляват сумите</summary><p>Поръчките и оборотът са по дата на поръчката, без изоставени, дублирани и отказани. Върнатите са отделно отбелязани в този брой. Процентът откази е спрямо всички валидни и отказани поръчки.</p>
     <p>Събраните НП са по дата на получаване от клиента. ${data.bankVisible?"Изплатените са положителни банкови преводи в евро от категория „Наложени платежи – чужбина“. В бележката към превода добави кода на държавата, например #SK. Тире означава липса на разпределен превод.":""}</p>
-    ${data.finance?"<p>Печалбата е приходът от получените поръчки без начисления ДДС минус известните разходи. Рекламата и корекциите се отнасят към държавата на свързания магазин. При липси виж разбивката за страната.</p>":""}</details>`:""}`;
+    ${data.finance?"<p>Печалбата е приходът от получените поръчки без начисления ДДС минус известните разходи. Рекламата се свързва с магазин по точния домейн на рекламната връзка или по зададения рекламен профил. При липси виж разбивката за страната.</p>":""}</details>`:""}`;
   const box=$("markets");
   box.querySelectorAll("[data-code]").forEach(b=>b.onclick=()=>{
     const tr=$("detail-"+b.dataset.code);

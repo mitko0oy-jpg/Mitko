@@ -10,7 +10,7 @@ import {outdated} from "./reliable-read.mts";
 const bucket=(code:string)=>({
   code,orders:0,turnover:0,canceled:0,returned:0,open:0,received:0,net:0,cod:0,codCount:0,bank:null as number|null,
   shipping:0,handling:0,other:0,goods:0,adjust:0,ads:null as number|null,estimate:0,sent:0,
-  samples:[] as ReturnType<typeof timings>[],issues:new Set<string>()
+  elapsed:[] as number[],samples:[] as ReturnType<typeof timings>[],issues:new Set<string>()
 });
 const round=(v:number)=>Math.round(v*100)/100;
 export async function marketReport(f:Filter,finance:boolean,bank:boolean,abroad:boolean){
@@ -31,7 +31,7 @@ export async function marketReport(f:Filter,finance:boolean,bank:boolean,abroad:
        o.payment_method,o.paid,o.courier,o.delivery,o.shipping_name,o.courier_cost::float AS cost
        FROM orders o JOIN shops s ON s.id=o.shop WHERE ${parts.join(" AND ")}
        AND o.stage NOT IN ('abandoned','duplicate')
-       AND (${abroad?period("o.day")+" OR (o.stage='delivered' AND "+period(day)+") OR ":""}${period(sent)})`,params)]);
+       AND ((o.stage='delivered' AND ${period(day)}) OR ${abroad?period("o.day")+" OR ":""}${period(sent)})`,params)]);
   const shopMap=new Map(shops.filter(s=>s.active).map(s=>[s.id,s]));
   const byCountry=new Map<string,ReturnType<typeof bucket>>();
   function pick(code:string) {
@@ -57,8 +57,12 @@ export async function marketReport(f:Filter,finance:boolean,bank:boolean,abroad:
     const sent=["shipped","at_office","delivered","returned"].includes(o.stage);
     const shipped=sent&&inPeriod(o.sent_day),made=inPeriod(o.day),taken=o.stage==="delivered";
     const collected=taken&&inPeriod(o.delivered_day);
-    if(!shipped&&!(abroad&&(made||collected)))continue;
+    if(!shipped&&!collected&&!(abroad&&made))continue;
     const r=pick(code);
+    if(collected){
+      const age=(new Date(o.delivered_at).valueOf()-new Date(o.ordered_at).valueOf())/3600000;
+      if(age>0&&Number.isFinite(age)&&new Date(o.delivered_at).valueOf()<=Date.now())r.elapsed.push(age);
+    }
     if(shipped){r.sent++;r.samples.push(timings(o));}
     if(!abroad)continue;
     if(o.stage==="canceled"){if(made)r.canceled++;continue;}
@@ -103,9 +107,12 @@ export async function marketReport(f:Filter,finance:boolean,bank:boolean,abroad:
   if(data){
     const args=[co,f.from,f.to];
     const [accounts,config,fx,ledger,paid]=await Promise.all([
-      f.courier?[]:q(`SELECT a.id,a.currency,a.synced_at,a.last_error,sum(st.spend)::float AS amount,count(distinct st.day)::int AS days
-        FROM meta_accounts a JOIN meta_stats st ON a.company_id=st.company_id AND a.id=st.account_id
-        WHERE a.company_id=$1 AND st.day BETWEEN $2::date AND $3::date GROUP BY a.id,a.currency,a.synced_at,a.last_error`,args),
+      f.courier?[]:q(`WITH grouped AS (SELECT st.account_id,coalesce(m.info->>'link','') AS link,sum(st.spend)::float AS amount
+       FROM meta_stats st LEFT JOIN meta_objects m ON m.company_id=st.company_id AND m.account_id=st.account_id AND m.id=st.ad_id
+       WHERE st.company_id=$1 AND st.day BETWEEN $2::date AND $3::date GROUP BY 1,2),
+       coverage AS (SELECT account_id,count(distinct day)::int AS days FROM meta_stats WHERE company_id=$1 AND day BETWEEN $2::date AND $3::date GROUP BY 1)
+       SELECT a.id,a.currency,a.synced_at,a.last_error,g.amount,g.link,c.days FROM grouped g JOIN coverage c ON g.account_id=c.account_id
+       JOIN meta_accounts a ON a.id=g.account_id AND a.company_id=$1`,args),
       getSetting(cKey("ads")),getRates(),getSetting<any[]>(cKey("profit-adjust")),
       bankVisible?q(`SELECT note,amount::float AS amount,currency FROM acc_bank WHERE company_id=$1 AND day BETWEEN $2::date AND $3::date
          AND category='cod_abroad' AND amount>0`,args):[]]);
@@ -117,8 +124,16 @@ export async function marketReport(f:Filter,finance:boolean,bank:boolean,abroad:
       const used=markets.get(id);
       return used&&(!used.has(configured)||used.size!==1)?"":configured;
     };
+    const host=(v:string)=>{
+      if(!v)return "";
+      try{return new URL(/^https?:\/\//i.test(v)?v:"https://"+v).hostname.toLowerCase().replace(/^www\./,"");}
+      catch{return "";}
+    };
     for(const a of accounts){
-      const id=config?.accounts?.[a.id]?.shop;
+      const website=host(a.link);
+      const direct=website?shops.filter(s=>s.active&&host(s.domain)===website):[];
+      const fallback=config?.accounts?.[a.id]?.shop;
+      const id=direct.length===1?direct[0].id:direct.length>1?"":fallback;
       if(f.shop&&f.shop!==id)continue;
       const code=shopMarket(id);
       const rate=a.currency==="EUR"?1:Number(fx.rates[a.currency]);
@@ -141,8 +156,8 @@ export async function marketReport(f:Filter,finance:boolean,bank:boolean,abroad:
       if(allowed(code)){const r=pick(code);r.bank=(r.bank??0)+b.amount;}
     }
   }
-  const rows=[...byCountry.values()].map(({samples,issues,...r})=>{
-    const time={dispatch:aggregateTime(samples,"dispatch"),office:aggregateTime(samples,"office"),delivery:aggregateTime(samples,"delivery")};
+  const rows=[...byCountry.values()].map(({samples,issues,elapsed,...r})=>{
+    const time={full:{n:elapsed.length,hours:elapsed.length?elapsed.reduce((a,b)=>a+b,0)/elapsed.length:null},dispatch:aggregateTime(samples,"dispatch"),office:aggregateTime(samples,"office"),delivery:aggregateTime(samples,"delivery")};
     const base={code:r.code,sent:r.sent,time};
     if(!abroad)return base;
     const sales={...base,orders:r.orders,turnover:round(r.turnover),received:r.received,open:r.open,canceled:r.canceled,returned:r.returned,cod:round(r.cod),codCount:r.codCount};

@@ -14,6 +14,7 @@ export type ParcelState = {
   deliveredAt: string | null;
   events: ParcelEvent[];
   cost?: number; // what the courier charged, when it says
+  dispatchedAt?:string | null;
   officeAt?: string | null; // when it reached the office/automat where it waits (status at_office)
 };
 
@@ -193,6 +194,7 @@ export function econtState(st: any): ParcelState {
   const lastType = types[types.length - 1] || "";
   const last = events[events.length - 1];
   const base = {
+    dispatchedAt: toIso(st?.sendTime),
     text: bgRaw || last?.text || "Приета от куриера",
     at: last?.at || toIso(st?.deliveryTime) || toIso(st?.sendTime),
     events: events.slice(-30),

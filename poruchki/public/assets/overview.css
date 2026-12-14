@@ -197,7 +197,7 @@
 .od-market small{display:block;color:var(--muted);font-size:11.5px;margin-top:4px}
 .od-market button:hover,.od-market [aria-sort=descending],.od-market [aria-sort=ascending]{color:var(--accent)}
 .tablo .od-market tr>th:first-child{position:sticky;left:0;z-index:1;background:var(--surface,#fff);text-align:left;padding-left:5px;border-right:1px solid var(--line)}
-.tablo .od-market tr:hover :is(th,td),.tablo .od-detail td{background:#f8f6fb}
+.tablo .od-market tr:hover :is(th,td),.tablo .od-detail td{background:var(--surface-2)}
 .od-loss{color:#b43f2a}
 .tablo .od-market .od-detail td{white-space:normal;text-align:left;overflow-wrap:anywhere}
 .od-detail td>div{display:flex;gap:10px 24px;flex-wrap:wrap;max-width:min(1000px,78vw)}

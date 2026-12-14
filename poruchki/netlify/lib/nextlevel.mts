@@ -116,7 +116,7 @@ export function stateOf(sh: any): ParcelState | null {
   const moves: any[] = Array.isArray(sh?.movements) ? sh.movements : [];
   const events = moves
     .map((m) => ({ ...(AT_OFFICE.has(Number(m?.status_id))?{officeArrival:true}:{}),at: sofiaIso(m?.date), text: String(m?.description || m?.status || m?.comment || "").slice(0, 200), place: String(m?.place || "").slice(0, 120) || undefined }))
-    .filter((e) => e.text);
+    .filter((e) => e.text||e.officeArrival);
   const lastMove = moves.length ? moves[moves.length - 1] : null;
   const status: ParcelStatus = DELIVERED.has(id) ? "delivered" : REFUSED.has(id) ? "refused" : RETURNED.has(id) ? "returned" : AT_OFFICE.has(id) ? "at_office" : PREPARED.has(id) ? "prepared" : "in_transit";
   const at = sofiaIso(sh?.last_movement) || sofiaIso(lastMove?.date) || sofiaIso(sh?.updated_at) || null;
@@ -215,12 +215,12 @@ export async function runNextLevel(deadline: number, apply: (id: number, trackin
         [o.id, no, sub.slice(0, 30), String(sh?.tracking_link || sh?.parcels?.[0]?.tracking_link || "") || null],
       );
       if (!r) continue;
-      // The trigger writes "now" into sent_at; the parcel really left when Next Level's courier took it.
-      const taken = (Array.isArray(sh?.movements) ? sh.movements : []).find((m: any) => [2, 3, 4].includes(Number(m?.status_id)));
-      const sent = sofiaIso(sh?.pickup_date) || sofiaIso(taken?.date) || sofiaIso(sh?.created_at);
-      if (sent) await q("UPDATE orders SET sent_at = $2 WHERE id = $1", [o.id, sent]);
       out.numbered++;
     }
+    const taken=(Array.isArray(sh?.movements)?sh.movements:[]).find((m:any)=>[2,3,4].includes(Number(m?.status_id)));
+    const sent=sofiaIso(taken?.date)||sofiaIso(sh?.pickup_date);
+    if(sent&&Date.parse(sent)>=Date.parse(o.ordered_at)&&Date.parse(sent)<=Date.now())
+      await q("UPDATE orders SET sent_at=$2::timestamptz WHERE id=$1 AND tracking_no=$3 AND tracking_source IN ('bigarena','nextlevel','cb') AND sent_at IS DISTINCT FROM $2::timestamptz AND (delivered_at IS NULL OR delivered_at>$2::timestamptz)",[o.id,sent,no]);
     if (o.parcel_final) continue;
     const st = stateOf(sh);
     if (st && (await apply(Number(o.id), no, st, o.ordered_at))) out.changed++;

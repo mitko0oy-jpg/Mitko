@@ -88,6 +88,8 @@ export async function apply(id: number, trackingNo: string, st: ParcelState | { 
     [id, trackingNo, st.status, st.text.slice(0, 300), st.at, st.final, JSON.stringify(st.events), st.deliveredAt, st.officeAt || null],
   );
   if (!r.length) await q("UPDATE orders SET tracked_at = now(), track_error = NULL WHERE id = $1 AND tracking_no = $2", [id, trackingNo]);
+  if(st.dispatchedAt&&Date.parse(st.dispatchedAt)>=Date.parse(orderedAt)&&Date.parse(st.dispatchedAt)<=Date.now())
+    await q("UPDATE orders SET sent_at=$3::timestamptz WHERE id=$1 AND tracking_no=$2 AND sent_at IS DISTINCT FROM $3::timestamptz AND (delivered_at IS NULL OR delivered_at>$3::timestamptz)",[id,trackingNo,st.dispatchedAt]);
   if (st.cost !== undefined) await q("UPDATE orders SET courier_cost = $3, courier_cost_at = now() WHERE id = $1 AND tracking_no = $2", [id, trackingNo, st.cost]);
   return r.length > 0;
 }
