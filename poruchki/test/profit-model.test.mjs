@@ -5,7 +5,7 @@ const sale={day:"2026-10-10",shop:"one",stage:"delivered",gross:24,net:20,cost:3
 const calc=(orders,edit=[],stale=false)=>aggregate([{id:"one",stale}],orders,new Map([["gel",2]]),[{shop:"one",n:20,taken:15,fee:4,samples:12}],edit);
 test("order cohort and projected margin",()=>{
  const d=calc([sale,{...sale,stage:"new",cost:null},{...sale,stage:"returned"},{...sale,stage:"canceled",cost:null},{...sale,shop:"two"}],[{amount:2}]);
- assert.equal(d.gross,96);assert.equal(d.delivered,24);assert.equal(d.fees,10);assert.equal(d.beforeAds,16);assert.equal(d.pending,1);
+ assert.equal(d.byShop[0].canceled,1);assert.equal(d.gross,72);assert.equal(d.delivered,24);assert.equal(d.fees,10);assert.equal(d.beforeAds,16);assert.equal(d.pending,1);
 });
 test("no false result for stale or incomplete data",()=>{
  for(const patch of [{vatMissing:true},{invalid:true},{lines:[{kind:"physical",name:"missing"}]}])assert.equal(calc([{...sale,...patch}]).beforeAds,null);
@@ -28,3 +28,4 @@ test("configured handling and return fees",()=>{
  assert.equal(r.fees,13);assert.equal(r.beforeAds,3);
  assert.equal(calc([{...sale,pricing:null}]).beforeAds,null);
 });
+

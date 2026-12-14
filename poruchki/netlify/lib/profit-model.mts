@@ -31,6 +31,17 @@ export function aggregate(shops:any[],orders:any[],costs:Map<string,number>,hist
     s[done?"delivered":cancel?"canceled":back?"returned":"pending"]++;
     const physical=o.lines.some((l:any)=>l.kind==="physical");
     const price=o.pricing;
+    if(o.contract){
+      const f=o.contract;
+      if(f.error||(!f.actual&&f.missingFuel)){
+        issues.add((f.error||"Провери горивната добавка")+" · "+s.label);
+        incomplete=true;
+      }else{
+        const returned=back?1:done?0:h?.n?h.back/h.n:0;
+        fees+=f.packing+(o.cost??(f.shipping+f.fee*(1-returned)))+f.reverse*returned+(price?.other??0);
+        estimatedFees++;
+      }
+    }else{
     if(price===null&&!cancel)issues.add("Задай разходи по държава · "+s.label);
     if(price&&!cancel)fees+=price.other+(physical?price.fulfil:0);
     let shipping=o.cost;
@@ -41,6 +52,7 @@ export function aggregate(shops:any[],orders:any[],costs:Map<string,number>,hist
       else {issues.add("Липсва цена за доставка · "+s.label);incomplete=true;}
     }
     if(physical&&!cancel&&price)fees+=(price.ret??shipping??0)*(back?1:done?0:h?.n?h.back/h.n:0);
+    }
     if(cancel||back)continue;
     if(done){delivered+=o.gross;net+=o.net;}else pending++;
     if(o.vatMissing)issues.add("Провери ДДС · "+s.label);
@@ -57,6 +69,7 @@ export function aggregate(shops:any[],orders:any[],costs:Map<string,number>,hist
     else issues.add("Под 10 приключени поръчки · "+s.label);
   }
   if(missing.size)issues.add("Провери себестойността в склада");
+  fees=Math.round((fees+1e-9)*100)/100;
   const extra=edits.reduce((v,e)=>v+e.amount,0);
   return {byShop,days:Array.from(days).sort(),gross,delivered,net,goods,fees:incomplete?null:fees,estimatedFees,pending,extra,
     beforeAds:issues.size?null:net-goods+expected-fees-extra,issues:[...issues],missing:[...missing],edits};

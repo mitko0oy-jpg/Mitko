@@ -1,0 +1,37 @@
+<!doctype html><html lang="bg"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Логистика и договори · OrderDesk</title>
+<link rel="stylesheet" href="/assets/app.css"><link rel="stylesheet" href="/assets/pechalba.css">
+<script src="/assets/theme.js"></script>
+<style>.profit label{display:grid;gap:5px;font-size:13px}.profit form.row{align-items:end;gap:14px}.profit input[type=number]{max-width:130px}.profit textarea{width:100%;height:100px}.profit .hero{background:#10483f;color:white;padding:20px;border-radius:16px}.hero a{color:white}.profit summary{margin:8px 0}.profit .row input[type=date]{max-width:100%}.profit td,.profit th{padding:10px}.profit table{border-collapse:collapse}.profit tr{border-bottom:1px solid var(--line)}</style>
+</head><body><main id="app" class="stack profit">
+<div class="hero row spread"><h1 style="color:inherit">Логистика и договори</h1><a href="/pechalba/">Табло Печалба ↗</a></div>
+<div id="statusBox" role="status">Зареждане…</div>
+<section class="card stack"><h2>Склад по маршрут</h2><div id="routes"></div>
+<small>Тарифата се избира по дата на изпращане в София. Преди изпращане ползваме датата на поръчката. Индивидуалната настройка има предимство.</small></section>
+<section class="card stack"><div class="row spread"><h2>Тарифи без ДДС</h2><select id="book" aria-label="Договор"></select></div>
+<div id="rates"></div><div id="tiers"></div></section>
+<section class="card stack"><h2>Проверка на пратка</h2>
+<form id="preview" class="row">
+<label>Държава<select id="country" required></select></label>
+<label>Услуга<select id="service"><option value="address">Адрес</option><option value="point">Пункт</option></select></label>
+<label>Тегло, кг<input id="kg" type="number" step=".001" min=".001" max="30" value="1" required></label>
+<label>Артикули<input id="qty" type="number" min="1" max="10" value="1" required></label>
+<label>Наложен платеж, €<input id="cod" type="number" min="0" step=".01" value="0" required></label>
+<label>Пратки за месеца<input id="volume" type="number" min="1" value="1" required></label>
+<label>Гориво, %<input id="fuel" type="number" min="0" max="100" step=".01"></label>
+<label>Карта при доставка<input type="checkbox" id="cardPay"></label><label>SMS<input type="checkbox" id="smsFee"></label>
+<button class="btn">Изчисли</button></form>
+<div id="result" aria-live="polite"></div><small>Без застраховка, опаковъчни материали и допълнителни услуги извън избраните. При връщане няма събран наложен платеж. Месечният абонамент се отчита отделно.</small></section>
+<section class="card stack"><h2>Настройки за избрания договор</h2>
+<details id="activate"><summary>Задай склад от дата</summary>
+<p>Правилото се отразява само в прогнозата. По-старите дати запазват предишния договор.</p>
+<form class="row" id="rule"><label>От дата<input type="date" id="fromDay" required></label><div id="countries" class="row"></div><button class="btn">Запиши маршрути</button></form></details>
+<details><summary>Обем и горивна добавка за месеца</summary>
+<p>Попълни брой пратки за склада и процента гориво за маршрутите с променлива добавка. Последният запис за месеца се използва в прогнозата.</p>
+<form id="monthForm" class="row"><label>Месец<input id="period" type="month" required></label><label>Пратки<input id="monthly" type="number" min="1" required></label><label>Гориво, %<input id="percent" type="number" step=".01" min="0" max="100"></label><button class="btn">Запиши месеца</button></form></details>
+<details id="custom"><summary>Изключение за отделна пратка</summary><p>Записва избрания договор, тегло, артикули, услуга, карта и SMS от калкулатора. Сумата и начинът на плащане се вземат от поръчката.</p><form class="row" id="override"><label>Вътрешен ID в OrderDesk<input id="oid" type="number" min="1" required></label><button class="btn">Запиши пратка</button></form></details>
+<details><summary>История на промените</summary><div id="history"></div></details>
+<details id="importer"><summary>Импорт на нови договори</summary><form id="importForm" class="stack"><label>Тарифи в JSON<textarea id="payload" required></textarea></label><button class="btn">Добави договорите</button></form></details>
+<div role="status" id="feedback"></div></section></main>
+<script type="module" src="/assets/logistika.js"></script></body></html>

@@ -1,3 +1,4 @@
+import {freight,estimate} from "./freight-store.mts";
 import {profitSettings} from "./profit.mts";
 import {q,tx,getSetting} from "./db.mts";
 import {companyId,cKey} from "./tenant.mts";
@@ -37,21 +38,21 @@ export async function board(url:URL,ads:boolean){
     return {sources,days,amount:ready?sources.reduce((v,a)=>v+Number(a.amount),0):null};
   }
   const ids=selected.map(s=>s.id);
-  const [orders,links,history,ledger,pricing]=await Promise.all([
-    q(`SELECT o.id,o.shop,o.order_no,o.day::text AS day,o.stage,o.ordered_at,o.delivered_at,o.country,o.items,o.shipping,o.discount,o.total,o.total_eur,o.fx,o.currency,o.payment_method,o.paid,o.courier,o.delivery,o.shipping_name,o.courier_cost::float AS cost
+  const [orders,links,history,ledger,pricing,conf]=await Promise.all([
+    q(`SELECT o.id,o.shop,o.order_no,to_char(o.sent_at AT TIME ZONE 'Europe/Sofia','YYYY-MM-DD') AS sent,o.day::text AS day,o.stage,o.ordered_at,o.delivered_at,o.country,o.items,o.shipping,o.discount,o.total,o.total_eur,o.fx,o.currency,o.payment_method,o.paid,o.courier,o.delivery,o.shipping_name,o.courier_cost::float AS cost
     FROM orders o JOIN shops s ON s.id=o.shop WHERE s.company_id=$1 AND s.active AND o.day BETWEEN $2::date AND $3::date AND o.shop=ANY($4::text[]) AND o.stage NOT IN ('abandoned','duplicate')`,[...args,ids]),
     q(`SELECT lower(btrim(l.product)) AS p,CASE WHEN bool_and(coalesce(i.unit_cost,0)>0) THEN sum(l.units*i.unit_cost)::float END AS cost FROM stock_links l JOIN stock_items i ON i.id=l.item_id WHERE i.company_id=$1 GROUP BY 1`,[companyId()]),
     q(`SELECT o.shop,count(*) FILTER(WHERE o.stage='delivered')::int AS taken,count(*) FILTER(WHERE o.stage='returned')::int AS back,count(*)::int AS n,count(*) FILTER(WHERE o.courier_cost>0)::int AS samples,avg(o.courier_cost) FILTER(WHERE o.courier_cost>0)::float AS fee FROM orders o JOIN shops s ON s.id=o.shop WHERE s.company_id=$1 AND o.day >= $2::date - 90 AND o.day < $2::date - 12 AND o.stage IN ('delivered','returned') GROUP BY 1`,[companyId(),from]),
-    getSetting<any[]>(cKey("profit-adjust")),profitSettings()
+    getSetting<any[]>(cKey("profit-adjust")),profitSettings(),freight()
   ]);
   const sales=orders.map(o=>{
     const sale=splitOrder(o,set,rows.find(s=>s.id===o.shop));
     const vat=!set.vatFrom||o.day.slice(0,7)>=set.vatFrom;
-    return {...sale,net:vat?sale.net:sale.gross,vatMissing:vat&&sale.vatMissing,day:o.day,stage:o.stage,cost:o.cost,pricing:pricing.countries[all.find(s=>s.id===o.shop)?.country||""]||null,
+    return {...sale,contract:estimate(conf,o,sale),net:vat?sale.net:sale.gross,vatMissing:vat&&sale.vatMissing,day:o.day,stage:o.stage,cost:o.cost,pricing:pricing.countries[all.find(s=>s.id===o.shop)?.country||""]||null,
       invalid:(!o.items?.length||o.total_eur==null||(o.currency!=="EUR"&&!(Number(o.fx)>0)))};
   });
   const edits=(ledger||[]).filter(e=>ids.includes(e.shop)&&e.day>=from&&e.day<=to).reverse();
-  return {all,...aggregate(selected,sales,new Map(links.map(l=>[l.p,l.cost])),history,edits)};
+  return {all,freight:sales.map(s=>s.contract).filter(Boolean),...aggregate(selected,sales,new Map(links.map(l=>[l.p,l.cost])),history,edits)};
 }
 export async function adjust(d:any,who:string){
   if(!validEdit(d,sofiaDay(new Date()))||!(await stores()).all.some(s=>s.id===d.shop))throw bad("edit","Провери датата, магазина, сумата и основанието.");

@@ -315,6 +315,7 @@ function menuGroups(u) {
       ic: ICONS.wallet,
       items: [
         u.role === "admin" && ["/pechalba/", "Табло Печалба", "pechalba", ICONS.wallet, "Резултат, прогноза и източници"],
+        u.role === "admin" && ["/logistika/", "Логистика и договори", "logistika", ICONS.ledger, "Тарифи по складове и държави"],
         ["/fakturi/", "Фактури", "fakturi", ICONS.receipt, "Фактури и проформи"],
         // The books are for the owner of the company only.
         u.role === "admin" && ["/schetovodstvo/", "Счетоводство", "schetovodstvo", ICONS.ledger, "Печалба, ДДС, НАП, банка"],
