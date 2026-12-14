@@ -33,6 +33,7 @@
       <div class="row"><h1>Фирми</h1><span class="muted small" id="count"></span></div>
     </div>
     <p class="muted small" style="margin:0">Всяка фирма има свои магазини, поръчки и настройки. Администраторът ѝ добавя колегите си.</p>
+    <details><summary><b>Нива и цени</b></summary><div id="catalog"></div></details>
     <section class="card" id="registrationPanel" hidden>
       <div class="row spread">
         <h2>Самостоятелна регистрация</h2>
@@ -60,6 +61,7 @@
         <label class="form">Име на човека<input type="text" name="userName" maxlength="80" placeholder="напр. Иван Петров"></label>
         <label class="form">Имейл за вход<input name="email" type="email" required autocomplete="off"></label>
         <label class="form">Първоначална парола (поне 10 знака)<input name="password" type="text" required minlength="10" autocomplete="off"></label>
+        <label class="form">План<select name="plan" id="newPlan" required></select></label>
         <div class="row"><button class="btn primary" id="create">Създай фирмата</button><span class="small" id="msg"></span></div>
       </form>
       <p class="muted small">Изпрати паролата на човека лично (по телефон или в чат), а не в този сайт. Той я сменя, като влезе.</p>

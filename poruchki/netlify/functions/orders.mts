@@ -55,12 +55,13 @@ const SORTS: Record<string, string> = {
  * the product for the product list, and "sent today" for its own count.
  */
 /** The shop filter: one id or several, comma-separated. */
-const shopsOf = (u: URLSearchParams) => [...new Set(str(u.get("shop"), 400).split(",").map((x) => x.trim().slice(0, 20)).filter(Boolean))].slice(0, 30);
+const shopsOf = (u: URLSearchParams) => [...new Set(str(u.get("shop"), 2100).split(",").map((x) => x.trim().slice(0, 20)).filter(Boolean))].slice(0, 100);
 
-function filters(u: URLSearchParams, withStage: boolean, skip: { product?: boolean; sent?: boolean; soon?: boolean; stale?: boolean } = {}) {
+function filters(u: URLSearchParams, withStage: boolean, includeCarts:boolean, skip: { product?: boolean; sent?: boolean; soon?: boolean; stale?: boolean } = {}) {
   const params: unknown[] = [];
   // Only this company's shops – the first thing in every list, count and export.
   const parts = ["s.active", `s.company_id = ${companyId()}`];
+  if(!includeCarts) parts.push("o.stage <> 'abandoned'");
   // Външна фирма: only its own shops, whatever the shop filter says.
   const scope = shopScopeCond("o.shop");
   if (scope) parts.push(scope);
@@ -101,6 +102,12 @@ function filters(u: URLSearchParams, withStage: boolean, skip: { product?: boole
   const product = str(u.get("product"), 200);
   if (product && !skip.product) add("EXISTS (SELECT 1 FROM jsonb_array_elements(o.items) i WHERE i->>'name' = ?)", product);
   const conf = u.get("confirmed");
+  if (conf === "yes") parts.push("o.confirmed_at IS NOT NULL");
+  if (conf === "waiting" || conf === "shipping") {
+    parts.push("o.ordered_at > now() - interval '30 days'");
+    parts.push(conf==="shipping" ? "o.confirmed_at IS NOT NULL AND s.region='bg' AND o.tracking_no IS NULL" :
+      "o.confirmed_at IS NULL AND coalesce(o.call->>'state','') NOT IN ('requested','calling')");
+  }
   if (conf === "no") parts.push("o.confirmed_at IS NULL");
   if (conf === "ai") parts.push("o.confirmed_by = 'AI агент'");
   if (conf === "us") parts.push("o.confirmed_at IS NOT NULL AND o.confirmed_by IS DISTINCT FROM 'AI агент'");
@@ -123,15 +130,15 @@ function filters(u: URLSearchParams, withStage: boolean, skip: { product?: boole
   return { sql: parts.join(" AND "), params };
 }
 
-async function list(u: URLSearchParams) {
+async function list(u: URLSearchParams, includeCarts:boolean) {
   const perPage = Number(u.get("per")) === 100 ? 100 : 50;
   const page = Math.max(1, Math.min(1000, Number(u.get("page")) || 1));
-  const w = filters(u, true);
-  const all = filters(u, false);
-  const noProduct = filters(u, false, { product: true });
-  const noSent = filters(u, false, { sent: true });
-  const noSoon = filters(u, false, { soon: true });
-  const noStale = filters(u, false, { stale: true });
+  const w = filters(u, true, includeCarts);
+  const all = filters(u, false, includeCarts);
+  const noProduct = filters(u, false, includeCarts, { product: true });
+  const noSent = filters(u, false, includeCarts, { sent: true });
+  const noSoon = filters(u, false, includeCarts, { soon: true });
+  const noStale = filters(u, false, includeCarts, { stale: true });
   // The ones going back soon: the longest waiting first, unless another order was chosen.
   const order = SORTS[String(u.get("sort"))] || (u.get("soon") === "1" ? SORTS.office : SORTS.new);
   const [rows, count, facets, products, sent, abandoned, soon, stale] = await Promise.all([
@@ -160,7 +167,10 @@ async function list(u: URLSearchParams) {
         LIMIT ${perPage} OFFSET ${(page - 1) * perPage}`,
       w.params,
     ),
-    one<any>(`SELECT count(*)::int AS n, coalesce(sum(o.total_eur), 0)::float AS sum FROM orders o JOIN shops s ON s.id = o.shop WHERE ${w.sql}`, w.params),
+    one<any>(`SELECT count(*)::int AS n,
+      count(*) FILTER(WHERE o.stage NOT IN ('canceled','abandoned','duplicate'))::int AS valid,
+      coalesce(sum(o.total_eur) FILTER(WHERE o.stage NOT IN ('canceled','abandoned','duplicate')),0)::float AS sum
+      FROM orders o JOIN shops s ON s.id = o.shop WHERE ${w.sql}`, w.params),
     q<any>(
       `SELECT o.stage, count(*)::int AS n, count(*) FILTER (WHERE o.parcel_status = 'refused')::int AS refused
          FROM orders o JOIN shops s ON s.id = o.shop WHERE ${all.sql} GROUP BY o.stage`,
@@ -175,7 +185,7 @@ async function list(u: URLSearchParams) {
       noProduct.params,
     ),
     one<any>(`SELECT count(*)::int AS n FROM orders o JOIN shops s ON s.id = o.shop WHERE ${noSent.sql} AND ${SENT_TODAY}`, noSent.params),
-    countOpenLeads(shopsOf(u)).catch(() => 0),
+    includeCarts ? countOpenLeads(shopsOf(u)).catch(() => 0) : 0,
     one<any>(`SELECT count(*)::int AS n FROM orders o JOIN shops s ON s.id = o.shop WHERE ${noSoon.sql} AND ${RETURNING_SOON}`, noSoon.params),
     one<any>(`SELECT count(*)::int AS n FROM orders o JOIN shops s ON s.id = o.shop WHERE ${noStale.sql} AND ${STALE_SQL}`, noStale.params),
   ]);
@@ -189,6 +199,7 @@ async function list(u: URLSearchParams) {
     page,
     perPage,
     total: count?.n || 0,
+    valid: count?.valid || 0,
     sum: Math.round((count?.sum || 0) * 100) / 100,
     facets: { stages, refused, products, sentToday: sent?.n || 0, abandoned, soon: soon?.n || 0, soonDay: SOON_DAY, stale: stale?.n || 0 },
     orders: rows.map((r) => ({
@@ -211,8 +222,8 @@ async function list(u: URLSearchParams) {
   };
 }
 
-async function exportCsv(u: URLSearchParams) {
-  const w = filters(u, true);
+async function exportCsv(u: URLSearchParams, includeCarts:boolean) {
+  const w = filters(u, true, includeCarts);
   const order = SORTS[String(u.get("sort"))] || SORTS.new;
   const rows = await q<any>(
     `SELECT o.order_no, s.label AS shop, o.ordered_at, o.customer_name, o.phone, o.city, o.address, coalesce(o.courier, o.delivery->>'courier') AS courier,
@@ -260,7 +271,7 @@ const noEmail = (e: unknown) => !e || /@no\.email$/i.test(String(e));
  * For „Създай поръчка“: the customer behind a phone (`phone`, the last 9 digits), or the ones whose name or
  * part of the phone matches `q` – each with the data from the last order and the earlier orders.
  */
-async function customers(u: URLSearchParams) {
+async function customers(u: URLSearchParams, includeCarts:boolean) {
   const phone = str(u.get("phone"), 40).replace(/\D/g, "");
   const text = str(u.get("q"), 60);
   const digits = text.replace(/\D/g, "");
@@ -281,7 +292,7 @@ async function customers(u: URLSearchParams) {
     `SELECT k FROM (
        SELECT ${P9("o.phone")} AS k, max(o.ordered_at) AS last
          FROM orders o JOIN shops s ON s.id = o.shop
-        WHERE s.company_id = $1 AND o.phone <> '' AND ${match}
+        WHERE s.company_id = $1 ${includeCarts?"":"AND o.stage <> 'abandoned'"} AND o.phone <> '' AND ${match}
         GROUP BY 1
      ) t WHERE length(k) = 9 ORDER BY last DESC LIMIT 8`,
     params,
@@ -291,7 +302,7 @@ async function customers(u: URLSearchParams) {
     `SELECT o.id, o.order_no, o.ordered_at, o.stage, o.total, o.currency, o.shop, s.label AS shop_label,
             o.customer_name, o.phone, o.email, o.city, o.zip, o.address, o.address2, o.delivery, o.courier, ${P9("o.phone")} AS k
        FROM orders o JOIN shops s ON s.id = o.shop
-      WHERE s.company_id = $1 AND ${P9("o.phone")} = ANY($2::text[])
+      WHERE s.company_id = $1 ${includeCarts?"":"AND o.stage <> 'abandoned'"} AND ${P9("o.phone")} = ANY($2::text[])
       ORDER BY o.ordered_at DESC, o.id DESC
       LIMIT 400`,
     [companyId(), keys.map((x) => x.k)],
@@ -443,11 +454,11 @@ export default handle(async (req) => {
   const [idStr, action] = sub(req, "/api/orders");
   if (me.role === "partner" && !partnerMay(req.method, idStr, action)) throw forbidden("Нямаш достъп до това.");
   const u = new URL(req.url).searchParams;
-  if (req.method === "GET" && !idStr) return json(await list(u));
+  if (req.method === "GET" && !idStr) return json(await list(u,me.plan.level>=2));
   // Excel (CSV with ; and a BOM, so Bulgarian Excel opens it with Cyrillic and decimal commas).
-  if (req.method === "GET" && idStr === "export") return exportCsv(u);
+  if (req.method === "GET" && idStr === "export") return exportCsv(u,me.plan.level>=2);
   // „Създай поръчка“: who is this customer and what did they order before.
-  if (req.method === "GET" && idStr === "customer") return json(await customers(u));
+  if (req.method === "GET" && idStr === "customer") return json(await customers(u,me.plan.level>=2));
   // Saved filters (☆), per user.
   if (idStr === "saved") {
     const user = me;
@@ -536,6 +547,7 @@ export default handle(async (req) => {
   if (!Number.isSafeInteger(id) || id <= 0) throw notFound();
   // Every action on an order: only the company's own.
   await ownOrder(one, id);
+  if(me.plan.level<2 && await one("SELECT 1 FROM orders WHERE id=$1 AND stage='abandoned'",[id])) throw notFound();
   if (req.method === "GET" && !action) return json(await detail(id));
 
   // Correct products, quantities, prices, shipping or discount (kept here; the shop's API cannot change them).

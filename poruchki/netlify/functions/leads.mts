@@ -5,7 +5,8 @@ import { requireUser } from "../lib/auth.mts";
 import { emailSettings, saveEmailSettings } from "../lib/email.mts";
 import { bad, body, handle, json, notFound, str, sub } from "../lib/http.mts";
 import { listLeads, setLead } from "../lib/leads.mts";
-import { cartStream, LANG_NAMES, reminderSettings, reminderShops, remind, saveReminderSettings } from "../lib/reminders.mts";
+import { getRates } from "../lib/fx.mts";
+import { cartValue, cartStream, LANG_NAMES, reminderSettings, reminderShops, remind, saveReminderSettings } from "../lib/reminders.mts";
 import { smsSettings } from "../lib/sms.mts";
 
 async function reminderInfo() {
@@ -23,7 +24,12 @@ export default handle(async (req) => {
   const user = await requireUser(req);
   const [id] = sub(req, "/api/leads/");
   const u = new URL(req.url).searchParams;
-  if (req.method === "GET" && !id) return json(await listLeads(str(u.get("tab"), 10) || "open", str(u.get("shop"), 20)));
+  if (req.method === "GET" && !id) {
+    const [data, rates] = await Promise.all([
+      listLeads(str(u.get("tab"), 10) || "open", str(u.get("shop"), 20)), getRates().catch(() => null)
+    ]);
+    return json({ ...data, leads: data.leads.map(l => ({...l, value: rates ? cartValue(l.total, rates) : null})) });
+  }
   if (req.method === "GET" && id === "stream") return json(await cartStream(str(u.get("shop"), 20)));
   if (req.method === "GET" && id === "reminders") return json(await reminderInfo());
   if (req.method !== "POST") throw notFound();

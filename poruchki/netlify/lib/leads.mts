@@ -118,7 +118,7 @@ export async function saveLead(shop: string, l: Lead, client?: { ip?: string; ua
 
 // The first order with the same phone placed after the form was opened (30 min slack for clocks and retries).
 export const MATCH = `LEFT JOIN LATERAL (
-    SELECT o.id, o.order_no, o.ordered_at, o.total_eur FROM orders o
+    SELECT o.id, o.order_no, o.ordered_at, o.total_eur, o.stage FROM orders o
     WHERE o.shop IN (SELECT id FROM shops WHERE company_id = (SELECT company_id FROM shops WHERE id = l.shop)) AND o.stage <> 'abandoned'
       -- the lead's own abandoned row, refused with „✕ Откажи“, is not an order of the customer
       AND (o.lead_id IS DISTINCT FROM l.id OR o.canceled_at IS NULL)

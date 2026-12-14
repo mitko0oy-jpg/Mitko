@@ -1,3 +1,4 @@
+import { reserveShop } from "../lib/plans.mts";
 // Shops of the company (Магазини), like Middleware: list, add a ConvertBuilder shop with its API key,
 // change it, switch it off, pull its orders now.
 //   GET  /api/shops            – list
@@ -7,7 +8,7 @@
 import type { Config } from "@netlify/functions";
 import { requireUser } from "../lib/auth.mts";
 import { cb, cbSite, type Site } from "../lib/cb.mts";
-import { one, q } from "../lib/db.mts";
+import { one, q, tx } from "../lib/db.mts";
 import { bad, body, handle, json, notFound, str, sub } from "../lib/http.mts";
 import { seal } from "../lib/secret.mts";
 import { connectHook, hookOrigin } from "../lib/cb-hooks.mts";
@@ -112,11 +113,14 @@ export default handle(async (req) => {
     const currency = /^[A-Z]{3}$/.test(str(b.currency, 3).toUpperCase()) ? str(b.currency, 3).toUpperCase() : guess?.currency || "EUR";
     const shopId = await newId(domain);
     const pos = await one<any>("SELECT coalesce(max(position), 0) + 1 AS p FROM shops WHERE company_id = $1", [companyId()]);
-    await q(
+    await tx(async t=>{
+      await reserveShop(t,companyId());
+      await t(
       `INSERT INTO shops (id, label, domain, region, currency, position, company_id, api_key_sealed, platform)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'convertbuilder')`,
       [shopId, label, domain, region, currency, pos?.p || 1, companyId(), seal(key)],
     );
+    });
     // Orders right away from now on (webhook), like the other shops; without it they come with the sync every 30 min.
     const origin = new URL(req.url).origin;
     if (hookOrigin(origin)) await connectHook(shopId, origin).catch((e) => console.error("hook", shopId, e?.message));
@@ -138,11 +142,14 @@ export default handle(async (req) => {
   if (currency !== null && !/^[A-Z]{3}$/.test(currency)) throw bad("currency", "Валутата е три букви, напр. EUR.");
   const label = b.label !== undefined ? str(b.label, 80) : null;
   if (label !== null && label.length < 2) throw bad("label", "Напиши името на магазина.");
-  await q(
+  await tx(async t=>{
+      if (b.active===true) await reserveShop(t,companyId(),id);
+      await t(
     `UPDATE shops SET label = COALESCE($2, label), region = COALESCE($3, region), currency = COALESCE($4, currency),
             active = COALESCE($5, active), note = COALESCE($6, note) WHERE id = $1`,
     [id, label, b.region ?? null, currency, typeof b.active === "boolean" ? b.active : null, b.note !== undefined ? str(b.note, 300) : null],
   );
+    });
   return json({ shops: await list() });
 });
 

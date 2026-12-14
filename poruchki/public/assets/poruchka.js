@@ -67,7 +67,8 @@ function shopPushNote(o) {
 }
 
 // Външна фирма: the order, confirm, cancel and notes only – the rest is hidden (app.css, body.partner) and closed on the server.
-const LIMITED = isPartner(await shell("poruchki"));
+const viewer = await shell("poruchki");
+const LIMITED = isPartner(viewer);
 if (document.referrer.includes("/poruchki/")) $("back").href = document.referrer;
 
 /** Reports from nekorekten.com for this phone (their terms: always say where they come from). */
@@ -103,7 +104,7 @@ function render(o) {
         ${
           o.confirmed_at
             ? `<span class="conf ${o.confirmed_by === AI ? "ai" : "us"}" style="margin:0" title="${when(o.confirmed_at)}">${o.confirmed_by === AI ? "🤖 AI потвърдена" : `✓ Потвърдена (${esc(o.confirmed_by || "")})`}</span>`
-            : `<button class="btn primary" id="confirmBtn">✓ Потвърди</button>${o.phone && !CALL_WAIT[o.call?.state] ? `<button class="btn" id="aiBtn" title="Александра звъни на клиента за потвърждение на поръчката">📞 Обади се</button>` : CALL_WAIT[o.call?.state] ? `<span class="conf no">${CALL_WAIT[o.call.state]}</span>` : ""}`
+            : `<button class="btn primary" id="confirmBtn">✓ Потвърди</button>${viewer.plan.level>=4 && o.phone && !CALL_WAIT[o.call?.state] ? `<button class="btn" id="aiBtn" title="Александра звъни на клиента за потвърждение на поръчката">📞 Обади се</button>` : CALL_WAIT[o.call?.state] ? `<span class="conf no">${CALL_WAIT[o.call.state]}</span>` : ""}`
         }
         <button class="btn" id="smsBtn">SMS</button>
         <button class="btn" id="invBtn" title="Издай фактура към тази поръчка">🧾 Фактура</button>
@@ -163,7 +164,7 @@ function render(o) {
         : ""
     }
     <section class="card" id="invoicesCard"></section>
-    ${LIMITED ? "" : journeyCard(o)}
+    ${LIMITED || viewer.plan.level<4 ? "" : journeyCard(o)}
     ${LIMITED ? "" : nekCard(o)}
     <section class="card" id="historyCard"></section>
   </div>`;
@@ -202,7 +203,12 @@ function render(o) {
     };
   renderHistory($("historyCard"), o);
   const refreshAll = async () => render(await api(`/api/orders/${id}`));
-  if (!LIMITED) invoicesCard($("invoicesCard"), o, refreshAll);
+  if (viewer.plan.level<3) {
+    $("invoicesCard").hidden=true;
+    $("invBtn").hidden=true;
+  }
+  if (viewer.plan.level<2) $("smsBtn").hidden=true;
+  if (!LIMITED && viewer.plan.level>=3) invoicesCard($("invoicesCard"), o, refreshAll);
   $("invBtn").onclick = async () => (await openInvoice(id)) && refreshAll();
   const reloadNow = async () => render(await api(`/api/orders/${id}`));
   const post = async (action, body = {}) => {

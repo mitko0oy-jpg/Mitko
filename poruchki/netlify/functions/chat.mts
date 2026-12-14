@@ -1,3 +1,4 @@
+import { planFor } from "../lib/plans.mts";
 // Чат на сайта на магазина.
 // Публично (скриптът /chat.js от сайта на магазина; приема само от домейна на магазина, или от OrderDesk за проба):
 //   GET  /api/chat/s/:shop                 – настройките за балончето (нищо тайно)
@@ -69,7 +70,7 @@ async function publicShop(req: Request, shopId: string): Promise<{ shop: Shop; o
 async function publicApi(req: Request, ctx: any, parts: string[]): Promise<Response> {
   const [shopId, what] = parts;
   const found = await publicShop(req, shopId || "");
-  if (!found) return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
+  if (!found || (await planFor(found.shop.company_id)).level<4) return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
   const { shop, origin, preview } = found;
   const ip = clientIp(req, ctx);
 

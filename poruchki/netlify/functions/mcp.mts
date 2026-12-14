@@ -1,3 +1,4 @@
+import { planFor } from "../lib/plans.mts";
 // Връзка с Claude: the MCP server at /mcp/<company>.<token> (read only), and its settings at /api/mcp (owner only).
 // Мастър достъп (от 12.12.2026): /mcp/m/<company>.<key> – full rights + the code (lib/master.mts, lib/master-key.mts);
 // its settings at /api/mcp/master and the last actions at /api/mcp/master/log (owner only).
@@ -43,6 +44,7 @@ async function serve(req: Request, company: number, server?: Server): Promise<Re
   } catch {
     return rpcError(400, -32700, "Parse error");
   }
+  if((await planFor(company)).level<4) return rpcError(403,-32001,"Този план не включва MCP.");
   return withCompany(company, async () => {
     if (Array.isArray(msg)) {
       const out = (await Promise.all(msg.map((m) => handleRpc(m, server)))).filter(Boolean);

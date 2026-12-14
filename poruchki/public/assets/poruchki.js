@@ -216,7 +216,7 @@ function actions(o) {
     return out.join("");
   }
   out.push(`<button class="iconbtn" title="Редактирай клиента и доставката" aria-label="Редактирай" data-act="edit" data-id="${o.id}">${ICON.edit}</button>`);
-  out.push(o.phone ? `<button class="iconbtn" title="Изпрати SMS" aria-label="Изпрати SMS" data-act="sms" data-id="${o.id}">${ICON.sms}</button>` : `<span class="iconbtn off" aria-hidden="true">${ICON.sms}</span>`);
+  if(me.plan.level>=2) out.push(o.phone ? `<button class="iconbtn" title="Изпрати SMS" aria-label="Изпрати SMS" data-act="sms" data-id="${o.id}">${ICON.sms}</button>` : `<span class="iconbtn off" aria-hidden="true">${ICON.sms}</span>`);
   if (canShip(o)) out.push(`<button class="iconbtn primary" title="Създай товарителница" aria-label="Създай товарителница" data-act="ship" data-id="${o.id}">${ICON.ship}</button>`);
   else if (canCancel(o)) out.push(`<button class="iconbtn danger" title="Анулирай товарителницата" aria-label="Анулирай товарителницата" data-act="cancel" data-id="${o.id}">${ICON.cancel}</button>`);
   else out.push(`<span class="iconbtn off" title="${o.tracking_no ? "Има товарителница" : o.region !== "bg" ? "Чужбина – изпраща фулфилмънт фирмата" : "Не може да се изпрати"}" aria-hidden="true">${ICON.ship}</span>`);
@@ -237,10 +237,10 @@ function moreMenu(o) {
   }
   if (!o.confirmed_at) items.push(["confirm", "✓ Потвърди"]);
   else items.push(["unconfirm", "Махни потвърждението"]);
-  if (!o.confirmed_at && o.phone && !["requested", "calling"].includes(o.call?.state)) items.push(["ai", "📞 Обади се (Александра)"]);
+  if (me.plan.level>=4 && !o.confirmed_at && o.phone && !["requested", "calling"].includes(o.call?.state)) items.push(["ai", "📞 Обади се (Александра)"]);
   items.push(["edit", "Редактирай"]);
   items.push(["note", "Бележка"]);
-  if (!["abandoned", "duplicate"].includes(o.stage)) items.push(["invoice", "🧾 Фактура"], ["proforma", "Проформа (плащане по банка)"]);
+  if (me.plan.level>=3 && !["abandoned", "duplicate"].includes(o.stage)) items.push(["invoice", "🧾 Фактура"], ["proforma", "Проформа (плащане по банка)"]);
   if (canShip(o)) items.push(["ship", "Създай товарителница"], ["ship-edit", "Товарителница с промени…"]);
   if (o.tracking_no && (c === "speedy" || c === "econt")) items.push(["print", "Печат на етикета"]);
   if (canCancel(o)) items.push(["cancel", "Анулирай товарителницата"]);
@@ -264,12 +264,12 @@ function renderSide(f) {
   for (const b of $("tabs").querySelectorAll("button")) b.classList.toggle("on", !searching && !state.stages.size && b.dataset.tab === state.tab);
   $("searchAll").hidden = !searching;
   $("stages").innerHTML =
-    STAGE_ORDER.filter((k) => k !== "archived" || f.stages[k])
+    STAGE_ORDER.filter(k => (k!=="abandoned" || me.plan.level>=2) && (k!=="archived" || f.stages[k]))
       .map(
         (k) => `<label class="tgl"><input type="checkbox" data-stage="${k}" ${state.stages.has(k) ? "checked" : ""}><span class="sw" aria-hidden="true"></span><span class="badge ${k}">${STAGES[k].label}</span><span class="n">${num(f.stages[k] || 0)}</span></label>`,
       )
       .join("") +
-    (LIMITED ? "" : `<a class="tgl" href="/nezavarsheni/" title="Написали са телефона си, но не са поръчали"><span class="sw go" aria-hidden="true">→</span><span class="badge abandoned">Незавършени</span><span class="n">${num(f.abandoned || 0)}</span></a>`);
+    (LIMITED || me.plan.level<2 ? "" : `<a class="tgl" href="/nezavarsheni/" title="Написали са телефона си, но не са поръчали"><span class="sw go" aria-hidden="true">→</span><span class="badge abandoned">Незавършени</span><span class="n">${num(f.abandoned || 0)}</span></a>`);
   $("stages").querySelectorAll("input[data-stage]").forEach(
     (c) =>
       (c.onchange = () => {
@@ -597,7 +597,7 @@ async function load(keepScroll = false) {
   $("app").classList.add("loading");
   try {
     const d = await api(`/api/orders?${new URLSearchParams(p)}`);
-    $("count").textContent = `${num(d.total)} за ${eur(d.sum)}`;
+    $("count").textContent = `${num(d.valid ?? d.total)} валидни за ${eur(d.sum,true)}${d.valid!=null && d.valid!==d.total ? " · "+num(d.total)+" реда" : ""}`;
     renderSide(d.facets);
     details.clear(); // fresh details for the opened rows (a waybill may have been made)
     for (const id of [...opened]) if (!d.orders.some((o) => o.id === id)) opened.delete(id);

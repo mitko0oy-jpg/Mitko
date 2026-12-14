@@ -382,13 +382,18 @@ export async function cartStream(shop = "") {
     params,
   );
   const carts = rows.map((r: any) => ({ ...r, id: Number(r.id), value: cartValue(r.total, rates), hours: (Date.now() - Date.parse(r.last_at)) / 3600e3 }));
-  // Recovered today: a cart that got a reminder and then the order came (today).
+  // A phone and an email can match the same purchase. Count the order only once.
   const rec = await one<any>(
-    `SELECT count(*)::int AS n, coalesce(sum(m.total_eur), 0)::float AS sum,
-            count(*) FILTER (WHERE EXISTS (SELECT 1 FROM lead_messages x WHERE x.lead_id = l.id AND x.ok AND x.at < m.ordered_at))::int AS after_reminder
-       FROM leads l ${MATCH}
-      WHERE ${inCompany("l.shop")} AND m.id IS NOT NULL
-        AND (m.ordered_at AT TIME ZONE 'Europe/Sofia')::date = (now() AT TIME ZONE 'Europe/Sofia')::date${shopSql}`,
+    `SELECT count(*)::int AS n, coalesce(sum(total_eur),0)::float AS sum,
+            count(*) FILTER (WHERE reminded)::int AS after_reminder
+       FROM (
+         SELECT m.id, m.total_eur, bool_or(EXISTS (SELECT 1 FROM lead_messages x
+           WHERE x.lead_id = l.id AND x.ok AND x.at < m.ordered_at)) AS reminded
+         FROM leads l ${MATCH}
+         WHERE ${inCompany("l.shop")} AND m.stage NOT IN ('canceled','duplicate','abandoned')
+           AND (m.ordered_at AT TIME ZONE 'Europe/Sofia')::date = (now() AT TIME ZONE 'Europe/Sofia')::date${shopSql}
+         GROUP BY m.id, m.total_eur
+       ) converted`,
     params,
   );
   return { window: WINDOW_H, carts, recovered: { n: rec?.n || 0, sum: Math.round((rec?.sum || 0) * 100) / 100, afterReminder: rec?.after_reminder || 0 } };

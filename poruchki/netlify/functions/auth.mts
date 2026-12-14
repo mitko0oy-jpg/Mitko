@@ -19,7 +19,7 @@ export default handle(async (req, ctx) => {
       ? await q<any>("SELECT id, label FROM shops WHERE company_id = $1 AND id = ANY($2) AND active ORDER BY position, label", [user.company, user.shops])
       : null;
     return json({
-      user: user && { name: user.name, email: user.email, role: user.role, company: user.companyName, owner: user.owner, ...(shops ? { shops } : {}) },
+      user: user && { name: user.name, email: user.email, role: user.role, plan: user.plan, company: user.companyName, owner: user.owner, ...(shops ? { shops } : {}) },
       needsSetup: !user && !any,
       ...(!user && { registrationOpen: !!any && await registrationOpen() }),
     });

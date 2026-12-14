@@ -27,7 +27,17 @@ function render() {
   const off = shops.filter((s) => !s.active);
   $("nOn").textContent = num(on.length);
   $("nOff").textContent = num(off.length);
-  $("count").textContent = `${num(shops.length)} магазина`;
+  const limit=me.plan.limit;
+  const full=limit!=null && on.length>=limit;
+  $("count").textContent = `${me.plan.name} · ${num(on.length)}${limit==null ? "" : " от "+limit} активни магазина`;
+  if(isAdmin) {
+    const b=$("addShop");
+    b.disabled=full;
+    b.title=full?"Постигнат е лимитът за активни магазини.":"Добави магазин";
+    let link=$("capacity");
+    if(!link){link=document.createElement("a");link.id="capacity";link.href="/planove/";b.after(link);}
+    link.textContent=full?"Увеличи лимита →":"Виж плановете";
+  }
   for (const b of $("tabs").querySelectorAll("button")) b.classList.toggle("on", b.dataset.tab === tab);
   const list = (tab === "on" ? on : off).filter((s) => !q || `${s.label} ${s.domain}`.toLowerCase().includes(q));
   if (!list.length) {

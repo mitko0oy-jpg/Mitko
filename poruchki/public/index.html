@@ -26,9 +26,10 @@
   <meta property="og:locale" content="bg_BG">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/overview.css">
   <script src="/assets/theme.js"></script>
 </head>
-<body class="tablo">
+<body class="tablo desk">
   <main class="stack" id="app">
     <div class="row spread">
       <h1 id="title">Табло</h1>
@@ -38,29 +39,30 @@
       </div>
     </div>
 
-    <!-- Today and the periods at a glance (like the top of the dashboard in Middleware). -->
-    <section class="top2" aria-label="Накратко">
-      <div class="kpi-day" id="dayCard" aria-live="polite"></div>
-      <div class="kpi-orders" id="ordersCard"></div>
-    </section>
-
-    <!-- The chosen period: filters, then income / orders / costs. -->
-    <section class="fbar" aria-label="Филтри за периода">
-      <select id="country" aria-label="По държава"><option value="">По държава</option></select>
-      <select id="courier" aria-label="По куриер">
-        <option value="">По куриер</option>
-        <option value="speedy">Спиди</option>
-        <option value="econt">Еконт</option>
-        <option value="other">Други (чужбина и без куриер)</option>
+    <section class="od-filter" aria-label="Общи филтри">
+      <select id="country" aria-label="Държава"><option value="">Всички държави</option></select>
+      <select id="shop" aria-label="Магазин"><option value="">Всички магазини</option></select>
+      <select id="courier" aria-label="Куриер">
+        <option value="">Всички куриери</option>
+        <option value="speedy">Спиди</option><option value="econt">Еконт</option>
+        <option value="other">Други и без куриер</option>
       </select>
-      <select id="shop" aria-label="Магазин"><option value="">Всички сайтове</option></select>
-      <span class="grow"></span>
-      <select id="preset" aria-label="Период"></select>
-      <span class="dates">
-        <input type="date" id="from" aria-label="От"> <span aria-hidden="true">–</span> <input type="date" id="to" aria-label="До">
-      </span>
+      <button id="clearScope" class="btn link" hidden>Изчисти</button>
     </section>
-
+    <section id="dayCard" class="od-today" aria-label="Днес" aria-live="polite">Зареждам днешните поръчки…</section>
+    <nav id="queue" class="od-queue" aria-label="Задачи за всички магазини" hidden></nav>
+    <section class="card od-compare">
+      <div class="row spread"><h2>Сравнение по периоди</h2><span class="muted small">Избери ред за подробности</span></div>
+      <div class="od-scroll" id="ordersCard"></div>
+      <div class="muted small od-note">Без изоставени, дублирани и отказани поръчки. Промяната е спрямо предишния период до същия час. Пратките се отчитат на датата на движението им.</div>
+    </section>
+    <section class="row spread" id="detail">
+      <h2>Подробна справка</h2>
+      <div class="od-filter">
+        <select id="preset" aria-label="Период"></select>
+        <span class="dates"><input type="date" id="from" aria-label="От"> – <input type="date" id="to" aria-label="До"></span>
+      </div>
+    </section>
     <section class="cards3" id="cards3" aria-label="Периодът"></section>
     <div class="happened" id="happened" hidden></div>
 

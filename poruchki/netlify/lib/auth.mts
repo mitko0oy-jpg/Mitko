@@ -1,3 +1,5 @@
+import { apiLevel, describePlan } from "./plan-policy.mts";
+import { planFor } from "./plans.mts";
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { one, q } from "./db.mts";
 import { enterCompany, enterShops } from "./tenant.mts";
@@ -59,7 +61,7 @@ export async function destroySession(req: Request): Promise<string> {
  * sees only the orders of its shops (`shops`) and may only confirm, cancel and write notes – see PARTNER in orders.mts.
  */
 export type Role = "admin" | "staff" | "partner";
-export type User = { id: number; email: string; name: string; role: Role; company: number; companyName: string; owner: boolean; shops: string[] | null };
+export type User = { plan: ReturnType<typeof describePlan>; id: number; email: string; name: string; role: Role; company: number; companyName: string; owner: boolean; shops: string[] | null };
 export const ROLES: Role[] = ["admin", "staff", "partner"];
 
 export async function getUser(req: Request): Promise<User | null> {
@@ -68,11 +70,13 @@ export async function getUser(req: Request): Promise<User | null> {
   const master = !token ? req.headers.get(MASTER_HEADER) : null;
   if (master) {
     const row = await userForMaster(master);
-    return row ? toUser(row, " (мастър ключ)") : null;
+    if(!row) return null;
+    const plan=await planFor(Number(row.company_id));
+    return plan.level===4 ? {...toUser(row," (мастър ключ)"),plan} : null;
   }
   if (!token || token.length > 100) return null;
   const row = await one<any>(
-    `SELECT u.id, u.email, u.name, u.role, u.company_id, u.is_owner, u.shops, c.name AS company_name
+    `SELECT u.id, u.email, u.name, u.role, u.company_id, u.is_owner, u.shops, c.name AS company_name, (SELECT value FROM settings WHERE key='tier@'||c.id) AS tier
        FROM sessions s JOIN users u ON u.id = s.user_id JOIN companies c ON c.id = u.company_id
       WHERE s.token_hash = $1 AND s.expires_at > now() AND c.archived_at IS NULL`,
     [sha256(token)],
@@ -82,6 +86,7 @@ export async function getUser(req: Request): Promise<User | null> {
 
 function toUser(row: any, suffix = ""): User {
   return {
+    plan: describePlan(row.tier),
     id: Number(row.id),
     email: row.email,
     name: suffix ? (row.name || "Собственик") + suffix : row.name,
@@ -102,6 +107,7 @@ export async function requireUser(req: Request, roles: Role[] = ["admin", "staff
   const user = await getUser(req);
   if (!user) throw unauthorized();
   if (!roles.includes(user.role)) throw forbidden(user.role === "partner" ? "Нямаш достъп до това." : "Само собственикът може да прави това.");
+  if (user.plan.level < apiLevel(new URL(req.url).pathname)) throw forbidden("Тази функция изисква по-висок абонаментен план.");
   // Everything after this works only with this person's company – and, for a partner, only with its shops.
   enterCompany(user.company);
   enterShops(user.shops);

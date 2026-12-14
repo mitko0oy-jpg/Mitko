@@ -1,0 +1,166 @@
+/* OrderDesk · signed-in workspace */
+:root:has(body.od-work), body.od-work, body.desk {
+  --bg:light-dark(#f6f5f8,#15141c);--surface:light-dark(#fff,#201f29);
+  --surface-2:light-dark(#f5f3f8,#2a2935);--line:light-dark(#e5e2ea,#3b3848);
+  --text:light-dark(#24212f,#f4f3fa);--text-2:light-dark(#514d61,#d1cddf);--muted:light-dark(#6d687e,#aea8bf);
+  --accent:light-dark(#6745b5,#c5adff);--accent-soft:light-dark(#f1ecfd,#382e50);
+  --bar:light-dark(#8162c1,#b198e5);--bar-soft:light-dark(#dfd6f1,#594875);
+  --copper:light-dark(#a54a21,#ffc199);--copper-bg:light-dark(#fff1e8,#492f24);
+  --up-bg:var(--accent-soft);--up-text:var(--accent);--down-bg:var(--copper-bg);--down-text:var(--copper);
+  --radius:16px;--shadow:0 2px 6px #21143b05,0 6px 24px #21143b04;
+}
+.od-work .brand .b2,.od-work .nav a.on { color:var(--accent) }
+.od-work .avatar,.od-work .btn.primary { background:#6441ac;color:white;border-color:#6441ac }
+.od-work .btn.primary:hover {background:#54328f}
+.od-work .nav a.on:after {background:var(--accent)}
+.od-work .top .nav .ncount {background:var(--accent-soft);color:var(--accent)}
+.od-work :is(button,a,summary):focus-visible {outline:3px solid var(--accent);outline-offset:2px}
+.od-work main h1 {letter-spacing:-.035em;font-weight:700}
+.od-work .tbl th {background:var(--surface-2);color:var(--text-2)}
+.od-work .tbl td {font-variant-numeric:tabular-nums}
+.od-work .tbl tbody tr:hover {background:color-mix(in srgb,var(--accent-soft) 55%,var(--surface))}
+.desk #app {max-width:1392px;gap:18px;padding-top:24px}
+.desk #app>* {min-width:0}
+.desk h2 {font-size:19px;letter-spacing:-.025em}
+.desk .card,.desk .tcard {border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);padding:20px}
+.desk .tcard .hero {letter-spacing:-.04em}
+.desk .tcard .profit {border-color:var(--line)}
+.desk .cl.good b,.desk .profit:not(.neg) .cl:first-child b,.desk .got {color:var(--accent)}
+.desk .cl.bad b,.desk .od-excluded,.desk .back {color:var(--copper)}
+.desk .cl {font-size:14px}
+.desk .cl.zero {opacity:.78}
+.desk .cl.od-excluded {margin-top:5px;border-top:1px dashed var(--line);border-radius:0}
+.desk .chg {font-size:12px;line-height:1.5;letter-spacing:0;border-radius:6px;padding:2px 7px;white-space:nowrap;justify-content:center}
+.od-filter,.od-filter .dates,.od-queue,.od-queue a,.od-tools label,.od-acts {display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.od-filter select,.od-filter input:not([type=checkbox]) {border-radius:10px;min-height:39px;background-color:var(--surface);max-width:100%;min-width:0}
+.desk #synced {max-width:min(100%,760px);overflow-wrap:anywhere}
+.desk #detail {scroll-margin-top:135px;margin:12px 0 0}
+.od-today {display:grid;grid-template-columns:1.35fr 1fr 1fr 1.14fr;border-radius:19px;overflow:hidden;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);font-variant-numeric:tabular-nums}
+.od-metric {display:flex;flex-direction:column;justify-content:center;align-items:start;gap:8px;min-width:0;padding:24px clamp(16px,2vw,32px);border-left:1px solid var(--line)}
+.od-metric:first-child {background:radial-gradient(ellipse at 108% -40%,#7356a9 2%,transparent 69%),#2b223e;color:#fff;border:0}
+.od-metric:nth-child(2){border:0}
+.od-metric>span {font-size:14px;font-weight:600;opacity:.86}
+.od-metric:first-child>span {color:#ebdfff;opacity:1}
+.od-metric strong {font-size:clamp(23px,2.1vw,33px);letter-spacing:-.045em;line-height:1.25;overflow-wrap:anywhere;max-width:100%}
+.od-metric small {font-size:12px;min-height:22px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--muted)}
+.od-metric:first-child small {color:#e7dff5}
+.od-metric:first-child .chg {background:#ffffff20;color:#fff}
+.od-metric:first-child .chg.down {color:#ffc19d}
+.od-queue {justify-content:space-between;font-size:13px;font-weight:600;padding:0 9px;gap:4px 12px}
+.od-queue strong {color:var(--muted);font-weight:500}
+.od-queue a {color:var(--text);padding:5px;flex-wrap:nowrap}
+.od-queue a:hover {color:var(--accent)}
+.od-queue b {font-size:17px;color:var(--accent)}
+.od-queue a:last-child b {color:var(--copper)}
+.od-queue a span {color:var(--muted)}
+.od-scroll {overflow:auto;margin:15px -20px 0}
+.od-matrix,.od-leads {border-spacing:0;border-collapse:separate;width:100%;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.42}
+.od-matrix :is(td,th),.od-leads :is(td,th) {padding:12px 15px;vertical-align:middle;border-bottom:1px solid var(--line);text-align:right;background:var(--surface);white-space:nowrap}
+.od-matrix thead th,.od-leads thead th {font-size:12px;color:var(--text-2);font-weight:600;background:var(--surface-2)}
+.od-matrix tr th:first-child {position:sticky;left:0;text-align:left;padding-left:20px;z-index:1}
+.od-matrix tr :last-child:is(td,th){padding-right:20px}
+.od-matrix tbody tr {cursor:pointer}
+.od-matrix td b {font-size:15px}
+.od-matrix button {border:none;background:none;cursor:pointer;color:var(--text);font:inherit;font-weight:600;padding:5px 0;text-align:left}
+.od-matrix button[aria-pressed=true] {color:var(--accent)}
+.od-matrix .chg {min-width:64px;margin-left:5px}
+.od-matrix small,.od-leads small {display:block;color:var(--muted);font-size:12px}
+.od-matrix tr:has([aria-pressed=true]) :is(td,th),.od-matrix tbody tr:hover :is(td,th), .od-leads tbody tr:hover td {background:color-mix(in srgb,var(--accent-soft) 54%,var(--surface))}
+.od-matrix tr:has([aria-pressed=true]) th {box-shadow:inset 4px 0 var(--accent)}
+.od-note {margin:14px 0 0;line-height:1.55;font-size:12px}
+.od-ages,.od-plans {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
+.od-ages button {display:grid;grid-template-columns:1fr auto;gap:5px;align-items:baseline;color:var(--text);padding:15px;border-radius:12px;font:inherit;font-size:13px;text-align:left;background:var(--surface-2);border:1px solid transparent;cursor:pointer}
+.od-ages button:is([aria-pressed=true],:hover) {border-color:var(--accent);background:var(--accent-soft)}
+.od-ages button>span {grid-column:1/-1;color:var(--text-2);font-weight:600}
+.od-ages button strong {font-size:23px}
+.od-ages button small {font-size:13px;font-variant-numeric:tabular-nums}
+.od-ages button>i {grid-column:1/-1;height:5px;background:var(--line);overflow:hidden;border-radius:5px}
+.od-ages button i i {display:block;background:var(--bar);height:100%;border-radius:5px}
+.od-ages button:nth-child(2) i i {background:#aa79bb}
+.od-ages button:nth-child(3) i i {background:#ce7e88}
+.od-ages button:nth-child(4) i i {background:#e6a16c}
+.od-tools {margin:16px 0;font-size:13px}
+.od-tools #findLead {flex:1;min-width:200px}
+.od-tools #leadCount {margin-left:auto}
+.od-leads {table-layout:fixed}
+.od-leads :is(th,td) {text-align:left;overflow-wrap:anywhere;white-space:normal;padding:15px 10px}
+.od-leads :is(th,td):nth-child(3) {width:13%;text-align:right}
+.od-leads :is(th,td):nth-child(4) {width:16%}
+.od-leads :is(th,td):last-child {width:29%;text-align:right}
+.od-leads small {margin-top:5px}
+.od-leads summary {color:var(--accent);font-size:12px;cursor:pointer;margin-top:6px}
+.od-leads details {font-size:12px}
+.od-acts {justify-content:flex-end;gap:5px}
+.od-acts .btn {padding:7px 10px;min-height:34px;font-size:12px}
+.od-plans>div {display:grid;gap:7px;align-content:start;border:1px solid var(--line);background:var(--surface);border-radius:var(--radius);padding:18px}
+.od-plans .current {border-color:var(--accent);background:var(--accent-soft)}
+.od-plans strong {font-size:25px;letter-spacing:-.04em}
+.od-plans small {color:var(--text-2);font-size:13px}
+.od-plan-row select {max-width:220px}
+.od-plan-row {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media (max-width:1060px) {
+  .od-matrix .chg {display:flex;width:fit-content;margin:3px 0 0 auto}
+  .od-today,.od-plans {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .od-metric {padding:16px 20px}
+  .od-metric:nth-child(n+3) {border-top:1px solid var(--line)}
+  .od-metric:nth-child(3) {border-left:0}
+  .od-queue strong {width:100%}
+  .od-leads,.od-leads tbody {display:block}
+  .od-leads thead {position:absolute;clip-path:inset(100%);height:1px;overflow:hidden}
+  .od-leads tr {display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);gap:8px;padding:15px 0}
+  .od-leads tr td:nth-child(n) {width:auto;padding:0;border:none;text-align:left}
+  .od-leads tr td:nth-child(2) {grid-column:1/3;grid-row:2}
+  .od-leads tr td:nth-child(3) {grid-column:2;grid-row:1;text-align:right}
+  .od-leads tr td:nth-child(n+4) {grid-column:1/-1}
+  .od-leads td:nth-child(4) small {display:inline;margin-left:8px}
+  .od-acts {justify-content:start}
+  .od-acts .btn {min-height:39px}
+}
+@media(max-width:720px) {
+  .desk #app {gap:12px;padding:16px 12px 100px}
+  .desk .card,.desk .tcard {padding:14px}
+  .desk h2 {font-size:17px}
+  .od-scroll {margin:12px -14px 0}
+  .od-queue {display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:0}
+  .od-queue strong {grid-column:1/-1;font-size:11px}
+  .od-queue a {font-size:11px;gap:6px}
+  .od-queue a span {display:none}
+  .od-metric {gap:5px;padding:15px 11px}
+  .od-metric>span {font-size:12px}
+  .od-metric strong {font-size:clamp(17px,5vw,24px)}
+  .od-metric small {font-size:11px}
+  .od-filter {width:100%;gap:6px}
+  .od-filter select {flex:1 1 43%;font-size:14px}
+  .od-filter .dates {width:100%;flex-wrap:nowrap;gap:5px}
+  .od-filter .dates input {flex:1 1 40%;width:0;padding:6px;font-size:14px}
+  .od-matrix {font-size:12px}
+  .od-matrix :is(td,th) {padding:9px 7px}
+  .od-matrix tr th:first-child {padding-left:12px;white-space:normal;min-width:96px;border-right:1px solid var(--line)}
+  .od-matrix button {max-width:88px}
+  .od-matrix td b {font-size:13px}
+  .od-matrix .chg {font-size:11px}
+  .od-ages {grid-template-columns:1fr 1fr;gap:8px}
+  .od-ages button {padding:10px}
+  .od-ages button small {font-size:12px}
+  .od-plans {grid-template-columns:1fr}
+  .desk #tabs {overflow-x:auto;flex-wrap:nowrap}
+  .desk #tabs button {font-size:12px;padding:10px 6px;white-space:nowrap}
+}
+[hidden] {display:none!important}
+
+@media(min-width:901px){.desk .cards3.two {grid-template-columns:repeat(2,minmax(0,1fr))}}
+.od-work.level-1 .tabbar,.od-work.partner .tabbar {grid-template-columns:repeat(3,minmax(0,1fr))}
+.od-work .od-plan-row select {max-width:100%}
+
+@media(min-width:861px){
+  .od-work .otbl {font-variant-numeric:tabular-nums;line-height:1.45}
+  .od-work .otbl th {background:var(--surface-2);color:var(--text-2);padding-block:13px;font-size:12px}
+  .od-work .otbl td {padding-block:14px;vertical-align:middle}
+  .od-work .otbl td.money {font-weight:700;letter-spacing:-.02em}
+  .od-work .otbl .sub {font-weight:400;letter-spacing:normal}
+  .od-work .otbl tr:hover td {background:var(--accent-soft)}
+  .od-work .otbl .cour {font-style:normal}
+  .od-work .otbl .cname2 {font-weight:600}
+}
+.od-work .otbl .iconbtn.primary {color:var(--accent);background:var(--accent-soft);border-color:var(--line)}
+.od-work .otbl .iconbtn.primary:hover {background:#6241ab;color:white}

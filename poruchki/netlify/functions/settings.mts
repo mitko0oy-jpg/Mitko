@@ -1,10 +1,11 @@
+import { reserveShop } from "../lib/plans.mts";
 import type { Config } from "@netlify/functions";
 import { hashPassword, requireUser, validEmail, validUsername } from "../lib/auth.mts";
 import { MASTER_HEADER } from "../lib/master-key.mts";
 import { cbSite, siteFor } from "../lib/cb.mts";
 import { connectHook, hookOrigin } from "../lib/cb-hooks.mts";
 import { COURIERS, isCourier } from "../lib/couriers.mts";
-import { one, q } from "../lib/db.mts";
+import { one, q, tx } from "../lib/db.mts";
 import { companyId, inCompany, ENV_COMPANY } from "../lib/tenant.mts";
 import { dupRules, saveDupRules } from "../lib/duplicates.mts";
 import { getRates } from "../lib/fx.mts";
@@ -91,10 +92,13 @@ export default handle(async (req) => {
     if (b.region !== undefined && !["bg", "abroad"].includes(b.region)) throw bad("region", "Невалиден регион.");
     const currency = b.currency !== undefined ? str(b.currency, 3).toUpperCase() : null;
     if (currency !== null && !/^[A-Z]{3}$/.test(currency)) throw bad("currency", "Валутата е три букви, напр. EUR.");
-    await q(
+    await tx(async t=>{
+      if (b.active===true) await reserveShop(t,companyId(),id);
+      await t(
       `UPDATE shops SET region = COALESCE($2, region), currency = COALESCE($3, currency), active = COALESCE($4, active) WHERE id = $1`,
       [id, b.region ?? null, currency, typeof b.active === "boolean" ? b.active : null],
     );
+    });
     return json(await overview(req, isAdmin));
   }
 

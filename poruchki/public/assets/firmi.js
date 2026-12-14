@@ -1,3 +1,5 @@
+import {catalog} from "./plans.js";
+let plans;
 // Companies (platform owner only): create one with its first user, rename, switch off.
 import { api, esc, num, shell, when } from "./app.js";
 
@@ -10,13 +12,17 @@ if (!me.owner) {
 
 function render(list) {
   $("count").textContent = `${num(list.length)} фирми`;
-  $("list").innerHTML = `<thead><tr><th>Фирма</th><th>Собственик</th><th class="r">Хора</th><th class="r">Магазини</th><th>Създадена</th><th></th></tr></thead><tbody>${list
+  $("list").innerHTML = `<thead><tr><th>Фирма</th><th>Собственик</th><th class="r">Хора</th><th class="r">Магазини</th><th>Абонамент</th><th>Създадена</th><th></th></tr></thead><tbody>${list
     .map(
       (c) => `<tr${c.archived_at ? ' class="muted"' : ""}>
         <td><b>${esc(c.name)}</b>${c.id === 1 ? ' <span class="muted small">(твоята)</span>' : ""}${c.self_registered ? ' <span class="pill">Саморегистрация</span>' : ""}${c.archived_at ? ' <span class="badge archived">спряна</span>' : ""}</td>
         <td>${esc(c.owners || "–")}</td>
         <td class="r">${num(c.users)}</td>
-        <td class="r">${num(c.shops)}</td>
+        <td class="r">${num(c.active)}${c.plan.limit==null?"":" / "+num(c.plan.limit)}<div class="muted small">от ${num(c.shops)} общо</div></td>
+        <td>${c.id===1? "Пълен достъп":`<div><b>${esc(plans.name(c.plan))}</b>
+          ${c.pending?`<p>Заявка · ${esc(plans.name(c.pending))}</p>`:""}
+          <div class="od-plan-row"><select aria-label="План на ${esc(c.name)}" id="tier${c.id}">${plans.choices(c.pending || c.plan,c.plan.legacy && !c.pending)}</select>
+          <button type="button" class="btn sm" data-plan="${c.id}" data-name="${esc(c.name)}">Приложи</button></div></div>`}</td>
         <td>${when(c.created_at)}</td>
         <td class="r"><button class="btn sm" data-rename="${c.id}" data-name="${esc(c.name)}">Преименувай</button>${
           c.id === 1 ? "" : ` <button class="btn sm" data-archive="${c.id}" data-on="${c.archived_at ? "0" : "1"}">${c.archived_at ? "Пусни" : "Спри"}</button>`
@@ -31,7 +37,7 @@ function showRegistration(open) {
   $("registrationLink").textContent = $("registrationLink").href;
   $("registrationState").textContent = open ? "Отворена" : "Спряна";
   $("registrationNote").textContent = open
-    ? "Всеки с линка може да създаде отделна фирма без карта и да започне настройка с AI асистента. Имейлът служи за вход и не се потвърждава с код."
+    ? "Всеки с линка може да създаде отделна фирма без карта и да започне с план „Старт“ за до 3 активни магазина. Имейлът служи за вход и не се потвърждава с код."
     : "Нови регистрации през линка са спрени. Съществуващите профили и ръчното добавяне на фирми продължават да работят.";
   $("toggleRegistration").textContent = open ? "Спри новите регистрации" : "Разреши регистрациите";
   $("toggleRegistration").onclick = async () => {
@@ -56,6 +62,9 @@ function showRegistration(open) {
 async function load() {
   try {
     const data = await api("/api/companies");
+    plans=catalog(data);
+    $("catalog").innerHTML=plans.cards();
+    $("newPlan").innerHTML=plans.choices({level:1,extra:0});
     render(data.companies);
     showRegistration(data.registrationOpen);
   } catch (e) {
@@ -69,7 +78,7 @@ $("newCompany").onsubmit = async (e) => {
   $("create").disabled = true;
   $("msg").textContent = "";
   try {
-    const r = await api("/api/companies", { method: "POST", body: { name: f.name.value, userName: f.userName.value, email: f.email.value, password: f.password.value } });
+    const r = await api("/api/companies", { method: "POST", body: { name: f.name.value, userName: f.userName.value, email: f.email.value, password: f.password.value,plan:plans.pick($("newPlan").value) } });
     render(r.companies);
     $("msg").innerHTML = `<span class="ok">Готово. ${esc(f.email.value)} може да влезе с паролата.</span>`;
     f.reset();
@@ -84,6 +93,16 @@ $("list").onclick = async (e) => {
   const r = e.target.closest("[data-rename]");
   const a = e.target.closest("[data-archive]");
   try {
+    const planButton=e.target.closest("[data-plan]");
+    if(planButton) {
+      const id=planButton.dataset.plan;
+      const plan=plans.pick($("tier"+id).value);
+      if(!confirm(`Да променя ли достъпа на „${planButton.dataset.name}“ на ${plans.name(plan)}? Промяната важи веднага за целия екип. Плащането се урежда отделно.`)) return;
+      planButton.disabled=true;
+      try{render((await api("/api/companies/"+id,{method:"POST",body:{plan}})).companies);}
+      finally{planButton.disabled=false;}
+      return;
+    }
     if (r) {
       const name = prompt("Ново име на фирмата:", r.dataset.name);
       if (name && name.trim()) render((await api(`/api/companies/${r.dataset.rename}`, { method: "POST", body: { name } })).companies);

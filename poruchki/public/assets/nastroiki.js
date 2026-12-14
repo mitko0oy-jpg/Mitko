@@ -210,7 +210,7 @@ function renderMcp(d) {
   $("mcpOff").disabled = !d.on;
   $("mcpCopy").disabled = !d.on;
 }
-if (isAdmin) {
+if (isAdmin && me.plan.level===4) {
   api("/api/mcp").then(renderMcp).catch(() => {});
   $("mcpNew").onclick = () => {
     if ($("mcpUrl").value && !confirm("Старият линк ще спре да работи. Да направя нов?")) return;
@@ -251,7 +251,7 @@ async function showMasterLog() {
         .join("")}</tbody></table>`
     : `<span class="muted">Още няма действия.</span>`;
 }
-if (isAdmin) {
+if (isAdmin && me.plan.level===4) {
   api("/api/mcp/master").then(renderMaster).catch(() => {});
   $("masterNew").onclick = () => {
     const msg = $("masterUrl").value

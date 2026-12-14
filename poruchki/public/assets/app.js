@@ -228,7 +228,7 @@ export const ICONS = {
   chevron: I('<path d="M6.5 9.5l5.5 5.5 5.5-5.5"/>', 'class="chev"'),
   flask: I('<path d="M9 3h6M10 3v6l-5.6 9.4A1.7 1.7 0 0 0 5.9 21h12.2a1.7 1.7 0 0 0 1.5-2.6L14 9V3"/><path d="M7.2 15h9.6"/>'),
   more: I('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>'),
-  logo: `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="odg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#odg)"/><path d="M15 23.5l16-8 16 8v18.5l-16 8-16-8z" fill="none" stroke="#fff" stroke-width="3.8" stroke-linejoin="round"/><path d="M15 23.5l16 8 16-8M31 31.5v18.5" fill="none" stroke="#fff" stroke-width="3.8" stroke-linejoin="round" opacity=".6"/><circle cx="46" cy="45" r="10" fill="#fff"/><path d="M41.5 45.2l3.2 3.2 6-6.6" fill="none" stroke="#6d28d9" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  logo: `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="odg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34244e"/><stop offset="1" stop-color="#8d65cd"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#odg)"/><path d="M15 23.5l16-8 16 8v18.5l-16 8-16-8z" fill="none" stroke="#fff" stroke-width="3.8" stroke-linejoin="round"/><path d="M15 23.5l16 8 16-8M31 31.5v18.5" fill="none" stroke="#fff" stroke-width="3.8" stroke-linejoin="round" opacity=".6"/><circle cx="46" cy="45" r="10" fill="#fff"/><path d="M41.5 45.2l3.2 3.2 6-6.6" fill="none" stroke="#6d28d9" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 };
 
 const ROLE = { admin: "Собственик", staff: "Служител", partner: "Външна фирма" };
@@ -265,6 +265,12 @@ function popup(btn, menu) {
  * tap on a touch screen – opens the menu. `c` = which number from the bell goes next to the line.
  * `phone` – where the page goes in the phone's „Още“ sheet when it is not a group of its own.
  */
+const minLevel = key => {
+  if (["poruchki","nova","pechat","sklad","guide","planove","magazini","kurieri","potrebiteli"].includes(key)) return 1;
+  if (["tablo","nezavarsheni","klienti","sms","nastroiki"].includes(key)) return 2;
+  if (["pechalba","schetovodstvo","fakturi"].includes(key)) return 3;
+  return 4;
+};
 function menuGroups(u) {
   // Външна фирма (e.g. a call centre that confirms orders): only the orders of its shops.
   const guide = { k: "guide", t: "Инструкции за работа", h: "/start/", ic: ICONS.guide, phone: "Помощ" };
@@ -328,19 +334,22 @@ function menuGroups(u) {
         u.role === "admin" && ["/menidzhar/#vruzka", "Връзка с Meta", "meta", ICONS.target, "Токен и рекламни профили"],
         ["/potrebiteli/", "Потребители", "potrebiteli", ICONS.users, "Хора и права"],
         // Only the platform owner manages companies.
+        u.role === "admin" && ["/planove/", "Абонамент", "planove", ICONS.wallet, "Нива, цени и активни магазини"],
         u.owner && ["/firmi/", "Фирми", "firmi", ICONS.building, "Профилите на фирмите"],
       ],
     },
-  ].map((g) => {
+  ].filter(g=>g.items || minLevel(g.k)<=u.plan.level).map((g) => {
     if (!g.items) return g;
-    const items = g.items.filter(Boolean);
+    const items = g.items.filter(item=>item && minLevel(item[2])<=u.plan.level);
+    if(u.plan.level<4) for(const item of items) if(item[2]==="nastroiki") item[4]="Обновяване, дублирани и SMS";
+    if (!items.length) return null;
     // A group with one page left (e.g. Финанси for a worker) is just that page.
     if (items.length === 1) {
       const [h, t, k, ic] = items[0];
       return { k, t, h, ic, phone: g.t };
     }
     return { ...g, items, h: items[0][0] };
-  });
+  }).filter(Boolean);
 }
 
 /** On the settings page the SMS line means the #sms part; any other part is „Общи настройки“. */
@@ -364,11 +373,21 @@ export async function shell(active) {
     }
     document.body.classList.add("partner");
   }
-  const groups = menuGroups(u);
+  const level=u.plan?.level ?? 1;
+  if (minLevel(here)>level) {
+    location.replace(active==="tablo" || u.role!=="admin" ? "/poruchki/" : "/planove/");
+    throw new Error("plan");
+  }
+  document.body.classList.add("od-work","level-"+level);
+  if (!document.querySelector('link[href="/assets/overview.css"]')) {
+    const css=document.createElement("link");
+    css.rel="stylesheet"; css.href="/assets/overview.css";document.head.append(css);
+  }
+  const groups = menuGroups({...u,plan:u.plan || {level}});
   const top = document.createElement("header");
   top.className = "top";
   top.innerHTML = `<div class="bar">
-      <a class="brand" href="/" aria-label="OrderDesk – начало">${ICONS.logo}<span>Order<span class="b2">Desk</span></span></a>
+      <a class="brand" href="${level>1?"/":"/poruchki/"}" aria-label="OrderDesk – начало">${ICONS.logo}<span>Order<span class="b2">Desk</span></span></a>
       <div class="tools">
         <button type="button" class="topbtn" id="supportBtn" aria-label="AI помощ" aria-expanded="false" title="AI помощ">${ICONS.chat}<span>AI помощ</span></button>
         <div class="popwrap"><button class="topbtn" id="bellBtn" type="button" aria-label="Известия" aria-expanded="false">${ICONS.bell}<span class="dot" id="bellN" hidden></span></button>
@@ -379,9 +398,10 @@ export async function shell(active) {
             <span class="uname"><b>${esc(u.name || u.email)}</b><small>${esc(u.company || ROLE[u.role] || "")}</small></span></button>
           <div class="pop" id="userMenu" hidden>
             <div class="muted small">${esc(u.email)}<br>${esc(ROLE[u.role] || "")}${u.company ? ` · ${esc(u.company)}` : ""}</div>
-            ${u.role === "partner" ? "" : `<a href="/nastroiki/">Настройки</a>`}
+            ${u.role === "admin" ? `<a href="/planove/">Абонамент · ${esc(u.plan?.name)}</a>` : ""}
+            ${u.role === "partner" ? "" : `<a href="${level>1?"/nastroiki/":"/magazini/"}">Настройки</a>`}
             <a href="/start/">Инструкции за работа</a>
-            ${u.role === "admin" ? '<a href="/asistent/">AI асистент за настройка</a>' : ""}
+            ${u.role === "admin" && level===4 ? '<a href="/asistent/">AI асистент за настройка</a>' : ""}
             <button type="button" id="logout">Изход</button>
           </div></div>
       </div>
@@ -395,6 +415,7 @@ export async function shell(active) {
       .join("")}</nav>`;
   document.body.prepend(top);
   const supportBtn=top.querySelector("#supportBtn");
+  supportBtn.hidden=level<4;
   const style=document.createElement("link");
   style.rel="stylesheet";
   style.href="/assets/support.css";
@@ -428,7 +449,7 @@ export async function shell(active) {
   // The bell counts things across every shop and links to pages a partner cannot open.
   if (u.role === "partner") top.querySelector("#bellBtn").closest(".popwrap").hidden = true;
   else bell(top);
-  if (u.role === "admin" && active === "tablo" && !location.search && !location.hash) {
+  if (level===4 && u.role === "admin" && active === "tablo" && !location.search && !location.hash) {
     api("/api/onboarding/entry").then((entry) => {
       if (location.search || location.hash) return;
       if (entry?.start) return location.replace(entry.guide ? "/start/" : "/asistent/");
@@ -542,7 +563,7 @@ function navMenu(a, items, here) {
 export const isPartner = (u) => u?.role === "partner";
 
 /** On a phone: the main pages in a bar at the bottom (like an app), the rest under „Още“ – by the same groups. */
-const PHONE_MAIN = ["tablo", "poruchki", "nezavarsheni", "zhivo"];
+const PHONE_MAIN = ["tablo", "poruchki", "nezavarsheni", "sklad"];
 const PHONE_SHORT = { nezavarsheni: "Колички", poruchki: "Поръчки", zhivo: "На живо" };
 const PHONE_TAG = { poruchki: "orders", nezavarsheni: "leads" };
 function phoneMenu(groups, here) {
@@ -622,11 +643,23 @@ async function bell(top) {
   }
   // The bell counts only what came today (Sofia) – it starts from zero every day. What waits from earlier days is
   // still in the list, as „+N от предишни дни“, but not in the number.
+  const queue = document.getElementById("queue");
+  if (queue) {
+    const links = [
+      ["unconfirmed","За потвърждение","/poruchki/?tab=active&stage=new&confirmed=waiting"],
+      ["toShip","Без товарителница","/poruchki/?tab=active&stage=new&confirmed=shipping&nowaybill=1"],
+      ["toPrint","За печат","/pechat/"],
+      ["soon","Риск от връщане","/poruchki/?tab=&soon=1"]
+    ];
+    queue.innerHTML = '<strong>Всички магазини</strong>' + links.map(([k,label,href]) =>
+      `<a href="${href}"><b>${num(a[k] || 0)}</b> ${label} <span>↗</span></a>`).join("");
+    queue.hidden = false;
+  }
   const d = a.day || {};
   const lines = [
     ["ai", "AI агентът иска човек", "/poruchki/?tab=active&confirmed=no"],
-    ["unconfirmed", "непотвърдени нови поръчки", "/poruchki/?tab=active&stage=new&confirmed=no"],
-    ["toShip", "потвърдени без товарителница", "/poruchki/?tab=active&stage=new&nowaybill=1"],
+    ["unconfirmed", "непотвърдени нови поръчки", "/poruchki/?tab=active&stage=new&confirmed=waiting"],
+    ["toShip", "потвърдени без товарителница", "/poruchki/?tab=active&stage=new&confirmed=shipping&nowaybill=1"],
     ["duplicates", "дублирани поръчки чакат преглед", "/poruchki/?tab=&stage=duplicate"],
     ["chats", "разговора в чата чакат човек", "/chat/"],
     ["calls", "обаждания искат внимание", "/kol-centar/#namesa"],

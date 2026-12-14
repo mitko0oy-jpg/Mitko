@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760"><g font-family="Inter,DejaVu Sans,sans-serif">
+<rect x="0" y="0" width="1200" height="760" rx="0" fill="#f5f4f8"/>
+<text x="34" y="59" font-size="30" font-weight="700" fill="#292434" text-anchor="start">Днес</text>
+<rect x="34" y="98" width="250" height="42" rx="10" fill="#fff"/>
+<text x="50" y="125" font-size="16" font-weight="600" fill="#292434" text-anchor="start">Всички държави     ⌄</text>
+<rect x="298" y="98" width="250" height="42" rx="10" fill="#fff"/>
+<text x="314" y="125" font-size="16" font-weight="600" fill="#292434" text-anchor="start">Всички магазини    ⌄</text>
+<rect x="562" y="98" width="250" height="42" rx="10" fill="#fff"/>
+<text x="578" y="125" font-size="16" font-weight="600" fill="#292434" text-anchor="start">Всички куриери     ⌄</text>
+<rect x="1044" y="32" width="122" height="42" rx="10" fill="#fff"/>
+<text x="1060" y="59" font-size="16" font-weight="600" fill="#292434" text-anchor="start">Обнови</text>
+<rect x="34" y="170" width="1132" height="130" rx="14" fill="#fff"/>
+<rect x="34" y="170" width="302" height="130" rx="14" fill="#2d2341"/>
+<text x="55" y="203" font-size="17" font-weight="600" fill="#fff" text-anchor="start">Стойност на поръчките</text>
+<text x="55" y="246" font-size="30" font-weight="700" fill="#fff" text-anchor="start">816,00 €</text>
+<text x="55" y="278" font-size="15" font-weight="400" fill="#fff" text-anchor="start">Вчера до този час · 680,00 €</text>
+<text x="351" y="203" font-size="17" font-weight="600" fill="#615b70" text-anchor="start">Валидни поръчки</text>
+<text x="351" y="246" font-size="30" font-weight="700" fill="#24212f" text-anchor="start">24</text>
+<text x="351" y="278" font-size="15" font-weight="400" fill="#615b70" text-anchor="start">Вчера · 20</text>
+<text x="625" y="203" font-size="17" font-weight="600" fill="#615b70" text-anchor="start">Средна поръчка</text>
+<text x="625" y="246" font-size="30" font-weight="700" fill="#24212f" text-anchor="start">34,00 €</text>
+<text x="625" y="278" font-size="15" font-weight="400" fill="#615b70" text-anchor="start">42 бр. продукти</text>
+<text x="899" y="203" font-size="17" font-weight="600" fill="#615b70" text-anchor="start">Получени пратки</text>
+<text x="899" y="246" font-size="30" font-weight="700" fill="#24212f" text-anchor="start">476,00 €</text>
+<text x="899" y="278" font-size="15" font-weight="400" fill="#615b70" text-anchor="start">14 получени днес</text>
+<text x="57" y="350" font-size="17" font-weight="600" fill="#6241ac" text-anchor="start">3   За потвърждение</text>
+<text x="339" y="350" font-size="17" font-weight="600" fill="#6241ac" text-anchor="start">6   Без товарителница</text>
+<text x="621" y="350" font-size="17" font-weight="600" fill="#6241ac" text-anchor="start">2   За печат</text>
+<text x="903" y="350" font-size="17" font-weight="600" fill="#6241ac" text-anchor="start">1   Риск от връщане</text>
+<rect x="34" y="382" width="1132" height="348" rx="14" fill="#fff"/>
+<text x="56" y="424" font-size="22" font-weight="700" fill="#292434" text-anchor="start">Сравнение по периоди</text>
+<rect x="35" y="445" width="1130" height="44" rx="0" fill="#f1eef7"/>
+<text x="56" y="473" font-size="16" font-weight="600" fill="#292434" text-anchor="start">Период</text>
+<text x="433" y="473" font-size="16" font-weight="600" fill="#292434" text-anchor="end">Поръчки</text>
+<text x="660" y="473" font-size="16" font-weight="600" fill="#292434" text-anchor="end">Стойност</text>
+<text x="888" y="473" font-size="16" font-weight="400" fill="#292434" text-anchor="end">Средно</text>
+<text x="1120" y="473" font-size="16" font-weight="400" fill="#292434" text-anchor="end">Отказани</text>
+<rect x="35" y="490" width="1130" height="44" rx="0" fill="#fff"/>
+<text x="56" y="518" font-size="16" font-weight="600" fill="#292434" text-anchor="start">Днес</text>
+<text x="433" y="518" font-size="16" font-weight="600" fill="#292434" text-anchor="end">24</text>
+<text x="660" y="518" font-size="16" font-weight="600" fill="#292434" text-anchor="end">816,00 €</text>
+<text x="888" y="518" font-size="16" font-weight="400" fill="#292434" text-anchor="end">34,00 €</text>
+<text x="1120" y="518" font-size="16" font-weight="400" fill="#292434" text-anchor="end">1</text>
+<rect x="35" y="535" width="1130" height="44" rx="0" fill="#fff"/>
+<text x="56" y="563" font-size="16" font-weight="600" fill="#292434" text-anchor="start">Вчера</text>
+<text x="433" y="563" font-size="16" font-weight="600" fill="#292434" text-anchor="end">32</text>
+<text x="660" y="563" font-size="16" font-weight="600" fill="#292434" text-anchor="end">1 024,00 €</text>
+<text x="888" y="563" font-size="16" font-weight="400" fill="#292434" text-anchor="end">32,00 €</text>
+<text x="1120" y="563" font-size="16" font-weight="400" fill="#292434" text-anchor="end">2</text>
+<rect x="35" y="580" width="1130" height="44" rx="0" fill="#fff"/>
+<text x="56" y="608" font-size="16" font-weight="600" fill="#292434" text-anchor="start">Тази седмица</text>
+<text x="433" y="608" font-size="16" font-weight="600" fill="#292434" text-anchor="end">56</text>
+<text x="660" y="608" font-size="16" font-weight="600" fill="#292434" text-anchor="end">1 840,00 €</text>
+<text x="888" y="608" font-size="16" font-weight="400" fill="#292434" text-anchor="end">32,86 €</text>
+<text x="1120" y="608" font-size="16" font-weight="400" fill="#292434" text-anchor="end">3</text>
+<rect x="35" y="625" width="1130" height="44" rx="0" fill="#fff"/>
+<text x="56" y="653" font-size="16" font-weight="600" fill="#292434" text-anchor="start">Този месец</text>
+<text x="433" y="653" font-size="16" font-weight="600" fill="#292434" text-anchor="end">380</text>
+<text x="660" y="653" font-size="16" font-weight="600" fill="#292434" text-anchor="end">12 160,00 €</text>
+<text x="888" y="653" font-size="16" font-weight="400" fill="#292434" text-anchor="end">32,00 €</text>
+<text x="1120" y="653" font-size="16" font-weight="400" fill="#292434" text-anchor="end">12</text>
+<rect x="35" y="670" width="1130" height="44" rx="0" fill="#fff"/>
+<text x="56" y="698" font-size="16" font-weight="600" fill="#292434" text-anchor="start">Миналия месец</text>
+<text x="433" y="698" font-size="16" font-weight="600" fill="#292434" text-anchor="end">620</text>
+<text x="660" y="698" font-size="16" font-weight="600" fill="#292434" text-anchor="end">21 700,00 €</text>
+<text x="888" y="698" font-size="16" font-weight="400" fill="#292434" text-anchor="end">35,00 €</text>
+<text x="1120" y="698" font-size="16" font-weight="400" fill="#292434" text-anchor="end">23</text>
+</g></svg>

@@ -238,7 +238,7 @@ if (me.role !== "admin") {
     }
   };
   // API ключове – after the people (the shop names come with them)
-  $("keysCard").hidden = false;
+  $("keysCard").hidden = me.plan.level<4;
   $("addKey").onclick = () => keyDialog(null);
   $("keys").onclick = async (e) => {
     const ed = e.target.closest("[data-kedit]");
@@ -257,6 +257,6 @@ if (me.role !== "admin") {
     }
   };
   load()
-    .then(loadKeys)
+    .then(()=>me.plan.level===4 && loadKeys())
     .catch((e) => say(e.message, false));
 }

@@ -61,6 +61,9 @@ export async function register(req: Request, ip: string, input: any) {
       ), admin AS (
         INSERT INTO users (company_id, name, email, password_hash, role, is_owner)
           SELECT id,$3,$4,$5,'admin',false FROM created RETURNING id,company_id
+      ), tier AS (
+        INSERT INTO settings (key,value)
+          SELECT 'tier@'||company_id, jsonb_build_object('level',1,'extra',0) FROM admin
       ), marked AS (
         INSERT INTO settings (key,value)
           SELECT 'signup@'||company_id, jsonb_build_object('source','registration','adminId',id,'acceptedAt',now()) FROM admin

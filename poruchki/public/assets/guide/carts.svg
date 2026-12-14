@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760"><g font-family="Inter,DejaVu Sans,sans-serif">
+<rect x="0" y="0" width="1200" height="760" rx="0" fill="#f5f4f8"/>
+<text x="34" y="59" font-size="30" font-weight="700" fill="#292434" text-anchor="start">Незавършени поръчки</text>
+<rect x="574" y="32" width="237" height="42" rx="10" fill="#fff"/>
+<text x="590" y="59" font-size="16" font-weight="600" fill="#292434" text-anchor="start">Всички магазини    ⌄</text>
+<rect x="837" y="32" width="180" height="42" rx="10" fill="#fff"/>
+<text x="853" y="59" font-size="16" font-weight="600" fill="#292434" text-anchor="start">Напомняния</text>
+<text x="34" y="125" font-size="18" font-weight="500" fill="#292434" text-anchor="start">Колички от последните 72 часа</text>
+<rect x="1044" y="32" width="122" height="42" rx="10" fill="#fff"/>
+<text x="1060" y="59" font-size="16" font-weight="600" fill="#292434" text-anchor="start">Обнови</text>
+<rect x="34" y="170" width="1132" height="130" rx="14" fill="#fff"/>
+<rect x="34" y="170" width="302" height="130" rx="14" fill="#2d2341"/>
+<text x="55" y="203" font-size="17" font-weight="600" fill="#fff" text-anchor="start">Отворени колички</text>
+<text x="55" y="246" font-size="30" font-weight="700" fill="#fff" text-anchor="start">12</text>
+<text x="55" y="278" font-size="15" font-weight="400" fill="#fff" text-anchor="start">Последните 72 часа</text>
+<text x="351" y="203" font-size="17" font-weight="600" fill="#615b70" text-anchor="start">Стойност на количките</text>
+<text x="351" y="246" font-size="30" font-weight="700" fill="#24212f" text-anchor="start">422,00 €</text>
+<text x="351" y="278" font-size="15" font-weight="400" fill="#615b70" text-anchor="start">С известна сума · 12 от 12</text>
+<text x="625" y="203" font-size="17" font-weight="600" fill="#615b70" text-anchor="start">Без напомняне</text>
+<text x="625" y="246" font-size="30" font-weight="700" fill="#24212f" text-anchor="start">8</text>
+<text x="625" y="278" font-size="15" font-weight="400" fill="#615b70" text-anchor="start">Последните 72 часа</text>
+<text x="899" y="203" font-size="17" font-weight="600" fill="#615b70" text-anchor="start">Завършени днес</text>
+<text x="899" y="246" font-size="30" font-weight="700" fill="#24212f" text-anchor="start">3 · 96,00 €</text>
+<text x="899" y="278" font-size="15" font-weight="400" fill="#615b70" text-anchor="start">След напомняне · 2</text>
+<rect x="44" y="336" width="267" height="122" rx="14" fill="#fff"/>
+<text x="62" y="369" font-size="18" font-weight="600" fill="#292434" text-anchor="start">До 1 час</text>
+<text x="62" y="413" font-size="27" font-weight="700" fill="#292434" text-anchor="start">2</text>
+<text x="289" y="413" font-size="19" font-weight="600" fill="#615b70" text-anchor="end">60,00 €</text>
+<rect x="62" y="431" width="228" height="7" rx="4" fill="#eeeaf4"/>
+<rect x="62" y="431" width="38" height="7" rx="4" fill="#8662bf"/>
+<rect x="324" y="336" width="267" height="122" rx="14" fill="#fff"/>
+<text x="342" y="369" font-size="18" font-weight="600" fill="#292434" text-anchor="start">1 – 6 часа</text>
+<text x="342" y="413" font-size="27" font-weight="700" fill="#292434" text-anchor="start">3</text>
+<text x="569" y="413" font-size="19" font-weight="600" fill="#615b70" text-anchor="end">96,00 €</text>
+<rect x="342" y="431" width="228" height="7" rx="4" fill="#eeeaf4"/>
+<rect x="342" y="431" width="57" height="7" rx="4" fill="#ac74bb"/>
+<rect x="604" y="336" width="267" height="122" rx="14" fill="#fff"/>
+<text x="622" y="369" font-size="18" font-weight="600" fill="#292434" text-anchor="start">6 – 24 часа</text>
+<text x="622" y="413" font-size="27" font-weight="700" fill="#292434" text-anchor="start">5</text>
+<text x="849" y="413" font-size="19" font-weight="600" fill="#615b70" text-anchor="end">200,00 €</text>
+<rect x="622" y="431" width="228" height="7" rx="4" fill="#eeeaf4"/>
+<rect x="622" y="431" width="95" height="7" rx="4" fill="#cf7d86"/>
+<rect x="884" y="336" width="267" height="122" rx="14" fill="#fff"/>
+<text x="902" y="369" font-size="18" font-weight="600" fill="#292434" text-anchor="start">24 – 72 часа</text>
+<text x="902" y="413" font-size="27" font-weight="700" fill="#292434" text-anchor="start">2</text>
+<text x="1129" y="413" font-size="19" font-weight="600" fill="#615b70" text-anchor="end">66,00 €</text>
+<rect x="902" y="431" width="228" height="7" rx="4" fill="#eeeaf4"/>
+<rect x="902" y="431" width="38" height="7" rx="4" fill="#e5a16e"/>
+<rect x="34" y="494" width="1132" height="235" rx="14" fill="#fff"/>
+<text x="54" y="535" font-size="18" font-weight="600" fill="#6745b5" text-anchor="start">Незавършени</text>
+<text x="246" y="535" font-size="18" font-weight="600" fill="#615b70" text-anchor="start">Поръчали</text>
+<text x="438" y="535" font-size="18" font-weight="600" fill="#615b70" text-anchor="start">Скрити</text>
+<text x="54" y="585" font-size="17" font-weight="500" fill="#615b70" text-anchor="start">Клиент, телефон, продукт…</text>
+<text x="398" y="585" font-size="17" font-weight="500" fill="#615b70" text-anchor="start">Най-нови    ⌄</text>
+<text x="742" y="585" font-size="17" font-weight="500" fill="#615b70" text-anchor="start">□   Без изпратено напомняне</text>
+<rect x="35" y="605" width="1130" height="43" rx="0" fill="#f5f3f8"/>
+<text x="54" y="632" font-size="16" font-weight="500" fill="#615b70" text-anchor="start">Клиент</text>
+<text x="54" y="695" font-size="17" font-weight="600" fill="#24212f" text-anchor="start">Примерен клиент</text>
+<text x="306" y="632" font-size="16" font-weight="500" fill="#615b70" text-anchor="start">Магазин</text>
+<text x="306" y="695" font-size="17" font-weight="600" fill="#24212f" text-anchor="start">Магазин 1</text>
+<text x="531" y="632" font-size="16" font-weight="500" fill="#615b70" text-anchor="start">Стойност</text>
+<text x="531" y="695" font-size="17" font-weight="600" fill="#24212f" text-anchor="start">32,00 €</text>
+<text x="710" y="632" font-size="16" font-weight="500" fill="#615b70" text-anchor="start">Активност</text>
+<text x="710" y="695" font-size="17" font-weight="600" fill="#24212f" text-anchor="start">преди 2 ч</text>
+<text x="903" y="632" font-size="16" font-weight="500" fill="#615b70" text-anchor="start">Действия</text>
+<text x="903" y="695" font-size="17" font-weight="600" fill="#6745b5" text-anchor="start">Създай поръчка</text>
+</g></svg>

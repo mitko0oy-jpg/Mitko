@@ -1,3 +1,4 @@
+import { planFor } from "./plans.mts";
 // Pulling orders from the shops.
 // Every run: the last 3 days of every shop. Then, with the time left, a deeper pass:
 // the daily re-read of the last 60 days (statuses change on older orders) or the history import.
@@ -142,6 +143,7 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
     nekorekten[company] = await withCompany(company, () => runNekChecks(deadline - 1000)).catch((e) => ({ error: e.message }));
   }
 
+  const levels=new Map(await Promise.all(companies.map(async company=>[company,(await planFor(company)).level] as const)));
   // 6) Abandoned carts into the orders list, then reminders to unfinished orders (each company that switched them on).
   const reminders: Record<number, unknown> = {};
   const abandoned: Record<number, unknown> = {};
@@ -149,9 +151,10 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
   const sources: Record<number, unknown> = {}; // 6c) where the new orders came from, and the visits of the day by page
   for (const company of companies) {
     if (Date.now() > deadline - 1500) break;
+    if((levels.get(company) ?? 1)<2) continue;
     abandoned[company] = await withCompany(company, () => syncAbandoned()).catch((e) => ({ error: e.message }));
     if(Date.now()<deadline-5000)await withCompany(company,()=>runRecovery(deadline-2500)).catch(()=>{});
-    sources[company] = await withCompany(company, async () => ({
+    if(levels.get(company)===4) sources[company] = await withCompany(company, async () => ({
       orders: await attributeOrders(deadline - 1200).catch((e) => ({ error: e.message })),
       // Сигнал към Meta: the confirmed, delivered and returned orders to the shops' pixels (Conversions API).
       capi: Date.now() < deadline - 3000 ? await runCapi(deadline - 1500).catch((e) => ({ error: e.message })) : { skipped: "time" },
@@ -173,6 +176,7 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
   const accountant: Record<number, unknown> = {};
   for (const company of companies) {
     if (Date.now() > deadline - 1000) break;
+    if((levels.get(company) ?? 1)<3) continue;
     accountant[company] = await withCompany(company, () => runMonthlyMail()).catch((e) => ({ error: e.message }));
   }
 
@@ -181,6 +185,7 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
   const ads: Record<number, unknown> = {};
   for (const company of opts.onlyShop || opts.job === "sync-manual" ? [] : companies) {
     if (Date.now() > deadline - 4000) break;
+    if((levels.get(company) ?? 1)<4) continue;
     ads[company] = await withCompany(company, async () => ({
       run: await runAds(deadline - 2000).catch((e) => ({ error: e.message })),
       ai: Date.now() < deadline - 20000 ? await runDailyAi(deadline - 2000).catch((e) => ({ error: e.message })) : { skipped: "time" },

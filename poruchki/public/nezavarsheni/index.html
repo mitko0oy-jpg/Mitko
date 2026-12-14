@@ -26,9 +26,10 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/assets/app.css">
   <link rel="stylesheet" href="/assets/recovery.css">
+  <link rel="stylesheet" href="/assets/overview.css">
   <script src="/assets/theme.js"></script>
 </head>
-<body class="wide">
+<body class="wide desk">
   <main class="stack" id="app">
     <div class="row spread">
       <h1>Незавършени поръчки</h1>
@@ -40,15 +41,11 @@
       </div>
     </div>
     <section class="card stack" id="recovery" hidden></section>
-    <p class="muted small" style="margin:0">Клиенти, които са написали телефона или имейла си във формата за поръчка, но не са я изпратили. Щом поръчат, отиват в „Поръчали“ сами. Пазят се 30 дни.</p>
-    <section class="card stream">
-      <div class="row spread">
-        <div><b>Поток от колички</b><div class="muted small">незавършените от последните 72 часа · рибката е количката, по-голяма = по-скъпа</div></div>
-        <div class="sstats" id="sstats"></div>
-      </div>
-      <div class="lane" id="lane" aria-label="Количките по време"></div>
-      <div class="zonecounts" id="zones"></div>
-      <div class="cartpop" id="cartpop" hidden></div>
+    <section class="od-today" id="sstats" aria-label="Последните 72 часа" aria-live="polite"></section>
+    <section class="card">
+      <div class="row spread"><h2>Време от последната активност</h2><button class="btn link" id="resetLead" type="button">Изчисти филтрите</button></div>
+      <div class="od-ages" id="ages" aria-label="Избери период"></div>
+      <p id="coverage" class="muted small od-note">Стойността на количките не влиза в продажбите.</p>
     </section>
     <section class="card">
       <div class="tabs" role="tablist" id="tabs">
@@ -56,7 +53,14 @@
         <button data-tab="ordered">Поръчали <span class="n"></span></button>
         <button data-tab="hidden">Скрити <span class="n"></span></button>
       </div>
+      <div class="od-filter od-tools">
+        <input id="findLead" type="search" aria-label="Търси клиент, телефон или продукт" placeholder="Клиент, телефон, продукт…">
+        <select id="sortLead" aria-label="Подреждане"><option value="recent">Най-нови</option><option value="value">Най-висока стойност</option><option value="old">Най-стари</option></select>
+        <label><input id="untouched" type="checkbox"> Без изпратено напомняне</label>
+        <span class="muted small" id="leadCount" aria-live="polite"></span>
+      </div>
       <div id="list"></div>
+      <p class="muted small od-note">История за 30 дни. Щом клиентът завърши поръчката, ще го намериш в „Поръчали“.</p>
     </section>
     <details class="card" id="setup">
       <summary><b>Как се включва на сайта</b></summary>

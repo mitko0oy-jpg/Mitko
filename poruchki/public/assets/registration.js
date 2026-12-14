@@ -54,7 +54,7 @@ form.onsubmit = async ev => {
       password:data.get("password"),terms:data.has("terms")
     }});
     form.reset();
-    location.replace("/start/");
+    location.replace("/magazini/");
   } catch (e) {
     $("error").textContent = e.message;
     $("error").hidden = false;

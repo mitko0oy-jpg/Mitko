@@ -1,6 +1,6 @@
 import {outdated} from "./reliable-read.mts";
 // Numbers for the dashboard. All money in EUR, all days in Sofia time.
-// Every order is in exactly one stage, so the stages always add up to the total.
+// Canceled orders remain available in the breakdown, outside order totals.
 import { attentionCount, callsCost, smsCost } from "./calls.mts";
 import { addDays, daysBetween, sofiaDay } from "./dates.mts";
 import { one, q } from "./db.mts";
@@ -71,7 +71,12 @@ const emptyStages = () => Object.fromEntries(STAGES.map((s) => [s, { n: 0, sum: 
 const round = (x: number) => Math.round(x * 100) / 100;
 
 function totalsOf(stages: Record<string, Cell>) {
-  const all = Object.values(stages).reduce((a, c) => ({ n: a.n + c.n, sum: a.sum + c.sum }), { n: 0, sum: 0 });
+  const all = { n:0, sum:0 };
+  for (const [stage, c] of Object.entries(stages)) {
+    if (["abandoned","duplicate","canceled"].includes(stage)) continue;
+    all.n += c.n;
+    all.sum += c.sum;
+  }
   const done = stages.delivered.n + stages.returned.n;
   return {
     orders: all.n,
@@ -95,7 +100,7 @@ async function happened(from: string, to: string, extra: Scope, byDay = false) {
   const [got, back, sent] = await Promise.all([
     q<any>(`SELECT ${byDay ? `${sofiaDate(DELIVERED_AT)}::text AS day, ` : ""}count(*)::int AS n, coalesce(sum(o.total_eur), 0)::float AS sum ${base} AND o.stage = 'delivered' AND ${between(DELIVERED_AT)}${byDay ? " GROUP BY 1" : ""}`, params),
     q<any>(`SELECT ${byDay ? `${sofiaDate(RETURNED_AT)}::text AS day, ` : ""}count(*)::int AS n, coalesce(sum(o.total_eur), 0)::float AS sum ${base} AND o.stage = 'returned' AND ${between(RETURNED_AT)}${byDay ? " GROUP BY 1" : ""}`, params),
-    q<any>(`SELECT ${byDay ? `${sofiaDate("o.sent_at")}::text AS day, ` : ""}count(*)::int AS n ${base} AND o.sent_at IS NOT NULL AND o.stage NOT IN ('abandoned', 'duplicate') AND ${between("o.sent_at")}${byDay ? " GROUP BY 1" : ""}`, params),
+    q<any>(`SELECT ${byDay ? `${sofiaDate("o.sent_at")}::text AS day, ` : ""}count(*)::int AS n ${base} AND o.sent_at IS NOT NULL AND o.stage NOT IN ('abandoned', 'duplicate', 'canceled') AND ${between("o.sent_at")}${byDay ? " GROUP BY 1" : ""}`, params),
   ]);
   const cell = (r: any) => ({ n: r?.n || 0, sum: round(r?.sum || 0) });
   if (!byDay) return { got: cell(got[0]), back: cell(back[0]), sent: sent[0]?.n || 0 };
@@ -221,7 +226,7 @@ export async function dashboard(f0: Filter) {
         GROUP BY 1 ORDER BY 3 DESC, 2 DESC LIMIT 15`,
       w.params,
     ),
-    one<any>(`SELECT count(*)::int AS n ${base} AND o.parcel_status = 'refused'`, w.params),
+    one<any>(`SELECT count(*)::int AS n ${base} AND o.stage = 'returned' AND o.parcel_status = 'refused'`, w.params),
     // Still open: really waiting, without movement for weeks, or put away in the archive.
     one<any>(
       `SELECT count(*) FILTER (WHERE ${STALE_SQL})::int AS stale_n, coalesce(sum(o.total_eur) FILTER (WHERE ${STALE_SQL}), 0)::float AS stale_sum,
@@ -236,7 +241,7 @@ export async function dashboard(f0: Filter) {
       w.params,
     ),
     costsFor(f, null),
-    one<any>(`SELECT count(*)::int AS n, coalesce(sum(o.total_eur), 0)::float AS sum FROM orders o JOIN shops s ON s.id = o.shop WHERE ${pw.sql}${cutoff ? ` AND o.ordered_at <= ${cutoff}` : ""}`, pw.params),
+    one<any>(`SELECT count(*)::int AS n, coalesce(sum(o.total_eur), 0)::float AS sum FROM orders o JOIN shops s ON s.id = o.shop WHERE ${pw.sql} AND o.stage <> 'canceled'${cutoff ? ` AND o.ordered_at <= ${cutoff}` : ""}`, pw.params),
     costsFor(pf, cutoff, dayShare),
   ]);
 
@@ -254,6 +259,7 @@ export async function dashboard(f0: Filter) {
     const k = r.stage === "canceled" ? "canceled" : r.prepaid ? "prepaid" : KEY[r.stage] || "archived";
     lines[k].n += r.n;
     lines[k].sum = round(lines[k].sum + r.sum);
+    if (r.stage === "canceled") continue; // Only the separate cancellation report uses this line.
     items += r.items;
     if (r.prepaid) noCod += r.n;
   }
@@ -271,7 +277,7 @@ export async function dashboard(f0: Filter) {
     rateGuess: done < 5,
   };
 
-  const shopsMeta = await q<any>("SELECT id, label, region, currency FROM shops WHERE active ORDER BY position, id");
+  const shopsMeta = await q<any>("SELECT id, label, region, currency FROM shops WHERE company_id=$1 AND active ORDER BY position, id", [companyId()]);
   const shopMap = new Map<string, any>();
   for (const r of byShop) {
     if (!shopMap.has(r.shop)) shopMap.set(r.shop, emptyStages());
@@ -324,7 +330,7 @@ export async function dashboard(f0: Filter) {
  * only up to the same moment (today until now against yesterday until the same hour; this month's first days against the same days
  * of last month), so a morning is not compared with a whole day. Also: the average order, pieces in an order, cash on delivery or not.
  */
-export async function summary(opts: { region?: string; shop?: string } = {}) {
+export async function summary(opts: { region?: string; shop?: string; courier?: string } = {}) {
   const scope = await resolveScope(opts);
   const today = sofiaDay(new Date());
   const dow = (new Date(today + "T12:00:00Z").getUTCDay() + 6) % 7; // Monday = 0
@@ -357,15 +363,16 @@ export async function summary(opts: { region?: string; shop?: string } = {}) {
     return `o.day BETWEEN $${params.length - 1} AND $${params.length}`;
   };
   for (const [k, [a, b]] of Object.entries(periods)) {
-    const cond = range(a, b);
+    const span = range(a, b);
+    const cond = span + " AND o.stage <> 'canceled'";
     const [pa, pb, cut] = prevOf[k];
-    const pc = range(pa, pb) + (cut ? ` AND o.ordered_at <= now() - interval '${cut}'` : "");
+    const pc = range(pa, pb) + " AND o.stage <> 'canceled'" + (cut ? ` AND o.ordered_at <= now() - interval '${cut}'` : "");
     cols.push(
       `count(*) FILTER (WHERE ${cond})::int AS "${k}_n"`,
       `coalesce(sum(o.total_eur) FILTER (WHERE ${cond}), 0)::float AS "${k}_sum"`,
       `count(*) FILTER (WHERE ${cond} AND o.stage = 'delivered')::int AS "${k}_dn"`,
       `coalesce(sum(o.total_eur) FILTER (WHERE ${cond} AND o.stage = 'delivered'), 0)::float AS "${k}_dsum"`,
-      `count(*) FILTER (WHERE ${cond} AND o.stage = 'canceled')::int AS "${k}_cn"`,
+      `count(*) FILTER (WHERE ${span} AND o.stage = 'canceled')::int AS "${k}_cn"`,
       `count(*) FILTER (WHERE ${cond} AND ${NOT_COD_SQL})::int AS "${k}_nocod"`,
       `coalesce(sum(qn.n) FILTER (WHERE ${cond}), 0)::float AS "${k}_items"`,
       `count(*) FILTER (WHERE ${pc})::int AS "${k}_pn"`,
@@ -397,7 +404,7 @@ export async function summary(opts: { region?: string; shop?: string } = {}) {
     companyShops(),
     q<any>(
       `SELECT o.shop, count(*)::int AS n FROM orders o JOIN shops s ON s.id = o.shop
-        WHERE s.company_id = $1 AND o.day >= $2 AND o.stage NOT IN ('abandoned', 'duplicate') GROUP BY 1`,
+        WHERE s.company_id = $1 AND o.day >= $2 AND o.stage NOT IN ('abandoned', 'duplicate', 'canceled') GROUP BY 1`,
       [companyId(), addDays(today, -29)],
     ),
   ]);
@@ -439,7 +446,7 @@ export async function alerts() {
     // Today's orders (Sofia day), the same as „Днес“ on the dashboard: every shop, no abandoned carts or duplicates.
     one<any>(
       `SELECT count(*)::int AS n FROM orders o JOIN shops s ON s.id = o.shop
-        WHERE s.active AND s.company_id = ${companyId()} AND o.stage NOT IN ('abandoned', 'duplicate') AND o.day = $1`,
+        WHERE s.active AND s.company_id = ${companyId()} AND o.stage NOT IN ('abandoned', 'duplicate', 'canceled') AND o.day = $1`,
       [sofiaDay(new Date())],
     ),
     // The same things, only those that came today – the bell's number (it starts from zero every day).

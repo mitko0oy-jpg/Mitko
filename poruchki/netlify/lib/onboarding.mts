@@ -1,3 +1,4 @@
+import { reserveShop } from "./plans.mts";
 // Setup is separate from fulfilment, campaigns and outbound communication.
 // Provider IDs are stable. Add a connector here, its status in snapshot and its handler in connectService.
 import { randomBytes } from "node:crypto";
@@ -173,6 +174,7 @@ export async function connectShop(b:any, origin:string, transport=storeTransport
       await tx(async t=>{
         await t("SELECT pg_advisory_xact_lock(hashtext($1))",[domain]);
         if((await t("SELECT 1 FROM shops WHERE lower(domain)=$1",[domain])).length)throw bad("duplicate","Магазинът вече е добавен. Обнови списъка.");
+        await reserveShop(t,companyId());
         await t(`INSERT INTO shops(id,label,domain,region,currency,position,company_id,api_key_sealed,platform)
           VALUES ($1,$2,$3,$4,$5,(SELECT coalesce(max(position),0)+1 FROM shops WHERE company_id=$6),$6,$7,'convertbuilder')`,
           [site.id,label,domain,d.market==="BG"?"bg":"abroad",d.currency,companyId(),seal(key)]);

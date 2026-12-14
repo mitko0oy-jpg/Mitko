@@ -1,12 +1,9 @@
 import { ago, api, eur0, dayLabel, dayLong, esc, eur, num, pct, periods, qs, setQs, shell, STAGE_ORDER, STAGES } from "./app.js";
-import { flagSvg } from "./countries.js";
+
 
 const $ = (id) => document.getElementById(id);
 const P = periods();
 const state = {
-  // Top: today and the periods – all shops, a market („r:bg“) or one shop.
-  top: qs().get("top") || "",
-  // The chosen period below: market (bg / abroad) or a country („SK“), courier, shop, days.
   region: qs().get("region") || "",
   courier: qs().get("courier") || "",
   shop: qs().get("shop") || "",
@@ -19,7 +16,7 @@ let shopsList = [];
 await shell("tablo");
 
 // ---------- small pieces ----------
-const money2 = new Intl.NumberFormat("bg-BG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 const eurx = (n) => eur(n, true);
 const COUNTRY = { BG: "България", SK: "Словакия", SI: "Словения", HU: "Унгария", RO: "Румъния", GR: "Гърция", CZ: "Чехия", PL: "Полша", HR: "Хърватия", DE: "Германия", AT: "Австрия" };
 const countryName = (c) => COUNTRY[c] || c;
@@ -34,21 +31,6 @@ function chg(cur, prev, kind = "") {
 
 const BASKET = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14l-1.4 9.1a2 2 0 0 1-2 1.7H8.4a2 2 0 0 1-2-1.7L5 9Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 9 11 4M15 9l-2-5M9.5 13v3M14.5 13v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
 const INFO = (t) => `<span class="info" tabindex="0" title="${esc(t)}" aria-label="${esc(t)}">i</span>`;
-
-// Small flags drawn here (no pictures from outside). An unknown country is its code.
-function flag(c) {
-  const tri = (a, b, d, extra = "") =>
-    `<svg class="dflag" viewBox="0 0 30 20" role="img" aria-label="${esc(countryName(c))}"><title>${esc(countryName(c))}</title><rect width="30" height="7" fill="${a}"/><rect y="6.67" width="30" height="7" fill="${b}"/><rect y="13.33" width="30" height="6.67" fill="${d}"/>${extra}</svg>`;
-  if (c === "BG") return tri("#fff", "#00966e", "#d62612");
-  if (c === "HU") return tri("#ce2939", "#fff", "#477050");
-  if (c === "SK")
-    return tri("#fff", "#0b4ea2", "#ee1c25", `<path d="M7 4h8v7.5c0 2.6-2 3.9-4 4.8-2-.9-4-2.2-4-4.8Z" fill="#ee1c25" stroke="#fff" stroke-width="1"/><path d="M11 6v8M8.6 8.2h4.8M9.2 10.4h3.6" stroke="#fff" stroke-width="1.2"/><path d="M7.6 13.6q1.7-1.6 3.4 0 1.7-1.6 3.4 0v.4l-3.4 2-3.4-2Z" fill="#0b4ea2"/>`);
-  if (c === "SI")
-    return tri("#fff", "#005da4", "#ed1c24", `<path d="M6 2.6h6v5.2c0 2.1-1.6 3.1-3 3.8-1.4-.7-3-1.7-3-3.8Z" fill="#005da4" stroke="#ed1c24" stroke-width=".7"/><path d="M6.6 8.4 8 6.6l1 1.1 1-1.1 1.4 1.8" fill="none" stroke="#fff" stroke-width=".8"/>`);
-  if (c === "RO") return `<svg class="dflag" viewBox="0 0 30 20" role="img" aria-label="Румъния"><title>Румъния</title><rect width="10" height="20" fill="#002b7f"/><rect x="10" width="10" height="20" fill="#fcd116"/><rect x="20" width="10" height="20" fill="#ce1126"/></svg>`;
-  // Czechia, Poland, Greece, Croatia… – the common small flags (countries.js); an unknown country is its code.
-  return flagSvg(c);
-}
 
 const scopeLink = (extra = {}) => {
   // The same choice for the orders list: the market, the shops of the country, the shop, the courier.
@@ -76,18 +58,10 @@ function setPeriod(from, to) {
 }
 $("from").onchange = () => $("from").value && setPeriod($("from").value, $("to").value < $("from").value ? $("from").value : $("to").value);
 $("to").onchange = () => $("to").value && setPeriod($("from").value > $("to").value ? $("to").value : $("from").value, $("to").value);
-$("shop").onchange = () => {
-  state.shop = $("shop").value;
-  loadPeriod();
-};
-$("country").onchange = () => {
-  state.region = $("country").value;
-  loadPeriod();
-};
-$("courier").onchange = () => {
-  state.courier = $("courier").value;
-  loadPeriod();
-};
+$("shop").onchange = () => { state.shop = $("shop").value; loadAll(); };
+$("country").onchange = () => { state.region = $("country").value; state.shop = ""; loadAll(); };
+$("courier").onchange = () => { state.courier = $("courier").value; loadAll(); };
+$("clearScope").onclick = () => { state.shop = state.region = state.courier = ""; loadAll(); };
 $("daysToggle").onclick = () => {
   const t = $("daysTable");
   t.hidden = !t.hidden;
@@ -114,8 +88,8 @@ $("title").textContent = `Днес – ${longDate.format(new Date(P.today.from +
 
 // ---------- top: today's money and the periods ----------
 function topQuery() {
-  if (state.top.startsWith("r:")) return `region=${state.top.slice(2)}`;
-  return state.top ? `shop=${encodeURIComponent(state.top)}` : "";
+  const {region,shop,courier} = state;
+  return new URLSearchParams({region,shop,courier}).toString();
 }
 
 let topRun=0,periodRun=0,shownTop="",shownPeriod="";
@@ -139,70 +113,45 @@ async function loadTop() {
   }catch(e){if(request===topRun)showTopError(e)}
 }
 
-function renderDay(s) {
-  const t = s.periods.today;
-  const active = shopsList.filter((x) => x.orders30 > 0);
-  const countries = [...new Set(active.map((x) => x.country).filter(Boolean))].sort((a, b) => (a === "BG" ? -1 : b === "BG" ? 1 : a.localeCompare(b)));
-  const opt = (v, label) => `<option value="${esc(v)}"${state.top === v ? " selected" : ""}>${esc(label)}</option>`;
-  const shopOpts = [...shopsList].sort((a, b) => b.orders30 - a.orders30 || a.label.localeCompare(b.label, "bg"));
-  const [whole, cents] = money2.format(t.sum).split(",");
-  $("dayCard").innerHTML = `<div class="dmain">
-    <div class="lbl">Днешните приходи ${INFO("Сумата на днешните поръчки (без дублираните и изоставените колички). Сравнението е с вчерашните поръчки до същия час.")}</div>
-    <div class="hero">${esc(whole)},${esc(cents)} <span class="cur">€</span></div>
-    <div class="sub">вчера по това време: <b>${eurx(t.prev.sum)}</b></div>
-    <div class="vs">${chg(t.sum, t.prev.sum)} <span>спрямо вчера</span></div></div>
-    <div class="sep"></div>
-    <div class="dside"><div class="meta">
-      <span class="mlbl" title="Магазини с поръчки през последните 30 дни">${num(active.length)} ${active.length === 1 ? "сайт" : "сайта"}</span>
-      <select id="topScope" aria-label="Чии числа показва горната част">
-        ${opt("", "Всички магазини")}${opt("r:bg", "Само България")}${opt("r:abroad", "Само чужбина")}
-        <optgroup label="Магазин">${shopOpts.map((x) => opt(x.id, x.label + (x.orders30 ? "" : " (без поръчки)"))).join("")}</optgroup>
-      </select>
-    </div>
-    <div class="meta">
-      <span class="mlbl">${num(countries.length)} ${countries.length === 1 ? "държава" : "държави"}</span>
-      <span class="dflags">${countries.map(flag).join("")}</span>
-    </div></div>`;
-  $("topScope").onchange = () => {
-    state.top = $("topScope").value;
-    setQs({ top: state.top });
-    loadTop().catch(showTopError);
-  };
+const average = p => p.orders ? eurx(p.sum/p.orders) : "—";
+function renderDay({periods:{today:t}}) {
+  const got = t.happened.got;
+  const metric = (label,value,note) => `<div class="od-metric"><span>${label}</span><strong>${value}</strong><small>${note}</small></div>`;
+  $("dayCard").innerHTML =
+    metric("Стойност на поръчките", eurx(t.sum), `${chg(t.sum,t.prev.sum)} вчера до този час · ${eurx(t.prev.sum)}`) +
+    metric("Валидни поръчки", num(t.orders), `${chg(t.orders,t.prev.orders)} вчера · ${num(t.prev.orders)}`) +
+    metric("Средна поръчка", average(t), `${num(t.items)} бр. продукти`) +
+    metric("Получени пратки", eurx(got.sum), `${num(got.n)} получени днес`);
 }
 
+function markPeriod() {
+  document.querySelectorAll("#ordersCard button").forEach(b =>
+    b.setAttribute("aria-pressed",String(b.dataset.from === state.from && b.dataset.to === state.to)));
+}
 function renderOrders(s) {
-  // [period, title, what it is compared with]
-  const cols = [
-    ["today", "Днес", (p) => `вчера до сега: ${num(p.prev.orders)}`],
-    ["yesterday", "Вчера", (p) => `пред. ден: ${num(p.prev.orders)}`],
-    ["week", "Тази седмица", (p) => `пред. седмица до днес: ${num(p.prev.orders)}`],
-    ["month", "Този месец", (p) => `пред. месец до днес: ${num(p.prev.orders)}`],
-    ["lastMonth", "Миналия месец", (p) => `пред. месец: ${num(p.prev.orders)}`],
-  ];
-  $("ordersCard").innerHTML = `<div class="lbl">Поръчки ${INFO("Направените поръчки (с отказаните, без дублираните и изоставените). Докато периодът не е свършил, се сравнява с периода преди до същия момент. Натисни сумата, за да видиш периода долу.")}</div>
-    <div class="ocols">${cols
-      .map(([k, title, prevText]) => {
-        const p = s.periods[k];
-        const h = p.happened || { got: { n: 0, sum: 0 }, back: { n: 0, sum: 0 }, sent: 0 };
-        const aov = p.orders ? p.sum / p.orders : 0;
-        const basket = p.orders ? Math.round((p.items / p.orders) * 10) / 10 : 0;
-        return `<div class="ocol">
-          <div class="oh">${title}</div>
-          <div class="onum">${num(p.orders)}</div>
-          <div class="op" title="${esc(dayLabel(p.prev.from))}${p.prev.from !== p.prev.to ? ` – ${esc(dayLabel(p.prev.to))}` : ""}${p.prev.sameMoment ? ", до същия час" : ""}">${prevText(p)}</div>
-          <div class="oc">${chg(p.orders, p.prev.orders)}</div>
-          <div class="oa"><span title="Средна стойност на поръчка">AOV: ${eurx(aov)}</span> <span class="bk" title="Средно бройки в поръчка">${BASKET}${String(basket).replace(".", ",")}</span></div>
-          <button class="osum" data-from="${p.from}" data-to="${p.to}" title="Покажи този период долу">${eurx(p.sum)}</button>
-          <div class="ol"><span>Поръчки НП:</span><b>${num(p.orders - p.noCod)}</b></div>
-          <div class="ol"><span>Поръчки без НП:</span><b>${num(p.noCod)}</b></div>
-          <div class="ol"><span>Отказани:</span><b>${num(p.canceled)}</b></div>
-          <div class="ol got" title="Пратки, които клиентите са взели (платили) в този период – без значение кога е направена поръчката"><span>Получени:</span><b>${num(h.got.n)} · ${eur(h.got.sum)}</b></div>
-          <div class="ol"><span>Изпратени:</span><b>${num(h.sent)}</b></div>
-          <div class="ol"><span>Върнати:</span><b>${num(h.back.n)}${h.back.n ? ` · ${eur(h.back.sum)}` : ""}</b></div>
-        </div>`;
-      })
-      .join("")}</div>`;
-  $("ordersCard").querySelectorAll(".osum").forEach((b) => (b.onclick = () => setPeriod(b.dataset.from, b.dataset.to)));
+  const rows = [["today","Днес"],["yesterday","Вчера"],["week","Тази седмица"],["month","Този месец"],["lastMonth","Миналия месец"]];
+  $("ordersCard").innerHTML = `<table class="od-matrix"><thead><tr>
+    <th scope="col">Период</th><th scope="col">Поръчки</th><th scope="col">Стойност</th><th scope="col">Средно</th>
+    <th scope="col">Изпратени</th><th scope="col">Получени</th><th scope="col">Върнати</th><th scope="col">Отказани</th>
+    </tr></thead><tbody>${rows.map(([key,title]) => {
+      const p = s.periods[key], h = p.happened;
+      const prev = `${dayLabel(p.prev.from)} – ${dayLabel(p.prev.to)}${p.prev.sameMoment?", до същия час":""} · ${num(p.prev.orders)} поръчки за ${eurx(p.prev.sum)}`;
+      return `<tr><th scope="row"><button type="button" data-from="${p.from}" data-to="${p.to}">${title}</button></th>
+        <td title="${esc(prev)}"><b>${num(p.orders)}</b> ${chg(p.orders,p.prev.orders)}</td>
+        <td title="${esc(prev)}"><b>${eurx(p.sum)}</b> ${chg(p.sum,p.prev.sum)}</td>
+        <td>${average(p)}</td><td>${num(h.sent)}</td>
+        <td>${num(h.got.n)}<small>${eurx(h.got.sum)}</small></td>
+        <td>${num(h.back.n)}<small>${h.back.n ? eurx(h.back.sum) : ""}</small></td>
+        <td class="od-excluded">${num(p.canceled)}</td></tr>`;
+    }).join("")}</tbody></table>`;
+  for (const tr of $("ordersCard").querySelectorAll("tbody tr")) {
+    tr.onclick = () => {
+      const {from,to} = tr.querySelector("button").dataset;
+      setPeriod(from,to);
+      $("detail").scrollIntoView({block:"start"});
+    };
+  }
+  markPeriod();
 }
 
 function showTopError(e) {
@@ -220,27 +169,28 @@ function fillShopChoices() {
   const abroad = countries.filter((c) => c !== "BG");
   $("country").innerHTML =
     `<option value="">Всички държави</option><option value="bg">България</option>` +
-    (abroad.length ? `<option value="abroad">Чужбина (всички)</option>${abroad.length > 1 ? abroad.map((c) => `<option value="${esc(c)}">${esc(countryName(c))}</option>`).join("") : ""}` : "");
+    (abroad.length ? `<option value="abroad">Чужбина (всички)</option>${abroad.length > 0 ? abroad.map((c) => `<option value="${esc(c)}">${esc(countryName(c))}</option>`).join("") : ""}` : "");
   $("country").value = state.region;
   if ($("country").value !== state.region) $("country").value = "";
-  const byMarket = [...shopsList].sort((a, b) => (a.region === b.region ? a.label.localeCompare(b.label, "bg") : a.region === "bg" ? -1 : 1));
-  $("shop").innerHTML = `<option value="">Всички сайтове</option>` + byMarket.map((x) => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join("");
+  const byMarket = shopsList.filter(s => !state.region || s.region === state.region || s.country === state.region).sort((a, b) => (a.region === b.region ? a.label.localeCompare(b.label, "bg") : a.region === "bg" ? -1 : 1));
+  $("shop").innerHTML = `<option value="">Всички магазини</option>` + byMarket.map((x) => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join("");
   $("shop").value = state.shop;
   $("courier").value = state.courier;
 }
 
 // ---------- the chosen period ----------
 async function loadPeriod() {
+  markPeriod();
   const request=++periodRun;
   const key=JSON.stringify([state.from,state.to,state.region,state.courier,state.shop]);
-  setQs({ region: state.region, courier: state.courier, from: state.from, to: state.to, shop: state.shop });
+  setQs({ top:"", region: state.region, courier: state.courier, from: state.from, to: state.to, shop: state.shop });
   $("from").value = state.from;
   $("to").value = state.to;
   const k = PRESETS.find((k) => P[k].from === state.from && P[k].to === state.to);
   $("preset").value = k || "custom";
   document.getElementById("app").classList.add("loading");
   try {
-    const d = await api(`/api/stats?from=${state.from}&to=${state.to}&region=${encodeURIComponent(state.region)}&courier=${state.courier}&shop=${encodeURIComponent(state.shop)}`);
+    const d = await api(`/api/stats?from=${encodeURIComponent(state.from)}&to=${encodeURIComponent(state.to)}&${topQuery()}`);
     if(request!==periodRun)return;
     shownPeriod=key;
     last = d;
@@ -277,38 +227,37 @@ function renderCards(d) {
   const from = state.from;
   const to = state.to;
 
-  // Общ доход: the money of the orders made in the period, by where it is now.
+  // Стойност на поръчките: the money of the orders made in the period, by where it is now.
   const income = `<div class="tcard inc">
-    <div class="lbl">Общ доход ${INFO(`Сумата на поръчките, направени в периода, разделена според това къде са сега. Стрелката: спрямо ${prevTxt}.`)}</div>
+    <div class="lbl">Стойност на поръчките ${INFO(`Сумата на поръчките, направени в периода, разделена според това къде са сега. Стрелката: спрямо ${prevTxt}.`)}</div>
     <div class="hero">${eurx(d.sum)}</div>
     <div class="vs">${chg(d.sum, d.prev.sum)}</div>
     <div class="clines">
-      ${line("Взети (платени)", L.taken, scopeLink({ stage: "delivered", from, to }), "good")}
-      ${line("НП на път и в офис", L.transit, scopeLink({ stage: "shipped,at_office", from, to }))}
-      ${line("НП изготвени, без пикап", L.prepared, scopeLink({ stage: "prepared", from, to }))}
-      ${line("НП нови, без пратка", L.fresh, scopeLink({ stage: "new", from, to }))}
-      ${line("НП върнати", L.returned, scopeLink({ stage: "returned", from, to }), "bad")}
-      ${line("Отказани преди изпращане", L.canceled, scopeLink({ stage: "canceled", from, to }))}
+      ${line("Получени с наложен платеж", L.taken, scopeLink({ stage: "delivered", from, to }), "good")}
+      ${line("На път и в офис", L.transit, scopeLink({ stage: "shipped,at_office", from, to }))}
+      ${line("С готова товарителница", L.prepared, scopeLink({ stage: "prepared", from, to }))}
+      ${line("Нови, без пратка", L.fresh, scopeLink({ stage: "new", from, to }))}
+      ${line("Върнати", L.returned, scopeLink({ stage: "returned", from, to }), "bad")}
       ${line("Предплатени (карта, банка)", L.prepaid, scopeLink({ from, to }))}
       ${L.archived.n ? line("Архивирани", L.archived, scopeLink({ stage: "archived", from, to })) : ""}
     </div>
     ${idle.stale.n ? `<a class="stalelink" href="${staleLink}" title="Нови без товарителница от ${idle.staleDays?.new || 14}+ дни или на път без новини ${idle.staleDays?.shipped || 21}+ дни. Отвори ги и ги архивирай, ако са приключени.">без движение: ${num(idle.stale.n)} за ${eurx(idle.stale.sum)} ›</a>` : ""}
   </div>`;
 
-  // Общо поръчки
+  // Валидни поръчки
   const aov = d.orders ? d.sum / d.orders : 0;
   const basket = d.orders ? Math.round((d.items / d.orders) * 10) / 10 : 0;
   const orders = `<div class="tcard ord">
-    <div class="lbl">Общо поръчки</div>
+    <div class="lbl">Валидни поръчки</div>
     <div class="hero">${num(d.orders)}</div>
-    <div class="vs">${chg(d.orders, d.prev.orders)} <span>AOV: ${eurx(aov)}</span> <span class="bk" title="Средно бройки в поръчка">${BASKET}${String(basket).replace(".", ",")}</span></div>
+    <div class="vs">${chg(d.orders, d.prev.orders)} <span>Средно ${eurx(aov)}</span> <span class="bk" title="Средно бройки в поръчка">${BASKET}${String(basket).replace(".", ",")}</span></div>
     <div class="clines">
-      <div class="cl"><span>Поръчки НП</span><b>${num(d.cod.n)}</b></div>
-      <div class="cl"><span>Поръчки без НП</span><b>${num(d.cod.no)}</b></div>
+      <div class="cl"><span>С наложен платеж</span><b>${num(d.cod.n)}</b></div>
+      <div class="cl"><span>Без наложен платеж</span><b>${num(d.cod.no)}</b></div>
       <div class="cl"><span title="Без тези без движение и архивираните">Още не са приключили</span><b>${num(d.openNow.n)}</b></div>
       <div class="cl good"><span title="От пратките, които вече имат изход (взети или върнати)">Взети от приключилите</span><b>${pct(d.takenRate)}</b></div>
       <div class="cl"><span>Върнати${d.refused ? ` <small>отказани на място ${num(d.refused)}</small>` : ""}</span><b>${num(st.returned.n)}</b></div>
-      <div class="cl"><span>Отказани преди изпращане</span><b>${num(st.canceled.n)}</b></div>
+      ${line("Извън общия брой · отказани", L.canceled, scopeLink({ stage: "canceled", from, to }), "od-excluded")}
     </div>
   </div>`;
 
@@ -317,13 +266,13 @@ function renderCards(d) {
   const pr = d.profit;
   const costLine = (label, v, note = "") => `<div class="cl"><span>${label}${note ? ` <small>${note}</small>` : ""}</span><b>${eurx(v)}</b></div>`;
   const adsLine =
-    c.ads != null
+    c?.ads != null
       ? costLine("Реклама Meta", c.ads, "всички профили")
-      : c.adsScoped
+      : c?.adsScoped
         ? `<div class="cl zero" title="Рекламните профили не са по магазини – разходът е само при „всички“"><span>Реклама Meta</span><b>само за всички</b></div>`
         : "";
   const issues=sourceText(d.sources);
-  const costs = `<div class="tcard cost">
+  const costs = !c || !pr ? "" : `<div class="tcard cost">
     ${issues?`<div role="alert" class="note err">Непълни данни · ${esc(issues)}. Печалбата е предварителна.</div>`:""}
     <div class="lbl">Разходи ${INFO(`Куриерите и стоката са за поръчките от периода (стоката – за взетите и тези в процес, по доставната цена от Склад). Рекламата и SMS-ите – за дните на периода. Стрелката: спрямо ${prevTxt}.`)}</div>
     <div class="hero">${eurx(c.total)}</div>
@@ -336,11 +285,12 @@ function renderCards(d) {
       ${c.calls && c.calls.n ? `<div class="cl aside" title="ElevenLabs кредитите не са в евро и не са в сумата"><span>AI обаждания <small>${num(c.calls.talked)} разговора</small></span><b>${num(c.calls.credits)} кредита</b></div>` : ""}
     </div>
     <div class="profit ${pr.all < 0 ? "neg" : ""}">
-      <div class="cl"><span>${issues?"Предварителна печалба":"Брутна печалба"} ${INFO("Взетите + тези, които още са в процес (без тези без движение), минус разходите горе. Ако всичко в процес бъде взето.")}</span><b>${eurx(pr.all)}</b></div>
+      <div class="cl"><span>${issues?"Предварителна печалба":"Прогнозна печалба"} ${INFO("Взетите + тези, които още са в процес (без тези без движение), минус разходите горе. Ако всичко в процес бъде взето.")}</span><b>${eurx(pr.all)}</b></div>
       <div class="cl sub"><span>при ${pr.rate}% взети${pr.rateGuess ? " (обичайно)" : ""}</span><b>≈ ${eurx(pr.likely)}</b></div>
     </div>
   </div>`;
 
+  $("cards3").classList.toggle("two",!costs);
   $("cards3").innerHTML = income + orders + costs;
 
   // In the period itself: what happened (whenever the orders were made).
@@ -355,7 +305,7 @@ function renderCards(d) {
 
 function renderStages(d) {
   // Abandoned carts are not orders: not on the dashboard.
-  const ORDER = STAGE_ORDER.filter((k) => d.stages[k]);
+  const ORDER = STAGE_ORDER.filter((k) => d.stages[k] && !["canceled","abandoned","duplicate"].includes(k));
   const max = Math.max(1, ...ORDER.map((k) => d.stages[k].n));
   $("stages").innerHTML = ORDER.filter((k) => k !== "archived" || d.stages[k].n)
     .map((k) => {
@@ -493,7 +443,7 @@ function renderShops(d) {
     tr.onclick = () => {
       state.shop = tr.dataset.shop;
       $("shop").value = state.shop;
-      loadPeriod();
+      loadAll();
       $("cards3").scrollIntoView({ behavior: "smooth", block: "start" });
     };
   });
@@ -510,11 +460,13 @@ function renderProducts(d) {
 }
 
 function loadAll() {
-  setQs({ top: state.top });
-  // The summary brings the shops and countries for the choices below, so the period waits for it (it is quick).
-  return loadTop()
-    .catch(showTopError)
-    .then(loadPeriod);
+  $("clearScope").hidden = !(state.region || state.shop || state.courier);
+  if (shopsList.length) fillShopChoices();
+  if (!shownTop.startsWith(topQuery()+"|")) {
+    $("dayCard").textContent = "Зареждам днешните поръчки…";
+    $("ordersCard").replaceChildren();
+  }
+  return Promise.all([loadTop(), loadPeriod()]);
 }
 
 loadAll();

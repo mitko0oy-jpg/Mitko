@@ -1,3 +1,5 @@
+import { one } from "../lib/db.mts";
+import { describePlan } from "../lib/plan-policy.mts";
 // Public: what a customer typed in a shop's order form (sent by /c.js on the shop pages).
 // Plain text body (no preflight), accepted only from the shops' own domains, rate-limited per IP.
 import type { Config } from "@netlify/functions";
@@ -23,6 +25,8 @@ export default async (req: Request, ctx: any) => {
     } catch {
       return done(400);
     }
+    const scope=await one("SELECT (SELECT value FROM settings WHERE key='tier@'||s.company_id) AS tier FROM shops s WHERE id=$1 AND active",[shop]);
+    if(!scope || describePlan(scope.tier).level < (["ping","snap","lpm"].includes(data?.t) ? 4 : 2)) return done(204);
     // A sign of life of an open page (Сега в сайтовете): every ~30 s per tab, so its own, higher limit.
     if (data?.t === "ping") {
       if (!(await hit(`ping:${clientIp(req, ctx)}`, 600, 3600))) return done(429);
