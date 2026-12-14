@@ -1,3 +1,4 @@
+import {board,adjust} from "../lib/profit-board.mts";
 import {closing} from "../lib/closing.mts";
 import {foreignReport} from "../lib/foreign-limits.mts";
 import type { Config } from "@netlify/functions";
@@ -35,6 +36,7 @@ export default handle(async (req) => {
   const [a, b, c] = sub(req, "/api/acc");
 
   if (req.method === "GET") {
+    if(!b && (a==="profit"||a==="profit-meta")) return json(await board(url,a==="profit-meta"));
     if(a==="closing"&&["director","programs","review","excel","pdf"].includes(b))
       return closing(monthOf(url),b,{id:url.searchParams.get("id")},who);
     if (a === "foreign-limits") return json(await foreignReport());
@@ -81,6 +83,7 @@ export default handle(async (req) => {
 
   if (req.method !== "POST") throw notFound();
   const data = await body(req, a==="closing" ? 4500000 : a === "import" ? 3_000_000 : 64_000);
+  if(a==="profit"&&!b)return json(await adjust(data,who));
   if(a==="closing"&&["gmail","status","statement","link","upload","remove","send"].includes(b))
     return closing(data?.month,b,data,who);
   if (a === "settings") return json(await saveSettings(data));

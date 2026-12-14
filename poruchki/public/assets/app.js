@@ -4,7 +4,7 @@ export const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 // Only retry reads that cannot trigger a sync, a charge or an outgoing communication.
-const safeRead = /^\/api\/(?:orders(?:\/\d+)?|klienti|leads|stock|stats\/summary|live|pat|calls\/stats|acc\/months|shops|onboarding\/entry)(?:\?|$)/;
+const safeRead = /^\/api\/(?:orders(?:\/\d+)?|klienti|leads|stock|stats\/summary|live|pat|calls\/stats|acc\/(?:months|profit|profit-meta|report)|shops|onboarding\/entry)(?:\?|$)/;
 let incident;
 const rememberFailure = (check, status=0) => { incident={check,status,at:Date.now()}; };
 export async function api(path, { method = "GET", body } = {}) {
@@ -308,6 +308,7 @@ function menuGroups(u) {
       t: "Финанси",
       ic: ICONS.wallet,
       items: [
+        u.role === "admin" && ["/pechalba/", "Табло Печалба", "pechalba", ICONS.wallet, "Резултат, прогноза и източници"],
         ["/fakturi/", "Фактури", "fakturi", ICONS.receipt, "Фактури и проформи"],
         // The books are for the owner of the company only.
         u.role === "admin" && ["/schetovodstvo/", "Счетоводство", "schetovodstvo", ICONS.ledger, "Печалба, ДДС, НАП, банка"],

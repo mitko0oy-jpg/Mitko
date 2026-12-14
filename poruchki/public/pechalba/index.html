@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="bg"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Табло Печалба · OrderDesk</title>
+<link rel="icon" href="/assets/icon.svg"><link rel="stylesheet" href="/assets/app.css"><link rel="stylesheet" href="/assets/pechalba.css">
+<script src="/assets/theme.js"></script></head>
+<body><main id="app" class="stack profit">
+<div class="row spread"><h1>Табло Печалба</h1><div class="row"><span id="stamp" class="muted" role="status"></span><button class="btn" id="refresh">↻ Обнови</button></div></div>
+<form id="filters" class="row"><div id="ranges" class="row"></div>
+<input id="start" type="date" required aria-label="От дата"><input id="end" type="date" required aria-label="До дата">
+<select id="shop" aria-label="Магазин"><option value="">Всички магазини</option></select><button class="btn">Приложи</button></form>
+<div id="summary" class="stack" aria-live="polite">Зареждане…</div>
+<section class="card stack"><div class="row spread"><h2>Проверка на данните</h2><a href="/menidzhar/">Рекламен мениджър ↗</a></div><div id="checks"></div></section>
+<details class="card"><summary>Корекции на разходите и история</summary>
+<p>Само за тази прогноза. Положителна сума добавя разход, отрицателна го намалява. За отмяна запиши обратната сума със същата дата и магазин.</p>
+<form class="row" id="edit"><select required id="target" aria-label="Магазин за корекция"></select><input id="day" required type="date" aria-label="Дата на разхода">
+<input id="amount" required type="number" step=".01" min="-1000000" max="1000000" placeholder="Сума в €" aria-label="Сума в евро">
+<input id="reason" required minlength="3" maxlength="180" placeholder="Основание" aria-label="Основание"><button class="btn" id="save">Запиши корекция</button></form>
+<p id="message" role="status"></p><div id="log"></div></details>
+<section class="card stack"><div class="row spread"><h2 id="month"></h2><button class="btn" id="books">Покажи отчета</button></div>
+<div id="report"></div><div id="links" class="row"></div></section>
+</main><script type="module" src="/assets/profit-board.js"></script></body></html>

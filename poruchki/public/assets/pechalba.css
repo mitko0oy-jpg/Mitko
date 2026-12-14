@@ -1,0 +1,17 @@
+.profit{font-variant-numeric:tabular-nums}.profit .row{flex-wrap:wrap;gap:10px}
+.profit :is(input,select){width:auto;max-width:100%;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:inherit}
+.profit .row select{flex:1;min-width:145px}.profit #amount{width:128px}
+.profit .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.metrics article{padding:20px;border-radius:18px;border:1px solid var(--line);background:var(--surface);display:grid;gap:8px;align-content:start}
+.metrics article:first-child,.profit [aria-pressed=true]{background:#10483f;color:#fff;border-color:#10483f}
+.metrics strong{font-size:clamp(20px,2.1vw,32px);letter-spacing:-.04em;line-height:1.2}
+.metrics small{opacity:.82}.profit summary{cursor:pointer;font-weight:650}
+.profit .warn{background:color-mix(in srgb,#eda71d 13%,var(--surface));border-left:4px solid #d99014;padding:14px 18px;border-radius:10px;overflow-wrap:anywhere}
+.profit .pick{background:none;color:var(--accent);border:0;cursor:pointer;font:inherit;font-weight:600;text-align:left;padding:0}
+.profit .charts{display:flex;align-items:end;gap:5px;overflow:auto;padding:12px 0}
+.charts button{flex:1;min-width:44px;background:transparent;cursor:pointer;border:none;color:inherit;font-size:12px}
+.charts i{display:block;background:#36ae92;border-radius:5px 5px 0 0;margin:6px auto;max-width:75px}
+.profit .source{display:grid;grid-template-columns:1fr auto;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.profit .source span:last-child{text-align:right}.profit .source b{color:var(--bad)}
+.profit #links{gap:20px}.profit #log{overflow-wrap:anywhere}.profit .tbl{width:100%;white-space:nowrap}.profit .tbl td:not(:first-child),.profit .tbl th:not(:first-child){text-align:right}
+@media(max-width:850px){.profit .metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metrics article{padding:13px}.profit .source{font-size:13px}.profit #ranges{gap:4px}.profit #ranges button{padding:7px}.profit input[type=date]{max-width:46%}}
