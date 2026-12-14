@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Заяви своя достъп · OrderDesk</title>
+  <link rel="icon" href="/assets/icon.svg"><link rel="stylesheet" href="/assets/early-access.css">
+  <script defer src="/assets/early-access.js"></script>
+</head>
+<body>
+<header><a class="brand" href="https://dimitrov-73.convertbuilder.com/"><img src="/assets/icon.svg" width="36" height="36" alt="">Order<span>Desk</span></a><a class="back" href="https://dimitrov-73.convertbuilder.com/#od-faq">← Към плановете</a></header>
+<main>
+<section class="intro">
+  <div class="tag"><i></i> Ранен достъп</div>
+  <h1>Заяви своя достъп до <em>OrderDesk</em></h1>
+  <p>Остави имейла си. Когато отворим достъпа, ще получиш покана и преференциална оферта.</p>
+  <div class="summary">
+    <div><span>Интересувам се от</span><strong id="planName">OrderDesk</strong></div>
+    <div><span>За плащане днес</span><strong>0 €</strong></div>
+    <small>Заявката е безплатна и не те обвързва с абонамент.</small>
+  </div>
+</section>
+<section class="box">
+  <h2>Къде да ти изпратим поканата?</h2>
+  <form id="request" method="post" action="/api/interest">
+    <div class="fields">
+      <label>Име<input name="name" autocomplete="name" required minlength="2" maxlength="80" placeholder="Твоето име"></label>
+      <label>Имейл<input name="email" type="email" required autocomplete="email" maxlength="200" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="name@example.com"></label>
+      <label>Кой план те интересува?
+        <select name="plan">
+          <option value="0">Още не съм решил</option><option value="1">Старт · до 3 магазина</option><option value="2">Растеж · до 5 магазина</option><option value="3">Бизнес · до 10 магазина</option><option value="4">Макс · без лимит</option>
+        </select>
+      </label>
+      <label>Колко магазина имаш? <span>По желание</span>
+        <select name="shops">
+          <option value="0">Избери от списъка</option><option value="1">Подготвям първия си магазин</option><option value="2">1 магазин</option><option value="3">2–3 магазина</option><option value="4">4–5 магазина</option><option value="5">6–10 магазина</option><option value="6">11 или повече</option>
+        </select>
+      </label>
+      <div hidden><label>Остави празно<input name="website" tabindex="-1" autocomplete="off"></label></div>
+    </div>
+    <label class="consent"><input type="checkbox" name="notify" required><span>Искам да получа имейл с покана и преференциална оферта, когато OrderDesk е готов.</span></label>
+    <p id="error" role="alert" hidden></p>
+    <button id="submit" disabled>Заяви своя достъп <span aria-hidden="true">→</span></button>
+    <noscript>Включи JavaScript, за да изпратиш заявката си.</noscript>
+    <a class="privacy" href="/privacy/#interest" target="_blank" rel="noopener">Как използваме данните ти ↗</a>
+  </form>
+</section>
+</main>
+<footer><span>OrderDesk</span><a href="/vhod/">Вход за настоящи потребители</a></footer>
+</body></html>

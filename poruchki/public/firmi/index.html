@@ -34,18 +34,28 @@
     </div>
     <p class="muted small" style="margin:0">Всяка фирма има свои магазини, поръчки и настройки. Администраторът ѝ добавя колегите си.</p>
     <details><summary><b>Нива и цени</b></summary><div id="catalog"></div></details>
-    <section class="card" id="registrationPanel" hidden>
+    <section class="card stack" id="interest">
       <div class="row spread">
-        <h2>Самостоятелна регистрация</h2>
-        <span class="pill" id="registrationState" role="status"></span>
+        <h2>Заявки за достъп</h2>
+        <div class="row">
+          <a class="btn sm" href="/zayavka/" target="_blank" rel="noopener">Виж формата ↗</a>
+          <button type="button" class="btn sm" id="copyInterest">Копирай линка</button>
+          <button type="button" class="btn sm" id="refreshInterest">Обнови</button>
+        </div>
       </div>
-      <p class="small" id="registrationNote"></p>
-      <div class="row">
-        <a href="/registracia/" id="registrationLink" target="_blank" rel="noopener" style="overflow-wrap:anywhere">Страница за регистрация</a>
-        <button class="btn sm" type="button" id="copyRegistration">Копирай линка</button>
-        <button class="btn sm" type="button" id="toggleRegistration"></button>
+      <p class="small muted" id="signupNotice"></p>
+      <div id="interestStats" class="row" aria-live="polite"></div>
+      <div id="planStats" class="row"></div>
+      <small class="muted">Броим първата заявка от всеки имейл. Отварянията включват повторни посещения без вход в профил. Проверките с тестов адрес не влизат в заявките.</small>
+      <div class="scroll" id="interestTable"></div>
+      <div class="row spread">
+        <span class="muted small" id="interestMessage" role="status"></span>
+        <div class="row" id="interestNav" hidden>
+          <button id="interestPrev" type="button" class="btn sm">Назад</button>
+          <span id="interestPage" class="small"></span>
+          <button id="interestNext" type="button" class="btn sm">Напред</button>
+        </div>
       </div>
-      <div id="registrationMessage" class="small" role="status"></div>
     </section>
     <section class="card">
       <div class="row spread">

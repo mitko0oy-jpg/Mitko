@@ -32,32 +32,42 @@ function render(list) {
     .join("")}</tbody>`;
 }
 
-function showRegistration(open) {
-  if (typeof open !== "boolean") return;
-  $("registrationLink").textContent = $("registrationLink").href;
-  $("registrationState").textContent = open ? "Отворена" : "Спряна";
-  $("registrationNote").textContent = open
-    ? "Всеки с линка може да създаде отделна фирма без карта и да започне с план „Старт“ за до 3 активни магазина. Имейлът служи за вход и не се потвърждава с код."
-    : "Нови регистрации през линка са спрени. Съществуващите профили и ръчното добавяне на фирми продължават да работят.";
-  $("toggleRegistration").textContent = open ? "Спри новите регистрации" : "Разреши регистрациите";
-  $("toggleRegistration").onclick = async () => {
-    $("toggleRegistration").disabled = true;
-    $("registrationMessage").textContent = "";
-    try {
-      const state = await api("/api/companies/registration", {method:"POST",body:{open:!open}});
-      showRegistration(state.registrationOpen);
-    } catch (e) {
-      $("registrationMessage").textContent = e.message;
-    } finally { $("toggleRegistration").disabled = false; }
-  };
-  $("copyRegistration").onclick = async () => {
-    try {
-      await navigator.clipboard.writeText($("registrationLink").href);
-      $("registrationMessage").textContent = "Линкът е копиран.";
-    } catch { $("registrationMessage").textContent = "Маркирай и копирай адреса на страницата."; }
-  };
-  $("registrationPanel").hidden = false;
+let interestPage=1;
+const sources={header:"Меню",hero:"Начало",plans:"Планове",story:"Под плановете",end:"Край",login:"Вход",direct:"Директно",legacy:"Стар линк"};
+async function loadInterest(page=1){
+  const btn=$("refreshInterest");
+  if(btn.disabled) return;
+  btn.disabled=true;
+  $("interestMessage").textContent="Зареждам…";
+  try {
+    const {size,stats,items,info,planNames,shopBands}=await api("/api/interest?page="+page);
+    const total=stats.reduce((n,r)=>n+Number(r.total),0);
+    const recent=stats.reduce((n,r)=>n+Number(r.recent),0);
+    const counts=new Map(stats.map(r=>[Number(r.plan),Number(r.total)]));
+    $("interestStats").innerHTML=[
+      ["Отваряния на формата",info.opens],["Уникални заявки",total],["От тях през последните 7 дни",recent]
+    ].map(([label,n])=>`<div class="card" style="flex:1 1 155px"><div class="small muted">${label}</div><b style="font-size:26px">${num(n)}</b></div>`).join("");
+    $("planStats").innerHTML=[1,2,3,4,0].map(i=>`<span class="pill">${esc(planNames[i])} · ${num(counts.get(i)||0)}</span>`).join("");
+    $("interestTable").innerHTML=items.length?`<table class="tbl"><thead><tr><th>Получена</th><th>Име</th><th>Имейл</th><th>План</th><th>Магазини</th><th>Откъде</th></tr></thead><tbody>${
+      items.map(r=>`<tr><td>${esc(when(r.created))}</td><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td>${esc(planNames[r.plan])}</td><td>${esc(shopBands[r.shops]||"–")}</td><td>${esc(sources[r.source]||"Директно")}</td></tr>`).join("")
+    }</tbody></table>`:'<p class="muted">Още няма заявки за достъп.</p>';
+    interestPage=page;
+    $("interestNav").hidden=total<=size;
+    $("interestPrev").disabled=page===1;
+    $("interestNext").disabled=page*size>=total;
+    $("interestPage").textContent=page+" от "+Math.max(1,Math.ceil(total/size));
+    $("interestMessage").textContent=info.checked?"Последна тестова заявка · "+when(info.checked):"";
+  } catch(e) { $("interestMessage").textContent=e.message; }
+  finally { btn.disabled=false; }
 }
+$("refreshInterest").onclick=()=>loadInterest();
+$("interestPrev").onclick=()=>loadInterest(Math.max(1,interestPage-1));
+$("interestNext").onclick=()=>loadInterest(interestPage+1);
+$("copyInterest").onclick=async()=>{
+  const link=location.origin+"/zayavka/";
+  try { await navigator.clipboard.writeText(link);$("interestMessage").textContent="Линкът към формата е копиран."; }
+  catch { $("interestMessage").textContent=link; }
+};
 
 async function load() {
   try {
@@ -66,7 +76,8 @@ async function load() {
     $("catalog").innerHTML=plans.cards();
     $("newPlan").innerHTML=plans.choices({level:1,extra:0});
     render(data.companies);
-    showRegistration(data.registrationOpen);
+    $("signupNotice").textContent=data.registrationOpen ? "Самостоятелната регистрация е активна." : "Самостоятелната регистрация е спряна. Заявката не създава профил.";
+    loadInterest();
   } catch (e) {
     $("list").innerHTML = `<tbody><tr><td class="err">${esc(e.message)}</td></tr></tbody>`;
   }
