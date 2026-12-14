@@ -1,7 +1,7 @@
 // Retry reads only. Never replay mutations or authentication failures.
 export function temporary(e:any){
   const code=Number(e?.code||e?.status||0);
-  if([190,10,200,294,400,401,403,404,100,4,17,32,613,80004,429].includes(code))return false;
+  if(e?.status===429||[190,102,10,200,294,400,401,403,404,100,4,17,32,613,80004,429].includes(code))return false;
   return e?.transient===true || [1,2,408,500,502,503,504].includes(code) ||
     ["TimeoutError","AbortError"].includes(e?.name) || /intermittent error|upstream_error|failed to fetch|fetch failed|не отговаря|временно недостъпен/i.test(e?.message||"");
 }
@@ -39,4 +39,10 @@ export function checkStats(rows:any[],known:{day:string}[],from:string,to:string
 export function outdated(row:any,now=Date.now()){
   const time=Date.parse(row.synced_at||"");
   return !!row.last_error||!Number.isFinite(time)||now-time>3*3600000;
+}
+// Limit the affected connection only. A successful read clears its penalty.
+export function readPenalty(err:any,previous:{count:number;until:number}|null,now=Date.now()){
+  if(![4,17,32,613,80004,429].includes(Number(err?.code))&&err?.status!==429)return null;
+  const count=previous&&now-previous.until<3*3600000?Math.min(4,previous.count+1):1;
+  return {count,until:now+Math.min(60,10*2**(count-1))*60000};
 }

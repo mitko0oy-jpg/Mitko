@@ -1,4 +1,4 @@
-import {checkStats,outdated} from "./reliable-read.mts";
+import {checkStats,outdated,readPenalty} from "./reliable-read.mts";
 import { applicable, forbiddenCopy, readBook } from "./business-memory.mts";
 import {entryReport,entryReason,checkEntry} from "./entry-ads.mts";
 import { exactAd } from "./ad-source.mts";
@@ -345,11 +345,22 @@ export async function syncMeta(deadline: number, only = "", quick = false) {
     if (only && only !== "*" && a.id !== only) continue;
     if (!only && !s.accounts[a.id]?.managed) continue;
     if (Date.now() > deadline) break;
+    const key=cKey("meta-read-limit:"+a.id);
+    const previous=await getSetting<{count:number;until:number}>(key);
+    const limited=(until:number)=>"Meta ограничи заявките. Следваща проверка най-рано в "+new Date(until).toLocaleTimeString("bg-BG",{timeZone:"Europe/Sofia",hour:"2-digit",minute:"2-digit"})+" ч. по София.";
+    if(previous&&previous.until>Date.now()){
+      out[a.id]={error:limited(previous.until)};
+      continue;
+    }
     try {
       out[a.id] = await syncAccount(token, a, deadline, quick);
+      if(previous)await setSetting(key,null);
     } catch (e: any) {
-      out[a.id] = { error: e.message };
-      await q("UPDATE meta_accounts SET last_error = $3 WHERE company_id = $1 AND id = $2", [companyId(), a.id, String(e.message).slice(0, 300)]);
+      const penalty=readPenalty(e,previous);
+      if(penalty)await setSetting(key,penalty);
+      const message=penalty?limited(penalty.until):String(e.message);
+      out[a.id] = { error: message };
+      await q("UPDATE meta_accounts SET last_error = $3 WHERE company_id = $1 AND id = $2", [companyId(), a.id, message.slice(0,300)]);
       if (isTokenError(e)) {
         await noteTokenState(e.message);
         break;
@@ -1266,7 +1277,7 @@ export async function runAds(deadline: number) {
   const st = await getState();
   const evals: Record<string, unknown> = {};
   for (const [id, a] of Object.entries(s.accounts)) {
-    if (!a.managed || Date.now() > deadline - 2000) continue;
+    if (!a.managed || Date.now() > deadline - 2000 || !(sync as any)[id] || (sync as any)[id].error) continue;
     const mode = modeOf(s, id);
     if (mode === "manual") continue;
     const g = goalsOf(s, id);

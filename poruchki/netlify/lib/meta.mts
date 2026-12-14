@@ -30,7 +30,7 @@ export class MetaError extends Error {
 export function metaMessage(e: any): string {
   const code = Number(e?.code) || 0;
   if (code === 190) return "Токенът за Meta не е валиден или е изтекъл – сложи нов в „Връзка с Meta“.";
-  if (code === 4 || code === 17 || code === 32 || code === 613 || code === 80004) return "Meta ограничи заявките за малко (твърде много наведнъж). Ще опитам пак след няколко минути.";
+  if (code === 4 || code === 17 || code === 32 || code === 613 || code === 80004 || code === 429) return "Meta ограничи заявките за малко (твърде много наведнъж). Ще опитам пак след няколко минути.";
   if (code === 10 || code === 200 || code === 294) return `Токенът няма права за това: ${e?.message || ""}. Провери правата (ads_management) и достъпа до профила в Business Manager.`;
   return String(e?.message || e || "Грешка от Meta.");
 }
@@ -96,7 +96,7 @@ export async function graph<T = any>(token: string, method: "GET" | "POST" | "DE
   const data: any = await res.json().catch(() => null);
   if (!res.ok || data?.error) {
     const err = data?.error || {};
-    throw Object.assign(new MetaError(metaMessage({ ...err, message: err.error_user_msg || err.message || `HTTP ${res.status}` }), Number(err.code) || res.status, Number(err.error_subcode) || 0),{transient:err.is_transient===true || res.status>=500});
+    throw Object.assign(new MetaError(metaMessage({ ...err, message: err.error_user_msg || err.message || `HTTP ${res.status}` }), Number(err.code) || res.status, Number(err.error_subcode) || 0),{transient:err.is_transient===true || res.status>=500,status:res.status});
   }
   return data as T;
 }

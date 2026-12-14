@@ -35,4 +35,13 @@ test("order and Meta freshness needs an actual success with no subsequent error"
   assert.equal(outdated({synced_at,last_error:"intermittent"},now),true);
   assert.equal(outdated({synced_at},now+10800001),true);
   assert.equal(outdated({},now),true);
+});import {readPenalty} from "../netlify/lib/reliable-read.mts";
+test("rate limits back off by account and reset after inactivity",()=>{
+  let state=null,now=0;
+  for(const minutes of [10,20,40,60,60]){
+    state=readPenalty({code:80004},state,now);
+    assert.equal(state.until-now,minutes*60000);now=state.until;
+  }
+  assert.equal(readPenalty({code:429},state,now+4*3600000).count,1);
+  assert.equal(readPenalty({code:190},state),null);
 });

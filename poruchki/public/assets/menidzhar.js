@@ -209,7 +209,7 @@ function dataWarning(r){
   const at=Date.parse(r.account.synced_at||"");
   if(!r.account.last_error&&Number.isFinite(at)&&Date.now()-at<=10800000)return "";
   const time=Number.isFinite(at)?new Date(at).toLocaleString("bg-BG",{timeZone:"Europe/Sofia"}):"няма успешна синхронизация";
-  return `<div role="alert" class="note err"><b>Непълни данни · печалбата е предварителна.</b> Последни данни от Meta · ${esc(time)}. ${esc(r.account.last_error||"Нужно е обновяване.")} Новите решения са задържани.</div>`;
+  return `<div role="alert" class="note err"><b>Непълни данни · печалбата е предварителна.</b> Последни данни от Meta · ${esc(time)} · ${esc(r.account.last_error||"Нужно е обновяване.")} Новите решения са задържани.</div>`;
 }
 async function loadReport(quiet = false) {
   if (!st.acc || !WITH_REPORT.includes(st.tab)) return render();
