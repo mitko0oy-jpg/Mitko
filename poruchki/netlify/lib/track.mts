@@ -70,7 +70,10 @@ export async function apply(id: number, trackingNo: string, st: ParcelState | { 
   }
   const r = await q(
     `UPDATE orders SET parcel_status = $3, parcel_text = $4, parcel_at = $5, parcel_final = $6 OR ordered_at < now() - interval '75 days',
-            parcel_events = $7, delivered_at = $8, tracked_at = now(), track_error = NULL,
+            parcel_events = $7::jsonb || CASE WHEN office_since IS NOT NULL AND $3 <> 'at_office'
+                THEN jsonb_build_array(jsonb_build_object('at',office_since,'text','Пристигане в офис','officeArrival',true))
+                ELSE coalesce((SELECT jsonb_agg(item) FROM jsonb_array_elements(parcel_events) AS item
+                  WHERE item->>'officeArrival'='true' AND item->>'text'='Пристигане в офис'),'[]'::jsonb) END, delivered_at = $8, tracked_at = now(), track_error = NULL,
             -- A status chosen by hand lasts until the courier reports a new one for the parcel.
             manual_stage = CASE WHEN parcel_status IS DISTINCT FROM $3 THEN NULL ELSE manual_stage END,
             manual_stage_at = CASE WHEN parcel_status IS DISTINCT FROM $3 THEN NULL ELSE manual_stage_at END,

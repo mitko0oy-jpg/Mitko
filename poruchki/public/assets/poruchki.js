@@ -9,7 +9,7 @@ import { openInvoice } from "./faktura.js";
 import { COUNTRY_NAMES, shopCountry } from "./countries.js";
 
 const $ = (id) => document.getElementById(id);
-const FIELDS = ["q", "shop", "region", "courier", "from", "to", "confirmed", "sort", "product"];
+const FIELDS = ["q", "shop", "region", "courier", "from", "to", "confirmed", "officeDay", "sort", "product"];
 const state = {
   tab: qs().has("tab") ? qs().get("tab") : qs().get("stage") ? "" : "active",
   stages: new Set((qs().get("stage") || "").split(",").filter(Boolean)),
@@ -649,9 +649,10 @@ for (const f of ["from", "to", "nowaybill", "nek", "sort", "product"]) $(f).onch
 // Куриер, Потвърждение и Пазар have no dropdowns any more – a link from the dashboard or the bell can still set them,
 // and then they show as a small tag with ✕, so the list is never narrowed without it being seen.
 const XF = {
+  officeDay: ["В офис", {"6":"6-и ден","7":"7-и ден"}],
   region: ["Пазар", { bg: "България", abroad: "Чужбина" }],
   courier: ["Куриер", { speedy: "Спиди", econt: "Еконт", other: "Други" }],
-  confirmed: ["Потвърждение", { no: "Непотвърдени", ai: "Потвърдени от AI", us: "Потвърдени от нас" }],
+  confirmed: ["Потвърждение", { waiting:"За потвърждение", shipping:"За изпращане", no: "Непотвърдени", ai: "Потвърдени от AI", us: "Потвърдени от нас" }],
 };
 function renderXFilters() {
   const box = $("xFilters");

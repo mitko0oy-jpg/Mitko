@@ -101,6 +101,8 @@ function filters(u: URLSearchParams, withStage: boolean, includeCarts:boolean, s
   if (u.get("stale") === "1" && !skip.stale) parts.push(STALE_SQL);
   const product = str(u.get("product"), 200);
   if (product && !skip.product) add("EXISTS (SELECT 1 FROM jsonb_array_elements(o.items) i WHERE i->>'name' = ?)", product);
+  const officeDay=u.get("officeDay");
+  if(officeDay==="6"||officeDay==="7")add("o.stage='at_office' AND o.archived_at IS NULL AND 1 + ((now() AT TIME ZONE 'Europe/Sofia')::date - (o.office_since AT TIME ZONE 'Europe/Sofia')::date) = ?",Number(officeDay));
   const conf = u.get("confirmed");
   if (conf === "yes") parts.push("o.confirmed_at IS NOT NULL");
   if (conf === "waiting" || conf === "shipping") {

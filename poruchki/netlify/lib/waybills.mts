@@ -3,6 +3,10 @@
 //          fiscal receipt lines, "test before paying", the sender pays the courier, ref1 = order number.
 // Econt  – sender's profile, sender's office, cash on delivery under the COD agreement, SMS to the receiver,
 //          the sender pays.
+import { createHash } from "node:crypto";
+import { recipientMatch, suggestRecipients, clean, phoneKey } from "./redirect-match.mts";
+import { econtState } from "./couriers.mts";
+import { tx } from "./db.mts";
 import { syncShopNow } from "./shop-push.mts";
 import { cleanBefore, courierOf } from "./cb.mts";
 import type { Creds } from "./couriers.mts";
@@ -689,7 +693,7 @@ export async function createFor(id: number, input: any, userId: number | null) {
   // One waybill at a time per order, even with two clicks or two people.
   const lock = await q(
     `UPDATE orders SET waybill = coalesce(waybill, '{}'::jsonb) || jsonb_build_object('pending', now())
-      WHERE id = $1 AND tracking_no IS NULL
+      WHERE id = $1 AND tracking_no IS NULL AND waybill->'transferPending' IS NULL
         AND (waybill IS NULL OR waybill->>'pending' IS NULL OR (waybill->>'pending')::timestamptz < now() - interval '2 minutes')
       RETURNING id`,
     [id],
@@ -722,6 +726,7 @@ export async function createFor(id: number, input: any, userId: number | null) {
 
 export async function cancelFor(id: number, userId: number | null) {
   const o = await loadOrder(id);
+  if(o.waybill?.transferPending)throw fail("Първо провери смяната на получател.");
   const w = o.waybill || {};
   if (o.tracking_source !== "own" || !w.number || w.number !== o.tracking_no) throw fail("Можем да анулираме само товарителници, създадени от платформата.");
   const creds = await credsFor(w.courier);
@@ -930,7 +935,7 @@ export async function redirectInfo(id: number) {
     const creds = await credsFor("econt");
     const r = await econt("/Shipments/LabelService.checkPossibleShipmentEditions.json", creds, { shipmentNums: [Number(o.tracking_no)] });
     const list: any[] = Array.isArray(r?.possibleShipmentEditions) ? r.possibleShipmentEditions : [];
-    const mine = list.find((x) => String(x?.shipmentNum) === String(o.tracking_no)) || list[0];
+    const mine = list.find((x) => String(x?.shipmentNum) === String(o.tracking_no)) ;
     out.editions = Array.isArray(mine?.possibleShipmentEditions) ? mine.possibleShipmentEditions.map(String) : [];
   } catch (e: any) {
     out.checkError = e.message;
@@ -945,6 +950,7 @@ const text = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").t
 export async function redirectFor(id: number, input: any, userId: number | null) {
   const o = await loadOrder(id);
   const courier = redirectable(o);
+  if(o.waybill?.transferPending)throw fail("Има неприключена смяна на получател.");
   const type = input?.type === "address" ? "address" : input?.type === "automat" ? "automat" : "office";
   const to =
     type === "address"
@@ -998,4 +1004,112 @@ export async function redirectFor(id: number, input: any, userId: number | null)
   // Ask Econt about it again at the next round (status and office).
   await q("UPDATE orders SET tracked_at = NULL WHERE id = $1", [id]);
   return { ok: true, courier, where, price, currency: ed.currency || null, edition: ed.editionType || null, warnings };
+}
+
+function forMatch(row:any){
+  return {...row,shipVia:row.delivery?.courier || row.courier || courierOf(row.shipping_name)};
+}
+function proposal(a:any,b:any){
+  const match=recipientMatch(a,forMatch({...b,waybill:{...b.waybill,transferPending:null}}));
+  if(!match?.eligible||b.active===false)throw fail("Поръчката вече не е подходяща. Отвори предложенията отново.");
+  const version=createHash("sha256").update(JSON.stringify([String(a.id),String(a.tracking_no),a.items,Number(a.total),a.waybill?.cod,a.phone,match,b.phone,b.delivery,b.address,b.address2,b.zip])).digest("hex");
+  return {...match,phone:b.phone,version};
+}
+const recipientChange=(ed:any)=>Array.isArray(ed)&&ed.some(x=>/промяна на получател(?:я)?$|change (?:of )?receiver$/i.test(String(x).trim()));
+const currentPair=async(id:number,target:number)=>{
+  const [a,b]=await Promise.all([loadOrder(id),loadOrder(target)]);
+  const x=a.waybill?.transferPending;
+  if(x && (Number(x.to)!==target||b.waybill?.transferPending?.token!==x.token))throw fail("По пратката вече има друга заявка.");
+  if(!x && b.waybill?.transferPending)throw fail("За тази поръчка вече се проверява пренасочване.");
+  if(!x)redirectable(a);
+  return {a,b,match:proposal(a,b),pending:x};
+};
+export async function alternatives(id:number,target=0){
+  if(target){
+    const {a,match,pending}=await currentPair(id,target);
+    const info=await redirectInfo(id);
+    return {match,number:a.tracking_no,pending:!!pending,allowed:recipientChange(info.editions),checkError:info.checkError};
+  }
+  const a=await loadOrder(id);
+  redirectable(a);
+  const pending=a.waybill?.transferPending;
+  const rows=pending?[]:await q(`SELECT o.id,o.order_no,o.shop,o.customer_name,o.phone,o.email,o.city,o.zip,o.address,o.address2,
+    o.delivery,o.courier,o.shipping_name,o.stage,o.confirmed_at,o.payment_method,o.paid,o.items,o.total,o.currency,o.call,
+    s.label AS shop_label,s.region FROM orders o JOIN shops s ON s.id=o.shop
+    WHERE s.company_id=$1 AND s.active AND s.region='bg' AND o.stage='new' AND o.id<>$2
+      AND o.tracking_no IS NULL AND NOT coalesce(o.cb_shipped,false) AND o.archived_at IS NULL AND o.canceled_at IS NULL
+      AND o.parcel_status IS NULL AND o.waybill->>'pending' IS NULL AND o.waybill->'transferPending' IS NULL
+    ORDER BY o.confirmed_at NULLS LAST,o.ordered_at,o.id`,[companyId(),id]);
+  return {number:a.tracking_no,orderNo:a.order_no,pending:pending?.to||null,...suggestRecipients(a,rows.map(forMatch))};
+}
+function dueMatches(st:any,amount:number){
+  return st?.receiverDueAmount!=null&&Math.round(Number(st.receiverDueAmount)*100)===Math.round(amount*100)&&
+    (!st.currency||st.currency==="EUR")&&!(Number(st.cdCollectedAmount)>0);
+}
+function ownsPhone(st:any,phone:string){
+  return Array.isArray(st?.receiverClient?.phones)&&st.receiverClient.phones.some((p:string)=>phoneKey(p)===phoneKey(phone));
+}
+// Reserve both orders before a billable call. A timeout is not a rejection:
+// hold the target until a status-only check, never submit the same change twice.
+export async function transferRecipient(id:number,target:number,input:any,userId:number|null) {
+  if(input.confirm!==true||id===target)throw fail("Потвърди смяната на получателя и таксата.");
+  const {a,b,match,pending}=await currentPair(id,target);
+  if(match.version!==input.version||!!pending!==(input.verify===true)||pending&&pending.version!==match.version)
+    throw fail("Има промяна. Зареди отново двете поръчки.");
+  const number=String(a.tracking_no), creds=await credsFor("econt");
+  const dest=b.delivery, office=dest.type!=="address",amount=Number(b.total);
+  const token=pending?.token||crypto.randomUUID();
+  const task={token,from:id,to:target,number,version:match.version,at:new Date().toISOString()};
+  const locked=async(run:any,held:boolean)=>{
+    const rows=await run(`SELECT o.*,s.active,s.region,s.label AS shop_label FROM orders o JOIN shops s ON s.id=o.shop
+      WHERE s.company_id=$1 AND o.id=ANY($2) ORDER BY o.id FOR UPDATE OF o`,[companyId(),[id,target]]);
+    const source=rows.find((x:any)=>Number(x.id)===id),dest=rows.find((x:any)=>Number(x.id)===target);
+    if(rows.length!==2||!source?.active||!dest?.active||source.archived_at||source.parcel_final||source.courier!=="econt"||
+        !REDIRECTABLE.includes(source.stage)||rows.some((r:any)=>held?r.waybill?.transferPending?.token!==token:!!r.waybill?.transferPending)||
+        proposal(source,dest).version!==match.version)throw fail("Данните са променени. Провери пратката в Еконт и двете поръчки.");
+  };
+  if(!pending){
+    const [info,st]=await Promise.all([redirectInfo(id),econtStatus(creds,number)]);
+    if(String(info.number)!==number||!recipientChange(info.editions)||!info.editions.some((v:string)=>office?/офис/i.test(v):/адрес/i.test(v)))throw fail("Еконт не потвърди двете промени за тази пратка.");
+    if(econtState(st).final||!ownsPhone(st,a.phone)||!dueMatches(st,amount)||st.nextShipments?.length)
+      throw fail("Провери текущия получател, статуса и сумата в Еконт. Няма изпратена заявка.");
+    const label={shipmentNumber:Number(number),receiverClient:{name:b.customer_name,phones:[b.phone]},
+      ...(office?{receiverOfficeCode:String(dest.officeId)}:{receiverAddress:{city:{country:{code3:"BGR"},name:b.city,...(b.zip?{postCode:b.zip}:{})},other:[b.address,b.address2].filter(Boolean).join(", ")}})};
+    await tx(async run=>{
+      await locked(run,false);
+      await run("UPDATE orders SET waybill=coalesce(waybill,'{}'::jsonb)||jsonb_build_object('transferPending',$2::jsonb) WHERE id=ANY($1)",[[id,target],JSON.stringify(task)]);
+    });
+    let r:any;
+    try{r=await econt("/Shipments/LabelService.updateLabel.json",creds,{label,paymentAdditionPrice:{side:"sender",method:"credit"}});}
+    catch{throw fail("Няма потвърждение от Еконт. Провери статуса от същото меню. Новата поръчка е запазена.");}
+    if(r?.label?.shipmentEdition?.editionError){
+      await q("UPDATE orders SET waybill=waybill-'transferPending' WHERE id=ANY($1) AND waybill->'transferPending'->>'token'=$2",[[id,target],token]);
+      throw fail("Еконт отказа промяната. "+String(r.label.shipmentEdition.editionError));
+    }
+  }
+  const after=await econtStatus(creds,number).catch(()=>null);
+  const placeOk=office?String(after?.receiverOfficeCode||"")===String(dest.officeId):
+    clean(after?.receiverAddress?.city?.name)===clean(b.city)&&clean(after?.receiverAddress?.other)===clean([b.address,b.address2].filter(Boolean).join(", "));
+  if(!placeOk||!ownsPhone(after,b.phone)||ownsPhone(after,a.phone)||clean(after?.receiverClient?.name)!==clean(b.customer_name)||
+     !dueMatches(after,amount)||after?.nextShipments?.length||econtState(after).final)
+    throw fail("Изчакай потвърждение за новия получател, мястото и наложения платеж. Провери отново от менюто или се свържи с Еконт. Не пускай втора пратка.");
+  const next={number,at:pending?.at||task.at,printedAt:new Date().toISOString(),courier:"econt",cod:amount,by:userId,
+    redirectedFrom:id,type:dest.type,officeId:office?dest.officeId:null};
+  await tx(async run=>{
+    await locked(run,true);
+    await run(`UPDATE orders SET tracking_no=NULL,tracking_source=NULL,tracking_url=NULL,courier=NULL,cb_shipped=false,
+      parcel_status=NULL,parcel_at=NULL,parcel_text=NULL,parcel_final=false,office_since=NULL,parcel_events='[]'::jsonb,
+      waybill=$2::jsonb,manual_stage='canceled',manual_stage_at=now(),canceled_at=now(),cancel_reason=$3,courier_cost=NULL,
+      courier_cost_at=NULL,lookup_at=now(),cb_push_due=now() WHERE id=$1`,
+      [id,JSON.stringify({redirectedTo:target,canceledNumber:number,canceledAt:next.at}),"Пратката е пренасочена към № "+b.order_no]);
+    await run(`UPDATE orders SET tracking_no=$2,courier='econt',tracking_source='own',tracking_url=NULL,waybill=$3::jsonb,
+      parcel_status='in_transit',parcel_text='Пренасочена от Еконт',parcel_at=now(),parcel_final=false,
+      parcel_events='[]'::jsonb,tracked_at=NULL,track_error=NULL,delivered_at=NULL,office_since=NULL,manual_stage=NULL,
+      manual_stage_at=NULL,courier_cost=$4,courier_cost_at=now(),cb_push_due=now() WHERE id=$1`,
+      [target,number,JSON.stringify(next),after.totalPrice??a.courier_cost]);
+    for(const [oid,description] of [[id,"към № "+b.order_no],[target,"от № "+a.order_no]])
+      await run("INSERT INTO order_events (order_id,kind,text,info,user_id) VALUES ($1,'redirect',$2,$3,$4)",[oid,`Еконт № ${number} · пренасочена ${description}`,JSON.stringify({from:id,to:target,number}),userId]);
+  });
+  await Promise.allSettled([syncShopNow(id),syncShopNow(target)]);
+  return {ok:true,number,target};
 }

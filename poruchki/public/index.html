@@ -39,6 +39,7 @@
       </div>
     </div>
 
+    <nav class="od-tabs" aria-label="Раздели на таблото"><a href="#overview">Общ преглед</a><a href="#abroad">Чужбина</a><a href="#delivery">Срокове по държави</a></nav>
     <section class="od-filter" aria-label="Общи филтри">
       <select id="country" aria-label="Държава"><option value="">Всички държави</option></select>
       <select id="shop" aria-label="Магазин"><option value="">Всички магазини</option></select>
@@ -50,19 +51,23 @@
       <button id="clearScope" class="btn link" hidden>Изчисти</button>
     </section>
     <section id="dayCard" class="od-today" aria-label="Днес" aria-live="polite">Зареждам днешните поръчки…</section>
+    <section class="row spread" id="period">
+      <h2 id="periodTitle">Пратки и плащания</h2>
+      <div class="od-filter">
+        <select id="preset" aria-label="Период"></select>
+        <span class="dates"><input type="date" id="from" aria-label="От"> – <input type="date" id="to" aria-label="До"></span>
+      </div>
+    </section>
+    <section id="markets" class="card" hidden aria-live="polite"></section>
+    <div id="general" class="stack">
+    <section id="flow" class="od-flow" aria-label="Пратки и плащания" aria-live="polite"></section>
     <nav id="queue" class="od-queue" aria-label="Задачи за всички магазини" hidden></nav>
     <section class="card od-compare">
       <div class="row spread"><h2>Сравнение по периоди</h2><span class="muted small">Избери ред за подробности</span></div>
       <div class="od-scroll" id="ordersCard"></div>
       <div class="muted small od-note">Без изоставени, дублирани и отказани поръчки. Промяната е спрямо предишния период до същия час. Пратките се отчитат на датата на движението им.</div>
     </section>
-    <section class="row spread" id="detail">
-      <h2>Подробна справка</h2>
-      <div class="od-filter">
-        <select id="preset" aria-label="Период"></select>
-        <span class="dates"><input type="date" id="from" aria-label="От"> – <input type="date" id="to" aria-label="До"></span>
-      </div>
-    </section>
+    <h2 id="detail">Подробна справка</h2>
     <section class="cards3" id="cards3" aria-label="Периодът"></section>
     <div class="happened" id="happened" hidden></div>
 
@@ -89,6 +94,7 @@
       <h2>Продукти</h2>
       <div class="scroll" id="products"></div>
     </section>
+    </div>
   </main>
   <script type="module" src="/assets/tablo.js"></script>
 </body>

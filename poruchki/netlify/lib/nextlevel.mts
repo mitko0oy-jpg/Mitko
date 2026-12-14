@@ -115,7 +115,7 @@ export function stateOf(sh: any): ParcelState | null {
   if (!id || id === CANCELLED) return null;
   const moves: any[] = Array.isArray(sh?.movements) ? sh.movements : [];
   const events = moves
-    .map((m) => ({ at: sofiaIso(m?.date), text: String(m?.description || m?.status || m?.comment || "").slice(0, 200), place: String(m?.place || "").slice(0, 120) || undefined }))
+    .map((m) => ({ ...(AT_OFFICE.has(Number(m?.status_id))?{officeArrival:true}:{}),at: sofiaIso(m?.date), text: String(m?.description || m?.status || m?.comment || "").slice(0, 200), place: String(m?.place || "").slice(0, 120) || undefined }))
     .filter((e) => e.text);
   const lastMove = moves.length ? moves[moves.length - 1] : null;
   const status: ParcelStatus = DELIVERED.has(id) ? "delivered" : REFUSED.has(id) ? "refused" : RETURNED.has(id) ? "returned" : AT_OFFICE.has(id) ? "at_office" : PREPARED.has(id) ? "prepared" : "in_transit";

@@ -23,6 +23,7 @@ export function aggregate(shops:any[],orders:any[],costs:Map<string,number>,hist
   for(const o of orders){
     const s=index.get(o.shop);
     if(!s)continue;
+    if(o.stage==="canceled"){s.canceled++;continue;}
     const h=hist.get(o.shop);
     s.count++; s.gross+=o.gross; gross+=o.gross;
     days.set(o.day,(days.get(o.day)||0)+o.gross);

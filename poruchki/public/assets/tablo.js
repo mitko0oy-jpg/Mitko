@@ -1,3 +1,4 @@
+import { COUNTRY_NAMES } from "./countries.js";
 import { ago, api, eur0, dayLabel, dayLong, esc, eur, num, pct, periods, qs, setQs, shell, STAGE_ORDER, STAGES } from "./app.js";
 
 
@@ -14,12 +15,14 @@ let last = null;
 let shopsList = [];
 
 await shell("tablo");
+let dayData=null, marketRun=0, sortKey="orders",sortDir=-1;
+const view=()=>["#abroad","#delivery"].includes(location.hash)?location.hash.slice(1):"overview";
 
 // ---------- small pieces ----------
 
 const eurx = (n) => eur(n, true);
 const COUNTRY = { BG: "България", SK: "Словакия", SI: "Словения", HU: "Унгария", RO: "Румъния", GR: "Гърция", CZ: "Чехия", PL: "Полша", HR: "Хърватия", DE: "Германия", AT: "Австрия" };
-const countryName = (c) => COUNTRY[c] || c;
+const countryName = (c) => COUNTRY_NAMES[c] || COUNTRY[c] || (c==="?"?"Без държава":c);
 
 /** ↑ 12% / ↓ 30%: the change against the period before. `kind` = "cost" – a neutral colour (more costs are not good or bad by themselves). */
 function chg(cur, prev, kind = "") {
@@ -106,7 +109,9 @@ async function loadTop() {
   const issues=sourceText(s.sources);
   $("synced").textContent = issues?"Непълни данни · "+issues:"Обновено "+ago(s.syncedAt);
   $("synced").classList.toggle("err",!!issues);
+  dayData=s.periods.today;
   renderDay(s);
+  renderFlow();
   renderOrders(s);
   fillShopChoices();
   shownTop=topQuery()+"|"+s.today;
@@ -117,11 +122,36 @@ const average = p => p.orders ? eurx(p.sum/p.orders) : "—";
 function renderDay({periods:{today:t}}) {
   const got = t.happened.got;
   const metric = (label,value,note) => `<div class="od-metric"><span>${label}</span><strong>${value}</strong><small>${note}</small></div>`;
+  const m=t.money;
   $("dayCard").innerHTML =
-    metric("Стойност на поръчките", eurx(t.sum), `${chg(t.sum,t.prev.sum)} вчера до този час · ${eurx(t.prev.sum)}`) +
-    metric("Валидни поръчки", num(t.orders), `${chg(t.orders,t.prev.orders)} вчера · ${num(t.prev.orders)}`) +
-    metric("Средна поръчка", average(t), `${num(t.items)} бр. продукти`) +
-    metric("Получени пратки", eurx(got.sum), `${num(got.n)} получени днес`);
+    metric("Поръчки", num(t.orders), `${chg(t.orders,t.prev.orders)} вчера · ${num(t.prev.orders)}`) +
+    metric("Оборот", eurx(t.sum), `${chg(t.sum,t.prev.sum)} средно ${average(t)}`) +
+    (m?metric("Реклама · Meta",m.ads==null?"—":eurx(m.ads),m.scoped?"Само за всички магазини":m.ads==null?"Няма данни":t.orders?eurx(m.ads/t.orders)+" на поръчка":"Без поръчки")+
+      metric("Прогнозна печалба",m.profit==null?"—":eurx(m.profit),m.error?"Няма данни":(m.partial?"Непълни разходи · ":"")+m.rate+"% получаване"):
+      metric("Средна поръчка", average(t), `${num(t.items)} бр. продукти`)+metric("Получени пратки",eurx(got.sum),num(got.n)+" получени днес"));
+}
+
+function renderFlow(){
+  const t=dayData,d=last;
+  if(!t||!d||view()!=="overview")return;
+  const {office=[],bank,scoped}=d.monitor||{};
+  const val=c=>c?`<b>${num(c.n)} <small>бр.</small></b><span>${eurx(c.sum)}</span>`:"—";
+  const amount=v=>v==null?"—":eurx(v);
+  const rows=[
+    ["Общо изпратени",val(t.happened.shipped),val(d.happened.shipped)],
+    ["НП при куриера",val(t.happened.cod),val(d.happened.cod)],
+    ...(bank?[["Изплатени по банка",amount(bank.today),amount(bank.period)]]:[]),
+    ["Отказани",val({n:t.canceled,sum:t.canceledSum}),val(d.stages.canceled)],
+    ["Върнати",val(t.happened.back),val(d.happened.back)]
+  ];
+  const day=n=>{
+    const row=office.find(o=>Number(o.day)===n)||{n:0,sum:0};
+    return `<a class="od-wait" href="${scopeLink({stage:"at_office",officeDay:n})}"><span>${n}-и ден</span><strong>${num(row.n)}</strong><small>${eurx(row.sum)} ↗</small></a>`;
+  };
+  $("flow").innerHTML=`<div class="card od-totals"><table><thead><tr><th>Движение</th><th>Днес</th><th>${dayLabel(state.from)} – ${dayLabel(state.to)}</th></tr></thead>
+  <tbody>${rows.map(([label,now,total])=>`<tr><th>${label}</th><td>${now}</td><td>${total}</td></tr>`).join("")}</tbody></table>
+  <div class="small muted">В изпратените влизат и получените, и върнатите. НП е сумата, платена от клиентите при доставка. ${scoped?"Банковите постъпления са само за цялата фирма.":bank?"Банката показва само отчетените преводи в евро.":""}</div></div>
+  <div class="card od-office"><h2>Чакат в офис сега</h2><div class="muted small">Ден 1 е денят на пристигане.</div>${day(6)}${day(7)}<small class="muted">Избери ден, за да видиш поръчките.</small></div>`;
 }
 
 function markPeriod() {
@@ -139,7 +169,7 @@ function renderOrders(s) {
       return `<tr><th scope="row"><button type="button" data-from="${p.from}" data-to="${p.to}">${title}</button></th>
         <td title="${esc(prev)}"><b>${num(p.orders)}</b> ${chg(p.orders,p.prev.orders)}</td>
         <td title="${esc(prev)}"><b>${eurx(p.sum)}</b> ${chg(p.sum,p.prev.sum)}</td>
-        <td>${average(p)}</td><td>${num(h.sent)}</td>
+        <td>${average(p)}</td><td>${num(h.sent)}<small>${eurx(h.shipped.sum)}</small></td>
         <td>${num(h.got.n)}<small>${eurx(h.got.sum)}</small></td>
         <td>${num(h.back.n)}<small>${h.back.n ? eurx(h.back.sum) : ""}</small></td>
         <td class="od-excluded">${num(p.canceled)}</td></tr>`;
@@ -165,14 +195,15 @@ function showTopError(e) {
 
 // The choices below: countries and shops come with the summary.
 function fillShopChoices() {
+  const international=view()==="abroad";
   const countries = [...new Set(shopsList.map((x) => x.country).filter(Boolean))].sort((a, b) => (a === "BG" ? -1 : b === "BG" ? 1 : a.localeCompare(b)));
   const abroad = countries.filter((c) => c !== "BG");
   $("country").innerHTML =
-    `<option value="">Всички държави</option><option value="bg">България</option>` +
+    international?`<option value="">Всички без България</option>${abroad.map(c=>`<option value="${esc(c)}">${esc(countryName(c))}</option>`).join("")}`:`<option value="">Всички държави</option><option value="bg">България</option>` +
     (abroad.length ? `<option value="abroad">Чужбина (всички)</option>${abroad.length > 0 ? abroad.map((c) => `<option value="${esc(c)}">${esc(countryName(c))}</option>`).join("") : ""}` : "");
   $("country").value = state.region;
   if ($("country").value !== state.region) $("country").value = "";
-  const byMarket = shopsList.filter(s => !state.region || s.region === state.region || s.country === state.region).sort((a, b) => (a.region === b.region ? a.label.localeCompare(b.label, "bg") : a.region === "bg" ? -1 : 1));
+  const byMarket = shopsList.filter(s => (!international||s.country!=="BG")&&(!state.region || s.region === state.region || s.country === state.region)).sort((a, b) => (a.region === b.region ? a.label.localeCompare(b.label, "bg") : a.region === "bg" ? -1 : 1));
   $("shop").innerHTML = `<option value="">Всички магазини</option>` + byMarket.map((x) => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join("");
   $("shop").value = state.shop;
   $("courier").value = state.courier;
@@ -188,12 +219,16 @@ async function loadPeriod() {
   $("to").value = state.to;
   const k = PRESETS.find((k) => P[k].from === state.from && P[k].to === state.to);
   $("preset").value = k || "custom";
+  if(view()!=="overview")return loadMarket();
+  ++marketRun;
+  if(shownPeriod!==key){last=null;$("flow").textContent="Зареждам пратките…";}
   document.getElementById("app").classList.add("loading");
   try {
     const d = await api(`/api/stats?from=${encodeURIComponent(state.from)}&to=${encodeURIComponent(state.to)}&${topQuery()}`);
     if(request!==periodRun)return;
     shownPeriod=key;
     last = d;
+    renderFlow();
     renderCards(d);
     renderStages(d);
     renderDays(d);
@@ -206,7 +241,7 @@ async function loadPeriod() {
       $("cards3").insertAdjacentHTML("afterbegin",'<div class="note err">Обновяването не успя. Виждаш запазени данни. Печалбата е предварителна.</div>');
     }else{
       $("cards3").innerHTML = `<div class="err">Няма потвърдени данни за периода. ${esc(e.message)}</div>`;
-      last=null;
+      last=null;$("flow").textContent="Няма потвърдени данни за периода.";
       for(const id of ["stages","daysTable","chart","shops","products","happened"])if($(id))$(id).replaceChildren();
     }
   } finally {
@@ -463,10 +498,123 @@ function loadAll() {
   $("clearScope").hidden = !(state.region || state.shop || state.courier);
   if (shopsList.length) fillShopChoices();
   if (!shownTop.startsWith(topQuery()+"|")) {
+    dayData=null;
     $("dayCard").textContent = "Зареждам днешните поръчки…";
     $("ordersCard").replaceChildren();
   }
   return Promise.all([loadTop(), loadPeriod()]);
 }
 
-loadAll();
+
+const timeText=h=>{
+  if(h==null)return "—";
+  if(h<1)return Math.max(1,Math.round(h*60))+" мин";
+  if(h<24)return num(Math.round(h))+" ч";
+  const hours=Math.round(h);
+  return Math.floor(hours/24)+" д"+(hours%24?" "+hours%24+" ч":"");
+};
+function showMarket(data){
+  const international=view()==="abroad",rows=data.rows;
+  const money=n=>n==null?"—":eurx(n);
+  const flag=code=>/^[A-Z]{2}$/.test(code)?String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0))):"";
+  const name=c=>esc(countryName(c));
+  const pctOf=(n,d)=>d?Math.round(1000*n/d)/10+"%":"—";
+  const duration=m=>`<b>${timeText(m.hours)}</b><small>${m.n?num(m.n)+" пратки":"Няма данни"}</small>`;
+  const rate=r=>r.orders+r.canceled?r.canceled/(r.orders+r.canceled):null;
+  const cols=[
+    ["code","Държава",r=>countryName(r.code),r=>`<span class="od-country">${flag(r.code)} ${name(r.code)}</span>`],
+    ...(international?[
+      ["orders","Поръчки",r=>r.orders,r=>`<b>${num(r.orders)}</b><small>${num(r.received)} получени</small>`],
+      ["turnover","Оборот",r=>r.turnover,r=>money(r.turnover)],
+      ["canceled","Отказани",rate,r=>`<b>${num(r.canceled)}</b><small>${pctOf(r.canceled,r.orders+r.canceled)} отказ</small>`],
+      ["returned","Върнати",r=>r.returned,r=>num(r.returned)],
+      ["cod","Събрани НП",r=>r.cod,r=>`${money(r.cod)}<small>${r.codCount} пратки</small>`],
+      ...(data.bankVisible?[["bank","Изплатени НП",r=>r.bank,r=>money(r.bank)]]:[]),
+      ...(data.finance?[
+        ["cost","Разходи",r=>r.cost,r=>money(r.cost)],
+        ["profit","Печалба",r=>r.profit,r=>`<b class="${r.profit<0?"od-loss":""}">${money(r.profit)}</b><small>${r.issues.length?"Непълни данни":"По получени"}</small>`]
+      ]:[])
+    ]:[["sent","Изпратени",r=>r.sent,r=>num(r.sent)]]),
+    ["dispatch","До изпращане",r=>r.time.dispatch.hours,r=>duration(r.time.dispatch)],
+    ["office","До офис",r=>r.time.office.hours,r=>duration(r.time.office)],
+    ["delivery","До клиент",r=>r.time.delivery.hours,r=>duration(r.time.delivery)]
+  ];
+  const active=cols.find(c=>c[0]===sortKey)||cols[1];
+  function compare(a,b){
+    const x=active[2](a),y=active[2](b);
+    if(x==null||y==null)return Number(x==null)-Number(y==null);
+    return sortDir*(typeof x==="string"?x.localeCompare(y,"bg"):x-y);
+  }
+  const highlights=[];
+  function max(label,metric,render){
+    const row=rows.filter(r=>metric(r)!=null).sort((a,b)=>metric(b)-metric(a))[0];
+    if(row&&metric(row)>0)highlights.push(`<div><small>${label}</small><b>${name(row.code)} · ${render(row)}</b></div>`);
+  }
+  if(international){
+    max("Най-висок дял откази",rate,r=>pctOf(r.canceled,r.canceled+r.orders)+" · "+num(r.canceled)+" бр.");
+    max("Най-много върнати",r=>r.returned,r=>num(r.returned)+" бр.");
+  }else{
+    max("Най-бавно изпращане",r=>r.time.dispatch.hours,r=>timeText(r.time.dispatch.hours));
+    max("Най-дълго до офис",r=>r.time.office.hours,r=>timeText(r.time.office.hours));
+  }
+  max("Най-дълго до клиент",r=>r.time.delivery.hours,r=>timeText(r.time.delivery.hours)+" · "+num(r.time.delivery.n)+" бр.");
+  const detail=r=>{
+    const d=r.detail;
+    if(!d)return "";
+    const entries=[["Получени без начисления ДДС",d.net],["Стока",d.goods],["Доставка и връщане",d.shipping],["Обработка",d.handling],["Други",d.other],["Корекции",d.adjust],["Реклама",d.ads]];
+    return `<tr class="od-detail" id="detail-${esc(r.code)}" hidden><td colspan="${cols.length}"><div>${entries.map(([key,val])=>`<span>${key} <b>${money(val)}</b></span>`).join("")}</div>
+       ${r.open?`<p>${r.open} поръчки още нямат краен статус. Приходът от тях не влиза в печалбата.</p>`:""}
+       ${d.estimate?`<p>Доставка по зададена цена за ${d.estimate} пратки.</p>`:""}
+       ${r.issues.length?`<p class="od-loss">${r.issues.map(esc).join(" · ")}</p>`:""}</td></tr>`;
+  };
+  if(!rows.length){$("markets").innerHTML='<div class="empty">Няма данни за този период и избраните филтри.</div>';return}
+  const notices=[
+    data.bankOther?"НП без държава · "+money(data.bankOther):"",
+    data.bankNoRate?data.bankNoRate+" банкови превода в друга валута извън сумата":"",
+    data.adsOther?"Неразпределена реклама за фирмата · "+money(data.adsOther):"",
+    data.adsNoRate?data.adsNoRate+" рекламни профила без курс":""
+  ].filter(Boolean);
+  $("markets").innerHTML=`<div class="od-highlights">${highlights.join("")}</div>
+    <div class="small muted od-caption">${international?"Подреди по колона."+(data.finance?" Избери държава за разбивка на разходите. Печалбата е по известните разходи.":""):"Средно време за пратките, изпратени през периода. Под всяка стойност е броят пратки с двете дати."}</div>
+    <div class="od-scroll" tabindex="0"><table class="od-market"><thead><tr>${cols.map(([key,label])=>`<th scope="col" aria-sort="${active[0]===key?(sortDir===1?"ascending":"descending"):"none"}"><button data-sort="${key}">${label} ${active[0]===key?(sortDir===1?"↑":"↓"):""}</button></th>`).join("")}</tr></thead>
+    <tbody>${rows.slice().sort(compare).map(r=>`<tr>${cols.map(([key,,,render],i)=>i===0?`<th scope="row">${data.finance?`<button data-code="${esc(r.code)}" aria-expanded="false">${render(r)} <span>＋</span></button>`:render(r)}</th>`:`<td>${render(r)}</td>`).join("")}</tr>${detail(r)}`).join("")}</tbody></table></div>
+    ${notices.length?`<div class="note">${notices.join(" · ")}</div>`:""}
+    <div class="small muted od-caption">До изпращане се брои от поръчката. До офис и до клиент се брои от записаното изпращане, което при някои куриери е датата на товарителницата. Доставките до адрес са извън средното до офис. Липсващите дати се пропускат.</div>
+    ${international?`<details class="od-why"><summary>Как се изчисляват сумите</summary><p>Поръчките и оборотът са по дата на поръчката, без изоставени, дублирани и отказани. Върнатите са отделно отбелязани в този брой. Процентът откази е спрямо всички валидни и отказани поръчки.</p>
+    <p>Събраните НП са по дата на получаване от клиента. ${data.bankVisible?"Изплатените са положителни банкови преводи в евро от категория „Наложени платежи – чужбина“. В бележката към превода добави кода на държавата, например #SK. Тире означава липса на разпределен превод.":""}</p>
+    ${data.finance?"<p>Печалбата е приходът от получените поръчки без начисления ДДС минус известните разходи. Рекламата и корекциите се отнасят към държавата на свързания магазин. При липси виж разбивката за страната.</p>":""}</details>`:""}`;
+  const box=$("markets");
+  box.querySelectorAll("[data-code]").forEach(b=>b.onclick=()=>{
+    const tr=$("detail-"+b.dataset.code);
+    tr.hidden=!tr.hidden;b.setAttribute("aria-expanded",String(!tr.hidden));b.querySelector("span:last-child").textContent=tr.hidden?"＋":"−";
+  });
+  box.querySelectorAll("[data-sort]").forEach(b=>b.onclick=()=>{
+    const x=box.querySelector(".od-scroll").scrollLeft;
+    sortDir=sortKey===b.dataset.sort?-sortDir:b.dataset.sort==="code"?1:-1;sortKey=b.dataset.sort;
+    showMarket(data);box.querySelector(".od-scroll").scrollLeft=x;
+    box.querySelector(`[data-sort="${sortKey}"]`)?.focus({preventScroll:true});
+  });
+}
+async function loadMarket(){
+  const req=++marketRun;
+  $("app").classList.remove("loading");
+  $("markets").textContent="Изчислявам по държави…";
+  try{
+    const r=await api("/api/stats/markets?"+new URLSearchParams({from:state.from,to:state.to,mode:view()})+"&"+topQuery());
+    if(req===marketRun)showMarket(r);
+  }catch(e){if(req===marketRun)$("markets").textContent="Справката не се зареди. "+e.message;}
+}
+function selectView(){
+  const page=view(),home=page==="overview",foreign=page==="abroad";
+  if(foreign&&(["BG","bg","abroad"].includes(state.region)||shopsList.some(x=>x.id===state.shop&&x.country==="BG"))){
+    state.region="";state.shop="";
+  }
+  $("title").textContent=home?`Днес · ${longDate.format(new Date(P.today.from+"T12:00Z")).replace(/\s*г\.$/,"")}`:foreign?"Чужбина":"Срокове по държави";
+  $("periodTitle").textContent=home?"Пратки и плащания":foreign?"Резултати по държави":"Средно време за доставка";
+  $("dayCard").hidden=$("general").hidden=!home;$("markets").hidden=home;
+  document.querySelectorAll(".od-tabs a").forEach(a=>a.setAttribute("aria-current",a.hash==="#"+page?"page":"false"));
+  sortKey=foreign?"orders":"delivery";sortDir=-1;
+  loadAll();
+}
+window.addEventListener("hashchange",selectView);
+selectView();

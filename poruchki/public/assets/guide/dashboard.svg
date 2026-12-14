@@ -11,18 +11,18 @@
 <text x="1060" y="59" font-size="16" font-weight="600" fill="#292434" text-anchor="start">Обнови</text>
 <rect x="34" y="170" width="1132" height="130" rx="14" fill="#fff"/>
 <rect x="34" y="170" width="302" height="130" rx="14" fill="#2d2341"/>
-<text x="55" y="203" font-size="17" font-weight="600" fill="#fff" text-anchor="start">Стойност на поръчките</text>
-<text x="55" y="246" font-size="30" font-weight="700" fill="#fff" text-anchor="start">816,00 €</text>
-<text x="55" y="278" font-size="15" font-weight="400" fill="#fff" text-anchor="start">Вчера до този час · 680,00 €</text>
-<text x="351" y="203" font-size="17" font-weight="600" fill="#615b70" text-anchor="start">Валидни поръчки</text>
-<text x="351" y="246" font-size="30" font-weight="700" fill="#24212f" text-anchor="start">24</text>
-<text x="351" y="278" font-size="15" font-weight="400" fill="#615b70" text-anchor="start">Вчера · 20</text>
-<text x="625" y="203" font-size="17" font-weight="600" fill="#615b70" text-anchor="start">Средна поръчка</text>
-<text x="625" y="246" font-size="30" font-weight="700" fill="#24212f" text-anchor="start">34,00 €</text>
-<text x="625" y="278" font-size="15" font-weight="400" fill="#615b70" text-anchor="start">42 бр. продукти</text>
-<text x="899" y="203" font-size="17" font-weight="600" fill="#615b70" text-anchor="start">Получени пратки</text>
-<text x="899" y="246" font-size="30" font-weight="700" fill="#24212f" text-anchor="start">476,00 €</text>
-<text x="899" y="278" font-size="15" font-weight="400" fill="#615b70" text-anchor="start">14 получени днес</text>
+<text x="55" y="203" font-size="17" font-weight="600" fill="#fff" text-anchor="start">Поръчки</text>
+<text x="55" y="246" font-size="30" font-weight="700" fill="#fff" text-anchor="start">24</text>
+<text x="55" y="278" font-size="15" font-weight="400" fill="#fff" text-anchor="start">Вчера · 20</text>
+<text x="351" y="203" font-size="17" font-weight="600" fill="#615b70" text-anchor="start">Оборот</text>
+<text x="351" y="246" font-size="30" font-weight="700" fill="#24212f" text-anchor="start">816,00 €</text>
+<text x="351" y="278" font-size="15" font-weight="400" fill="#615b70" text-anchor="start">Средно 34,00 €</text>
+<text x="625" y="203" font-size="17" font-weight="600" fill="#615b70" text-anchor="start">Реклама · Meta</text>
+<text x="625" y="246" font-size="30" font-weight="700" fill="#24212f" text-anchor="start">144,00 €</text>
+<text x="625" y="278" font-size="15" font-weight="400" fill="#615b70" text-anchor="start">6,00 € на поръчка</text>
+<text x="899" y="203" font-size="17" font-weight="600" fill="#615b70" text-anchor="start">Прогнозна печалба</text>
+<text x="899" y="246" font-size="30" font-weight="700" fill="#24212f" text-anchor="start">252,00 €</text>
+<text x="899" y="278" font-size="15" font-weight="400" fill="#615b70" text-anchor="start">85% получаване</text>
 <text x="57" y="350" font-size="17" font-weight="600" fill="#6241ac" text-anchor="start">3   За потвърждение</text>
 <text x="339" y="350" font-size="17" font-weight="600" fill="#6241ac" text-anchor="start">6   Без товарителница</text>
 <text x="621" y="350" font-size="17" font-weight="600" fill="#6241ac" text-anchor="start">2   За печат</text>

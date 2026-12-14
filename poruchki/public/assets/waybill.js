@@ -380,7 +380,7 @@ export async function bulkCreate(orders, onDone) {
  * Пренасочване (Econt only): the parcel goes to another office, automat or address through Econt's API
  * (a paid instruction, the sender pays). Resolves to the result, or null when closed.
  */
-export async function openRedirect(orderId) {
+async function changeOffice(orderId) {
   const d = dialog();
   d.innerHTML = `<div class="mb"><div class="empty">Проверявам пратката…</div></div>`;
   d.showModal();
@@ -417,7 +417,7 @@ export async function openRedirect(orderId) {
       const office = to.type !== "address";
       d.innerHTML = `
         <div class="mh">
-          <div><h2>Пренасочване · № ${esc(o.order_no)}</h2>
+          <div><h2>Същият получател · № ${esc(o.order_no)}</h2>
             <div class="muted small">Еконт № ${esc(info.number)} · ${esc(o.name || "")} · ${esc(o.phone || "")}</div></div>
           <button class="iconbtn" data-close aria-label="Затвори">✕</button>
         </div>
@@ -529,5 +529,89 @@ export async function openRedirect(orderId) {
     }
 
     render();
+  });
+}
+
+export function openRedirect(orderId) {
+  const d=dialog();
+  d.innerHTML='<div class="mb">Търся сходни поръчки…</div>';
+  d.showModal();
+  return new Promise(resolve=>{
+    let result=null,working=false,version=0;
+    const url="/api/waybills/recipients?order="+encodeURIComponent(orderId);
+    d.oncancel=e=>{if(working)e.preventDefault()};
+    d.onclose=()=>{version++;d.oncancel=null;resolve(result)};
+    function page(title,body,footer=""){
+      d.innerHTML=`<div class="mh"><h2>${title}</h2><button class="iconbtn" data-close aria-label="Затвори">✕</button></div>
+        <div class="mb od-recipients">${body}</div><div class="mf">${footer}</div>`;
+      d.querySelector("[data-close]").onclick=()=>d.close();
+      if(d.querySelector("[data-back]"))d.querySelector("[data-back]").onclick=list;
+      if(d.querySelector("[data-place]"))d.querySelector("[data-place]").onclick=()=>{
+        ++version;d.onclose=null;d.oncancel=null;d.close();resolve(changeOffice(orderId));
+      };
+    }
+    const place='<button class="btn" data-place>Същият получател · смени офис или адрес</button>';
+    const back='<button class="btn" data-back>Към предложенията</button>';
+    const cash=m=>m.currency==="EUR"?eur(m.total,true):esc(m.total+" "+m.currency);
+    const lines=m=>m.lines.map(esc).join(" · ");
+    const link=m=>`<a href="/poruchka/?id=${Number(m.id)}" target="_blank" rel="noopener">№ ${esc(m.number)} ↗</a>`;
+    async function list(){
+      const run=++version;
+      try{
+        const r=await api(url);
+        if(version!==run)return;
+        if(r.pending)return review(r.pending);
+        page(`Пренасочване · № ${esc(r.orderNo)}`,`<div class="od-parcel"><b>Еконт № ${esc(r.number)} · НП ${cash({...r,total:r.cod})}</b><div class="small">${lines(r)}</div></div>
+          <div class="row spread"><h3>Друг получател</h3><span class="muted small">${r.eligible} подходящи от ${r.total} сходни</span></div>
+          ${r.total?'<input type="search" aria-label="Търси сред предложенията" placeholder="Клиент, град или номер на поръчка"><div data-options></div>':'<div class="note">Няма нова поръчка за друг клиент със същия продукт и доставка с Еконт.</div>'}
+          <div class="muted small">Само потвърдени поръчки без пратка, със същото съдържание и наложен платеж могат да се изберат.</div>`,place);
+        if(!r.total)return;
+        const field=d.querySelector("input"), container=d.querySelector("[data-options]");
+        function draw(limit=8){
+          const q=field.value.trim().toLowerCase();
+          const rows=r.matches.filter(m=>[m.name,m.number,m.city,m.shop].join(" ").toLowerCase().includes(q));
+          container.innerHTML=rows.slice(0,limit).map(m=>`<article class="od-recipient">
+            <div class="row spread"><b>${esc(m.name)} · ${esc(m.city||"")}</b><strong>${cash(m)}</strong></div>
+            <div class="small">${link(m)} · ${esc(m.shop)} · ${m.confirmed?"Потвърдена":"Непотвърдена"}</div>
+            <div class="small">${m.exact?"Същите продукти и количества":lines(m)}</div>
+            ${m.eligible?`<button type="button" class="btn primary sm" data-pick="${m.id}">Избери и провери в Еконт</button>`:`<div class="small warn">${m.reasons.map(esc).join(" · ")}</div>`}</article>`).join("")||"Няма съвпадения.";
+          if(rows.length>limit){
+            container.insertAdjacentHTML("beforeend",'<button class="btn" data-more>Още предложения</button>');
+            container.querySelector("[data-more]").onclick=()=>draw(limit+10);
+          }
+          container.querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>review(Number(b.dataset.pick)));
+        }
+        field.oninput=()=>draw();draw();
+      }catch(e){if(version===run)page("Пренасочване",`<div class="err">${esc(e.message)}</div>`,place)}
+    }
+    async function review(target){
+      const run=++version;
+      page("Проверка в Еконт","Проверявам получателя и възможните промени…",back);
+      try{
+        const r=await api(url+"&target="+target);
+        if(version!==run)return;
+        const m=r.match;
+        page("Смяна на получател",`<div class="od-parcel"><b>Еконт № ${esc(r.number)} → ${link(m)}</b><div>${lines(m)}</div></div>
+          <div><b>${esc(m.name)} · ${esc(m.phone)}</b><br>${esc(m.destination)}<br>Наложен платеж <b>${cash(m)}</b></div>
+          ${r.pending?"Има подадена заявка. Можеш да провериш статуса без нова такса.":r.allowed?
+          '<div class="note">Таксата е за подателя. След потвърждение от Еконт старата поръчка ще стане отказана, а товарителницата ще премине към избраната поръчка.</div><label class="chk"><input type="checkbox" id="rdConfirm"> Проверих съдържанието и личните документи в пакета, получателя и сумата. Потвърждавам смяната и таксата.</label>':
+          '<div class="warn">'+(r.checkError?"Неуспешна проверка на правата в Еконт.":"Еконт не разрешава смяна на получател за тази пратка.")+'</div>'}
+          <div class="err small" role="alert"></div>`,back+((r.pending||r.allowed)?`<button class="btn primary" data-apply ${r.pending?"":"disabled"}>${r.pending?"Провери статуса":"Потвърди пред Еконт"}</button>`:""));
+        const go=d.querySelector("[data-apply]"),ok=d.querySelector("#rdConfirm");
+        if(ok)ok.onchange=()=>go.disabled=!ok.checked;
+        if(go)go.onclick=async()=>{
+          if(working||(!r.pending&&!ok?.checked))return;
+          working=true;d.querySelectorAll("button,input").forEach(b=>b.disabled=true);
+          go.textContent="Проверявам…";
+          try{
+            result=await api("/api/waybills/recipient",{method:"POST",body:{orderId,target,version:m.version,verify:r.pending,confirm:true}});
+            page("Получателят е сменен",`Еконт № ${esc(r.number)} вече е към ${link(m)}. В двете поръчки има запис за промяната.`,'<button class="btn primary" data-done>Готово</button>');
+            d.querySelector("[data-done]").onclick=()=>d.close();
+          }catch(e){page("Провери пренасочването",`<div class="err">${esc(e.message)}</div>`,back)}
+          finally{working=false}
+        };
+      }catch(e){if(run===version)page("Провери поръчката",`<div class="err">${esc(e.message)}</div>`,back)}
+    }
+    list();
   });
 }

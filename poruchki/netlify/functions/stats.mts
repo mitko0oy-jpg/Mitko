@@ -2,10 +2,11 @@ import type { Config } from "@netlify/functions";
 import { requireUser } from "../lib/auth.mts";
 import { daysBetween, isDay } from "../lib/dates.mts";
 import { bad, handle, json, notFound, str, sub } from "../lib/http.mts";
+import { marketReport } from "../lib/market-report.mts";
 import { alerts, dashboard, summary } from "../lib/stats.mts";
 
 export default handle(async (req) => {
-  const {plan}=await requireUser(req);
+  const {plan,role}=await requireUser(req);
   if (req.method !== "GET") throw notFound();
   const [what] = sub(req, "/api/stats");
   const u = new URL(req.url).searchParams;
@@ -14,7 +15,7 @@ export default handle(async (req) => {
   const region = ["bg", "abroad"].includes(r) || /^[A-Z]{2}$/.test(r) ? r : "";
   const courier = ["speedy", "econt", "other"].includes(u.get("courier") || "") ? String(u.get("courier")) : "";
 
-  if (what === "summary") return json(await summary({ region, courier, shop: str(u.get("shop"), 20) }));
+  if (what === "summary") return json(await summary({ region, courier, shop: str(u.get("shop"), 20) },plan.level>=3));
   // The bell in the top bar: what is waiting for someone.
   if (what === "alerts") {
     const data=await alerts();
@@ -29,7 +30,10 @@ export default handle(async (req) => {
   const to = u.get("to") || "";
   if (!isDay(from) || !isDay(to) || from > to) throw bad("period", "Избери период.");
   if (daysBetween(from, to) > 400) throw bad("period", "Периодът е твърде дълъг (до 400 дни).");
-  const data=await dashboard({ from, to, region, shop: str(u.get("shop"), 20), courier });
+  const filter={ from, to, region, shop: str(u.get("shop"), 20), courier };
+  const bank=plan.level>=3 && role==="admin";
+  if(what==="markets")return json(await marketReport(filter,plan.level>=3,bank,u.get("mode")==="abroad"));
+  const data=await dashboard(filter,bank);
   if(plan.level<3) return json({...data, sources:{...data.sources,meta:[]}, profit:undefined,costs:undefined,prev:{...data.prev,costs:undefined}});
   return json(data);
 });

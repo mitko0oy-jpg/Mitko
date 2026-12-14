@@ -20,7 +20,7 @@ type Scope = { region?: string; shop?: string; shops?: string[] | null; courier?
 const COURIERS = ["speedy", "econt", "other"];
 
 /** A country code becomes the list of its shops – the country as in Счетоводство (set there, or BG for the shops in Bulgaria). */
-async function resolveScope(f: { region?: string; shop?: string; courier?: string }): Promise<Scope> {
+export async function resolveScope(f: { region?: string; shop?: string; courier?: string }): Promise<Scope> {
   const region = String(f.region || "");
   const courier = COURIERS.includes(String(f.courier || "")) ? String(f.courier) : "";
   const shop = String(f.shop || "");
@@ -30,7 +30,7 @@ async function resolveScope(f: { region?: string; shop?: string; courier?: strin
 }
 
 /** The SQL for a scope (the shop is `s`, the order `o`); its values are added to `params`. */
-function scopeParts(f: Scope, params: unknown[]) {
+export function scopeParts(f: Scope, params: unknown[]) {
   const parts = ["s.active", `s.company_id = ${companyId()}`];
   const add = (sql: string, v: unknown) => {
     params.push(v);
@@ -98,12 +98,14 @@ async function happened(from: string, to: string, extra: Scope, byDay = false) {
   const base = `FROM orders o JOIN shops s ON s.id = o.shop WHERE ${parts.join(" AND ")}`;
   const between = (col: string) => `${sofiaDate(col)} BETWEEN $1::date AND $2::date`;
   const [got, back, sent] = await Promise.all([
-    q<any>(`SELECT ${byDay ? `${sofiaDate(DELIVERED_AT)}::text AS day, ` : ""}count(*)::int AS n, coalesce(sum(o.total_eur), 0)::float AS sum ${base} AND o.stage = 'delivered' AND ${between(DELIVERED_AT)}${byDay ? " GROUP BY 1" : ""}`, params),
+    q<any>(`SELECT ${byDay ? `${sofiaDate(DELIVERED_AT)}::text AS day, ` : ""}count(*)::int AS n, coalesce(sum(o.total_eur), 0)::float AS sum,
+       count(*) FILTER(WHERE NOT coalesce(${NOT_COD_SQL},o.paid,false))::int AS cod_n,
+       coalesce(sum(o.total_eur) FILTER(WHERE NOT coalesce(${NOT_COD_SQL},o.paid,false)),0)::float AS cod_sum ${base} AND o.stage = 'delivered' AND ${between(DELIVERED_AT)}${byDay ? " GROUP BY 1" : ""}`, params),
     q<any>(`SELECT ${byDay ? `${sofiaDate(RETURNED_AT)}::text AS day, ` : ""}count(*)::int AS n, coalesce(sum(o.total_eur), 0)::float AS sum ${base} AND o.stage = 'returned' AND ${between(RETURNED_AT)}${byDay ? " GROUP BY 1" : ""}`, params),
-    q<any>(`SELECT ${byDay ? `${sofiaDate("o.sent_at")}::text AS day, ` : ""}count(*)::int AS n ${base} AND o.sent_at IS NOT NULL AND o.stage NOT IN ('abandoned', 'duplicate', 'canceled') AND ${between("o.sent_at")}${byDay ? " GROUP BY 1" : ""}`, params),
+    q<any>(`SELECT ${byDay ? `${sofiaDate("o.sent_at")}::text AS day, ` : ""}count(*)::int AS n,coalesce(sum(o.total_eur),0)::float AS sum ${base} AND o.sent_at IS NOT NULL AND o.stage IN ('shipped','at_office','delivered','returned') AND ${between("o.sent_at")}${byDay ? " GROUP BY 1" : ""}`, params),
   ]);
   const cell = (r: any) => ({ n: r?.n || 0, sum: round(r?.sum || 0) });
-  if (!byDay) return { got: cell(got[0]), back: cell(back[0]), sent: sent[0]?.n || 0 };
+  if (!byDay) return { got: cell(got[0]), back: cell(back[0]), sent: sent[0]?.n || 0, shipped:cell(sent[0]),cod:cell({n:got[0]?.cod_n,sum:got[0]?.cod_sum}) };
   const days: Record<string, { got: Cell; back: Cell; sent: number }> = {};
   const day = (d: string) => (days[d] ||= { got: { n: 0, sum: 0 }, back: { n: 0, sum: 0 }, sent: 0 });
   for (const r of got) day(r.day).got = cell(r);
@@ -132,6 +134,7 @@ async function metaSpend(from: string, to: string, lastDayShare = 1): Promise<nu
     ),
     getRates(),
   ]);
+  if (!rows.length) return null;
   return round(rows.reduce((a, r) => a + (r.full + r.last * lastDayShare) / rateFor(r.currency, rates), 0));
 }
 
@@ -158,7 +161,7 @@ async function costsFor(f: { from: string; to: string } & Scope, cutoff: string 
     one<any>(
       `SELECT coalesce(sum(o.courier_cost), 0)::float AS sum, count(*) FILTER (WHERE o.courier_cost IS NOT NULL)::int AS n,
               count(*) FILTER (WHERE o.courier_cost IS NULL AND o.tracking_no IS NOT NULL AND o.stage NOT IN ('canceled', 'new'))::int AS missing
-         ${base}`,
+         ${base} AND o.stage <> 'canceled'`,
       w.params,
     ),
     one<any>(
@@ -203,7 +206,24 @@ async function sourceHealth(f: Scope, includeAds:boolean){
   return {orders:warnings(selected),meta:warnings(ads),last:selected.map(r=>r.synced_at).filter(Boolean).sort((a,b)=>Date.parse(b)-Date.parse(a))[0]||null};
 }
 
-export async function dashboard(f0: Filter) {
+async function monitor(f:Scope & {from:string;to:string},finance:boolean) {
+  const values:unknown[]=[];
+  const cond=scopeParts(f,values).join(" AND ");
+  const age="1 + ((now() AT TIME ZONE 'Europe/Sofia')::date - (o.office_since AT TIME ZONE 'Europe/Sofia')::date)";
+  const scoped=!!(f.shop||f.shops||f.region||f.courier);
+  const [office,bank]=await Promise.all([
+    q(`SELECT ${age} AS day,count(*)::int AS n,sum(o.total_eur)::float AS sum FROM orders o JOIN shops s ON s.id=o.shop
+        WHERE ${cond} AND o.stage='at_office' AND o.archived_at IS NULL AND o.office_since IS NOT NULL AND ${age} IN (6,7)
+        GROUP BY 1 ORDER BY 1`,values),
+    !finance||scoped?null:one(`SELECT sum(amount) FILTER(WHERE day=$4::date)::float AS today,
+        sum(amount) FILTER(WHERE day BETWEEN $2::date AND $3::date)::float AS period
+        FROM acc_bank WHERE company_id=$1 AND currency='EUR' AND amount>0 AND category IN ('cod_econt','cod_speedy','cod_abroad')
+        AND (day BETWEEN $2::date AND $3::date OR day=$4::date)`,[companyId(),f.from,f.to,sofiaDay(new Date())]).catch(()=>null)
+  ]);
+  return {office,bank,scoped};
+}
+
+export async function dashboard(f0: Filter,finance=true) {
   const f = { ...f0, ...(await resolveScope(f0)) };
   const w = where(f);
   const base = `FROM orders o JOIN shops s ON s.id = o.shop WHERE ${w.sql}`;
@@ -302,7 +322,7 @@ export async function dashboard(f0: Filter) {
     sources: await sourceHealth(f,!costs.adsScoped),
     filter: { from: f.from, to: f.to, region: f0.region || "", shop: f.shop || "", courier: f.courier || "", shops: f.shops },
     // In the period itself: taken by the customers, sent back, sent (whenever the orders were made).
-    happened: period,
+    happened: period, monitor:await monitor(f,finance),
     lines,
     items: round(items),
     cod: { n: totals.orders - noCod, no: noCod },
@@ -330,7 +350,7 @@ export async function dashboard(f0: Filter) {
  * only up to the same moment (today until now against yesterday until the same hour; this month's first days against the same days
  * of last month), so a morning is not compared with a whole day. Also: the average order, pieces in an order, cash on delivery or not.
  */
-export async function summary(opts: { region?: string; shop?: string; courier?: string } = {}) {
+export async function summary(opts: { region?: string; shop?: string; courier?: string } = {},finance=true) {
   const scope = await resolveScope(opts);
   const today = sofiaDay(new Date());
   const dow = (new Date(today + "T12:00:00Z").getUTCDay() + 6) % 7; // Monday = 0
@@ -372,6 +392,9 @@ export async function summary(opts: { region?: string; shop?: string; courier?: 
       `coalesce(sum(o.total_eur) FILTER (WHERE ${cond}), 0)::float AS "${k}_sum"`,
       `count(*) FILTER (WHERE ${cond} AND o.stage = 'delivered')::int AS "${k}_dn"`,
       `coalesce(sum(o.total_eur) FILTER (WHERE ${cond} AND o.stage = 'delivered'), 0)::float AS "${k}_dsum"`,
+      `coalesce(sum(o.total_eur) FILTER (WHERE ${span} AND o.stage='canceled'),0)::float AS "${k}_csum"`,
+      `count(*) FILTER (WHERE ${span} AND o.stage='returned')::int AS "${k}_rn"`,
+      `coalesce(sum(o.total_eur) FILTER (WHERE ${span} AND ${OPEN_SQL} AND o.archived_at IS NULL AND NOT ${STALE_SQL}),0)::float AS "${k}_open"`,
       `count(*) FILTER (WHERE ${span} AND o.stage = 'canceled')::int AS "${k}_cn"`,
       `count(*) FILTER (WHERE ${cond} AND ${NOT_COD_SQL})::int AS "${k}_nocod"`,
       `coalesce(sum(qn.n) FILTER (WHERE ${cond}), 0)::float AS "${k}_items"`,
@@ -392,14 +415,14 @@ export async function summary(opts: { region?: string; shop?: string; courier?: 
     const n = row?.[`${k}_n`] || 0;
     out[k] = {
       from, to, orders: n, sum: round(row?.[`${k}_sum`] || 0), delivered: row?.[`${k}_dn`] || 0, deliveredSum: round(row?.[`${k}_dsum`] || 0),
-      canceled: row?.[`${k}_cn`] || 0, happened: done[i],
+      canceledSum:round(row?.[`${k}_csum`]||0),canceled: row?.[`${k}_cn`] || 0, happened: done[i],
       noCod: row?.[`${k}_nocod`] || 0, items: round(row?.[`${k}_items`] || 0),
       prev: { from: prevOf[k][0], to: prevOf[k][1], sameMoment: Boolean(prevOf[k][2]), orders: row?.[`${k}_pn`] || 0, sum: round(row?.[`${k}_psum`] || 0) },
     };
   }
   // The shops (for the choice) with their country, and which had orders in the last 30 days (= „N сайта“, „N държави“).
   const [sync, set, shopRows, recent] = await Promise.all([
-    sourceHealth(scope,false),
+    sourceHealth(scope,finance&&!scope.region&&!scope.shops&&!scope.shop&&!scope.courier),
     accSettings(),
     companyShops(),
     q<any>(
@@ -412,6 +435,15 @@ export async function summary(opts: { region?: string; shop?: string; courier?: 
   const shops = shopRows
     .filter((s) => s.active)
     .map((s) => ({ id: s.id, label: s.label, region: s.region, country: shopAcc(set, s).country, orders30: n30.get(s.id) || 0 }));
+  if(finance){
+    const costs=await costsFor({...scope,from:today,to:today},null).catch(()=>null);
+    if(costs){
+      const t=out.today,done=t.delivered+(row?.today_rn||0);
+      const rate=done>=5?t.delivered/done:0.85;
+      t.money={ads:costs.ads,scoped:costs.adsScoped,partial:!!(costs.cogs.missing||costs.courier.missing||costs.ads==null),
+        rate:Math.round(rate*100),profit:round(t.deliveredSum+(row?.today_open||0)*rate-costs.total+costs.cogs.open*(1-rate))};
+    }else out.today.money={error:true};
+  }
   return { today, periods: out, sources:sync,syncedAt:sync.last, shops };
 }
 

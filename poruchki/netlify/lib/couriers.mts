@@ -5,7 +5,7 @@ import { env } from "./http.mts";
 
 export type Creds = { user: string; pass: string };
 export type ParcelStatus = "prepared" | "in_transit" | "at_office" | "delivered" | "returned" | "refused";
-export type ParcelEvent = { at: string | null; text: string; place?: string };
+export type ParcelEvent = { officeArrival?:boolean; at: string | null; text: string; place?: string };
 export type ParcelState = {
   status: ParcelStatus;
   text: string; // what the courier says, in Bulgarian
@@ -71,7 +71,7 @@ export function speedyState(opsIn: any[]): ParcelState {
   const ops = (Array.isArray(opsIn) ? opsIn : [])
     .map((o) => ({ code: Number(o.operationCode), at: toIso(o.dateTime), text: String(o.description || "").trim(), place: String(o.place?.name || o.place || "").trim(), ret: o.returnShipmentId }))
     .sort((a, b) => String(a.at).localeCompare(String(b.at)));
-  const events: ParcelEvent[] = ops.map((o) => ({ at: o.at, text: o.text, ...(o.place && o.place !== "[object Object]" ? { place: o.place } : {}) }));
+  const events: ParcelEvent[] = ops.map((o) => ({ ...(SP_AT_OFFICE.has(o.code)?{officeArrival:true}:{}), at: o.at, text: o.text, ...(o.place && o.place !== "[object Object]" ? { place: o.place } : {}) }));
   const last = ops[ops.length - 1];
   const base = { text: last?.text || "Приета от куриера", at: last?.at || null, events: events.slice(-30) };
   const delivered = ops.find((o) => o.code === SP_DELIVERED);
