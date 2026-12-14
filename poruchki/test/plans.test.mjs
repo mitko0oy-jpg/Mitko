@@ -10,6 +10,22 @@ const policy = process.features.typescript ? await import(file) : await (async()
 })();
 const {apiLevel,validSelection,describePlan,fits}=policy;
 
+test("Only a platform assignment can give a company complimentary Max",()=>{
+  const assignment={level:4,extra:0,tester:true};
+  assert.equal(validSelection(assignment),false);
+  assert.equal(validSelection(assignment,true),true);
+  for(const other of [{level:1},{level:2},{level:3},{extra:10},{tester:"true"}])
+    assert.equal(validSelection({...assignment,...other},true),false);
+  const p=describePlan({...assignment,actor:12});
+  assert.equal(p.price,0);
+  assert.equal(p.tester,true);
+  assert.equal(p.legacy,false);
+  assert.equal(p.level,4);
+  assert.equal(p.limit,null);
+  assert.equal(describePlan({level:4,extra:0}).price,149);
+  assert.equal(policy.tiers.length,4);
+});
+
 test("The four monthly plans and active-store limits are cumulative",()=>{
   for(const [i,[price,limit]] of [[19,3],[39,5],[79,10],[149,null]].entries()){
     const x={level:i+1,extra:0};

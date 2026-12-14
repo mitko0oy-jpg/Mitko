@@ -49,7 +49,7 @@ export default handle(async (req) => {
     const hash = await hashPassword(password);
     await tx(async (t) => {
       const [c] = await t<{ id: number }>("INSERT INTO companies (name) VALUES ($1) RETURNING id", [name]);
-      await savePlan(t,Number(c.id),b.plan ?? {level:1,extra:0},user.id);
+      await savePlan(t,Number(c.id),b.plan ?? {level:1,extra:0},user.id,user.owner);
       await t("INSERT INTO users (email, password_hash, name, role, company_id) VALUES ($1, $2, $3, 'admin', $4)", [email, hash, userName || email, c.id]);
     });
     return json({ companies: await list() });
@@ -59,7 +59,7 @@ export default handle(async (req) => {
   if (!Number.isSafeInteger(id) || id <= 0 || !(await one("SELECT 1 FROM companies WHERE id = $1", [id]))) throw notFound("Няма такава фирма.");
   if (b.plan !== undefined) {
     if(!getCookie(req,"pr_s") || id===user.company || id===1) throw forbidden("Планът на платформата не се променя тук.");
-    await tx(t=>savePlan(t,id,b.plan,user.id));
+    await tx(t=>savePlan(t,id,b.plan,user.id,user.owner));
     return json({companies:await list()});
   }
   if (typeof b.name === "string") {

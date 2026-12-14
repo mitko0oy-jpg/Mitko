@@ -2,9 +2,9 @@ import { q, tx, type Q } from "./db.mts";
 import { bad, notFound } from "./http.mts";
 import { describePlan, validSelection, fits, type Selection } from "./plan-policy.mts";
 
-export function selection(value:unknown):Selection {
-  if(!validSelection(value)) throw bad("plan","Избери валидно абонаментен план.");
-  return {level:value.level,extra:value.extra};
+export function selection(value:unknown, allowTest=false):Selection {
+  if(!validSelection(value,allowTest)) throw bad("plan","Избери валиден абонаментен план.");
+  return {level:value.level,extra:value.extra,...(value.tester ? {tester:true as const} : {})};
 }
 export async function planFor(id:number, run:Q=q) {
   const [row] = await run("SELECT value FROM settings WHERE key=$1",["tier@"+id]);
@@ -26,8 +26,8 @@ export async function reserveShop(run:Q,id:number,shop="") {
   if(!fits(plan.limit,1+await activeCount(run,id,shop)))
     throw bad("shops_limit",`План „${plan.name}“ позволява до ${plan.limit} активни магазина. Спри друг магазин или избери по-висок план.`);
 }
-export async function savePlan(run:Q,id:number,value:unknown,actor:number) {
-  const pick=selection(value);
+export async function savePlan(run:Q,id:number,value:unknown,actor:number,allowTest=false) {
+  const pick=selection(value,allowTest && id!==1);
   await lockCapacity(run,id);
   const limit=describePlan(pick).limit;
   const count=await activeCount(run,id);

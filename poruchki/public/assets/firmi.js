@@ -62,7 +62,7 @@ function showRegistration(open) {
 async function load() {
   try {
     const data = await api("/api/companies");
-    plans=catalog(data);
+    plans=catalog(data,{allowTest:true});
     $("catalog").innerHTML=plans.cards();
     $("newPlan").innerHTML=plans.choices({level:1,extra:0});
     render(data.companies);
