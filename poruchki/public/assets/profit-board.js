@@ -9,11 +9,19 @@ const ranges=()=>{const p=periods();return {...p,d7:{label:"7 дни",from:addDa
 function draw(state){
   const {data:d,ads:a,from,to,shop,errors}=state;
   const checks=[];
+  const observed=a?.sources.filter(s=>s.amount!=null)||[];
+  const combined=!shop&&observed.length?observed.reduce((sum,s)=>sum+s.amount,0):null;
+  const unmapped=a?.sources.filter(s=>!s.mapped).length||0;
+  const coverage=a?.sources.some(s=>s.days<a.days||s.stale||s.amount==null);
+  const adNote=a?.amount!=null?"За избрания период":combined!=null?(coverage?"Частични данни":"Всички профили")+" · без разпределение":"Очаква проверка";
   if(errors.length)checks.push(...errors);
   if(!a)checks.push(state.waitAds?"Зареждам Meta…":"Няма актуална справка от Meta.");
-  else if(a.amount==null)checks.push("Непълни данни от Meta. Провери профилите по-долу.");
+  else {
+    if(unmapped)checks.push("Meta · "+unmapped+" профила без връзка с магазин. Разходът не участва в прогнозата.");
+    if(coverage||!a.sources.length)checks.push("Провери покритието по дни в Meta.");
+  }
   if(d)checks.push(...d.issues,...d.missing.map(x=>"Липсва цена или връзка за "+x));
-  const warning=checks.length?`<div class="warn">${checks.map(e).join(" · ")}</div>`:"";
+  const warning=checks.length?`<details class="warn" ${checks.length<=2?"open":""}><summary>${checks.length} проверки · ${e(checks[0])}</summary>${checks.slice(1).map(s=>"<div>"+e(s)+"</div>").join("")}<div class="row"><a href="/menidzhar/#pechalba">Тарифи</a><a href="/schetovodstvo/#nastroiki">ДДС</a><a href="/sklad/">Склад</a><a href="/menidzhar/#vruzka">Meta</a></div></details>`:"";
   $("checks").innerHTML=(d?.byShop||[]).map(s=>source(s,s.count+" пор.")).join("")+
     (a?.sources||[]).map(s=>source(s,`${money(s.amount)} · ${s.days}/${a.days} дни${s.mapped?"":" · без магазин"}`)).join("")+
     '<p class="muted">Последни записи в OrderDesk. Закъснение означава грешка или обновяване преди повече от 3 часа. Ден без запис от Meta е непотвърден.</p>';
@@ -29,7 +37,7 @@ function draw(state){
   $("summary").innerHTML=`<div class="metrics">
    ${card("Поръчана стойност",money(d.gross),n+" поръчки · средно "+money(n?d.gross/n:null))}
    ${card("Доставени от тях",money(d.delivered),total("delivered")+" доставени · "+d.pending+" в процес")}
-   ${card("Реклама · Meta",money(a?.amount),a?.amount!=null?"За избрания период":"Очаква проверка")}
+   ${card("Реклама · Meta",money(a?.amount??combined),adNote)}
    ${card("Прогнозен резултат",money(result),result==null?"Недостатъчни данни":"След реклама, преди общи разходи")}</div>
    ${warning}
    <section class="card stack"><div class="row spread"><h2>По магазини</h2><a href="/poruchki/?${new URLSearchParams({from,to,shop})}">Виж поръчките ↗</a></div>
@@ -58,7 +66,7 @@ async function load(){
       const r=await api("/api/acc/report?from="+m+"&to="+m);
       if(seq!==id)return;
       const x=r.months[0];
-      $("report").textContent="Нетни продажби "+money(x.revenueNet)+" · Внесена реклама "+money(x.adsMeta)+" · "+(x.cogsMissing||r.vatMissing.length?"Провери ДДС и себестойност в отчета.":"Предварителен резултат по въведените данни "+money(x.profit));
+      $("report").textContent="Нетни продажби "+money(x.revenueNet)+" · Внесена реклама "+(x.adsMeta?money(x.adsMeta):"няма отчетена сума")+" · "+(x.cogsMissing||r.vatMissing.length||!x.adsMeta?"Провери рекламата, ДДС и себестойността в отчета.":"Предварителен резултат по въведените данни "+money(x.profit));
     }catch{if(seq===id)$("report").textContent="Отчетът е недостъпен. Опитай пак.";}
   };
   $("save").disabled=true;$("log").textContent="";
@@ -118,6 +126,6 @@ async function init(){
     finally{busy=false;$("save").disabled=!current.data;}
   };
   choose("today");
-  setInterval(()=>{if(!document.hidden&&!busy&&range&&!document.querySelector("details[open]")&&!current.waitData&&!current.waitAds)choose(range)},300000);
+  setInterval(()=>{if(!document.hidden&&!busy&&range&&!document.querySelector("details.card[open]")&&!current.waitData&&!current.waitAds)choose(range)},300000);
 }
 init().catch(err=>{$("summary").textContent=err.message});
