@@ -24,6 +24,9 @@ test("google sheet: which rows go, which are written down, and the whole run", (
   const { planRow, pickOrder, resultText, resultKind } = load().module.exports;
   assert.equal(resultKind("ПОТВЪРДЕНА"), "ship");
   assert.equal(resultKind("ПОТВЪРДЕНА — изпратена"), "ship");
+  assert.equal(resultKind("ПОТВЪРДЕНА - вече изпратена."), "ship");
+  assert.equal(resultKind("ПОТВЪРДЕНА (с 4 гела) — изпратена, виж „Човешка намеса“"), "change", "the wording of 15.12");
+  assert.equal(resultKind("ПОТВЪРДЕНА — сумата не е чута"), "change");
   assert.equal(resultKind("потвърдена"), "ship");
   assert.equal(resultKind("ПОТВЪРДЕНА С ПРОМЯНА (4 гела) — изпратена, да се провери пратката"), "change");
   for (const r of ["ВЕЧЕ ПОТВЪРДЕНА", "НЕ Е ПОТВЪРДЕНА — вече изпратена", "ЗАЕТО 3 пъти — за обаждане от екипа", "ДВОЙНА — НЕ се праща", ""]) assert.equal(resultKind(r), "", r);
@@ -33,7 +36,10 @@ test("google sheet: which rows go, which are written down, and the whole run", (
   assert.ok(planRow({ number: "И1725", result: "ПОТВЪРДИ — липсва адрес" }).skip, "an abandoned cart row");
   assert.ok(planRow({ number: "113", result: "ОТКАЗА — но е изготвена! ДА СЕ СПРЕ" }).skip);
   assert.ok(planRow({ number: "110", result: "ЗАЕТО 3 пъти" }).skip);
-  assert.match(planRow({ number: "96", result: "ПОТВЪРДЕНА С ПРОМЯНА (4 гела)" }).write, /промяна/);
+  assert.match(planRow({ number: "96", result: "ПОТВЪРДЕНА С ПРОМЯНА (4 гела)" }).write, /уточнение \(„ПОТВЪРДЕНА С ПРОМЯНА \(4 гела\)“\)/);
+  assert.match(planRow({ number: "96", result: "ПОТВЪРДЕНА", note: "ПРОМЕНИ БРОЯ: каза, че седем са много" }).write, /^✋ В „Бележка“/);
+  assert.match(planRow({ number: "96", result: "ПОТВЪРДЕНА", note: "виж „Човешка намеса“ (да се провери пратката)" }).write, /^✋ В „Бележка“/);
+  assert.match(planRow({ number: "68", result: "ПОТВЪРДЕНА", note: "ГРЕШКА НА БОТА: каза „три кутии“, а комплектът е 5" }).write, /^✋ В „Бележка“ пише „ГРЕШКА“/);
   assert.match(planRow({ number: "34", result: "ПОТВЪРДЕНА", status: "За изпращане с проверка преди това, за да се избегне дублиране" }).write, /„Статус“/);
   assert.match(planRow({ number: "30", result: "ПОТВЪРДЕНА", comment: "Поръчал е от друго място, да я анулираме" }).write, /„Коментар“.*анулир/);
   for (const note of ["Да НЕ се изпраща втори път", "Да не се праща втори път", "не я пращай още", "СПРИ – чака колега", "Не изпращай"])
@@ -114,7 +120,7 @@ test("google sheet: one run over the sheet writes column „OrderDesk“ and shi
   assert.equal(written.has("3:14"), false, "busy line – nothing to do yet");
   assert.equal(written.get("4:14"), "№112 ✓ Товарителница Спиди 63800000001 · 15.12 18:40");
   assert.match(written.get("5:14"), /^№113 ✋ В „Коментар“/);
-  assert.match(written.get("6:14"), /промяна/);
+  assert.match(written.get("6:14"), /^№96 ✋ Потвърдена с уточнение/);
   assert.equal(written.has("7:14"), false, "OrderDesk did not answer – the next run tries again");
   assert.match(written.get("8:14"), /^№115 ⚠ Потвърдена, но без товарителница: Избери офис/);
   assert.deepEqual(calls, ["get /orders?per=20&archived=1&q=111", "get /orders?per=20&archived=1&q=112", "post /orders/2/confirm", "get /orders?per=20&archived=1&q=114", "post /orders/4/confirm", "get /orders?per=20&archived=1&q=115", "post /orders/5/confirm"]);
