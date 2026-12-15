@@ -8,12 +8,13 @@ import { hit, one, q } from "./db.mts";
 import { HttpError, bad, notFound, str } from "./http.mts";
 import { companyId, enterCompany, enterShops } from "./tenant.mts";
 
-export const PERMS = ["confirm", "contact", "items"] as const;
+export const PERMS = ["confirm", "contact", "items", "waybill"] as const;
 export type Perm = (typeof PERMS)[number];
 export const PERM_NAME: Record<Perm, string> = {
   confirm: "потвърждава, отказва и пише бележки",
   contact: "променя данните на клиента и доставката",
   items: "променя продуктите, бройките и цените",
+  waybill: "потвърдената поръчка тръгва веднага (товарителница)",
 };
 
 export type ApiKey = { id: number; name: string; company: number; shops: string[]; perms: Perm[] };

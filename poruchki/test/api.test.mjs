@@ -1162,7 +1162,7 @@ test("API ключ: only its shops; read, confirm / note / cancel, customer and 
   const key = made.data.key;
   assert.match(key, /^odk_[A-Za-z0-9_-]{43}$/);
   const row = made.data.keys.find((x) => x.id === made.data.id);
-  assert.deepEqual(row.perms, ["confirm", "contact", "items"]);
+  assert.deepEqual(row.perms, ["confirm", "contact", "items", "waybill"]);
   assert.equal(row.last4, key.slice(-4));
   assert.ok(!JSON.stringify((await api("/api/apikeys")).data).includes(key), "the key is shown only once");
 
@@ -1266,6 +1266,41 @@ test("API ключ: only its shops; read, confirm / note / cancel, customer and 
   assert.equal(sentO.can_edit, false);
   assert.equal((await k(`/orders/${sentO.id}/items`, { items: [{ name: "X", qty: 1, price: 1 }] })).status, 409);
   assert.equal((await k(`/orders/${id}/waybill`, {})).status, 404, "no other actions");
+
+  // Потвърди и прати (right waybill, for the call centre's Google sheet): the phone must match, the waybill is made
+  // once, and an order that is not to be sent (canceled, sent already) is left alone.
+  const wrongPhone = await k(`/orders/${id}/confirm`, { waybill: true, phone: "0899 000 000" });
+  assert.equal(wrongPhone.status, 409, JSON.stringify(wrongPhone.data));
+  assert.equal(wrongPhone.data.error, "phone_mismatch");
+  assert.equal((await k(`/orders/${id}`)).data.confirmed, false, "nothing done on a wrong phone");
+  const shipped = await k(`/orders/${id}/confirm`, { waybill: true, phone: "+359 888 777 667", note: "Кол център: потвърди с „да“" });
+  assert.equal(shipped.status, 200, JSON.stringify(shipped.data));
+  assert.equal(shipped.data.waybill.created, true, JSON.stringify(shipped.data.waybill));
+  assert.equal(shipped.data.waybill.courier, "speedy");
+  assert.ok(shipped.data.waybill.number);
+  assert.equal(shipped.data.order.confirmed, true);
+  assert.equal(shipped.data.order.confirmed_by, "Кол център (API)");
+  assert.equal(shipped.data.order.tracking.number, shipped.data.waybill.number);
+  assert.ok(shipped.data.order.history.some((h) => h.kind === "waybill"), "the waybill is in the history");
+  const twice = await k(`/orders/${id}/confirm`, { waybill: true, phone: "0888777667" });
+  assert.equal(twice.status, 200, JSON.stringify(twice.data));
+  assert.deepEqual([twice.data.waybill.created, twice.data.waybill.number], [false, shipped.data.waybill.number], "no second waybill");
+  const old = await k(`/orders/${sentO.id}/confirm`, { waybill: true });
+  assert.equal(old.status, 200);
+  assert.equal(old.data.waybill.created, false, "a sent order gets no new waybill");
+  // A canceled order: not confirmed, not sent.
+  const fresh2 = await api("/api/orders", {
+    shop: "bg", name: "Тест API 2", phone: "0888777555", delivery: { type: "office", courier: "econt", officeId: "1", officeName: "София - Център" },
+    items: [{ name: "BeeVenom Care Gel", qty: 1, price: 20 }], shipping: 4.5, confirmed: false,
+  });
+  assert.equal((await k(`/orders/${fresh2.data.id}/cancel`, { reason: "Тест" })).status, 200);
+  const notNew = await k(`/orders/${fresh2.data.id}/confirm`, { waybill: true, phone: "0888777555" });
+  assert.equal(notNew.status, 409, JSON.stringify(notNew.data));
+  assert.equal(notNew.data.error, "not_new");
+  assert.equal((await k(`/orders/${fresh2.data.id}`)).data.confirmed, false);
+  // Without the right: only the plain confirmation works.
+  assert.equal((await api(`/api/apikeys/${made.data.id}/change`, { perms: ["confirm"] })).status, 200);
+  assert.equal((await k(`/orders/${fresh2.data.id}/confirm`, { waybill: true })).status, 403);
 
   // Rights: read only → every change is refused.
   assert.equal((await api(`/api/apikeys/${made.data.id}/change`, { perms: [] })).status, 200);

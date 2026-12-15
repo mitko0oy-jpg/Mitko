@@ -47,7 +47,7 @@
   <h2>Четене</h2>
 
   <div class="ep"><span class="m">GET</span>/api/v1/me</div>
-  <p>Ключът: името му, магазините, които вижда (<code>id</code>, име, домейн, валута, <code>abroad</code> = в чужбина) и правата (<code>read</code>, <code>confirm</code>, <code>contact</code>, <code>items</code>).</p>
+  <p>Ключът: името му, магазините, които вижда (<code>id</code>, име, домейн, валута, <code>abroad</code> = в чужбина) и правата (<code>read</code>, <code>confirm</code>, <code>contact</code>, <code>items</code>, <code>waybill</code>).</p>
 
   <div class="ep"><span class="m">GET</span>/api/v1/orders</div>
   <p>Списък с поръчките, най-новите първи. Без архивираните. Филтри (всички по желание):</p>
@@ -110,6 +110,7 @@
 
   <div class="ep"><span class="m post">POST</span>/api/v1/orders/{id}/confirm</div>
   <p>Потвърждава поръчката. По желание <code>{ "note": "текст" }</code> – записва и бележка. Право: <code>confirm</code>.</p>
+  <p><b>Потвърди и прати</b> (право <code>confirm</code> + <code>waybill</code>): <code>{ "waybill": true, "phone": "0888 123 456", "note": "текст" }</code> – потвърждава и веднага прави товарителницата (Спиди или Еконт – както е избрано в поръчката). <code>phone</code> е по желание: ако е даден и не съвпада с поръчката – <code>409 phone_mismatch</code> и нищо не се променя. Отказана, дублирана, изоставена, върната, взета или архивирана поръчка – <code>409 not_new</code>; поръчка за чужбина – <code>409 abroad</code>. Отговорът носи и <code>"waybill"</code>: <code>{ "created": true, "courier": "econt", "number": "1055…" }</code>; ако вече има товарителница – <code>created: false</code> със същия номер (повторното извикване не прави втора); ако не може (няма офис, куриерът отказа, клиентът има сигнали в nekorekten) – поръчката остава потвърдена, а <code>{ "created": false, "error": "причината" }</code>.</p>
   <div class="ep"><span class="m post">POST</span>/api/v1/orders/{id}/unconfirm</div>
   <p>Маха потвърждението. Право: <code>confirm</code>.</p>
   <div class="ep"><span class="m post">POST</span>/api/v1/orders/{id}/cancel</div>
@@ -151,7 +152,7 @@
     <tr><td><code>401</code></td><td>липсва ключ, грешен или спрян ключ</td></tr>
     <tr><td><code>403</code></td><td>ключът няма право на това действие</td></tr>
     <tr><td><code>404</code></td><td>няма такава поръчка (или е на магазин, който ключът не вижда)</td></tr>
-    <tr><td><code>409</code></td><td>поръчката вече е изпратена и не може да се променя</td></tr>
+    <tr><td><code>409</code></td><td>поръчката вече е изпратена и не може да се променя (или при „Потвърди и прати“: не е за пращане – виж <code>error</code>)</td></tr>
     <tr><td><code>415</code></td><td>тялото не е JSON (липсва <code>Content-Type: application/json</code>)</td></tr>
     <tr><td><code>429</code></td><td>твърде много заявки</td></tr>
   </table>

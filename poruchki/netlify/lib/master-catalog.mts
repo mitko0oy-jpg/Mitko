@@ -11,28 +11,19 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
    "/api/acc/bank",
    "/api/acc/bank/:x",
    "/api/acc/bank/:x/expense",
-   "/api/acc/closing/director",
-   "/api/acc/closing/excel",
-   "/api/acc/closing/gmail",
-   "/api/acc/closing/link",
-   "/api/acc/closing/pdf",
-   "/api/acc/closing/programs",
-   "/api/acc/closing/remove",
-   "/api/acc/closing/review",
-   "/api/acc/closing/send",
-   "/api/acc/closing/statement",
-   "/api/acc/closing/status",
-   "/api/acc/closing/upload",
+   "/api/acc/closing",
    "/api/acc/entries",
    "/api/acc/entries/:x",
    "/api/acc/entries/:x/delete",
    "/api/acc/foreign-limits",
+   "/api/acc/freight",
    "/api/acc/import",
    "/api/acc/nap",
    "/api/acc/nap/csv",
    "/api/acc/nap/letter",
    "/api/acc/nap/send",
    "/api/acc/nap/xml",
+   "/api/acc/profit",
    "/api/acc/report",
    "/api/acc/sales",
    "/api/acc/settings"
@@ -44,12 +35,13 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
    "/api/ads",
    "/api/ads/*"
   ],
-  "about": "Рекламен мениджър: /api/ads/* – връзката с Meta, целите и режимите, отчетът, действията, предложенията, новите реклами и AI анализът. Четенето – собственик и служител; промените – само собственикът на фирмата.",
+  "about": "",
   "routes": [
    "/api/ads",
    "/api/ads/adset",
    "/api/ads/analyze",
    "/api/ads/auto",
+   "/api/ads/auto/control",
    "/api/ads/auto/kick",
    "/api/ads/auto/kie",
    "/api/ads/auto/kie-credits",
@@ -58,6 +50,7 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
    "/api/ads/auto/lib-off",
    "/api/ads/auto/light",
    "/api/ads/auto/market-import",
+   "/api/ads/auto/memory",
    "/api/ads/auto/plan",
    "/api/ads/auto/run",
    "/api/ads/auto/scan",
@@ -98,14 +91,12 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
    "/api/ads/preview",
    "/api/ads/profit",
    "/api/ads/profit/settings",
+   "/api/ads/proposals",
    "/api/ads/proposals/:x/approve",
    "/api/ads/proposals/:x/reject",
    "/api/ads/proposals/all",
    "/api/ads/report",
-   "/api/ads/run",
-   "/api/ads/settings",
-   "/api/ads/sync",
-   "/api/ads/texts"
+   "/api/ads/run"
   ]
  },
  {
@@ -122,7 +113,7 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
    "/api/v1",
    "/api/v1/*"
   ],
-  "about": "Публичното API за външни фирми (от 07.12.2026): с API ключ (Потребители → API ключове) една външна фирма – напр. кол център с своя система – чете поръчките на своите магазини и ги потвърждава, отказва, пише бележки и коригира клиента, доставката и продуктите. Нищо друго: без товарителници, SMS, статуси на ръка и другите магазини. Описанието за техния програмист е на /api-docs/.",
+  "about": "Публичното API за външни фирми (от 07.12.2026): с API ключ (Потребители → API ключове) една външна фирма – напр. кол център с своя система – чете поръчките на своите магазини и ги потвърждава, отказва, пише бележки и коригира клиента, доставката и продуктите. С правото waybill (от 15.12.2026) потвърждението може да пусне и товарителницата (за Google таблицата на кол центъра). Нищо друго: без SMS, статуси на ръка и другите магазини. Описанието за техния програмист е на /api-docs/.",
   "routes": []
  },
  {
@@ -148,7 +139,8 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
    "/api/auth",
    "/api/auth/:x",
    "/api/auth/logout",
-   "/api/auth/me"
+   "/api/auth/me",
+   "/api/auth/register"
   ]
  },
  {
@@ -179,7 +171,9 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
    "/api/calls/:x/handled",
    "/api/calls/history",
    "/api/calls/sms",
-   "/api/calls/stats"
+   "/api/calls/stats",
+   "/api/calls/supervisor",
+   "/api/calls/training"
   ]
  },
  {
@@ -187,7 +181,7 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   "paths": [
    "/api/chat/*"
   ],
-  "about": "Чат на сайта на магазина. Публично (скриптът /chat.js от сайта на магазина; приема само от домейна на магазина, или от OrderDesk за проба): GET /api/chat/s/:shop – настройките за балончето (нищо тайно) GET /api/chat/s/:shop/m?sid=&after=N – съобщенията след N-тото (историята и отговорите на човек) POST /api/chat/s/:shop – {sid, text, page} като text/plain (без preflight) → новите съобщения За екипа (вход): GET /api/chat/list?tab=human|all|done&shop= – разговорите, броевете и магазините с настройките им GET /api/chat/c/:id – един разговор (отбелязва се като видян) POST /api/chat/c/:id/translate – съобщенията на клиента и асистента на български (пазят се като bg) POST /api/chat/c/:id/reply {text} – отговор от човек POST /api/chat/c/:id/status {status} – bot / human / done GET|POST /api/chat/settings/:shop – настройките на магазина (запис – само собственикът на фирмата)",
+  "about": "",
   "routes": [
    "/api/chat/c/:x",
    "/api/chat/c/:x/reply",
@@ -203,7 +197,7 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   "paths": [
    "/api/collect"
   ],
-  "about": "Public: what a customer typed in a shop's order form (sent by /c.js on the shop pages). Plain text body (no preflight), accepted only from the shops' own domains, rate-limited per IP.",
+  "about": "",
   "routes": [
    "/api/collect"
   ]
@@ -214,7 +208,7 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
    "/api/companies",
    "/api/companies/*"
   ],
-  "about": "Companies on the platform (only the platform owner): who uses it, without their orders. GET /api/companies – list (name, people, shops) POST /api/companies – new company with its first owner { name, userName, email, password } POST /api/companies/:id – rename { name } or switch off { archived: true|false }",
+  "about": "",
   "routes": [
    "/api/companies",
    "/api/companies/:x"
@@ -227,6 +221,16 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   ],
   "about": "ConvertBuilder webhooks: order_created / order_updated. The body is the whole order. Signed with HMAC-SHA512 of the raw body (header X-Webhook-Signature) using the secret we gave when registering.",
   "routes": []
+ },
+ {
+  "fn": "interest",
+  "paths": [
+   "/api/interest"
+  ],
+  "about": "",
+  "routes": [
+   "/api/interest"
+  ]
  },
  {
   "fn": "invoices",
@@ -326,7 +330,7 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
    "/api/leads/:x",
    "/api/leads/email",
    "/api/leads/reminders",
-   "/api/leads/streamshop"
+   "/api/leads/stream"
   ]
  },
  {
@@ -354,11 +358,14 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   "fn": "mcp",
   "paths": [
    "/mcp/*",
-   "/api/mcp"
+   "/api/mcp",
+   "/api/mcp/*"
   ],
-  "about": "Връзка с Claude: the MCP server at /mcp/<company>.<token> (read only), and its settings at /api/mcp (owner only).",
+  "about": "",
   "routes": [
-   "/api/mcp"
+   "/api/mcp",
+   "/api/mcp/master",
+   "/api/mcp/master/log"
   ]
  },
  {
@@ -405,10 +412,12 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
    "/api/onboarding",
    "/api/onboarding/*"
   ],
-  "about": "AI асистент за настройка. Само за администратор с активна сесия в OrderDesk. Достъпът чрез външни ключове е изключен.",
+  "about": "Setup is admin-only. All signed-in roles can ask for support. No external keys.",
   "routes": [
    "/api/onboarding",
-   "/api/onboarding/entry"
+   "/api/onboarding/entry",
+   "/api/onboarding/guide",
+   "/api/onboarding/support"
   ]
  },
  {
@@ -450,6 +459,16 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   "routes": [
    "/api/pat",
    "/api/pat/clarity"
+  ]
+ },
+ {
+  "fn": "plans",
+  "paths": [
+   "/api/plans"
+  ],
+  "about": "",
+  "routes": [
+   "/api/plans"
   ]
  },
  {
@@ -539,6 +558,7 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   "routes": [
    "/api/stats",
    "/api/stats/alerts",
+   "/api/stats/markets",
    "/api/stats/summary"
   ]
  },
@@ -597,6 +617,8 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
    "/api/waybills/offices",
    "/api/waybills/price",
    "/api/waybills/queue",
+   "/api/waybills/recipient",
+   "/api/waybills/recipients",
    "/api/waybills/redirect",
    "/api/waybills/settings"
   ]

@@ -115,7 +115,7 @@ function dialog(u) {
 // ---- API ключове (само собственикът): за външна фирма, която работи с поръчките от своята система ----
 let keys = [];
 let perms = [];
-const PERM_SHORT = { confirm: "потвърждава / отказва / бележки", contact: "клиент и доставка", items: "продукти и бройки" };
+const PERM_SHORT = { confirm: "потвърждава / отказва / бележки", contact: "клиент и доставка", items: "продукти и бройки", waybill: "товарителница при потвърждение" };
 
 function renderKeys() {
   const live = keys.filter((k) => !k.revoked_at);

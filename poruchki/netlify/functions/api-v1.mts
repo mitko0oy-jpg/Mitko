@@ -1,6 +1,7 @@
 // Публичното API за външни фирми (от 07.12.2026): с API ключ (Потребители → API ключове) една външна фирма – напр.
 // кол център с своя система – чете поръчките на своите магазини и ги потвърждава, отказва, пише бележки и коригира
-// клиента, доставката и продуктите. Нищо друго: без товарителници, SMS, статуси на ръка и другите магазини.
+// клиента, доставката и продуктите. С правото waybill (от 15.12.2026) потвърждението може да пусне и товарителницата
+// (за Google таблицата на кол центъра). Нищо друго: без SMS, статуси на ръка и другите магазини.
 // Описанието за техния програмист е на /api-docs/.
 import type { Config } from "@netlify/functions";
 import { apiError, keyWho, needPerm, PERM_NAME, requireApiKey, type ApiKey } from "../lib/apikeys.mts";
@@ -11,7 +12,10 @@ import { editOrder } from "../lib/edit.mts";
 import { body, clientIp, handle, json, str, sub } from "../lib/http.mts";
 import { addNote, cancelOrder, clearNote, confirmOrder, editContact, uncancelOrder, unconfirmOrder } from "../lib/manage.mts";
 import { STAGES } from "../lib/orders.mts";
+import { phoneKey } from "../lib/match.mts";
+import { phoneCheck } from "../lib/nekorekten.mts";
 import { catalog } from "../lib/products.mts";
+import { createFor } from "../lib/waybills.mts";
 import { companyId, ownOrder, shopScopeSql } from "../lib/tenant.mts";
 
 const ALL_STAGES = ["abandoned", ...STAGES] as string[];
@@ -180,6 +184,53 @@ function contactInput(b: any) {
   return c;
 }
 
+const STOP_STAGE: Record<string, string> = {
+  canceled: "отказана", duplicate: "задържана като дублирана", abandoned: "изоставена количка", returned: "върната", delivered: "вече е взета", archived: "архивирана",
+};
+
+/**
+ * „Потвърди и прати“ (право waybill): the call centre says yes → the order is confirmed and its waybill made, like after
+ * a „да“ to the AI agent. Nothing is done when the order is not one to send now (wrong phone, canceled, a held duplicate,
+ * an abandoned cart, abroad); the waybill is skipped – with the reason – when nekorekten has reports on the phone or the
+ * courier refuses. Again for the same order: nothing new, the same waybill back.
+ */
+async function confirmAndShip(id: number, key: ApiKey, b: any) {
+  needPerm(key, "waybill");
+  const who = keyWho(key);
+  const o = await load(id);
+  const phone = str(b.phone, 40);
+  if (phone && phoneKey(phone) !== phoneKey(o.phone || "")) throw apiError(409, "phone_mismatch", "Телефонът не съвпада с поръчката – нищо не е направено.");
+  const shipped = (extra: Record<string, unknown> = {}) => ({ created: false, courier: o.courier || null, number: o.tracking_no, ...extra });
+  if (o.tracking_no || o.cb_shipped || o.parcel_status) {
+    return { ok: true, warning: null, waybill: o.tracking_no ? shipped({ note: "Вече има товарителница." }) : { created: false, error: "Поръчката вече е изпратена." }, order: await full(id) };
+  }
+  const stage = o.archived_at ? "archived" : o.stage;
+  if (STOP_STAGE[stage]) throw apiError(409, "not_new", `Поръчката е ${STOP_STAGE[stage]} – не е потвърдена и не е пратена.`);
+  if (o.region === "abroad") throw apiError(409, "abroad", "Поръчката е за чужбина – там праща складът (BigArena); тук не правим товарителница.");
+
+  const note = str(b.note, 1000);
+  if (note) await addNote(id, note, null, who);
+  if (!o.confirmed_at) await confirmOrder(id, who, null, who);
+  const fail = async (error: string) => {
+    await addNote(id, `⚠ Потвърдена от ${who}, но товарителницата не е пусната: ${error}`, null, who);
+    return { created: false, error };
+  };
+  let waybill: Record<string, unknown>;
+  const checked = await phoneCheck(o.phone || "").catch(() => null);
+  if (Number(checked?.count) > 0) waybill = await fail(`клиентът има ${checked.count} сигнала в nekorekten – провери и я пусни на ръка.`);
+  else {
+    try {
+      const made = await createFor(id, undefined, null);
+      waybill = { created: true, courier: made.courier, number: made.number };
+    } catch (e: any) {
+      // Two calls at once: the other one is making it – not an error.
+      const again = await one<any>("SELECT tracking_no, courier FROM orders WHERE id = $1", [id]);
+      waybill = again?.tracking_no ? { created: false, courier: again.courier, number: again.tracking_no, note: "Вече има товарителница." } : await fail(String(e?.message || e).slice(0, 300));
+    }
+  }
+  return { ok: true, warning: null, waybill, order: await full(id) };
+}
+
 export default handle(async (req, ctx) => {
   const key = await requireApiKey(req, clientIp(req, ctx));
   const who = keyWho(key);
@@ -207,6 +258,7 @@ export default handle(async (req, ctx) => {
   switch (action) {
     case "confirm": {
       needPerm(key, "confirm");
+      if (b.waybill === true) return json(await confirmAndShip(id, key, b));
       const note = str(b.note, 1000);
       if (note) await addNote(id, note, null, who);
       await confirmOrder(id, who, null, who);
