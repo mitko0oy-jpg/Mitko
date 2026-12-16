@@ -50,11 +50,11 @@ export function eligible(rows:any[]){
     seen.add(r.phone);numbers.add(r.label);return true;
   });
 }
-async function remote(op:string,batch:string,rows:any[]){
+async function remote(op:string,batch:string,rows:any[],offer="standard"){
   if(!agentReady())throw bad("agent","Липсва връзка с телефонния агент.");
   const url=(env("AGENT_URL")||"https://mitko-obazhdania.netlify.app").replace(/\/$/,"");
   const res=await fetch(url+"/api/supervisor-feedback",{method:"POST",redirect:"error",headers:{authorization:"Bearer "+env("AGENT_TOKEN"),"content-type":"application/json"},
-    body:JSON.stringify({op,batch,approved:op==="launch",rows:rows.map(({label,phone,at})=>({label,phone,at}))}),signal:AbortSignal.timeout(24000)}).catch(()=>null);
+    body:JSON.stringify({op,batch,offer,approved:op==="launch",rows:rows.map(({label,phone,at})=>({label,phone,at}))}),signal:AbortSignal.timeout(24000)}).catch(()=>null);
   if(res?.status===409)throw bad("paused","Провери паузата и офертата на телефонния агент.");
   const result=await res?.json().catch(()=>null);
   if(!res?.ok||!Array.isArray(result?.results)||result.results.length!==rows.length)throw new HttpError(503,"agent","Няма потвърден отговор от телефонния агент. Провери статуса преди нов опит.");
@@ -108,7 +108,13 @@ export async function work(user:number,b:any){
   const pool=op==="launch"?eligible(records):records;
   const rows=t.rows.map((r:any)=>pool.find((o:any)=>"o"+o.id===r.ref&&o.label===r.label&&phoneHash(o.phone)===r.hash));
   if(rows.some((r:any)=>!r))throw bad("changed","Данните са променени. Подготви нов списък.");
-  const result=await remote(op,t.id,rows);
+  if(op==="launch"&&b.offer==="gel3"){
+    const check=await remote("check",t.id,rows,"gel3");
+    if(!check.singleReady||check.results.some((r:any)=>r.status!=="clear"))throw bad("offer","Няма потвърждение за единичната оферта или списъкът се е променил. Няма нов старт.");
+    t.offer="gel3";
+  }
+  const result=await remote(op,t.id,rows,t.offer);
+  t.singleReady=!!result.singleReady;
   for(const row of t.rows)row.status=result.results.find((x:any)=>x.label===row.label)?.status||"unknown";
   t.enabled=result.enabled;
   if(op==="launch"||op==="stop"||t.rows.some((r:any)=>["calling","done","waiting","no_answer"].includes(r.status)))t.sent=true;

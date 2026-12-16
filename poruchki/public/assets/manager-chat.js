@@ -139,17 +139,29 @@ export function managerChat({user,api,scope,openCall}) {
     action(panel,"Всички задачи",()=>jobs());
     line("Обратна връзка · "+jobTitle(t)).style.fontWeight="700";
     line("Поръчки "+t.examined+" · Доставени "+t.delivered+" · След филтрите "+t.eligible);
-    line("Елена пита за гела. При доволен клиент предлага 3 гела за 15,90 € или 3 гела и 12 лепенки за 19,90 €. Доставка до офис 4,90 €, до адрес 5,90 €. До два опита, 10–19 ч.");
+    const offer=document.createElement("select");
+    offer.setAttribute("aria-label","Оферта за доволни клиенти");
+    offer.add(new Option("Две оферти · 15,90 € и 19,90 €","standard"));
+    offer.add(new Option("Само 3 гела за 15,90 €","gel3"));
+    offer.value=t.offer||"standard";
+    offer.disabled=!!t.sent;
+    offer.style.cssText="max-width:100%;padding:8px;font-size:15px";
+    panel.append(offer);
+    const description=line("");
+    offer.onchange=()=>{description.textContent="Само при доволен клиент и съгласие да чуе цената. "+(offer.value==="gel3"?"Само 3 гела за 15,90 €, без допълнения.":"3 гела за 15,90 € или 3 гела и 12 лепенки за 19,90 €. ")+" Доставка до офис 4,90 €, до адрес 5,90 €. До два опита, 10–19 ч."};
+    offer.onchange();
     const status=line(!t.rows.length?"Няма подходящи клиенти.":!t.sent?(t.verified?"Подготвен списък. Няма започнати обаждания.":"Липсва проверка от телефонния агент. Направи нов подбор."):"Последно известни резултати. "+(t.enabled?"Опашката е включена.":"Опашката не е активна."));
+    if(t.singleReady&&!t.sent)line("Агентът поддържа и офертата само за 3 гела.");
     const controls=document.createElement("div");panel.append(controls);
     const run=async op=>{
-      if(op==="launch"&&!confirm("Потвърждавам, че имаме съгласие за този контакт и двете оферти са верни. Да предам "+t.rows.length+" номера на Елена за реални обаждания?"))return;
+      if(op==="launch"&&!confirm("Потвърждавам, че имаме съгласие за контакт. "+description.textContent+" Да започнат реални обаждания до "+t.rows.length+" клиенти?"))return;
+      offer.disabled=true;
       controls.querySelectorAll("button").forEach(b=>b.disabled=true);
       status.textContent="Проверявам при агента…";
       try{
-        const r=await request({action:op,batch:t.id,approved:op==="launch"});
-        if(current===version)viewJob(r.task);
-      }catch(e){status.textContent=e.message;controls.querySelectorAll("button").forEach(b=>b.disabled=false)}
+        const r=await request({action:op,batch:t.id,offer:offer.value,approved:op==="launch"});
+        if(current===version){if(!r.task.sent)r.task.offer=offer.value;viewJob(r.task)}
+      }catch(e){offer.disabled=!!t.sent;status.textContent=e.message;controls.querySelectorAll("button").forEach(b=>b.disabled=false)}
     };
     if(t.rows.length){
       if(!t.sent&&t.verified)action(controls,"Одобри и започни обажданията",()=>run("launch"));
