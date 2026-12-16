@@ -27,9 +27,13 @@ export default async function supervisorFeedback(req:Request){
   if(launch&&single&&!singleReady)return Response.json({error:"unavailable"},{status:409});
   const manual=pilot&&b.manual===true&&single&&b.approved===true&&b.rows.length===1;
   const before=await store.getWithMetadata("meta/settings",{type:"json"});
+  // One owner-authorised manual attempt only. The existing conditional insert on fb-1041 prevents repeats.
+  const exception=pilot&&single&&b.rows.length===1&&b.rows[0].label==="1041"&&
+    new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Sofia"}).format(new Date(b.rows[0].at))==="2026-08-10"&&
+    Date.now()<Date.parse("2026-12-16T11:30:00Z")&&feedbackHoursOpen();
   const paused=async()=>{
     const s=await store.getWithMetadata("meta/settings",{type:"json"});
-    return s?.data?.paused||(!manual&&s?.data?.feedbackPaused)||(manual&&s?.etag!==before?.etag);
+    return (s?.data?.paused&&!(manual&&exception))||(!manual&&s?.data?.feedbackPaused)||(manual&&s?.etag!==before?.etag);
   };
   if(launch&&pilot&&!manual)return Response.json({error:"refresh"},{status:409});
   if(launch&&(await paused()||b.approved!==true||FEEDBACK_OFFER.packs[3].price!==15.9||FEEDBACK_OFFER.extras.patches.price!==4||
@@ -92,6 +96,6 @@ export default async function supervisorFeedback(req:Request){
   }
 
   const settings=await getSettings(store);
-  return Response.json({results,manualReady:singleReady,paused:!!settings.paused,feedbackPaused:!!settings.feedbackPaused,hours:feedbackHoursOpen(),pilotReady:singleReady,singleReady,enabled:!!settings.feedbackOn&&!settings.paused&&!settings.feedbackPaused},{headers:{"cache-control":"no-store"}});
+  return Response.json({results,exception,manualReady:singleReady,paused:!!settings.paused,feedbackPaused:!!settings.feedbackPaused,hours:feedbackHoursOpen(),pilotReady:singleReady,singleReady,enabled:!!settings.feedbackOn&&!settings.paused&&!settings.feedbackPaused},{headers:{"cache-control":"no-store"}});
 }
 export const config={path:"/api/supervisor-feedback",method:"POST"};
