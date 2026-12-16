@@ -34,13 +34,98 @@ export function managerChat({user,api,scope,openCall}) {
   <section><button type="button" aria-label="Затвори">✕</button><button type="button">Нов чат</button><strong>${title}</strong><small></small></section>
   <div class="log" role="log" aria-live="polite"></div>
   <form><output></output><textarea rows="2" maxlength="1600" placeholder="Напиши въпрос…" aria-label="Съобщение" required></textarea>
-  <div><small>Само за обсъждане · Без автоматични действия<br>Историята се пази в този раздел.</small><button>Изпрати</button></div></form>`;
+  <div><small>Само за обсъждане · Без автоматични действия<br>Чатът се пази до презареждане.</small><button>Изпрати</button></div></form>`;
   document.body.append(dlg);
   const get=s=>dlg.querySelector(s);
   const [close,reset,send]=dlg.querySelectorAll("button");
   const log=get(".log"),input=get("textarea"),error=get("output");
   const threads=new Map();
-  let active;
+  let active,selected=null,toolbar,panel,version=0;
+  const action=(parent,text,fn)=>{
+    const btn=document.createElement("button");
+    btn.type="button";btn.textContent=text;btn.onclick=fn;
+    parent.append(btn);
+    return btn;
+  };
+  const request=body=>api("/api/manager-chat",{method:"POST",body:{area:"calls",...body}});
+  function hidePanel(){
+    version++;
+    panel.hidden=true;panel.replaceChildren();
+    log.hidden=get("form").hidden=false;
+    get("form").style.display="";
+  }
+  function showPanel(){
+    hidePanel();
+    log.hidden=true;get("form").style.display="none";panel.hidden=false;
+    action(panel,"← Чат",hidePanel);
+    return version;
+  }
+  function line(text){
+    const p=document.createElement("p");p.textContent=text;panel.append(p);return p;
+  }
+  function choose(row){
+    selected=row;
+    hidePanel();
+    launch.onclick();
+  }
+  function lookup(term=""){
+    const current=showPanel();
+    line("Търси в обажданията и поръчките за избрания магазин, без ограничение по дата.");
+    const field=document.createElement("input");
+    field.placeholder="Име, телефон или #разговор";
+    field.setAttribute("aria-label","Търси контакт");
+    field.style.cssText="width:100%;box-sizing:border-box;font:16px system-ui;padding:12px;border:1px solid #afc8c4;border-radius:12px;margin-bottom:8px";
+    field.value=term;panel.append(field);
+    let seq=0;
+    const run=async()=>{
+      const id=++seq;
+      list.textContent="Търся…";
+      try{
+        const {contacts}=await request({action:"search",term:field.value,shop:scope().params.shop});
+        if(current!==version||id!==seq)return;
+        list.textContent=contacts.length?"Избери номер за преглед на историята във всички магазини.":"Няма намерен номер. Провери търсенето и магазина.";
+        for(const row of contacts){
+          const btn=action(list,[row.label||"Без име",row.phone,row.shop,String(row.at).slice(0,10)].filter(Boolean).join(" · "),()=>choose(row));
+          btn.style.cssText="width:100%;margin-top:8px;text-align:left;overflow-wrap:anywhere";
+        }
+      }catch(e){if(id===seq)list.textContent=e.message}
+    };
+    action(panel,"Търси",run);
+    const list=line("");
+    field.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();run()}};
+    field.focus();if(term)run();
+  }
+  async function notes(personal){
+    const current=showPanel(),contact=personal?selected.ref:"";
+    line(personal?"Бележка за този телефон · всички магазини":"Общи правила за кол центъра · всички магазини");
+    line("Добави решение или извод от ChatGPT или Claude. Пази се за следващите разговори. Не въвеждай пароли и лични данни.");
+    const status=line("Зареждам…");
+    try{
+      const data=await request({action:"read",contact});
+      if(current!==version)return;
+      const field=document.createElement("textarea");
+      field.rows=8;field.maxLength=4000;field.value=data.text;
+      field.setAttribute("aria-label","Бележка");
+      panel.append(field);
+      status.textContent=data.updated?"Последна промяна · "+new Date(data.updated).toLocaleString("bg-BG"):"Няма записана бележка.";
+      const save=action(panel,"Запази в паметта",async()=>{
+        save.disabled=field.disabled=true;
+        try{
+          const saved=await request({action:"save",contact,text:field.value,revision:data.revision});
+          data.revision=saved.revision;status.textContent="Запазено. Ще се използва от следващия въпрос.";
+        }catch(e){status.textContent=e.message}
+        finally{save.disabled=field.disabled=false}
+      });
+    }catch(e){status.textContent=e.message}
+  }
+  if(calls){
+    toolbar=document.createElement("div");
+    toolbar.style.cssText="padding:8px;display:flex;flex-wrap:wrap;gap:4px";
+    panel=document.createElement("div");
+    panel.style.cssText="overflow:auto;padding:16px;flex:1";
+    panel.hidden=true;
+    log.before(toolbar,panel);
+  }
   const bubble=(s,mine=false)=>{
     const el=document.createElement("div");
     el.textContent=s;
@@ -57,18 +142,30 @@ export function managerChat({user,api,scope,openCall}) {
   function draw(){
     const t=active;
     get("section small").textContent=t.label;
+    if(calls){
+      toolbar.replaceChildren();
+      action(toolbar,"Контакти",()=>lookup());
+      action(toolbar,"Памет",()=>notes(false));
+      if(selected){
+        action(toolbar,"Бележка за клиента",()=>notes(true));
+        action(toolbar,"Всички",()=>choose(null));
+      }
+    }
     log.replaceChildren();
     error.textContent=t.error||"";
     if(!t.items.length && !t.pending){
-      bubble(calls?"Мога да подредя случаите за проверка и да предложа какво да каже агентът.":"Мога да сравня кампаниите и да предложа бюджет и следващ тест.");
-      const prompts=calls?["На кого да се обадим първо и защо?","Кои случаи изискват човек?","Какво да упражним с агентите днес?"]:
+      bubble(selected?"Ще проверя до 20 разговора и 12 поръчки за този номер от всички магазини, включително извън избрания период.":calls?"Мога да подредя случаите за проверка и да предложа какво да каже агентът.":"Мога да сравня кампаниите и да предложа бюджет и следващ тест.");
+      const prompts=selected?["Какво сме обсъждали и какво сме обещали?","Има ли отказ от контакт или уговорено обаждане?","Какво се случи с последните поръчки?"]:calls?["На кого да се обадим първо и защо?","Кои случаи изискват човек?","Какво да упражним с агентите днес?"]:
         ["Къде губим пари?","Как да разпределим бюджета?","Какво да тестваме през следващите 72 часа?"];
       for(const q of prompts) choice(q,()=>{input.value=q;input.focus()});
     }
     for(const item of t.items){
       bubble(item.q,true);
       bubble(item.answer);
-      for(const id of item.cases||[]) if(calls) choice("Прегледай разговор #"+id,()=>{dlg.close();openCall(Number(id))});
+      for(const id of item.cases||[]) if(calls){
+        choice("Прегледай разговор #"+id,()=>{dlg.close();openCall(Number(id))});
+        if(!selected)choice("Контакт #"+id,()=>lookup("#"+id));
+      }
     }
     if(t.pending){bubble(t.pending,true);bubble("Преглеждам отчета…")}
     input.disabled=reset.disabled=send.disabled=!!t.pending || !t.valid;
@@ -76,12 +173,17 @@ export function managerChat({user,api,scope,openCall}) {
   }
   launch.onclick=()=>{
     if(active && !active.pending) active.draft=input.value;
-    const {label,params,valid=true}=scope();
+    let {label,params,valid=true}=scope();
+    if(calls)hidePanel();
+    if(selected){
+      params={...params,contact:selected.ref};
+      label=(selected.label||"Контакт")+" · "+selected.phone;
+    }
     const key=JSON.stringify(params);
     if(!threads.has(key)) threads.set(key,{label,params,valid,items:[],error:valid?"":"Първо избери рекламен профил."});
     active=threads.get(key);
     input.value=active.draft||"";
-    dlg.showModal();
+    if(!dlg.open)dlg.showModal();
     draw();
     input.focus();
   };

@@ -1,3 +1,4 @@
+import {memoryContext,searchContacts,supervisorNote} from "../lib/supervisor-memory.mts";
 import type { Config } from "@netlify/functions";
 import { requireUser } from "../lib/auth.mts";
 import { bad, body, handle, HttpError, json, notFound } from "../lib/http.mts";
@@ -27,8 +28,10 @@ async function adsData(b:any) {
 async function callsData(b:any) {
   if(typeof b.shop!=="string" || b.shop.length>40 || ![b.from,b.to].every(v=>typeof v==="string" && /^\d{4}-\d\d-\d\d$/.test(v)))
     throw bad("range","Избери магазин и период.");
+  const memory=await memoryContext(b.contact,b.shop);
+  if(b.contact)return {from:b.from,to:b.to,memory,queue:memory.history||[]};
   const {queue,groups,problems,...summary}=await supervisorReport(new URLSearchParams({from:b.from,to:b.to,shop:b.shop}));
-  return {...summary,groups:groups.map(({strengths,...g}:any)=>g),
+  return {memory,...summary,groups:groups.map(({strengths,...g}:any)=>g),
     problems:problems.map(({code,title,n,open}:any)=>({code,title,n,open})),
     queue:queue.slice(0,40).map(({id,at,kind,persona,optOut,reason,rank}:any)=>({id,at,kind,persona,optOut,reason,rank}))};
 }
@@ -37,6 +40,9 @@ export default handle(async req=>{
   if(req.method!=="POST") throw notFound();
   await requireUser(req,["admin"]);
   const b=await body(req,40000);
+  if(b?.area==="calls" && b.action){
+    return json(await (b.action==="search"?searchContacts(b):supervisorNote(b)));
+  }
   if(!b || !["calls","ads"].includes(b.area) || !Array.isArray(b.messages) || b.messages.length%2!==1 || b.messages.length>13)
     throw bad("chat","Започни нов разговор.");
   const messages=b.messages.map((value:unknown,i:number)=>{
@@ -46,7 +52,7 @@ export default handle(async req=>{
   const calls=b.area==="calls";
   const data=await (calls?callsData(b):adsData(b));
   const role=calls?
-    "Ти си AI ръководител на кол центъра. Подреждай задачите за проверка по спешност, давай конкретни реплики. Цитирай разговорите като #ID от queue (до 40 случая за проверка, не списък с разрешени обаждания). При optOut или отказ забрани повторно набиране. Преди контакт изисквай проверка на последния статус и съгласието. Приоритизирай потвържденията, работно време 10–19 ч.":
+    "Ти си AI ръководител на кол центъра. Подреждай задачите за проверка по спешност, давай конкретни реплики. Цитирай реални разговори като #ID. При memory.history разглеждаш избран телефон за всички магазини и периоди (последни 20 разговора и 12 поръчки). Възможно е споделен номер. Не приписвай поръчка на конкретен разговор без доказателство. При blocked=true започни с предупреждение да не се звъни и не предлагай контакт. Иначе без избран клиент използвай queue за проверка до 40 случая, memory.lessons са по-стари оценки извън филтъра за период и не са задачи. За конкретен човек без избран контакт насочи към Контакти. Разграничавай бележките team и note от потвърдените данни. За запомняне насочи към Памет. Не твърди достъп до външни чатове. При обучение използвай пропуските и предложи вечерно упражнение. При optOut или отказ забрани повторно набиране. Преди контакт изисквай проверка на последния статус и съгласието. Приоритизирай потвържденията, работно време 10–19 ч.":
     "Ти си рекламният мениджър. Посочвай кампании по име, аргументи с числа и план за тест със срок и критерий. Сумите са евро. Различавай Meta purchases, проследени поръчки orders и конверсии conv за CPA. Не събирай различни нива. Показани са водещи обекти по разход. При остарели или непълни данни предупреди. Не предлагай спиране на нови реклами преди достатъчен тест.";
   const model=ADS_MODEL();
   const client=ai();
@@ -57,6 +63,6 @@ export default handle(async req=>{
   const answer=(result as any)?.content?.filter((x:any)=>x.type==="text").map((x:any)=>x.text).join("\n").trim();
   if(!answer) throw new HttpError(503,"ai","Мениджърът не отговори. Опитай пак след малко.");
   return json({answer:answer.slice(0,6000),from:data.from,to:data.to,
-    cases:calls?(data as any).queue.filter((x:any)=>!x.optOut && answer.match(/#\d+/g)?.includes("#"+x.id)).map((x:any)=>x.id).slice(0,8):[]});
+    cases:calls?(data as any).queue.filter((x:any)=>answer.match(/#\d+/g)?.includes("#"+x.id)).map((x:any)=>x.id).slice(0,8):[]});
 });
 export const config:Config={path:"/api/manager-chat"};
