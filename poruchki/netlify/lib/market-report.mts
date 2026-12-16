@@ -4,7 +4,7 @@ import {accSettings,companyShops,countryCode,shopAcc,splitOrder} from "./sales.m
 import {getRates} from "./fx.mts";
 import {profitSettings} from "./profit.mts";
 import {resolveScope,scopeParts,type Filter} from "./stats.mts";
-import {aggregateTime,timings,taggedCountry} from "./transit.mts";
+import {aggregateTime,deliveredTime,timings,taggedCountry} from "./transit.mts";
 import {outdated} from "./reliable-read.mts";
 
 const bucket=(code:string)=>({
@@ -60,8 +60,9 @@ export async function marketReport(f:Filter,finance:boolean,bank:boolean,abroad:
     if(!shipped&&!collected&&!(abroad&&made))continue;
     const r=pick(code);
     if(collected){
-      const age=(new Date(o.delivered_at).valueOf()-new Date(o.ordered_at).valueOf())/3600000;
-      if(age>0&&Number.isFinite(age)&&new Date(o.delivered_at).valueOf()<=Date.now())r.elapsed.push(age);
+      const end=deliveredTime(o);
+      const age=(end-new Date(o.ordered_at).valueOf())/3600000;
+      if(age>0&&Number.isFinite(age)&&end<=Date.now())r.elapsed.push(age);
     }
     if(shipped){r.sent++;r.samples.push(timings(o));}
     if(!abroad)continue;

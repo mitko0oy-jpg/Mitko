@@ -38,6 +38,8 @@ test("Separate order preparation, time to pickup office and delivery to a person
   assert.equal(timings({...o,office_since:"2026-01-01T10:00Z"}).office,null);
   assert.deepEqual(aggregateTime([timings(o),timings({...o,delivered_at:null})],"delivery"),{n:1,hours:78});
   assert.deepEqual(aggregateTime([timings({})],"office"),{n:0,hours:null});
+  // BigArena: the courier's delivered event wins over a delivered_at kept for an already reported month.
+  assert.equal(timings({...o,delivered_at:"2026-01-02T13:00Z",parcel_events:[...o.parcel_events,{at:"2026-01-06T10:00Z",text:"The parcel is with you",delivered:true}]}).delivery,94);
 });
 test("Only explicit single-market payment references are allocated",()=>{
   assert.equal(taggedCountry("превод #SK"),"SK");

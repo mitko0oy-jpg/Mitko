@@ -5,7 +5,7 @@
 // връщат към браузъра. API: https://my.bigarena.net/api/v1 (документация my.bigarena.net/docs, OpenAPI
 // /docs.openapi), `Authorization: Bearer <токен>`. Тегленето е в `runTracking` (всеки час), както Next Level.
 import { reviveAbandoned } from "./abandoned.mts";
-import type { ParcelState, ParcelStatus } from "./couriers.mts";
+import type { ParcelEvent, ParcelState, ParcelStatus } from "./couriers.mts";
 import { getSetting, one, q, setSetting } from "./db.mts";
 import { addEvent } from "./edit.mts";
 import { env, HttpError } from "./http.mts";
@@ -206,12 +206,19 @@ const iso = (t: unknown) => {
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
 };
 
-/** The events of `GET /orders/{id}/track` ({"0": {loading_num, status: {events: [{time, message, depot}]}}}), oldest first. */
-export function trackEvents(r: any): { at: string | null; text: string }[] {
+// The parts of `GET /orders/{id}/track`: {"0": {loading_num, status: {events: [{time, message, depot}], order_status_history:
+// [{old_status, new_status, timestamp}], shipment_key_events: [{type, timestamp}], is_sent, is_delivered, …}}}.
+function trackItems(r: any): any[] {
   const items: any[] = Array.isArray(r) ? r : Array.isArray(r?.data) ? r.data : r?.data && typeof r.data === "object" ? Object.values(r.data) : r && typeof r === "object" ? Object.values(r) : [];
+  return items.filter((it) => it && typeof it === "object");
+}
+const part = (it: any, key: string): any[] => (Array.isArray(it?.status?.[key]) ? it.status[key] : Array.isArray(it?.[key]) ? it[key] : []);
+
+/** The courier's events, oldest first. */
+export function trackEvents(r: any): { at: string | null; text: string }[] {
   const out: { at: string | null; text: string; i: number }[] = [];
-  for (const it of items) {
-    const evs: any[] = Array.isArray(it?.status?.events) ? it.status.events : Array.isArray(it?.events) ? it.events : it && (it.message || it.description) ? [it] : [];
+  for (const it of trackItems(r)) {
+    const evs: any[] = part(it, "events").length ? part(it, "events") : it.message || it.description ? [it] : [];
     for (const e of evs) {
       const text = String(e?.message ?? e?.description ?? e?.status_id ?? e?.text ?? "").replace(/\s+/g, " ").trim();
       if (text) out.push({ at: iso(e?.time ?? e?.timestamp ?? e?.date ?? e?.created_at), text, i: out.length });
@@ -221,39 +228,78 @@ export function trackEvents(r: any): { at: string | null; text: string }[] {
   return out.sort((a, b) => (a.at && b.at ? Date.parse(a.at) - Date.parse(b.at) : 0) || a.i - b.i).map(({ at, text }) => ({ at, text }));
 }
 
-/** The parcel's state from the courier's events, or null when they say nothing beyond „on the way“. */
-export function trackState(r: any, courier = ""): ParcelState | null {
+export type TrackInfo = {
+  state: ParcelState | null; // what the courier's events say (null = nothing beyond „on the way“)
+  sentAt: string | null; // when BigArena handed the parcel to the courier
+  keyDelivered: string | null; // BigArena's own „delivered“ time
+  events: ParcelEvent[]; // the courier's events, for the order's history and the delivery times
+  raw: { event: string; history: string; key: string } | null; // the times as BigArena wrote them (to check the time zone)
+};
+
+/** Everything a `/track` answer says: the courier's status, the handover and delivery times and the events. */
+export function trackInfo(r: any, courier = ""): TrackInfo {
+  const items = trackItems(r);
+  const history = items.flatMap((it) => part(it, "order_status_history"));
+  const keys = items.flatMap((it) => part(it, "shipment_key_events"));
+  const sentHist = history.find((h) => /^sent$/i.test(String(h?.new_status || "")));
+  const sentKey = keys.find((k) => /^sent$/i.test(String(k?.type || "")));
+  const deliveredKey = keys.find((k) => /^delivered$/i.test(String(k?.type || "")));
   let status: ParcelStatus | null = null;
   let at: string | null = null;
   let officeAt: string | null = null;
   let msg = "";
   let back = false;
+  const events: ParcelEvent[] = [];
   for (const e of trackEvents(r)) {
     const t = e.text;
+    const ev: ParcelEvent = { at: e.at, text: t.slice(0, 200) };
+    events.push(ev);
     if (RETURN_RE.test(t)) {
       back = true;
       status = "returned";
     } else if (TO_POINT_RE.test(t) || (OFFICE_RE.test(t) && !NOT_DELIVERED_RE.test(t))) {
       if (back || status === "delivered") continue;
+      ev.officeArrival = true;
       if (status !== "at_office") officeAt = e.at;
       status = "at_office";
     } else if (DELIVERED_RE.test(t) && !NOT_DELIVERED_RE.test(t)) {
       status = back ? "returned" : "delivered";
+      if (!back) ev.delivered = true;
     } else continue;
     at = e.at;
     msg = t;
   }
-  if (!status) return null;
+  const kept = events.slice(-40);
+  const sentAt = iso(sentHist?.timestamp) || iso(sentKey?.timestamp);
+  const keyDelivered = iso(deliveredKey?.timestamp);
   const who = courier.replace(/_/g, " ").trim();
-  return {
-    status,
-    text: `BigArena${who ? ` (${who})` : ""}: ${SAY[status]} ${TRACK_MARK} ${msg}`.slice(0, 300),
-    at,
-    final: status === "delivered" || status === "returned",
-    deliveredAt: status === "delivered" ? at : null,
-    events: [],
-    officeAt: status === "at_office" ? officeAt || at : null,
-  };
+  const firstEvent = items.flatMap((it) => part(it, "events"))[0];
+  const raw = firstEvent || sentHist || sentKey ? { event: String(firstEvent?.time ?? "").slice(0, 40), history: String(sentHist?.timestamp ?? "").slice(0, 40), key: String(sentKey?.timestamp ?? "").slice(0, 40) } : null;
+  const state: ParcelState | null = status
+    ? {
+        status,
+        text: `BigArena${who ? ` (${who})` : ""}: ${SAY[status]} ${TRACK_MARK} ${msg}`.slice(0, 300),
+        at,
+        final: status === "delivered" || status === "returned",
+        deliveredAt: status === "delivered" ? at || keyDelivered : null,
+        events: kept,
+        dispatchedAt: sentAt,
+        officeAt: status === "at_office" ? officeAt || at : null,
+      }
+    : null;
+  return { state, sentAt, keyDelivered, events: kept, raw };
+}
+
+/** The parcel's state from the courier's events, or null when they say nothing beyond „on the way“. */
+export function trackState(r: any, courier = ""): ParcelState | null {
+  return trackInfo(r, courier).state;
+}
+
+/** BigArena's own status (`list`) with the times and events from `/track`, when it was read. */
+export function withTimes(st: ParcelState, info: TrackInfo | null): ParcelState {
+  if (!info || st === info.state) return st;
+  const delivered = st.status === "delivered" ? info.keyDelivered || st.deliveredAt : null;
+  return { ...st, events: info.events.length ? info.events : st.events, dispatchedAt: info.sentAt ?? st.dispatchedAt ?? null, deliveredAt: delivered, at: delivered || st.at };
 }
 
 const RANK: Record<string, number> = { prepared: 0, in_transit: 1, at_office: 2, returned: 3, refused: 3, delivered: 3 };
@@ -264,9 +310,30 @@ const RANK: Record<string, number> = { prepared: 0, in_transit: 1, at_office: 2,
  * fresh reading, a status the courier gave earlier is not taken back by BigArena's older „sent“.
  */
 export function mergeState(list: ParcelState, track: ParcelState | null, tracked: boolean, now: { status?: string | null; text?: string | null }): ParcelState | null {
-  if (track && (RANK[track.status] > RANK[list.status] || (track.final && !list.final))) return track;
+  // The same status from the courier is preferred too: it comes with the real times (delivered, at the pick-up point).
+  if (track && (track.status === list.status || RANK[track.status] > RANK[list.status] || (track.final && !list.final))) return track;
   if (!tracked && String(now.text || "").includes(TRACK_MARK) && (RANK[String(now.status)] ?? -1) > RANK[list.status]) return null;
   return list;
+}
+
+/**
+ * A closed order (delivered / returned) gets the times from `/track`: the courier's events, the handover to the courier
+ * (`sent_at`) and the delivery. The delivery date moves only inside a month not yet reported to the accountant (the
+ * current one) – an earlier month keeps its date, and the dashboard reads the delivery from the events instead.
+ */
+async function fixTimes(o: any, no: string, info: TrackInfo) {
+  const delivered = info.state?.status === "delivered" ? info.state.deliveredAt : info.keyDelivered;
+  const open = (col: string) => `date_trunc('month', (${col}) AT TIME ZONE 'Europe/Sofia') >= date_trunc('month', now() AT TIME ZONE 'Europe/Sofia')`;
+  const move = `$4::timestamptz IS NOT NULL AND $4::timestamptz <= now() AND stage = 'delivered' AND manual_stage IS NULL AND ${open("coalesce(delivered_at, parcel_at, now())")} AND ${open("$4::timestamptz")}`;
+  const r = await one<any>(
+    `UPDATE orders SET parcel_events = $2::jsonb,
+            sent_at = CASE WHEN $3::timestamptz IS NOT NULL AND $3::timestamptz >= ordered_at AND $3::timestamptz <= now() THEN $3::timestamptz ELSE sent_at END,
+            delivered_at = CASE WHEN ${move} THEN $4::timestamptz ELSE delivered_at END,
+            parcel_at = CASE WHEN ${move} THEN $4::timestamptz ELSE parcel_at END
+      WHERE id = $1 AND tracking_no = $5 RETURNING id`,
+    [o.id, JSON.stringify(info.events), info.sentAt, delivered, no],
+  );
+  return Boolean(r);
 }
 
 const TRACK_KEY = () => cKey("bigarena_track");
@@ -288,9 +355,11 @@ export async function runBigArena(deadline: number, apply: (id: number, tracking
   const from = new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10);
   const out = {
     orders: 0, matched: 0, numbered: 0, changed: 0, unmatched: 0, canceled: 0, waiting: 0, revived: 0,
-    tracked: 0, byTrack: 0, trackError: null as string | null, unknown: [] as string[], errors: [] as string[],
+    tracked: 0, byTrack: 0, timed: 0, trackError: null as string | null, sample: null as TrackInfo["raw"],
+    unknown: [] as string[], errors: [] as string[],
   };
-  type Later = { shop: string; token: string; b: any; o: any; no: string; list: ParcelState };
+  // fix = an order BigArena already closed (delivered / returned) whose real times were never read: only the times change.
+  type Later = { shop: string; token: string; b: any; o: any; no: string; list: ParcelState | null; fix?: boolean };
   const later: Later[] = [];
   const save = async (o: any, no: string, st: ParcelState) => {
     if (await apply(Number(o.id), no, st, o.ordered_at)) out.changed++;
@@ -317,7 +386,8 @@ export async function runBigArena(deadline: number, apply: (id: number, tracking
     out.orders += list.length;
     const mine = await q<any>(
       `SELECT o.id, o.order_no, o.phone, o.total::float AS total, o.ordered_at, o.tracking_no, o.tracking_source, o.parcel_final,
-              o.parcel_status, o.parcel_text, o.stage
+              o.parcel_status, o.parcel_text, o.stage,
+              CASE WHEN jsonb_typeof(o.parcel_events) = 'array' THEN jsonb_array_length(o.parcel_events) ELSE 0 END AS ev_n
          FROM orders o JOIN shops s ON s.id = o.shop
         WHERE o.shop = $1 AND s.company_id = $2 AND o.ordered_at > now() - interval '75 days'
           AND (o.stage <> 'abandoned' OR o.order_no LIKE 'И%')`,
@@ -380,18 +450,28 @@ export async function runBigArena(deadline: number, apply: (id: number, tracking
       } else if (o.tracking_source !== "bigarena" && no !== number) {
         continue; // another waybill (Next Level, the shop) – not ours to change
       }
-      if (o.parcel_final || !state) continue;
-      // Still „sent“ (or failed) a day later: the courier's events are asked first (below).
+      const ours = o.tracking_source === "bigarena" || /^BigArena/.test(String(o.parcel_text || ""));
+      if (o.parcel_final) {
+        if (ours && !o.ev_n && b?.id) later.push({ shop, token, b, o, no, list: null, fix: true });
+        continue;
+      }
+      if (!state) continue;
+      // Still „sent“ (or failed) a day later, or delivered / returned without the courier's times yet: `/track` first (below).
       const stuck = state.status === "in_transit" || (state.status === "returned" && !state.final);
-      if (stuck && b?.id && Date.now() - Date.parse(o.ordered_at) > TRACK_AFTER) later.push({ shop, token, b, o, no, list: state });
+      const untimed = state.final && !o.ev_n;
+      if (b?.id && ((stuck && Date.now() - Date.parse(o.ordered_at) > TRACK_AFTER) || untimed)) later.push({ shop, token, b, o, no, list: state });
       else await save(o, no, state);
     }
   }
   if (later.length) {
     // The ones not read for the longest time first, so every parcel gets its turn when the time is short.
+    // The live parcels first, then the closed ones whose times are missing (each read once; one without events waits 12 h).
     const seen: Record<string, string> = (await getSetting<{ o?: Record<string, string> }>(TRACK_KEY()))?.o || {};
-    const order = [...later].sort((a, b) => String(seen[a.o.id] || "").localeCompare(String(seen[b.o.id] || "")) || Date.parse(a.o.ordered_at) - Date.parse(b.o.ordered_at));
-    const read = new Map<number, ParcelState | null>();
+    const recent = (id: unknown) => Date.now() - Date.parse(seen[String(id)] || "") < 12 * 3600e3;
+    const order = later
+      .filter((x) => !(x.fix && recent(x.o.id)))
+      .sort((a, b) => Number(Boolean(a.fix)) - Number(Boolean(b.fix)) || String(seen[a.o.id] || "").localeCompare(String(seen[b.o.id] || "")) || Date.parse(a.o.ordered_at) - Date.parse(b.o.ordered_at));
+    const read = new Map<number, TrackInfo>();
     const lastCall = new Map<string, number>();
     const broken = new Set<string>();
     for (const x of order) {
@@ -402,7 +482,10 @@ export async function runBigArena(deadline: number, apply: (id: number, tracking
       lastCall.set(x.shop, Date.now());
       try {
         const r = await ba(x.token, `orders/${encodeURIComponent(String(x.b.id))}/track`, {}, Math.max(2000, Math.min(15_000, deadline - Date.now() - 1000)));
-        read.set(Number(x.o.id), trackState(r, String(x.b?.shipping_details?.courier_service || "")));
+        const info = trackInfo(r, String(x.b?.shipping_details?.courier_service || ""));
+        read.set(Number(x.o.id), info);
+        // One with both the handover in the history („…Z“) and in the key events (no zone) shows the zone of the latter.
+        if (info.raw && (!out.sample || (!(out.sample.key && out.sample.history) && info.raw.key && info.raw.history))) out.sample = info.raw;
         seen[x.o.id] = new Date().toISOString();
         out.tracked++;
       } catch (e: any) {
@@ -416,11 +499,16 @@ export async function runBigArena(deadline: number, apply: (id: number, tracking
     }
     for (const x of later) {
       const tracked = read.has(Number(x.o.id));
-      const t = read.get(Number(x.o.id)) || null;
-      const st = mergeState(x.list, t, tracked, { status: x.o.parcel_status, text: x.o.parcel_text });
+      const info = read.get(Number(x.o.id)) || null;
+      if (x.fix) {
+        if (info?.events.length && (await fixTimes(x.o, x.no, info))) out.timed++;
+        continue;
+      }
+      if (!x.list) continue;
+      const st = mergeState(x.list, info?.state ?? null, tracked, { status: x.o.parcel_status, text: x.o.parcel_text });
       if (!st) continue;
-      if (st === t) out.byTrack++;
-      await save(x.o, x.no, st);
+      if (info && st === info.state) out.byTrack++;
+      await save(x.o, x.no, withTimes(st, info));
     }
     const keep = new Set(later.map((x) => String(x.o.id)));
     await setSetting(TRACK_KEY(), { o: Object.fromEntries(Object.entries(seen).filter(([k]) => keep.has(k))) });

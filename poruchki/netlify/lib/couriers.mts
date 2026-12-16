@@ -5,7 +5,7 @@ import { env } from "./http.mts";
 
 export type Creds = { user: string; pass: string };
 export type ParcelStatus = "prepared" | "in_transit" | "at_office" | "delivered" | "returned" | "refused";
-export type ParcelEvent = { officeArrival?:boolean; at: string | null; text: string; place?: string };
+export type ParcelEvent = { officeArrival?:boolean; delivered?: boolean; at: string | null; text: string; place?: string };
 export type ParcelState = {
   status: ParcelStatus;
   text: string; // what the courier says, in Bulgarian
