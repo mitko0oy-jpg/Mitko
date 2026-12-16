@@ -313,7 +313,7 @@ export const DROP_RETRY_MIN = 30;
 async function retryDropped(store, orderKey, call, now) {
   if (!/^fb-\d+$/.test(String(orderKey || ""))) return false;
   const entry = await store.getWithMetadata(orderKey, { type: "json" });
-  if (!entry?.data || (entry.data.drops || 0) >= 1) return false;
+  if (!entry?.data || entry.data.deskPilot || (entry.data.drops || 0) >= 1) return false;
   const { modified } = await store.setJSON(
     orderKey,
     {
@@ -343,7 +343,7 @@ export async function handleFeedbackCall(deps, call, now = new Date()) {
   let again = null;
   if (v.test !== "yes") {
     // A call we promised: on that day the order goes back to the queue by itself (lib/feedback-queue.mjs).
-    if (requestedCallback(call.transcript, f.callback_when)) again = agreedCallback(outcome, f.callback_when, now);
+    if (v.desk_pilot!=="yes" && requestedCallback(call.transcript, f.callback_when)) again = agreedCallback(outcome, f.callback_when, now);
     // The call came from the queue (/obratna): mark it done.
     await finishQueued(
       deps.store,

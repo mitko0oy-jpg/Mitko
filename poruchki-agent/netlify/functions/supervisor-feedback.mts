@@ -2,7 +2,7 @@
 import {timingSafeEqual} from "node:crypto";
 import {env,realDeps} from "../../lib/config.mjs";
 import {alreadyCalled} from "../../lib/feedback-callbacks.mjs";
-import {loadFeedbackOrder} from "../../lib/feedback-queue.mjs";
+import {loadFeedbackOrder,runFeedbackQueue,feedbackHoursOpen} from "../../lib/feedback-queue.mjs";
 import {gelTubes,FEEDBACK_OFFER} from "../../lib/feedback.mjs";
 import {getSettings} from "../../lib/store.mjs";
 
@@ -17,6 +17,8 @@ export default async function supervisorFeedback(req:Request){
     return Response.json({error:"input"},{status:400});
   const deps=realDeps(),store=deps.store,site=deps.config.sites[0];
   const launch=b.op==="launch";
+  const pilot=b.pilot===true;
+  if(launch&&pilot&&(b.rows.length!==1||b.offer!=="gel3"||!feedbackHoursOpen()))return Response.json({error:"pilot"},{status:409});
   const single=b.offer==="gel3";
   const singleReady=deps.config.callRoute==="zadarma" && FEEDBACK_OFFER.packs[3].price===15.9 && FEEDBACK_OFFER.delivery.office===4.9 && FEEDBACK_OFFER.delivery.address===5.9;
   if(launch&&single&&!singleReady)return Response.json({error:"unavailable"},{status:409});
@@ -45,7 +47,7 @@ export default async function supervisorFeedback(req:Request){
       !Number.isFinite(Date.parse(order.orderedAt))||Date.now()-Date.parse(order.orderedAt)<14*86400000||
       await alreadyCalled(store,r.label,order.phone)||await paused())return "excluded";
     const at=new Date().toISOString();
-    const res=await store.setJSON(path,{order,...(single?{deskOffer:"gel3"}:{}),label:r.label,deskBatch:b.batch,status:"waiting",tries:0,queuedAt:at,notBefore:at},{onlyIfNew:true});
+    const res=await store.setJSON(path,{order,...(single?{deskOffer:"gel3"}:{}),...(pilot?{deskPilot:true}:{}),label:r.label,deskBatch:b.batch,status:"waiting",tries:0,queuedAt:at,notBefore:at},{onlyIfNew:true});
     return res.modified?"waiting":"changed";
   }
   for(let i=0;i<b.rows.length;i+=4){
@@ -58,7 +60,8 @@ export default async function supervisorFeedback(req:Request){
       await store.setJSON("meta/settings",settings,entry?{onlyIfMatch:entry.etag}:{onlyIfNew:true});
     }
   }
+  if(launch&&pilot&&results[0]?.status==="waiting")await runFeedbackQueue(deps,new Date()).catch(()=>null);
   const settings=await getSettings(store);
-  return Response.json({results,singleReady,enabled:!!settings.feedbackOn&&!settings.paused&&!settings.feedbackPaused},{headers:{"cache-control":"no-store"}});
+  return Response.json({results,pilotReady:singleReady,singleReady,enabled:!!settings.feedbackOn&&!settings.paused&&!settings.feedbackPaused},{headers:{"cache-control":"no-store"}});
 }
 export const config={path:"/api/supervisor-feedback",method:"POST"};

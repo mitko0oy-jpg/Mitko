@@ -248,7 +248,7 @@ export async function runFeedbackQueue(deps, now = new Date()) {
   if (!settings.callbacksBackfilled) {
     // Results from before this existed: their date from the customer's words and the day of the call.
     for (const r of all) {
-      if (r.rec.status !== "done" || r.rec.callbackDue || r.rec.callbackStarted) continue;
+      if (r.rec.deskPilot || r.rec.status !== "done" || r.rec.callbackDue || r.rec.callbackStarted) continue;
       const res = await store.get(`feedback/fb-${r.rec.label}`, { type: "json" }).catch(() => null);
       if (!res?.requested || res.doNotCall || res.sideEffect) continue;
       const agreed = agreedCallback(res.outcome, res.callbackWhen, new Date(res.at));
@@ -261,7 +261,7 @@ export async function runFeedbackQueue(deps, now = new Date()) {
     all = await records(store);
   }
   if (feedbackHoursOpen(now) && !settings.paused && !settings.feedbackPaused) {
-    const due = all.filter((r) => r.rec.status === "done" && r.rec.callbackDue && !r.rec.callbackStarted && new Date(r.rec.callbackDue) <= now);
+    const due = all.filter((r) => !r.rec.deskPilot && r.rec.status === "done" && r.rec.callbackDue && !r.rec.callbackStarted && new Date(r.rec.callbackDue) <= now);
     const back = [];
     for (const r of due) {
       if (!(await permittedFeedback(store, r.rec, true, now))) {
@@ -301,7 +301,7 @@ export async function runFeedbackQueue(deps, now = new Date()) {
       // Not answered: the waiting callback is no longer ours, so the next call need not wait for it.
       const digits = phoneDigits(r.rec.order.phone);
       if (digits) await store.delete(`pending/${digits}`);
-      const again = (r.rec.tries || 0) < MAX_TRIES;
+      const again = !r.rec.deskPilot && (r.rec.tries || 0) < MAX_TRIES;
       if (await update(store, r, again ? { status: "waiting", notBefore: new Date(now.getTime() + RETRY_AFTER_MIN * 60_000).toISOString() } : { status: "no_answer", finishedAt: now.toISOString() })) {
         // Кол център: a callback nobody answered never reaches ElevenLabs.
         await pushCalls(deps, [noAnswerRecord({ key: r.key, kind: "feedback", order: { ...r.rec.order, orderNo: r.rec.label }, attempt: r.rec.tries, startedAt: r.rec.startedAt, persona: r.rec.persona || "" })]);
@@ -346,6 +346,7 @@ export async function runFeedbackQueue(deps, now = new Date()) {
   // Claim it before calling, so the webhook finds the record when the customer answers.
   if (!(await update(store, next, { status: "calling", tries, startedAt: now.toISOString(), answeredAt: null }))) return { feedback: "busy" };
   const variables = feedbackVariables(next.rec.order, now, next.rec.callback || null,next.rec.deskOffer);
+  if(next.rec.deskPilot)variables.desk_pilot="yes";
   if(next.rec.deskOffer==="gel3" && deps.config.callRoute!=="zadarma"){
     const entry=await store.getWithMetadata(next.key,{type:"json"});
     if(entry?.data?.status==="calling")await update(store,{key:next.key,etag:entry.etag,rec:entry.data},{status:"skipped",blocked:true});
@@ -360,7 +361,7 @@ export async function runFeedbackQueue(deps, now = new Date()) {
       await update(store,{key:next.key,etag:entry.etag,rec:entry.data},{status:"waiting",tries:tries-1,startedAt:null});
       return {feedback:"outside hours"};
     }
-    if (entry?.data) await update(store, { key: next.key, etag: entry.etag, rec: entry.data }, { status: tries < MAX_TRIES ? "waiting" : "failed", error: String(err.message).slice(0, 200), notBefore: new Date(now.getTime() + 10 * 60_000).toISOString() });
+    if (entry?.data) await update(store, { key: next.key, etag: entry.etag, rec: entry.data }, { status: !next.rec.deskPilot && tries < MAX_TRIES ? "waiting" : "failed", error: String(err.message).slice(0, 200), notBefore: new Date(now.getTime() + 10 * 60_000).toISOString() });
     return { feedback: `call failed #${next.rec.label}: ${err.message}` };
   }
 }
