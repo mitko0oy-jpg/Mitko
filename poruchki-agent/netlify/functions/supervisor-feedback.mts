@@ -27,13 +27,9 @@ export default async function supervisorFeedback(req:Request){
   if(launch&&single&&!singleReady)return Response.json({error:"unavailable"},{status:409});
   const manual=pilot&&b.manual===true&&single&&b.approved===true&&b.rows.length===1;
   const before=await store.getWithMetadata("meta/settings",{type:"json"});
-  // One owner-authorised manual attempt only. The existing conditional insert on fb-1041 prevents repeats.
-  const exception=pilot&&single&&b.rows.length===1&&b.rows[0].label==="1041"&&
-    new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Sofia"}).format(new Date(b.rows[0].at))==="2026-08-10"&&
-    Date.now()<Date.parse("2026-12-16T11:30:00Z")&&feedbackHoursOpen();
   const paused=async()=>{
     const s=await store.getWithMetadata("meta/settings",{type:"json"});
-    return (s?.data?.paused&&!(manual&&exception))||(!manual&&s?.data?.feedbackPaused)||(manual&&s?.etag!==before?.etag);
+    return s?.data?.paused||(!manual&&s?.data?.feedbackPaused)||(manual&&s?.etag!==before?.etag);
   };
   if(launch&&pilot&&!manual)return Response.json({error:"refresh"},{status:409});
   if(launch&&(await paused()||b.approved!==true||FEEDBACK_OFFER.packs[3].price!==15.9||FEEDBACK_OFFER.extras.patches.price!==4||
@@ -54,13 +50,7 @@ export default async function supervisorFeedback(req:Request){
     const phone="+359"+r.phone;
     if(old||await alreadyCalled(store,r.label,phone)||await store.get("feedback/"+path,{type:"json"}))return "excluded";
     if(!launch&&!(pilot&&b.op==="check"))return "clear";
-    let order=await loadFeedbackOrder(deps,site,r.label);
-    // OrderDesk is the authenticated source of the fulfilled order for this one approved case.
-    if(order.error&&exception&&r.verified?.stage==="delivered"&&r.verified.shop===site&&
-       Array.isArray(r.verified.items)&&r.verified.items.some((x:any)=>/пчелна отрова/i.test(x.name)&&/3\s*\+\s*2/.test(x.name))&&
-       !/не е доставена|Учебен продукт|валиден телефон/i.test(order.error)){
-      order={label:r.label,site,name:r.verified.name,phone,items:r.verified.items,orderedAt:r.at,city:"",address:""};
-    }
+    const order=await loadFeedbackOrder(deps,site,r.label);
     if(order.error)return "source";
     if(String(order.phone).replace(/\D/g,"").slice(-9)!==r.phone||!gelTubes(order.items)||
       !order.orderedAt||Math.abs(Date.parse(order.orderedAt)-Date.parse(r.at))>86400000||!Number.isFinite(Date.parse(r.at))||
@@ -102,6 +92,6 @@ export default async function supervisorFeedback(req:Request){
   }
 
   const settings=await getSettings(store);
-  return Response.json({results,exception,manualReady:singleReady,paused:!!settings.paused,feedbackPaused:!!settings.feedbackPaused,hours:feedbackHoursOpen(),pilotReady:singleReady,singleReady,enabled:!!settings.feedbackOn&&!settings.paused&&!settings.feedbackPaused},{headers:{"cache-control":"no-store"}});
+  return Response.json({results,manualReady:singleReady,paused:!!settings.paused,feedbackPaused:!!settings.feedbackPaused,hours:feedbackHoursOpen(),pilotReady:singleReady,singleReady,enabled:!!settings.feedbackOn&&!settings.paused&&!settings.feedbackPaused},{headers:{"cache-control":"no-store"}});
 }
 export const config={path:"/api/supervisor-feedback",method:"POST"};
