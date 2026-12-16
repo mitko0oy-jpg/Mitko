@@ -1799,7 +1799,9 @@ function pdpTop(p, d, ctx) {
       flag: freeShipFor(k.price) ? 'Безплатно до офис' : '', prev: bfOn() ? k.prev || 0 : 0, bf: !!(k.bundle && B(k.bundle).bf !== false), units: unitsOf(k.store) };
   });
   if (!opts.length) opts.push({ kind: 'qty', key: 'one', label: '1 брой', name: '1 брой', sub: p.size, price: p.price });
-  const sel = (opts.find(o => o.gold) || opts[0]).key;
+  // линк към точен комплект (?pack=bf3) – от краткия вариант на страницата (14–16.12); без него е избран „Най-изгодно“
+  const asked = new URLSearchParams(location.search).get('pack');
+  const sel = ((asked && opts.find(o => o.key === asked)) || opts.find(o => o.gold) || opts[0]).key;
   const giftHtml = o => hasGift(o.store) ? `<span class="bv-opt__gift"><span class="bv-opt__gimg"><img src="${GIFT_IMG}" alt="" width="36" height="36" loading="lazy"></span><span class="bv-opt__gtxt">+ ${12 * giftPacksFor(o.store)} пластира подарък</span>${giftWas(giftPacksFor(o.store))}</span>` : '';
 
   // кремовете със специална цена (ADDON в data.js) – като добавките с отметка в чуждите страници
