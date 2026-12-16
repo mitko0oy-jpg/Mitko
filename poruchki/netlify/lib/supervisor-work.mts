@@ -54,7 +54,7 @@ async function remote(op:string,batch:string,rows:any[],offer="standard",pilot=f
   if(!agentReady())throw bad("agent","Липсва връзка с телефонния агент.");
   const url=(env("AGENT_URL")||"https://mitko-obazhdania.netlify.app").replace(/\/$/,"");
   const res=await fetch(url+"/api/supervisor-feedback",{method:"POST",redirect:"error",headers:{authorization:"Bearer "+env("AGENT_TOKEN"),"content-type":"application/json"},
-    body:JSON.stringify({op,batch,offer,pilot,manual:pilot,approved:op==="launch",rows:rows.map(({label,phone,at})=>({label,phone,at}))}),signal:AbortSignal.timeout(24000)}).catch(()=>null);
+    body:JSON.stringify({op,batch,offer,pilot,manual:pilot,approved:op==="launch",rows:rows.map(({label,phone,at,shop,stage,name,products,store})=>({label,phone,at,...(pilot&&stage==="delivered"&&store==="BeeVenom BG"?{verified:{shop,stage,name,items:JSON.parse(products).map((i:any)=>({name:i.name,q:i.qty}))}}:{})}))}),signal:AbortSignal.timeout(24000)}).catch(()=>null);
   if(res?.status===409)throw bad("paused","Провери паузата и офертата на телефонния агент.");
   const result=await res?.json().catch(()=>null);
   if(!res?.ok||!Array.isArray(result?.results)||result.results.length!==rows.length)throw new HttpError(503,"agent","Няма потвърден отговор от телефонния агент. Провери статуса преди нов опит.");
