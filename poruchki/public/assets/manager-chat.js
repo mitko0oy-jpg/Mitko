@@ -100,7 +100,7 @@ export function managerChat({user,api,scope,openCall}) {
     field.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();run()}};
     field.focus();if(term)run();
   }
-  const states={clear:"Проверен номер",unverified:"Непроверен",waiting:"В опашката",calling:"Набиране",done:"Разговор",no_answer:"Без отговор",skipped:"Пропуснат",failed:"Неуспешен",error:"Грешка",excluded:"Изключен",missing:"Няма запис",changed:"Променен",stopped:"Спрян",ready:"Подготвен"};
+  const states={held:"Извън опашката",clear:"Проверен номер",unverified:"Непроверен",waiting:"В опашката",calling:"Набиране",done:"Разговор",no_answer:"Без отговор",skipped:"Пропуснат",failed:"Неуспешен",error:"Грешка",excluded:"Изключен",missing:"Няма запис",changed:"Променен",stopped:"Спрян",ready:"Подготвен"};
   const jobTitle=t=>t.from+" – "+t.to+" · "+t.rows.length+" от "+t.count;
   async function jobs(id){
     const current=showPanel();
@@ -148,22 +148,35 @@ export function managerChat({user,api,scope,openCall}) {
     offer.style.cssText="max-width:100%;padding:8px;font-size:15px";
     panel.append(offer);
     const description=line("");
-    offer.onchange=()=>{description.textContent="Само при доволен клиент и съгласие да чуе цената. "+(offer.value==="gel3"?"Само 3 гела за 15,90 €, без допълнения.":"3 гела за 15,90 € или 3 гела и 12 лепенки за 19,90 €. ")+" Доставка до офис 4,90 €, до адрес 5,90 €. До два опита, 10–19 ч."};
+    offer.onchange=()=>{description.textContent="Само при доволен клиент и съгласие да чуе цената. "+(offer.value==="gel3"?"Само 3 гела за 15,90 €, без допълнения.":"3 гела за 15,90 € или 3 гела и 12 лепенки за 19,90 €. ")+" Доставка до офис 4,90 €, до адрес 5,90 €. При общ старт до два опита, 10–19 ч."};
     offer.onchange();
     const status=line(!t.rows.length?"Няма подходящи клиенти.":!t.sent?(t.verified?"Подготвен списък. Няма започнати обаждания.":"Липсва проверка от телефонния агент. Направи нов подбор."):"Последно известни резултати. "+(t.enabled?"Опашката е включена.":"Опашката не е активна."));
+    if(t.pilot)line("Само първият номер · без автоматично повторно набиране. Останалите са извън опашката.");
+    if(t.pilotReady&&!t.sent)line("Агентът поддържа единично обаждане.");
     if(t.singleReady&&!t.sent)line("Агентът поддържа и офертата само за 3 гела.");
     const controls=document.createElement("div");panel.append(controls);
-    const run=async op=>{
-      if(op==="launch"&&!confirm("Потвърждавам, че имаме съгласие за контакт. "+description.textContent+" Да започнат реални обаждания до "+t.rows.length+" клиенти?"))return;
+    const run=async (op,pilot=false)=>{
+      if(op==="launch"&&!pilot&&!confirm("Потвърждавам, че имаме съгласие за контакт. "+description.textContent+" Да започнат реални обаждания до "+t.rows.length+" клиенти?"))return;
       offer.disabled=true;
       controls.querySelectorAll("button").forEach(b=>b.disabled=true);
       status.textContent="Проверявам при агента…";
       try{
-        const r=await request({action:op,batch:t.id,offer:offer.value,approved:op==="launch"});
+        const r=await request({action:op,batch:t.id,pilot,offer:pilot?"gel3":offer.value,approved:op==="launch"});
         if(current===version){if(!r.task.sent)r.task.offer=offer.value;viewJob(r.task)}
       }catch(e){offer.disabled=!!t.sent;status.textContent=e.message;controls.querySelectorAll("button").forEach(b=>b.disabled=false)}
     };
     if(t.rows.length){
+      if(!t.sent&&t.verified){
+        action(controls,"Само първия · 3 гела за 15,90 €",()=>{
+          controls.replaceChildren();
+          const msg=document.createElement("p");
+          msg.textContent="Едно реално обаждане до №"+t.rows[0].label+" без повторен опит. Само при доволен клиент и съгласие да чуе офертата. Проверка на точния адрес или офис и крайната сума. Останалите номера няма да бъдат набирани.";
+          controls.append(msg);
+          offer.value="gel3";offer.onchange();offer.disabled=true;
+          action(controls,"Потвърждавам съгласието за контакт и стартирам само първия",()=>run("launch",true));
+          action(controls,"Отказ",()=>viewJob(t));
+        });
+      }
       if(!t.sent&&t.verified)action(controls,"Одобри и започни обажданията",()=>run("launch"));
       action(controls,"Обнови статуса",()=>run("status"));
       if(t.sent)action(controls,"Спри чакащите",()=>run("stop"));
