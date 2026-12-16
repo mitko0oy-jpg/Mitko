@@ -20,18 +20,20 @@ test("addressBG uses the vocative for women and the first name when unsure", () 
   assert.equal(addressBG("Nikolinka Shtereva"), "госпожо Щерева");
 });
 
-test("feedbackVariables: everyone hears three for the price of one first, five if they want more", () => {
+test("feedbackVariables: three gels, or three gels + the pack of patches; totals from the last delivery place", () => {
   const base = { label: "1000", name: "Мария Иванова", city: "Ловеч", deliveredAt: "2026-11-04T10:00:00Z", address: "До офис speedy[1]: ЛОВЕЧ - ЦЕНТЪР ул. Търговска No 1" };
   const a = feedbackVariables({ ...base, items: [{ name: "BeeVenom Care Gel 2+1 броя", q: 1 }] }, NOW);
   assert.equal(a.main_pack, "3");
-  assert.equal(a.main_offer, "три гела на цената на един – 15 евро и 90 цента");
-  assert.equal(a.main_total, "20 евро и 40 цента");
-  assert.equal(a.alt_offer, "за 4 евро повече – пет гела");
-  assert.equal(a.one_offer, "един гел – 9 евро и 90 цента");
-  assert.match(a.sums_text, /пет гела със златно мляко: 34 евро и 30 цента/);
-  assert.equal(a.alt_total, "24 евро и 40 цента");
-  assert.equal(a.site_one_price, "15 евро и 90 цента");
-  assert.equal(a.gift_text, "дванайсет билкови лепенки");
+  assert.equal(a.main_offer, "три гела за 15 евро и 90 цента");
+  assert.equal(a.main_total, "20 евро и 80 цента");
+  assert.equal(a.alt_offer, "три гела и пакет дванайсет лепенки за стави и мускули за 19 евро и 90 цента");
+  assert.equal(a.alt_total, "24 евро и 80 цента");
+  assert.equal(a.delivery_fee_here, "4 евро и 90 цента");
+  assert.match(a.sums_text, /три гела до офис: 20 евро и 80 цента/);
+  assert.match(a.sums_text, /три гела с пакета лепенки до адрес: 25 евро и 80 цента/);
+  assert.match(a.sums_text, /три гела със златно мляко до офис: 30 евро и 70 цента/);
+  assert.equal(a.gift_text, undefined);
+  assert.equal(a.one_offer, undefined);
   assert.equal(a.delivered_ago, "преди около две седмици");
   assert.equal(a.delivery_text, "до офис на Спиди „Ловеч – Център“");
   assert.equal(a.order_key, "fb-1000");
@@ -39,6 +41,9 @@ test("feedbackVariables: everyone hears three for the price of one first, five i
   assert.equal(b.main_pack, "3", "a 3+2 buyer also starts with three");
   assert.equal(b.bought_text, "гела с пчелна отрова – пакета 3 плюс 2, пет туби");
   assert.equal(b.delivery_text, "до адреса Ви в Ловеч");
+  assert.equal(b.main_total, "21 евро и 80 цента", "the last parcel went to an address: 5,90 delivery");
+  assert.equal(b.alt_total, "25 евро и 80 цента");
+  assert.equal(b.delivery_fee_here, "5 евро и 90 цента");
 });
 
 function payload(vars, fields) {
@@ -59,11 +64,11 @@ test("a feedback call result is saved and sent to Mitko with the new order", asy
   const messages = [];
   const deps = { store, notify: async (t) => messages.push(t), config: {} };
   const vars = feedbackVariables({ label: "1000", name: "Мария Иванова", city: "Ловеч", deliveredAt: "2026-11-04T10:00:00Z", items: [{ name: "BeeVenom Care Gel 2+1 броя", q: 1 }] }, NOW);
-  const r = await handleWebhook(deps, payload(vars, { outcome: "reorder", uses_product: "yes", satisfaction: "5", reorder_pack: "5", do_not_call: false, summary: "Доволна е, поръча пет." }), NOW);
+  const r = await handleWebhook(deps, payload(vars, { outcome: "reorder", uses_product: "yes", satisfaction: "5", reorder_pack: "3", extras: "patches", do_not_call: false, summary: "Доволна е, поръча три с лепенките." }), NOW);
   assert.equal(r.feedback, "feedback/fb-1000");
-  assert.equal((await store.get("feedback/fb-1000", { type: "json" })).reorderPack, "5");
+  assert.equal((await store.get("feedback/fb-1000", { type: "json" })).reorderPack, "3");
   assert.match(messages[0], /ПОРЪЧА ОТНОВО/);
-  assert.match(messages[0], /Нова поръчка: пет гела \+ подарък дванайсет билкови лепенки · общо 24 евро и 40 цента/);
+  assert.match(messages[0], /Нова поръчка: три гела \+ пакет дванайсет лепенки за стави и мускули · общо 25 евро и 80 цента с доставката до адрес/);
   assert.match(messages[0], /⭐ 5\/5/);
 });
 
@@ -90,8 +95,14 @@ test("a reorder with add-ons shows what to enter and the real total", async () =
   const deps = { store: memoryStore(), notify: async (t) => messages.push(t), config: {} };
   const vars = feedbackVariables({ label: "1001", name: "Мария Иванова", deliveredAt: "2026-11-04T10:00:00Z", items: [{ name: "BeeVenom Care Gel", q: 1 }] }, NOW);
   await handleWebhook(deps, payload(vars, { fb_outcome: "reorder", fb_reorder_pack: "3", fb_extras: "milk" }), NOW);
-  assert.match(messages[0], /Нова поръчка: три гела \+ златно мляко \+ подарък дванайсет билкови лепенки · общо 30 евро и 30 цента/);
+  assert.match(messages[0], /Нова поръчка: три гела \+ златно мляко · общо 31 евро и 70 цента с доставката до адрес/);
   messages.length = 0;
+  // The customer changes the address to an office: the office price.
+  await handleWebhook(deps, payload({ ...vars, order_key: "fb-1003", order_number: "1003" }, { fb_outcome: "reorder", fb_reorder_pack: "3", fb_extras: "patches", fb_delivery_change: "до офис на Еконт в Плевен" }), NOW);
+  assert.match(messages[0], /Нова поръчка: три гела \+ пакет дванайсет лепенки за стави и мускули · общо 24 евро и 80 цента с доставката до офис/);
+  messages.length = 0;
+  // A quantity we do not offer is not entered as an order: Mitko reads the call.
   await handleWebhook(deps, payload({ ...vars, order_key: "fb-1002", order_number: "1002" }, { fb_outcome: "reorder", fb_reorder_pack: "1", fb_extras: "none" }), NOW);
-  assert.match(messages[0], /Нова поръчка: един гел · общо 14 евро и 40 цента/);
+  assert.match(messages[0], /Може би иска поръчка/);
+  assert.doesNotMatch(messages[0], /Нова поръчка/);
 });

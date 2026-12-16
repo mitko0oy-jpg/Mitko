@@ -92,13 +92,15 @@ test("a confirmation call: transcript with seconds, the upsell from the price li
 });
 
 test("a feedback call: a new order with its total, a promised call, a side effect", () => {
-  assert.deepEqual(feedbackSale({ reorder_pack: "3", extras: "мляко" }), { eur: 30.3, sale: { pack: "3", extras: ["milk"], text: "три гела + златно мляко" } });
-  const r = callRecord(payload("conv_3", { campaign: "feedback", order_key: "fb-1649", order_number: "1649", customer_name: "Иван" }, { fb_outcome: "reorder", fb_reorder_pack: "5", fb_satisfaction: "5" }), {
+  assert.deepEqual(feedbackSale({ reorder_pack: "3", extras: "мляко" }), { eur: 30.7, sale: { pack: "3", extras: ["milk"], text: "три гела + златно мляко" } });
+  assert.deepEqual(feedbackSale({ reorder_pack: "3", extras: "patches" }, undefined, { delivery_text: "до адреса Ви в Русе" }), { eur: 25.8, sale: { pack: "3", extras: ["patches"], text: "три гела + пакет дванайсет лепенки за стави и мускули" } });
+  assert.equal(feedbackSale({ reorder_pack: "5" }), null, "five gels are not offered any more");
+  const r = callRecord(payload("conv_3", { campaign: "feedback", order_key: "fb-1649", order_number: "1649", customer_name: "Иван" }, { fb_outcome: "reorder", fb_reorder_pack: "3", fb_extras: "patches", fb_satisfaction: "5" }), {
     order: { phone: "+359887000111", orderNo: "1649" },
     outcome: "reorder",
   });
   assert.equal(r.kind, "feedback");
-  assert.equal(r.sale_eur, 24.4);
+  assert.equal(r.sale_eur, 24.8);
   assert.equal(r.order_id, null, "feedback orders come from Middleware – no OrderDesk id");
   const s = callRecord(payload("conv_4", { campaign: "feedback", order_key: "fb-1650" }, { fb_outcome: "side_effect", fb_side_effect: true }), { outcome: "side_effect", callbackDue: "2026-12-01T09:00:00.000Z" });
   assert.equal(s.flags.side_effect, true);

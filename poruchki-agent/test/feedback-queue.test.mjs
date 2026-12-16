@@ -57,7 +57,8 @@ test("the generated feedback script is up to date with agent/feedback-bg*", asyn
   // Only the style rule that forbids the word may mention it.
   assert.doesNotMatch(FEEDBACK_SCRIPT.prompt.replace(/^.*Думата „пластири“.*$/m, ""), /пластир/i);
   assert.doesNotMatch(FEEDBACK_SCRIPT.prompt, /петдесет ужилвания/);
-  assert.match(FEEDBACK_SCRIPT.prompt, /дванайсет билкови лепенки/);
+  assert.doesNotMatch(FEEDBACK_SCRIPT.prompt, /подарък \{\{gift_text\}\}|\{\{one_offer\}\}/);
+  assert.match(FEEDBACK_SCRIPT.prompt, /reorder_pack 3 и extras patches/);
 });
 
 test("delivered_ago: weeks for fresh orders, the month for old ones", () => {
@@ -95,7 +96,8 @@ test("/obratna_test calls Mitko's phone with that customer's data and the feedba
   assert.equal(d.calls[0].variables.test, "yes");
   assert.equal(d.calls[0].variables.customer_name, "госпожо Петрова");
   assert.equal(d.calls[0].variables.delivered_ago, "през юли");
-  assert.equal(d.calls[0].variables.main_offer, "три гела на цената на един – 15 евро и 90 цента");
+  assert.equal(d.calls[0].variables.main_offer, "три гела за 15 евро и 90 цента");
+  assert.equal(d.calls[0].variables.alt_offer, "три гела и пакет дванайсет лепенки за стави и мускули за 19 евро и 90 цента");
 });
 
 test("the queue: one call at a time, no answer → once more an hour later, answered → done", async () => {
@@ -139,7 +141,7 @@ test("the queue: one call at a time, no answer → once more an hour later, answ
   }, min(13));
   assert.equal((await d.store.get("fb-1641", { type: "json" })).status, "done");
   assert.match(d.messages.find((m) => /ПОРЪЧА ОТНОВО/.test(m)) || "", /ПОРЪЧА ОТНОВО/);
-  assert.match(d.messages.find((m) => /ПОРЪЧА ОТНОВО/.test(m)), /Нова поръчка: три гела \+ подарък дванайсет билкови лепенки · общо 20 евро и 40 цента/);
+  assert.match(d.messages.find((m) => /ПОРЪЧА ОТНОВО/.test(m)), /Нова поръчка: три гела · общо 21 евро и 80 цента с доставката до адрес/);
   // 1649 waits for its retry hour, so the result did not start another call.
   assert.equal(d.calls.length, 2);
 

@@ -1,49 +1,70 @@
 // Feedback calls: after delivery (2–3 weeks, or months later for older
 // customers) the agent asks how the customer is doing with the gel and, if
 // they are happy, offers a repeat order.
-// The offer is two choices in one sentence („три гела на цената на един“ or
-// five; 12 patches with both): two options sell better than one.
-// Both packs come with 12 herbal patches („лепенки“) as a gift.
+// The offer is two choices in one sentence (Mitko, 16.12.2026): three gels for
+// 15,90 €, or three gels + a pack of 12 joint & muscle patches („лепенки“) for 19,90 €.
+// Delivery is paid to the courier: 4,90 € to an office, 5,90 € to an address.
 import { feedbackPersona, NIKOLAY_VOICE, PERSONAS } from "./persona.mjs";
 import { requestedCallback, declinedCalls, agreedCallback, rememberCalled, dateBG } from "./feedback-callbacks.mjs";
 import { formalNameBG, moneyBG } from "./format.mjs";
 import { officeName } from "./convertbuilder.mjs";
 
 export const FEEDBACK_OFFER = {
-  delivery: 4.5,
-  // Prices on beevenombg.eu (13.11.2026), said as the reference: one gel = the price of three for customers.
-  site: { one: 15.9, five: 29.9 },
+  // Paid to the courier (Mitko, 16.12.2026).
+  delivery: { office: 4.9, address: 5.9 },
+  // Only three gels are offered now; any other quantity goes to a colleague.
   packs: {
-    3: { qty: 3, words: "три", price: 15.9, gift: "дванайсет билкови лепенки" },
-    5: { qty: 5, words: "пет", price: 19.9, gift: "дванайсет билкови лепенки" },
-    // Only when the price is the problem or they want less (Mitko's offers sheet, 24.10).
-    1: { qty: 1, words: "един", price: 9.9, gift: "" },
+    3: { qty: 3, words: "три", price: 15.9, gift: "" },
   },
-  // Add-ons after a pack is chosen: golden milk once; tea only if they say no to the milk.
+  // The second offer is the three gels + the pack of patches (15,90 + 4,00 = 19,90 €).
+  // Golden milk and tea only if the customer asks.
   extras: {
+    patches: { name: "пакет дванайсет лепенки за стави и мускули", price: 4.0 },
     milk: { name: "златно мляко", price: 9.9 },
     tea: { name: "чай с куркума, джинджифил и канела", price: 4.9 },
-    patches: { name: "отделна кутия билкови лепенки, дванайсет броя", price: 4.9 },
   },
 };
 
-const PACK_WORDS = { 3: "три гела", 5: "пет гела", 1: "един гел" };
-const EXTRA_WORDS = { milk: "със златно мляко", tea: "с чая", patches: "с още една кутия лепенки" };
+const PACK_WORDS = { 3: "три гела" };
+const PLACE_WORDS = { office: "до офис", address: "до адрес" };
 
-/** Pack + add-ons + delivery, rounded to cents. */
-export function feedbackTotal(pack, extras = [], o = FEEDBACK_OFFER) {
+/** "До офис speedy…" / "до адреса Ви…" → "office" / "address"; null when the words do not say. */
+export function deliveryKind(text) {
+  const t = String(text || "").toLowerCase();
+  if (/офис|автомат|бокс|office/.test(t)) return "office";
+  if (/адрес|вкъщи|в къщи|до вратата|ул\.|улица|бул\.|ж\.к\./.test(t)) return "address";
+  if (/еконт|econt|спиди|speedy/.test(t)) return "office";
+  return null;
+}
+
+/** The pack the customer confirmed ("3"), or null for anything we do not offer. */
+export function confirmedPack(value, o = FEEDBACK_OFFER) {
+  const m = String(value || "").match(/\d+/)?.[0];
+  return m && o.packs[m] ? m : null;
+}
+
+/** Pack + add-ons + delivery (office or address), rounded to cents. */
+export function feedbackTotal(pack, extras = [], o = FEEDBACK_OFFER, where = "office") {
   const p = o.packs[pack];
   if (!p) return null;
-  const sum = p.price + o.delivery + extras.reduce((t, e) => t + (o.extras[e]?.price || 0), 0);
+  const fee = o.delivery[where] ?? o.delivery.office;
+  const sum = p.price + fee + extras.reduce((t, e) => t + (o.extras[e]?.price || 0), 0);
   return Math.round(sum * 100) / 100;
 }
 
 /** Every total the agent may say, so it never adds up by itself. */
 function sumsText(o = FEEDBACK_OFFER) {
+  const combos = [
+    [[], "три гела"],
+    [["patches"], "три гела с пакета лепенки"],
+    [["milk"], "три гела със златно мляко"],
+    [["tea"], "три гела с чая"],
+    [["patches", "milk"], "три гела с пакета лепенки и златно мляко"],
+    [["patches", "tea"], "три гела с пакета лепенки и чая"],
+  ];
   const out = [];
-  for (const pack of [3, 5, 1]) {
-    out.push(`${PACK_WORDS[pack]}: ${moneyBG(feedbackTotal(pack, [], o))}`);
-    for (const e of ["milk", "tea", "patches"]) out.push(`${PACK_WORDS[pack]} ${EXTRA_WORDS[e]}: ${moneyBG(feedbackTotal(pack, [e], o))}`);
+  for (const where of ["office", "address"]) {
+    for (const [extras, words] of combos) out.push(`${words} ${PLACE_WORDS[where]}: ${moneyBG(feedbackTotal(3, extras, o, where))}`);
   }
   return out.join("; ");
 }
@@ -123,21 +144,12 @@ export function deliveredAgo({ deliveredAt, orderedAt }, now) {
   return `през ${MONTHS[month]}`;
 }
 
-function offerText(pack, o = FEEDBACK_OFFER) {
-  const p = o.packs[pack];
-  // Said as value against the shop's own price (bonus-pack framing), not as a list of numbers.
-  // The gift is said once for both packs (gift_text), so each offer is short.
-  const text =
-    pack === 3 && p.price === o.site.one
-      ? `три гела на цената на един – ${moneyBG(p.price)}`
-      : pack === 5
-        ? `за ${moneyBG(p.price - o.packs[3].price)} повече – пет гела`
-        : `един гел – ${moneyBG(p.price)}`;
-  return {
-    offer: text,
-    total: moneyBG(p.price + o.delivery),
-    totalNum: Math.round((p.price + o.delivery) * 100) / 100,
-  };
+/** The two offers as the agent says them, with the total for the given place. */
+function offerText(extras, where, o = FEEDBACK_OFFER) {
+  const price = o.packs[3].price + extras.reduce((t, e) => t + (o.extras[e]?.price || 0), 0);
+  const text = extras.includes("patches") ? `три гела и ${o.extras.patches.name} за ${moneyBG(price)}` : `три гела за ${moneyBG(price)}`;
+  const totalNum = feedbackTotal(3, extras, o, where);
+  return { offer: text, total: moneyBG(totalNum), totalNum };
 }
 
 /**
@@ -152,13 +164,12 @@ function offerText(pack, o = FEEDBACK_OFFER) {
 export function feedbackVariables(order, now = new Date(), callback = null) {
   const tubes = gelTubes(order.items);
   const persona = feedbackPersona(order.name, order.label);
-  // Three first („три на цената на един“), five as the second choice.
-  const main = 3;
-  const alt = 5;
-  const m = offerText(main);
-  const a = offerText(alt);
   const office = officeName(order.address).replace(/\s*\([^)]*\)/g, "");
   const city = String(order.city || "").trim();
+  // The last parcel went to an office or to an address: the totals start from there.
+  const where = office ? "office" : "address";
+  const m = offerText([], where);
+  const a = offerText(["patches"], where);
   const name = PERSONAS[persona] || "Елена";
   const promised = callback?.prevAt
     ? `Говорихте ${new Intl.DateTimeFormat("bg-BG", { timeZone: "Europe/Sofia", day: "numeric", month: "long" }).format(new Date(callback.prevAt))}. Клиентът каза да звъннете ${callback.when ? `„${callback.when}“` : "по-късно"} – затова звъните сега.`
@@ -178,21 +189,20 @@ export function feedbackVariables(order, now = new Date(), callback = null) {
     bought_text: boughtText(tubes, hadPatches(order.items)),
     delivered_ago: deliveredAgo(order, now),
     delivery_text: office || (city ? `до адреса Ви в ${city}` : "на същия адрес"),
-    main_pack: String(main),
+    main_pack: "3",
     main_offer: m.offer,
     main_total: m.total,
-    alt_pack: String(alt),
+    alt_pack: "3+patches",
     alt_offer: a.offer,
     alt_total: a.total,
-    delivery_fee: moneyBG(FEEDBACK_OFFER.delivery),
-    site_one_price: moneyBG(FEEDBACK_OFFER.site.one),
-    gift_text: FEEDBACK_OFFER.packs[3].gift,
-    one_offer: offerText(1).offer,
-    one_total: offerText(1).total,
+    delivery_fee: `до офис на Еконт или Спиди ${moneyBG(FEEDBACK_OFFER.delivery.office)}, до адрес ${moneyBG(FEEDBACK_OFFER.delivery.address)}`,
+    delivery_fee_here: moneyBG(FEEDBACK_OFFER.delivery[where]),
+    address_fee: moneyBG(FEEDBACK_OFFER.delivery.address),
+    office_fee: moneyBG(FEEDBACK_OFFER.delivery.office),
+    patches_name: FEEDBACK_OFFER.extras.patches.name,
     milk_offer: `${FEEDBACK_OFFER.extras.milk.name} – ${moneyBG(FEEDBACK_OFFER.extras.milk.price)}`,
     tea_offer: `${FEEDBACK_OFFER.extras.tea.name} – ${moneyBG(FEEDBACK_OFFER.extras.tea.price)}`,
-    patches_offer: `${FEEDBACK_OFFER.extras.patches.name} – ${moneyBG(FEEDBACK_OFFER.extras.patches.price)}`,
-    extras_text: Object.values(FEEDBACK_OFFER.extras).map((e) => `${e.name} – ${moneyBG(e.price)}`).join("; "),
+    extras_text: [FEEDBACK_OFFER.extras.milk, FEEDBACK_OFFER.extras.tea].map((e) => `${e.name} – ${moneyBG(e.price)}`).join("; "),
     sums_text: sumsText(),
   };
 }
@@ -253,8 +263,8 @@ export function feedbackMessage(call, again = null) {
   const v = call.variables || {};
   const f = feedbackFields(call.fields);
   let outcome = String(f.outcome || "").toLowerCase() || "no_conversation";
-  // "Reorder" without a confirmed pack is not an order – Mitko must check the conversation.
-  if (outcome === "reorder" && !/[135]/.test(String(f.reorder_pack || ""))) outcome = "unclear_order";
+  // "Reorder" without a pack we offer is not an order – Mitko must check the conversation.
+  if (outcome === "reorder" && !confirmedPack(f.reorder_pack)) outcome = "unclear_order";
   const lines = [];
   lines.push(`${v.test === "yes" ? "🧪 ТЕСТ · " : ""}💬 <b>Обратна връзка · ${esc(OUTCOME_LABEL[outcome] || `❓ ${outcome}`)}</b>`);
   lines.push(`Поръчка #${esc(v.order_number)} · ${esc(v.customer_name)} · получена ${esc(v.delivered_ago)}`);
@@ -264,14 +274,14 @@ export function feedbackMessage(call, again = null) {
   if (uses || rating) lines.push([uses && `🧴 ${uses}`, rating && `⭐ ${rating}/5`].filter(Boolean).join(" · "));
   if (f.feedback) lines.push(`🗣 ${esc(f.feedback)}`);
   if (f.usage) lines.push(`🕒 Как го ползва: ${esc(f.usage)}`);
-  const pack = String(f.reorder_pack || "").match(/[135]/)?.[0];
+  const pack = confirmedPack(f.reorder_pack);
   if (pack) {
     const extras = parseExtras(f.extras);
+    const where = deliveryKind(f.delivery_change) || deliveryKind(v.delivery_text) || "office";
     const what = [PACK_WORDS[pack], ...extras.map((e) => FEEDBACK_OFFER.extras[e].name)].join(" + ");
-    const gift = FEEDBACK_OFFER.packs[pack].gift;
-    lines.push(`🛒 <b>Нова поръчка: ${esc(what)}${gift ? ` + подарък ${esc(gift)}` : ""} · общо ${esc(moneyBG(feedbackTotal(pack, extras)))} с доставката</b>`);
+    lines.push(`🛒 <b>Нова поръчка: ${esc(what)} · общо ${esc(moneyBG(feedbackTotal(pack, extras, FEEDBACK_OFFER, where)))} с доставката ${esc(PLACE_WORDS[where])}</b>`);
     lines.push(`🚚 ${esc(f.delivery_change || v.delivery_text)}${f.delivery_change ? " (НОВО)" : ""}`);
-    lines.push("Въведи я в Middleware.");
+    lines.push("Въведи я в OrderDesk.");
   }
   if ((again || v.test === "yes") && f.callback_when) lines.push(`📅 <b>Да звъннем:</b> ${esc(f.callback_when)}`);
   if (again) lines.push(`🔁 Ще звънна пак сама: <b>${esc(dateBG(again.due))}</b>${again.exact ? "" : " (предположение – ако не е така, кажи ми)"}`);
@@ -359,6 +369,6 @@ export async function handleFeedbackCall(deps, call, now = new Date()) {
   const msg = feedbackMessage({ ...call, fields: { ...call.fields, fb_outcome: outcome } }, again);
   await deps.notify(msg + (outcome === "later" && !again && v.test !== "yes" ? "\nПровери уговорката. Няма насрочено обаждане." : ""));
   // For Кол център: „reorder“ without a pack is not an order yet – a person must read the call.
-  const shown = outcome === "reorder" && !/[135]/.test(String(f.reorder_pack || "")) ? "unclear_order" : outcome;
+  const shown = outcome === "reorder" && !confirmedPack(f.reorder_pack) ? "unclear_order" : outcome;
   return { feedback: key, outcome: shown, callbackDue: again ? again.due.toISOString() : null };
 }

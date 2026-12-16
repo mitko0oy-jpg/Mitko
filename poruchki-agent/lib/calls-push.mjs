@@ -7,7 +7,7 @@
 import priceList from "../agent/pricelist-bg.json" with { type: "json" };
 import { readPostCall } from "./elevenlabs.mjs";
 import { sofiaDay } from "./coach.mjs";
-import { feedbackFields, feedbackTotal, parseExtras, FEEDBACK_OFFER } from "./feedback.mjs";
+import { feedbackFields, feedbackTotal, parseExtras, FEEDBACK_OFFER, confirmedPack, deliveryKind } from "./feedback.mjs";
 import { pickupFields } from "./pickup-calls.mjs";
 
 const EL = "https://api.elevenlabs.io";
@@ -38,12 +38,13 @@ export function upsellEur(upsell, pl = priceList) {
 }
 
 /** A new order taken in a feedback call: the pack, the add-ons and the total with delivery. */
-export function feedbackSale(fields, o = FEEDBACK_OFFER) {
+export function feedbackSale(fields, o = FEEDBACK_OFFER, vars = {}) {
   const f = feedbackFields(fields);
-  const pack = String(f.reorder_pack || "").match(/[135]/)?.[0];
+  const pack = confirmedPack(f.reorder_pack, o);
   if (!pack) return null;
   const extras = parseExtras(f.extras);
-  const total = feedbackTotal(pack, extras, o);
+  const where = deliveryKind(f.delivery_change) || deliveryKind(vars.delivery_text) || "office";
+  const total = feedbackTotal(pack, extras, o, where);
   if (!total) return null;
   const text = [`${o.packs[pack].words} гела`, ...extras.map((e) => o.extras[e].name)].join(" + ");
   return { eur: total, sale: { pack, extras, text } };
@@ -82,7 +83,7 @@ export function callRecord(payload, ctx = {}, now = new Date()) {
   if (call.intent === "complaint" || outcome === "complaint") flags.complaint = true;
   if (call.failedChecks?.length) flags.failed_checks = call.failedChecks;
   if (ctx.callbackDue) flags.callback_due = ctx.callbackDue;
-  const sale = kind === "feedback" && outcome === "reorder" ? feedbackSale(call.fields) : null;
+  const sale = kind === "feedback" && outcome === "reorder" ? feedbackSale(call.fields, FEEDBACK_OFFER, v) : null;
   const upsell = call.upsell || "";
   const phone = String(order.phone || order.rawPhone || (kind === "inbound" ? v.system__caller_id : "") || v.system__called_number || "");
   return {
