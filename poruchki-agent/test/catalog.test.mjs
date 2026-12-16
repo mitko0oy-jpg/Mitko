@@ -4,6 +4,7 @@ import {catalog,catalogStatus,eduGuide,education} from "../lib/catalog.mjs";
 import {extras,parseE,syncSite} from "../lib/catalog-sync.mjs";
 import {quoteZ,renderZdravets} from "../lib/zdravets.mjs";
 import {memoryStore} from "../lib/store.mjs";
+import {buildPriceList} from "../lib/site-price.mjs";
 import {initiationData} from "../lib/callback.mjs";
 import {upsellEdit} from "../lib/platform.mjs";
 import {shopSite} from "../lib/engine.mjs";
@@ -66,4 +67,13 @@ test("published version change updates reference, inconsistent price blocks, no 
  assert.throws(()=>parseE(block(2490).replace("0,2490","0,(()=>{throw Error()})()")));
  const text="Досиета Пробна матура 600 въпроса "+"САМО 9.90€ ".repeat(3);
  assert.equal(extras(text),990);assert.equal(extras(text.replace("9.90","5.90")),null);
+});
+
+test("gift patches set on a site pack itself (2 and 3 sprays) reach the phone quote",()=>{
+ const pl=buildPriceList({CONFIG:{shipping:[],promo:{active:true},giftStoreId:32},BUNDLES:[{id:"bf3",items:[["gel",3]],gift:[["plastiri",1]]}],
+  PRODUCTS:[{id:"spray",cat:"stavi",name:"Спрей",price:19.9,store:5,packs:"spray"},{id:"gel",cat:"stavi",name:"Гел",price:19.9,store:2,packs:"gel"}],
+  PACKS:{spray:[{label:"1 спрей",store:5,price:19.9},{label:"2 спрея",store:44,price:29.9,gift:1},{label:"3 спрея",store:45,price:37.9,gift:2},{label:"4 спрея",store:46,price:45,gift:"2"}],
+   gel:[{label:"3 гела",store:53,price:24.9,bundle:"bf3"}]}});
+ assert.deepEqual(pl.products[0].packs.map(k=>k.giftPacks||0),[0,1,2,0]);
+ assert.equal(pl.products[1].packs[0].giftPacks,1);
 });

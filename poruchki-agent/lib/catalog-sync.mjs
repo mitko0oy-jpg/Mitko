@@ -4,6 +4,8 @@ import {catalogKey,sites} from "./catalog.mjs";
 import baseline from "../agent/pricelist-zdravets.json" with {type:"json"};
 const opts={ecmaVersion:"latest"};
 const check=ok=>{if(!ok)throw Error("catalog mismatch")};
+// Raise when the way the site's data is read changes, so the same published version is read again.
+const SHAPE=2;
 // Data only. Never run downloaded scripts, function calls or expressions.
 function literal(node,vars={}){
   switch(node?.type){
@@ -31,7 +33,7 @@ export function parseZ(src,rev){
   for(const p of pl.products){
     check(/^[a-z0-9_-]+$/.test(p.id)&&euro(p.price)&&p.packs.length&&p.name&&p.say&&pl.categories.some(c=>c.id===p.cat));
     check([p.name,p.say,p.size,p.short,p.usage,...p.bullets,...p.ingredients].every(safeText));
-    check(p.packs.every(k=>Number.isSafeInteger(k.n)&&k.n>0&&euro(k.price)&&k.store>0));
+    check(p.packs.every(k=>Number.isSafeInteger(k.n)&&k.n>0&&euro(k.price)&&k.store>0&&(k.giftPacks===undefined||(Number.isSafeInteger(k.giftPacks)&&k.giftPacks>0&&k.giftPacks<=6))));
   }
   for(const x of [...pl.sets,...pl.addons])check(x.store>0&&euro(x.price)&&safeText(x.name));
   for(const b of d.BUNDLES)check((b.gift||[]).every(([id,n])=>id==="plastiri"&&Number.isInteger(n)&&n>0));
@@ -82,14 +84,14 @@ export async function syncSite(store,k,notify,fetchText=read,now=Date.now()){
   const path="landing/"+sites[k]+"/";
   const revision=(await fetchText(raw+"claude/nice-fermi-jth8hl/"+path+"version.txt")).trim();
   check(/^[0-9a-f]{40}$/.test(revision));
-  const same=old?.revision===revision&&!old.blocked;
+  const same=old?.revision===revision&&!old.blocked&&old.shape===SHAPE;
   const data=same?structuredClone(old.data):k==="z"?parseZ(await fetchText(raw+revision+"/zdravets/src/assets/data.js"),revision):
       parseE(await fetchText(raw+revision+"/"+path+"literaturni-dosieta.html"));
   if(k==="e"){
     data.extra=extras(await fetchText("https://edubel.bg/karti-po-matematika/poruchka-3-testeta").catch(()=>""));
     if(!data.extra&&(!old||old.data?.extra))alert="Цените на добавките във формата не могат да се сверят. Агентите няма да ги цитират.";
   }
-  next={data,revision,checked:now};
+  next={data,revision,checked:now,shape:SHAPE};
   if(old?.blocked)alert="Каталогът отново е проверен. "+alert;
  }catch(err){
   const mismatch=err.message!=="unavailable"&&err.name!=="TimeoutError"&&!(err instanceof TypeError&&err.message==="fetch failed");

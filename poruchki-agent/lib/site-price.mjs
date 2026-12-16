@@ -13,7 +13,8 @@ export function buildPriceList(d, source = "") {
   const products = d.PRODUCTS.map((p) => {
     const packs = (d.PACKS?.[p.packs] || []).map((k) => {
       const b = k.bundle ? bundles.find((x) => x.id === k.bundle) : null;
-      const giftPacks = (b?.gift || []).reduce((s, [, n]) => s + n, 0);
+      // the gift patches come from the pack's bundle (gel) or from the pack itself (`gift: N` in PACKS, e.g. 2 and 3 sprays)
+      const giftPacks = (b?.gift || []).reduce((s, [, n]) => s + n, 0) || (Number.isSafeInteger(k.gift) && k.gift > 0 ? k.gift : 0);
       return {
         n: packSize(k, bundles),
         price: k.price,
