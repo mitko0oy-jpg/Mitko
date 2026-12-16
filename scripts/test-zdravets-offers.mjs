@@ -24,21 +24,28 @@ for(const [id,office,gifts] of [['bf2',24.8,0],['bf3',29.8,1],['bf4',32.8,1],['b
  assert.equal(quoteCart([],main(b.store,b.price),[]).office,office);
  assert.equal(hasGift(b.store)?giftPacksFor(b.store):0,gifts);
 }
-// спреят: 12 пластира за стави подарък към 2 и 3 спрея (gift в PACKS), 1 спрей – без подарък
-for(const [store,gifts] of [[5,0],[44,1],[45,1]]) assert.equal(hasGift(store)?giftPacksFor(store):0,gifts);
+// спреят: 12 пластира за стави подарък към 2 спрея, 24 – към 3 спрея (gift в PACKS), 1 спрей – без подарък
+for(const [store,gifts] of [[5,0],[44,1],[45,2]]) assert.equal(hasGift(store)?giftPacksFor(store):0,gifts);
 assert.equal(giftFromOf(P('spray')),2);
 assert.equal(giftFromOf(P('gel')),3);
 assert.ok(giftEarned([{productId:44,quantity:1}]));
 assert.ok(giftEarned([{productId:45,quantity:1},{productId:25,quantity:1}]));
 assert.ok(!giftEarned([{productId:5,quantity:2}]));
-assert.equal(giftQty([{productId:45,quantity:1}]),1);
+assert.equal(giftQty([{productId:44,quantity:1}]),1);
+assert.equal(giftQty([{productId:45,quantity:1}]),2);
 assert.equal(giftQty([{productId:45,quantity:1},{productId:87,quantity:1}]),2);
 {
  const sp=P('spray'), top=productTop(sp,LANDING.spray,{packs:PACKS.spray,theme:THEMES.spray,reviewsOn:false}), offers=landingOffers(sp,LANDING.spray);
- assert.equal(top.split('+ подарък: 12 пластира за стави и мускули').length-1,2);
- assert.ok(top.includes('Вземи <b>2 или повече</b>'));
+ assert.equal(top.split('+ подарък: 12 пластира за стави и мускули').length-1,1);
+ assert.ok(top.includes('+ подарък: 2 пакета пластири за стави (24 бр.)'));
+ assert.ok(top.includes('Вземи <b>2 или повече</b>') && top.includes('а към 3 спрея <b>24 пластира</b>'));
+ assert.ok(top.includes('Безплатно до офис'));
+ for(const t of ['19,90','29,90','37,90']) assert.ok(top.includes(t));
  assert.equal(offers.split('bv-gift--pic').length-1,2);
- assert.ok(offers.includes('2 × 17,90') && offers.includes('пластири 14,90'));
+ assert.ok(offers.includes('2 × 19,90') && offers.includes('пластири 14,90'));
+ assert.ok(offers.includes('3 × 19,90') && offers.includes('пластири 2 × 14,90') && offers.includes('доставка 4,90'));
+ assert.equal(money(packCalc(sp,PACKS.spray[1]).regular),54.7);
+ assert.equal(money(packCalc(sp,PACKS.spray[2]).regular),94.4);
  assert.ok(!top.includes('undefined') && !offers.includes('undefined'));
  // продукт без подарък към пакетите си остава както беше
  const hy=P('hyal'), hyTop=productTop(hy,LANDING.hyal,{packs:PACKS.hyal,theme:THEMES.hyal,reviewsOn:false});
@@ -46,15 +53,20 @@ assert.equal(giftQty([{productId:45,quantity:1},{productId:87,quantity:1}]),2);
  assert.equal(giftPacksOf(hy).length,0);
 }
 const spray=P('spray').store, combo=main(87,37.9), five=main(43,29.9);
-assert.equal(quoteCart([],combo,[spray]).office,46.85);
-assert.equal(quoteCart([],combo,[spray]).address,52.75);
+assert.equal(quoteCart([],combo,[spray]).office,47.85);
+assert.equal(quoteCart([],combo,[spray]).address,53.75);
 assert.equal(quoteCart([],five,[77]).office,40.7);
 assert.equal(quoteCart([],five,[77]).address,41.7);
 assert.equal(quoteCart([],five,[77,78]).sub,44.7);
-assert.equal(quoteCart([{productId:43,price:29.9,quantity:1}],combo,[spray]).office,46.85);
-assert.equal(quoteCart([{productId:65,price:8.95,quantity:1}],combo,[]).office,46.85);
-assert.equal(quoteCart([{productId:65,price:8.95,quantity:1}],five,[]).office,47.8);
-for(const id of [45,60]) assert.equal(quoteCart([],main(id,34.9,false),[]).office,39.8);
+assert.equal(quoteCart([{productId:43,price:29.9,quantity:1}],combo,[spray]).office,47.85);
+assert.equal(quoteCart([{productId:65,price:9.95,quantity:1}],combo,[]).office,47.85);
+assert.equal(quoteCart([{productId:65,price:9.95,quantity:1}],five,[]).office,49.8);
+assert.equal(quoteCart([],main(60,34.9,false),[]).office,39.8);
+// 3 спрея за 37,90 € са над прага: безплатно до офис, до адрес + 5,90 €
+assert.equal(quoteCart([],main(45,37.9,false),[]).office,37.9);
+assert.equal(quoteCart([],main(45,37.9,false),[]).address,43.8);
+assert.equal(quoteCart([],main(44,29.9,false),[]).office,34.8);
+assert.equal(quoteCart([],main(5,19.9,false),[]).office,24.8);
 assert.equal(delivered(35.9).ship,0);
 assert.equal(delivered(35.89).ship,4.90);
 assert.equal(money(27.90/4),6.98);
