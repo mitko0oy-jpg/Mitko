@@ -23,3 +23,17 @@ test("actual courier charge overrides modeled shipping and COD",()=>{
  assert.equal(fees(sale),5.9);assert.equal(fees({...sale,cost:2}),2.8);
  assert.equal(fees({...sale,stage:"returned"}),8);
 });
+
+import {cancelSchedule} from "../netlify/lib/freight.mts";
+test("withdraw only future routes, preserve history and allow rescheduling",()=>{
+ const c={books:[b,{...b,name:"second"}],rules:[{country:"CZ",from:b.start,book:b.name},{country:"CZ",from:"2027-01-01",book:"second"}],canceled:[]};
+ for(const [date,cc] of [["2027-01-01",["CZ"]],["2026-12-01",["CZ","SK"]]]){
+   assert.equal(cancelSchedule(c,"second","2027-01-01",cc,date,{}),false);
+ }
+ assert.equal(c.rules.length,2);
+ assert.ok(cancelSchedule(c,"second","2027-01-01",["CZ"],"2026-12-01",{who:"admin"}));
+ assert.equal(lookup(c,"CZ","2027-01-02"),b);
+ assert.equal(c.canceled.length,1);
+ c.rules.push({country:"CZ",from:"2027-01-05",book:"second"});
+ assert.equal(lookup(c,"CZ","2027-01-05").name,"second");
+});

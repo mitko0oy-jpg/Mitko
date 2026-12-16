@@ -4,7 +4,7 @@ const names={BG:"България",SK:"Словакия",SI:"Словения",H
 const name=k=>e(names[k]||k);
 const table=(cols,rows)=>'<div class="scroll"><table class="tbl"><thead><tr>'+cols.map(c=>"<th>"+c+"</th>").join("")+'</tr></thead><tbody>'+rows.map(r=>"<tr>"+r.map(x=>"<td>"+x+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>";
 let data,busy=false;
-const call=body=>api("/api/acc/freight",{method:"POST",body:{...body,revision:data.revision,book:v("book")}});
+const call=body=>api("/api/acc/freight",{method:"POST",body:{book:v("book"),...body,revision:data.revision}});
 function render(){
   const prev=v("book");
   $("book").innerHTML=data.books.map(b=>`<option value="${e(b.name)}">${name(b.origin)} · №${e(b.name)}</option>`).join("");
@@ -18,7 +18,20 @@ function render(){
     const label=r=>name(data.books.find(b=>b.name===r.book)?.origin);
     return [name(k),active?label(active):data.books.some(b=>b.routes[k])?"Без активен склад":"Липсва тарифа",active?.from||"—",next?label(next)+" · "+next.from:"—"];
   }));
-  $("history").innerHTML=[...data.books,...data.rules,...data.months,...data.overrides].sort((a,b)=>b.at.localeCompare(a.at)).map(r=>`<p>${e(new Date(r.at).toLocaleString("bg-BG"))} · ${e(r.who)} · №${e(r.book||r.name)} · ${r.from?name(r.country)+" от "+e(r.from):r.month?e(r.month)+" · "+r.volume+" пратки · "+(r.fuel??"—")+"%":r.id?"Пратка "+e(r.id)+" · "+r.kg+" кг":"Импорт"}</p>`).join("");
+  const future=data.rules.filter(r=>r.from>today());
+  for(const [i,r] of future.entries()){
+    if(future.findIndex(x=>x.book===r.book&&x.from===r.from)!==i)continue;
+    const countries=future.filter(x=>x.book===r.book&&x.from===r.from).map(x=>x.country);
+    const line=document.createElement("p"),btn=document.createElement("button");
+    line.textContent=r.from+" · №"+r.book+" · "+countries.join(", ")+" ";
+    btn.className="btn";btn.type="button";btn.textContent="Отмени смяната";
+    btn.onclick=()=>{
+      btn.textContent="Потвърди отмяната";
+      btn.onclick=()=>save({action:"cancel",book:r.book,from:r.from,countries});
+    };
+    line.append(btn);$("routes").append(line);
+  }
+  $("history").innerHTML=[...(data.canceled||[]),...data.books,...data.rules,...data.months,...data.overrides].sort((a,b)=>b.at.localeCompare(a.at)).map(r=>`<p>${e(new Date(r.at).toLocaleString("bg-BG"))} · ${e(r.who)} · №${e(r.book||r.name)} · ${r.from?(r.canceled?"Отменена смяна · ":"")+name(r.country)+" от "+e(r.from):r.month?e(r.month)+" · "+r.volume+" пратки · "+(r.fuel??"—")+"%":r.id?"Пратка "+e(r.id)+" · "+r.kg+" кг":"Импорт"}</p>`).join("");
   selectBook();
 }
 function selectBook(){

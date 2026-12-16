@@ -37,3 +37,12 @@ export function quote(b:any,p:any){
   return {base,shipping,fee,packing,reverse,monthly:tier[2],missingFuel:fuel==null,
     delivered:round(shipping+packing+fee),returned:round(shipping+packing+reverse)};
 }
+
+export function cancelSchedule(conf:any,book:string,from:string,countries:string[],today:string,audit:any){
+  if(typeof from!=="string"||!validDay(from)||from<=today||!Array.isArray(countries)||!countries.length)return false;
+  const chosen=conf.rules.filter((r:any)=>r.book===book&&r.from===from&&countries.includes(r.country));
+  if(chosen.length!==countries.length||new Set(countries).size!==countries.length)return false;
+  conf.canceled=[...(conf.canceled||[]),...chosen.map((r:any)=>({...r,scheduledBy:r.who,scheduledAt:r.at,...audit,canceled:true}))];
+  conf.rules=conf.rules.filter((r:any)=>!chosen.includes(r));
+  return true;
+}

@@ -1,8 +1,9 @@
+import {sofiaDay} from "./dates.mts";
 import {getSetting,tx} from "./db.mts";
 import {companyId,cKey} from "./tenant.mts";
 import {bad} from "./http.mts";
 import {validDay} from "./profit-model.mts";
-import {validBook,quote,lookup} from "./freight.mts";
+import {validBook,quote,lookup,cancelSchedule} from "./freight.mts";
 const empty=()=>({books:[],rules:[],months:[],overrides:[],revision:0});
 export async function freight(){
   return (await getSetting(cKey("freight-v1")))||empty();
@@ -26,7 +27,9 @@ export async function saveFreight(d:any,who:string){
       const b=conf.books.find((v:any)=>v.name===d.book);
       if(!b)throw invalid();
       const book=b.name;
-      if(d.action==="rule"){
+      if(d.action==="cancel"){
+        if(!cancelSchedule(conf,book,d.from,d.countries,sofiaDay(new Date()),audit))throw invalid();
+      }else if(d.action==="rule"){
         if(typeof d.from!=="string"||!validDay(d.from)||d.from<b.start||!Array.isArray(d.countries)||!d.countries.length)throw invalid();
         for(const country of d.countries){
           if(!Object.hasOwn(b.routes,country)||conf.rules.some((r:any)=>r.country===country&&r.from===d.from))throw invalid();
