@@ -37,7 +37,7 @@ export function managerChat({user,api,scope,openCall}) {
   <section><button type="button" aria-label="Затвори">✕</button><button type="button">Нов чат</button><strong>${title}</strong><small></small></section>
   <div class="log" role="log" aria-live="polite"></div>
   <form><small class="webHint" hidden>Търсене в интернет само за този въпрос. Не въвеждай имена и данни за клиенти.</small><output></output><textarea rows="2" maxlength="1600" placeholder="Напиши въпрос…" aria-label="Съобщение" required></textarea>
-  <div><small>Само за обсъждане · Без автоматични действия<br>${calls?"Пазят се последните 30 въпроса и отговори.":"Чатът се пази до презареждане."}</small><button>Изпрати</button></div></form>`;
+  <div><small>${calls?"Обаждания само след одобрение":"Само за обсъждане · Без автоматични действия"}<br>${calls?"Пазят се последните 30 въпроса и отговори.":"Чатът се пази до презареждане."}</small><button>Изпрати</button></div></form>`;
   document.body.append(dlg);
   const get=s=>dlg.querySelector(s);
   const [close,reset,send]=dlg.querySelectorAll("button");
@@ -99,6 +99,69 @@ export function managerChat({user,api,scope,openCall}) {
     const list=line("");
     field.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();run()}};
     field.focus();if(term)run();
+  }
+  const states={clear:"Проверен номер",unverified:"Непроверен",waiting:"В опашката",calling:"Набиране",done:"Разговор",no_answer:"Без отговор",skipped:"Пропуснат",failed:"Неуспешен",error:"Грешка",excluded:"Изключен",missing:"Няма запис",changed:"Променен",stopped:"Спрян",ready:"Подготвен"};
+  const jobTitle=t=>t.from+" – "+t.to+" · "+t.rows.length+" от "+t.count;
+  async function jobs(id){
+    const current=showPanel();
+    const status=line("Зареждам задачите…");
+    try{
+      const data=await request({action:"jobs"});
+      if(current!==version)return;
+      const task=data.jobs.find(t=>t.id===id);
+      if(task)return viewJob(task);
+      status.textContent="Обратна връзка за гела · България";
+      line("Можеш да ми кажеш „Подбери 10 клиенти с доставен гел от август“ или да зададеш периода тук.");
+      const form=document.createElement("div");
+      form.style.cssText="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px";
+      const field=(title,type,value)=>{
+        const label=document.createElement("label"),el=document.createElement("input");
+        label.textContent=title;el.type=type;el.value=value;
+        el.style.cssText="display:block;width:135px;padding:8px;border:1px solid #abc;border-radius:8px;background:white;color:#123d3a";
+        label.append(el);form.append(label);return el;
+      };
+      const p=scope().params,from=field("От","date",p.from),to=field("До","date",p.to),count=field("Брой до 20","number","10");
+      count.min=1;count.max=20;
+      panel.append(form);
+      const prepare=action(panel,"Подбери клиенти",async()=>{
+        prepare.disabled=true;status.textContent="Проверявам поръчки и предишни обаждания…";
+        try{
+          const r=await request({action:"prepare",from:from.value,to:to.value,shop:p.shop,count:Number(count.value)});
+          if(current===version)viewJob(r.task);
+        }catch(e){status.textContent=e.message;prepare.disabled=false}
+      });
+      line("Последни задачи");
+      for(const t of data.jobs)action(panel,jobTitle(t)+(t.sent?" · Към агента":" · Подбор"),()=>viewJob(t)).style.display="block";
+    }catch(e){status.textContent=e.message}
+  }
+  function viewJob(t){
+    const current=showPanel();
+    action(panel,"Всички задачи",()=>jobs());
+    line("Обратна връзка · "+jobTitle(t)).style.fontWeight="700";
+    line("Поръчки "+t.examined+" · Доставени "+t.delivered+" · След филтрите "+t.eligible);
+    line("Елена пита за гела. При доволен клиент предлага 3 гела за 15,90 € или 3 гела и 12 лепенки за 19,90 €. Доставка до офис 4,90 €, до адрес 5,90 €. До два опита, 10–19 ч.");
+    const status=line(!t.rows.length?"Няма подходящи клиенти.":!t.sent?(t.verified?"Подготвен списък. Няма започнати обаждания.":"Липсва проверка от телефонния агент. Направи нов подбор."):"Последно известни резултати. "+(t.enabled?"Опашката е включена.":"Опашката не е активна."));
+    const controls=document.createElement("div");panel.append(controls);
+    const run=async op=>{
+      if(op==="launch"&&!confirm("Потвърждавам, че имаме съгласие за този контакт и двете оферти са верни. Да предам "+t.rows.length+" номера на Елена за реални обаждания?"))return;
+      controls.querySelectorAll("button").forEach(b=>b.disabled=true);
+      status.textContent="Проверявам при агента…";
+      try{
+        const r=await request({action:op,batch:t.id,approved:op==="launch"});
+        if(current===version)viewJob(r.task);
+      }catch(e){status.textContent=e.message;controls.querySelectorAll("button").forEach(b=>b.disabled=false)}
+    };
+    if(t.rows.length){
+      if(!t.sent&&t.verified)action(controls,"Одобри и започни обажданията",()=>run("launch"));
+      action(controls,"Обнови статуса",()=>run("status"));
+      if(t.sent)action(controls,"Спри чакащите",()=>run("stop"));
+    }
+    for(const row of t.rows){
+      const label=line("№"+row.label+" · "+row.store+" · •••"+row.last+" · "+(states[row.status]||"За проверка"));
+      label.style.cssText="border-top:1px solid #bdd;padding-top:10px;margin-bottom:4px";
+      action(panel,"История · "+row.delivered+" получени",()=>choose({ref:row.ref,label:"Поръчка №"+row.label,phone:"•••"+row.last}));
+    }
+    panel.scrollTop=0;
   }
   async function lessons(){
     const current=showPanel();
@@ -179,6 +242,7 @@ export function managerChat({user,api,scope,openCall}) {
     get("section small").textContent=t.label;
     if(calls){
       toolbar.replaceChildren();
+      action(toolbar,"Задачи",()=>jobs());
       action(toolbar,"Контакти",()=>lookup());
       action(toolbar,"Памет",()=>notes(false));
       action(toolbar,"Уроци",lessons);
@@ -194,8 +258,8 @@ export function managerChat({user,api,scope,openCall}) {
     error.textContent=t.error||"";
     if(t.loading)bubble('Зареждам историята…');
     if(!t.loading&&!t.items.length && !t.pending){
-      bubble(selected?"Ще проверя до 20 разговора и 12 поръчки за този номер от всички магазини, включително извън избрания период.":calls?"Мога да подредя случаите за проверка и да предложа какво да каже агентът.":"Мога да сравня кампаниите и да предложа бюджет и следващ тест.");
-      const prompts=selected?["Какво сме обсъждали и какво сме обещали?","Има ли отказ от контакт или уговорено обаждане?","Какво се случи с последните поръчки?"]:calls?["На кого да се обадим първо и защо?","Кои случаи изискват човек?","Какво научи от оценките за последните 28 дни?"]:
+      bubble(selected?"Ще проверя до 20 разговора и 12 поръчки за този номер от всички магазини, включително извън избрания период.":calls?"Мога да подбера клиенти за обратна връзка, да прегледам стари разговори и да проверя кои поръчки чакат потвърждение.":"Мога да сравня кампаниите и да предложа бюджет и следващ тест.");
+      const prompts=selected?["Какво сме обсъждали и какво сме обещали?","Има ли отказ от контакт или уговорено обаждане?","Какво се случи с последните поръчки?"]:calls?["Подбери 10 клиенти за обратна връзка за гела от предишния месец","На кого да се обадим първо и защо?","Кои случаи изискват човек?","Какво научи от оценките за последните 28 дни?"]:
         ["Къде губим пари?","Как да разпределим бюджета?","Какво да тестваме през следващите 72 часа?"];
       for(const q of prompts) choice(q,()=>{voice?.cancel();input.value=q;input.focus()});
     }
@@ -207,6 +271,7 @@ export function managerChat({user,api,scope,openCall}) {
       }
       bubble(item.q,true);
       bubble(item.answer);
+      if(calls&&item.task)choice("Виж задачата · "+jobTitle(item.task),()=>jobs(item.task.id));
       for(const src of item.sources||[]){
         if(!/^https:\/\//i.test(src.url))continue;
         const link=document.createElement("a");
@@ -271,6 +336,10 @@ export function managerChat({user,api,scope,openCall}) {
     input.value=t.error=t.draft="";
     draw();
     try{
+      if(calls){
+        const latest=await request({...t.params,action:"thread"});
+        if(latest.version!==t.version){t.items=latest.items;t.version=latest.version}
+      }
       const history=t.items.slice(-6).flatMap(x=>[x.q,x.answer]);
       while(history.length && JSON.stringify(history).length>30000) history.splice(0,2);
       const result=await api("/api/manager-chat",{method:"POST",body:{...t.params,web:!!t.web,version:t.version,messages:[...history,q]}});
