@@ -2,7 +2,10 @@
 import {timingSafeEqual} from "node:crypto";
 import {env,realDeps} from "../../lib/config.mjs";
 import {alreadyCalled} from "../../lib/feedback-callbacks.mjs";
-import {loadFeedbackOrder,runFeedbackQueue,feedbackHoursOpen} from "../../lib/feedback-queue.mjs";
+import {lineBusy} from "../../lib/line.mjs";
+import {orderCallInProgress} from "../../lib/engine.mjs";
+import {feedbackVariables} from "../../lib/feedback.mjs";
+import {loadFeedbackOrder,feedbackHoursOpen} from "../../lib/feedback-queue.mjs";
 import {gelTubes,FEEDBACK_OFFER} from "../../lib/feedback.mjs";
 import {getSettings} from "../../lib/store.mjs";
 
@@ -22,7 +25,13 @@ export default async function supervisorFeedback(req:Request){
   const single=b.offer==="gel3";
   const singleReady=deps.config.callRoute==="zadarma" && FEEDBACK_OFFER.packs[3].price===15.9 && FEEDBACK_OFFER.delivery.office===4.9 && FEEDBACK_OFFER.delivery.address===5.9;
   if(launch&&single&&!singleReady)return Response.json({error:"unavailable"},{status:409});
-  const paused=async()=>{const s=await getSettings(store);return s.paused||s.feedbackPaused};
+  const manual=pilot&&b.manual===true&&single&&b.approved===true&&b.rows.length===1;
+  const before=await store.getWithMetadata("meta/settings",{type:"json"});
+  const paused=async()=>{
+    const s=await store.getWithMetadata("meta/settings",{type:"json"});
+    return s?.data?.paused||(!manual&&s?.data?.feedbackPaused)||(manual&&s?.etag!==before?.etag);
+  };
+  if(launch&&pilot&&!manual)return Response.json({error:"refresh"},{status:409});
   if(launch&&(await paused()||b.approved!==true||FEEDBACK_OFFER.packs[3].price!==15.9||FEEDBACK_OFFER.extras.patches.price!==4||
     FEEDBACK_OFFER.delivery.office!==4.9||FEEDBACK_OFFER.delivery.address!==5.9))return Response.json({error:"paused_or_offer"},{status:409});
   const results=[];
@@ -40,28 +49,49 @@ export default async function supervisorFeedback(req:Request){
     if(["stop","status"].includes(b.op))return "missing";
     const phone="+359"+r.phone;
     if(old||await alreadyCalled(store,r.label,phone)||await store.get("feedback/"+path,{type:"json"}))return "excluded";
-    if(!launch)return "clear";
+    if(!launch&&!(pilot&&b.op==="check"))return "clear";
     const order=await loadFeedbackOrder(deps,site,r.label);
-    if(order.error||String(order.phone).replace(/\D/g,"").slice(-9)!==r.phone||!gelTubes(order.items)||
+    if(order.error)return "source";
+    if(String(order.phone).replace(/\D/g,"").slice(-9)!==r.phone||!gelTubes(order.items)||
       !order.orderedAt||Math.abs(Date.parse(order.orderedAt)-Date.parse(r.at))>86400000||!Number.isFinite(Date.parse(r.at))||
       !Number.isFinite(Date.parse(order.orderedAt))||Date.now()-Date.parse(order.orderedAt)<14*86400000||
-      await alreadyCalled(store,r.label,order.phone)||await paused())return "excluded";
+      await alreadyCalled(store,r.label,order.phone))return "excluded";
+    if(!launch)return "clear";
+    if(await paused())return "paused";
     const at=new Date().toISOString();
+    if(manual){
+      if(await lineBusy(store)||await orderCallInProgress(store,new Date()))return "busy";
+      if(await paused()||!feedbackHoursOpen())return "paused";
+      if(await alreadyCalled(store,r.label,order.phone)||await store.get("feedback/"+path,{type:"json"}))return "excluded";
+      const vars={...feedbackVariables(order,new Date(),null,"gel3"),desk_pilot:"yes"};
+      const rec={order,deskOffer:"gel3",deskPilot:true,label:r.label,deskBatch:b.batch,status:"calling",tries:1,startedAt:at,queuedAt:at};
+      const saved=await store.setJSON(path,rec,{onlyIfNew:true});
+      if(!saved.modified)return "changed";
+      try{
+        if(await paused()||!feedbackHoursOpen())throw new Error("stopped");
+        await deps.call({to:order.phone,variables:vars,script:"feedback"});
+        return "calling";
+      }catch{
+        const entry=await store.getWithMetadata(path,{type:"json"});
+        if(entry?.data?.status==="calling"&&!entry.data.answeredAt)await store.setJSON(path,{...rec,status:"failed"},{onlyIfMatch:entry.etag});
+        return "failed";
+      }
+    }
     const res=await store.setJSON(path,{order,...(single?{deskOffer:"gel3"}:{}),...(pilot?{deskPilot:true}:{}),label:r.label,deskBatch:b.batch,status:"waiting",tries:0,queuedAt:at,notBefore:at},{onlyIfNew:true});
     return res.modified?"waiting":"changed";
   }
   for(let i=0;i<b.rows.length;i+=4){
     results.push(...await Promise.all(b.rows.slice(i,i+4).map(async(r:any)=>({label:r.label,status:await processRow(r).catch(()=>"error")}))));
   }
-  if(launch&&results.some(x=>x.status==="waiting")){
+  if(launch&&!pilot&&results.some(x=>x.status==="waiting")){
     const entry=await store.getWithMetadata("meta/settings",{type:"json"});
     if(!entry?.data?.paused&&!entry?.data?.feedbackPaused){
       const settings={...(entry?.data||{}),feedbackOn:true,feedbackReported:false};
       await store.setJSON("meta/settings",settings,entry?{onlyIfMatch:entry.etag}:{onlyIfNew:true});
     }
   }
-  if(launch&&pilot&&results[0]?.status==="waiting")await runFeedbackQueue(deps,new Date()).catch(()=>null);
+
   const settings=await getSettings(store);
-  return Response.json({results,pilotReady:singleReady,singleReady,enabled:!!settings.feedbackOn&&!settings.paused&&!settings.feedbackPaused},{headers:{"cache-control":"no-store"}});
+  return Response.json({results,manualReady:singleReady,paused:!!settings.paused,feedbackPaused:!!settings.feedbackPaused,hours:feedbackHoursOpen(),pilotReady:singleReady,singleReady,enabled:!!settings.feedbackOn&&!settings.paused&&!settings.feedbackPaused},{headers:{"cache-control":"no-store"}});
 }
 export const config={path:"/api/supervisor-feedback",method:"POST"};
