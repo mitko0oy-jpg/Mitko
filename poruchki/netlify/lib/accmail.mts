@@ -8,7 +8,8 @@ import { sofiaDay } from "./dates.mts";
 import { emailSettings, sendEmail } from "./email.mts";
 import { cKey, companyId } from "./tenant.mts";
 import { accSettings, KIND_LABEL, monthSales, prevMonth, r2 } from "./sales.mts";
-import { napMonth, NapFile, PAYM_LABEL } from "./nap.mts";
+import { napMonth, NapFile, napPdfName, PAYM_LABEL } from "./nap.mts";
+import { napPdf } from "./nap-pdf.mts";
 
 const MONTHS = ["януари", "февруари", "март", "април", "май", "юни", "юли", "август", "септември", "октомври", "ноември", "декември"];
 export const monthName = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
@@ -117,13 +118,13 @@ export function packLetter(p: Pack, opts: { correction?: string | null; company:
       `${h(f.label)}<br><span style="color:#6b7280;font-size:13px">№ ${h(f.eShopN || "–")} · ${h(f.url)}</span>`,
       String(f.orders),
       eur(f.gross),
-      f.bytes ? `приложен: ${h(f.fileName)}` : `<span style="color:#b91c1c">няма файл: ${h([...f.errors, ...f.warnings.filter((w) => /Няма доставени/.test(w))].join(" ") || "–")}</span>`,
+      f.bytes ? `приложени: ${h(f.fileName)} (за НАП) и ${h(napPdfName(f))} (за четене)` : `<span style="color:#b91c1c">няма файл: ${h([...f.errors, ...f.warnings.filter((w) => /Няма доставени/.test(w))].join(" ") || "–")}</span>`,
     ]);
     html.push(table(["Магазин", "Поръчки", "С ДДС", "Файл"], fRows, [1, 2]));
-    for (const f of p.files) text.push(`- ${f.label} (№ ${f.eShopN || "–"}): ${f.orders} поръчки, ${eur(f.gross)} – ${f.bytes ? `приложен ${f.fileName}` : `няма файл (${f.errors.join(" ") || "няма доставени поръчки"})`}`);
+    for (const f of p.files) text.push(`- ${f.label} (№ ${f.eShopN || "–"}): ${f.orders} поръчки, ${eur(f.gross)} – ${f.bytes ? `приложени ${f.fileName} и ${napPdfName(f)} (PDF за четене)` : `няма файл (${f.errors.join(" ") || "няма доставени поръчки"})`}`);
     if (ready.length) {
       const codes = [...new Set(ready.flatMap((f) => Object.keys(f.byPaym)))].sort();
-      html.push(`<p style="font-size:13px;color:#4b5563">Кодове за плащане във файла: ${codes.map((c) => h(PAYM_LABEL[Number(c)] || c)).join("; ")}. Файлът е проверен по схемата на НАП; подава се през портала на НАП с КЕП до 15-о число.</p>`);
+      html.push(`<p style="font-size:13px;color:#4b5563">Кодове за плащане във файла: ${codes.map((c) => h(PAYM_LABEL[Number(c)] || c)).join("; ")}. Файлът е проверен по схемата на НАП; подава се XML файлът през портала на НАП с КЕП до 15-о число. PDF-ът е същото за четене.</p>`);
       text.push(`Кодове за плащане: ${codes.map((c) => PAYM_LABEL[Number(c)] || c).join("; ")}. Подава се с КЕП до 15-о число.`);
     }
     text.push("");
@@ -163,6 +164,8 @@ export async function sendPack(month: string, opts: { auto: boolean; pack?: Pack
     { name: `prodazhbi_${month}.csv`, content: Buffer.from(p.csv, "utf8").toString("base64") },
     ...p.files.filter((f) => f.bytes).map((f) => ({ name: f.fileName, content: f.bytes!.toString("base64") })),
   ];
+  // Next to each XML – the same as a PDF to read (НАП gets only the XML).
+  for (const f of p.files.filter((x) => x.bytes)) attachments.push({ name: napPdfName(f), content: Buffer.from(await napPdf(f)).toString("base64") });
   const cc = [opts.cc || "", set.accountant.copyMe ? await ownerEmail() : ""].filter(Boolean);
   try {
     await sendEmail({ to, name: set.accountant.name || undefined, subject: letter.subject, text: letter.text, html: letter.html, cc, attachments });

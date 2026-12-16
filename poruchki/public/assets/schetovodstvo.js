@@ -392,7 +392,7 @@ async function nap() {
           ? `До <b>${esc(a.name || a.email)}</b> (${esc(a.email)})${a.auto ? ` – тръгва само на <b>${a.day}-о число</b> за предходния месец; ако до 15-о нещо се промени, отива поправка.` : " – автоматичното изпращане е изключено."}`
           : `<span class="err">Няма имейл на счетоводителя.</span> Добави го в <a href="#nastroiki" data-go="nastroiki">Настройки</a>.`
       }</p>
-      <p class="muted small" style="margin:6px 0 0">В писмото: продажбите по държави, по магазини – физически и дигитални продукти с тяхното ДДС, Excel с всички взети поръчки и одиторският XML за магазините, регистрирани в НАП.</p>
+      <p class="muted small" style="margin:6px 0 0">В писмото: продажбите по държави, по магазини – физически и дигитални продукти с тяхното ДДС, Excel с всички взети поръчки и одиторският XML за магазините, регистрирани в НАП, заедно с PDF за четене.</p>
       ${
         sent.length
           ? `<div class="scroll"><table class="tbl" style="margin-top:8px"><thead><tr><th>Изпратено</th><th>До</th><th class="r">Поръчки</th><th class="r">Сума</th><th></th></tr></thead><tbody>${sent
@@ -410,13 +410,13 @@ async function nap() {
               .map(
                 (f) => `<tr><td><b>${esc(f.label)}</b><div class="sub muted small">№ ${esc(f.eShopN || "–")} · ${esc(f.url)}</div></td><td class="r">${num(f.orders)}</td><td class="r">${eur(f.gross, true)}</td>
                 <td class="small">${Object.entries(f.byPaym).map(([k, v]) => `${esc(PAYM[k] || k)}: ${num(v.orders)}`).join("<br>") || "–"}</td>
-                <td>${f.ready ? `<a class="btn sm" href="/api/acc/nap/xml?shop=${encodeURIComponent(f.shop)}&month=${month}">Свали XML</a>` : ""}
+                <td>${f.ready ? `<div class="row" style="gap:6px;flex-wrap:wrap"><a class="btn sm" href="/api/acc/nap/xml?shop=${encodeURIComponent(f.shop)}&month=${month}" title="Този файл се подава в НАП">Свали XML</a><a class="btn sm" href="/api/acc/nap/pdf?shop=${encodeURIComponent(f.shop)}&month=${month}" title="Същите данни за четене – не се подава в НАП">Свали PDF</a></div>` : ""}
                   ${[...f.errors.map((e) => `<div class="err small">${esc(e)}</div>`), ...f.warnings.map((w) => `<div class="muted small">${esc(w)}</div>`)].join("")}</td></tr>`,
               )
               .join("")}</tbody></table></div>`
           : `<p class="muted small" style="margin:0">Нито един магазин не е отбелязан за одиторския файл. Ако магазините са регистрирани в НАП (уникален номер на е-магазина), включи ги в <a href="#nastroiki" data-go="nastroiki">Настройки</a>.</p>`
       }
-      <p class="muted small" style="margin:8px 0 0">Във файла влизат всички поръчки, доставени през месеца, с код за начина на плащане, и върнатите на клиенти суми (въвеждат се в Разходи → „Върната сума“). Подава се през портала на НАП с КЕП до 15-о число.</p>
+      <p class="muted small" style="margin:8px 0 0">Във файла влизат всички поръчки, доставени през месеца, с код за начина на плащане, и върнатите на клиенти суми (въвеждат се в Разходи → „Върната сума“). Подава се през портала на НАП с КЕП до 15-о число – подава се XML файлът; PDF-ът е същото за четене.</p>
     </section>`;
   $("preview").onclick = async (ev) => {
     await busy(ev.target, async () => {

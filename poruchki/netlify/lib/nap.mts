@@ -80,6 +80,33 @@ async function docNumbers(shop: string, orderIds: number[]): Promise<Map<number,
   });
 }
 
+/** The same data as the XML, as numbers – for the readable PDF (`nap-pdf.mts`). */
+export type NapDoc = {
+  company: string;
+  eik: string;
+  eShopN: string;
+  url: string;
+  type: number;
+  created: string;
+  mon: string;
+  god: string;
+  orders: {
+    ord_n: string;
+    ord_d: string;
+    doc_n: number;
+    doc_date: string;
+    lines: { name: string; qty: number; price: number; rate: number; vat: number; sum: number }[];
+    total1: number;
+    disc: number;
+    vat: number;
+    total2: number;
+    paym: number;
+  }[];
+  refunds: { order_no: string; amount: number; day: string; paym: number }[];
+  rOrd: number;
+  rTotal: number;
+};
+
 export type NapFile = {
   shop: string;
   label: string;
@@ -98,7 +125,11 @@ export type NapFile = {
   xml: string | null; // the text (for the screen and the tests)
   bytes: Buffer | null; // what goes to НАП (windows-1251)
   sha: string | null;
+  doc: NapDoc | null; // the same as numbers, for the PDF (not sent to the page)
 };
+
+/** „NAP_RF0008596_2026_11.xml“ → „NAP_RF0008596_2026_11.pdf“. */
+export const napPdfName = (f: Pick<NapFile, "fileName">) => f.fileName.replace(/\.xml$/i, "") + ".pdf";
 
 /** The file for one shop and month (null xml when there is nothing delivered or something required is missing). */
 export async function napFile(shopId: string, month: string, opts: { created?: string } = {}): Promise<NapFile> {
@@ -152,13 +183,27 @@ export async function napFile(shopId: string, month: string, opts: { created?: s
   };
   if (!orders.length) {
     warnings.push("Няма доставени поръчки през месеца – НАП не приема файл без поръчки.");
-    return { ...base, errors, xml: null, bytes: null, sha: null };
+    return { ...base, errors, xml: null, bytes: null, sha: null, doc: null };
   }
-  if (errors.length) return { ...base, errors, xml: null, bytes: null, sha: null };
+  if (errors.length) return { ...base, errors, xml: null, bytes: null, sha: null, doc: null };
 
   const docs = await docNumbers(shopId, orders.map((o) => o.id));
   const [y, m] = month.split("-");
   const created = opts.created || new Date().toISOString().slice(0, 10);
+  const doc: NapDoc = {
+    company: set.companyName || "",
+    eik: set.eik,
+    eShopN: String(s.eShopN).slice(0, 10),
+    url,
+    type: s.type === 2 ? 2 : 1,
+    created,
+    mon: m,
+    god: y,
+    orders: [],
+    refunds: refunds.map((r) => ({ order_no: String(r.order_no), amount: r2(Number(r.amount)), day: r.day, paym: [1, 2, 3, 4].includes(Number(r.paym)) ? Number(r.paym) : 4 })),
+    rOrd: new Set(refunds.map((r) => r.order_no)).size,
+    rTotal: base.refundTotal,
+  };
   const out: string[] = [];
   out.push('<?xml version="1.0" encoding="WINDOWS-1251"?>', "<audit>");
   out.push(`\t<eik>${esc(set.eik)}</eik>`, `\t<e_shop_n>${esc(String(s.eShopN).slice(0, 10))}</e_shop_n>`, `\t<domain_name>${esc(url)}</domain_name>`);
@@ -167,6 +212,19 @@ export async function napFile(shopId: string, month: string, opts: { created?: s
   for (const o of orders) {
     const total1 = r2(o.lines.reduce((a, l) => a + l.netBefore, 0));
     const disc = Math.max(0, r2(total1 + o.vat - o.gross));
+    const paym = paymOf(o);
+    doc.orders.push({
+      ord_n: o.order_no.slice(0, 300),
+      ord_d: o.ordered,
+      doc_n: docs.get(o.id)!,
+      doc_date: o.delivered,
+      lines: o.lines.map((l) => ({ name: l.name.slice(0, 200), qty: r2(l.qty), price: r2(l.netBefore / l.qty), rate: l.rate, vat: r2(l.vat), sum: r2(l.gross) })),
+      total1,
+      disc,
+      vat: r2(o.vat),
+      total2: r2(o.gross),
+      paym,
+    });
     out.push("\t\t<orderenum>");
     out.push(`\t\t\t<ord_n>${esc(o.order_no.slice(0, 300))}</ord_n>`, `\t\t\t<ord_d>${o.ordered}</ord_d>`);
     out.push(`\t\t\t<doc_n>${docs.get(o.id)}</doc_n>`, `\t\t\t<doc_date>${o.delivered}</doc_date>`);
@@ -185,7 +243,6 @@ export async function napFile(shopId: string, month: string, opts: { created?: s
     }
     out.push("\t\t\t</art>");
     out.push(`\t\t\t<ord_total1>${money(total1)}</ord_total1>`, `\t\t\t<ord_disc>${money(disc)}</ord_disc>`, `\t\t\t<ord_vat>${money(o.vat)}</ord_vat>`, `\t\t\t<ord_total2>${money(o.gross)}</ord_total2>`);
-    const paym = paymOf(o);
     out.push(`\t\t\t<paym>${paym}</paym>`);
     if (paym === 2 && set.posN) out.push(`\t\t\t<pos_n>${esc(set.posN.slice(0, 200))}</pos_n>`);
     if (paym === 4 && set.procId) out.push(`\t\t\t<proc_id>${esc(set.procId.slice(0, 200))}</proc_id>`);
@@ -211,7 +268,7 @@ export async function napFile(shopId: string, month: string, opts: { created?: s
   const bytes = cp1251(xml);
   // The date of creation is left out of the fingerprint: only a change in the data is a correction.
   const sha = createHash("sha256").update(xml.replace(/<creation_date>[^<]*<\/creation_date>/, "")).digest("hex");
-  return { ...base, errors, xml, bytes, sha };
+  return { ...base, errors, xml, bytes, sha, doc };
 }
 
 /** Every shop of the company that goes into the file (switched on), with its state for the month. */

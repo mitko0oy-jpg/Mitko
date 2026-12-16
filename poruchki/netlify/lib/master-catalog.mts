@@ -21,6 +21,7 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
    "/api/acc/nap",
    "/api/acc/nap/csv",
    "/api/acc/nap/letter",
+   "/api/acc/nap/pdf",
    "/api/acc/nap/send",
    "/api/acc/nap/xml",
    "/api/acc/profit",
@@ -352,6 +353,16 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   "about": "Public, for the shop pages (Лендинги, lib/landing.mts): GET /api/lp?h=<домейн>&p=<път>[&v=<преглед>] – какво да промени c.js на страницата (CDN ~1 мин); GET /m/<ключ> – снимките и клиповете за страниците (от базата; клипът – на части, както го иска Safari).",
   "routes": [
    "/api/lp"
+  ]
+ },
+ {
+  "fn": "manager-chat",
+  "paths": [
+   "/api/manager-chat"
+  ],
+  "about": "",
+  "routes": [
+   "/api/manager-chat"
   ]
  },
  {

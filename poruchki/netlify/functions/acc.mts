@@ -10,7 +10,8 @@ import {
   settingsView, updateBank, updateEntry,
 } from "../lib/acc.mts";
 import { accSettings, monthSales } from "../lib/sales.mts";
-import { napFile, napMonth } from "../lib/nap.mts";
+import { napFile, napMonth, napPdfName } from "../lib/nap.mts";
+import { napPdf } from "../lib/nap-pdf.mts";
 import { monthPack, packLetter, sendPack, sentLog } from "../lib/accmail.mts";
 
 // Счетоводство – само собственикът на фирмата.
@@ -21,7 +22,8 @@ import { monthPack, packLetter, sendPack, sentLog } from "../lib/accmail.mts";
 // GET  /api/acc/bank?month= | POST /api/acc/bank/:id | POST /api/acc/bank/:id/delete | POST /api/acc/bank/:id/expense
 // POST /api/acc/import                              – извлечението и фактурите за месеца (JSON)
 // GET  /api/acc/nap?month=                          – одиторските файлове и какво е изпратено
-// GET  /api/acc/nap/xml?shop=&month= | GET /api/acc/nap/csv?month= | GET /api/acc/nap/letter?month=
+// GET  /api/acc/nap/xml?shop=&month= | GET /api/acc/nap/pdf?shop=&month= (същото за четене)
+// GET  /api/acc/nap/csv?month= | GET /api/acc/nap/letter?month=
 // POST /api/acc/nap/send { month }                  – писмото до счетоводителката сега
 const monthOf = (url: URL) => {
   const m = url.searchParams.get("month") || "";
@@ -58,13 +60,17 @@ export default handle(async (req) => {
     if (a === "nap" && !b) {
       const m = monthOf(url);
       const [files, log, set] = await Promise.all([napMonth(m), sentLog(m), accSettings()]);
-      return json({ files: files.map((f) => ({ ...f, xml: undefined, bytes: undefined, ready: Boolean(f.bytes) })), log, accountant: set.accountant });
+      return json({ files: files.map((f) => ({ ...f, xml: undefined, bytes: undefined, doc: undefined, ready: Boolean(f.bytes) })), log, accountant: set.accountant });
     }
-    if (a === "nap" && b === "xml") {
+    if (a === "nap" && (b === "xml" || b === "pdf")) {
       const f = await napFile(url.searchParams.get("shop") || "", monthOf(url)).catch(() => {
         throw notFound("Няма такъв магазин.");
       });
       if (!f.bytes) throw bad("nap", [...f.errors, ...f.warnings].join(" ") || "Няма файл за този месец.");
+      if (b === "pdf")
+        return new Response(new Uint8Array(await napPdf(f)), {
+          headers: { "content-type": "application/pdf", "content-disposition": `attachment; filename="${ascii(napPdfName(f))}"`, "cache-control": "no-store" },
+        });
       return new Response(new Uint8Array(f.bytes), {
         headers: { "content-type": "application/xml; charset=windows-1251", "content-disposition": `attachment; filename="${ascii(f.fileName)}"`, "cache-control": "no-store" },
       });
@@ -78,7 +84,7 @@ export default handle(async (req) => {
       const m = monthOf(url);
       const [p, set] = await Promise.all([monthPack(m), accSettings()]);
       const l = packLetter(p, { company: set.companyName, greeting: set.accountant.name ? `Здравейте, ${set.accountant.name},` : "Здравейте,", correction: null });
-      return json({ subject: l.subject, html: l.html, to: set.accountant.email, files: [`prodazhbi_${m}.csv`, ...p.files.filter((f) => f.bytes).map((f) => f.fileName)] });
+      return json({ subject: l.subject, html: l.html, to: set.accountant.email, files: [`prodazhbi_${m}.csv`, ...p.files.filter((f) => f.bytes).flatMap((f) => [f.fileName, napPdfName(f)])] });
     }
     throw notFound();
   }

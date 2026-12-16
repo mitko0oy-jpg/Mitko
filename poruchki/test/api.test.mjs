@@ -2478,6 +2478,19 @@ test("accounting: sales by country and shop (physical / digital VAT), NAP audit 
   assert.equal(new Set(docs1).size, docs1.length, "a document number once");
   const xml2 = new TextDecoder("windows-1251").decode(Buffer.from(await (await fetch(B + `/api/acc/nap/xml?shop=bg&month=${m}`, { headers: { cookie } })).arrayBuffer()));
   assert.deepEqual(num(xml2, "doc_n"), docs1, "the numbers stay the same");
+  // The same file as a PDF to read: the same orders and sums, by the same document numbers.
+  const pdfRes = await fetch(B + `/api/acc/nap/pdf?shop=bg&month=${m}`, { headers: { cookie } });
+  assert.equal(pdfRes.status, 200);
+  assert.equal(pdfRes.headers.get("content-type"), "application/pdf");
+  assert.match(pdfRes.headers.get("content-disposition"), /NAP_RF0000020_\d{4}_\d{2}\.pdf/);
+  const pdfBuf = Buffer.from(await pdfRes.arrayBuffer());
+  assert.equal(pdfBuf.subarray(0, 5).toString(), "%PDF-");
+  const { PDFDocument } = await import("pdf-lib");
+  const pdfDoc = await PDFDocument.load(pdfBuf);
+  assert.ok(pdfDoc.getPageCount() >= 1);
+  assert.match(pdfDoc.getTitle() || "", /RF0000020/);
+  assert.ok(!(await api(`/api/acc/nap?month=${m}`)).data.files.some((x) => "doc" in x), "the page does not get the data for the PDF");
+  assert.equal((await fetch(B + `/api/acc/nap/pdf?shop=hu&month=${m}`, { headers: { cookie } })).status, 400, "no file – no PDF");
   // A shop without its NAP number has no file.
   assert.ok(!(await api(`/api/acc/nap?month=${m}`)).data.files.some((x) => x.shop === "hu"));
 
@@ -2600,14 +2613,17 @@ test("accounting: sales by country and shop (physical / digital VAT), NAP audit 
   const letter = (await api(`/api/acc/nap/letter?month=${m}`)).data;
   assert.match(letter.html, /По държави/);
   assert.match(letter.html, /Дигитални продукти/);
-  assert.ok(letter.files.some((n) => /^NAP_RF0000020_/.test(n)));
+  assert.ok(letter.files.some((n) => /^NAP_RF0000020_.*\.xml$/.test(n)));
+  assert.ok(letter.files.some((n) => /^NAP_RF0000020_.*\.pdf$/.test(n)), "the PDF to read goes with the XML");
+  assert.match(letter.html, /за четене/);
   const n0 = sent.length;
   r = await api("/api/acc/nap/send", { month: m });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   const mail = sent.slice(n0).find((s) => s.path === "/email/smtp/email").body;
   assert.equal(mail.to[0].email, "yana@example.com");
   assert.ok(mail.cc.some((c) => c.email === "m@example.com"));
-  assert.deepEqual(mail.attachment.map((a) => a.name.replace(/_\d{4}_\d{2}\.xml$/, ".xml").replace(/_\d{4}-\d{2}\.csv$/, ".csv")), ["prodazhbi.csv", "NAP_RF0000020.xml"]);
+  assert.deepEqual(mail.attachment.map((a) => a.name.replace(/_\d{4}_\d{2}\.(xml|pdf)$/, ".$1").replace(/_\d{4}-\d{2}\.csv$/, ".csv")), ["prodazhbi.csv", "NAP_RF0000020.xml", "NAP_RF0000020.pdf"]);
+  assert.equal(Buffer.from(mail.attachment[2].content, "base64").subarray(0, 5).toString(), "%PDF-");
   const csv = Buffer.from(mail.attachment[0].content, "base64").toString("utf8");
   assert.match(csv, /^﻿Магазин;Държава;Поръчка №/);
   assert.match(csv, /;5090;/);

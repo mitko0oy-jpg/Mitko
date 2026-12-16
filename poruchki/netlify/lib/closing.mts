@@ -10,6 +10,8 @@ import {monthPack} from "./accmail.mts";
 import {cashMonth,listBank,listEntries,report,isMonth,importAll} from "./acc.mts";
 import {sendEmail} from "./email.mts";
 import {workbook} from "./workbook.mts";
+import {napPdfName} from "./nap.mts";
+import {napPdf} from "./nap-pdf.mts";
 
 const digest=(s:string|Buffer)=>createHash("sha256").update(s).digest("hex");
 const check=(condition:any,message:string)=>{if(!condition)throw bad("closing",message)};
@@ -129,13 +131,14 @@ async function deliver(m:string,d:any,who:string){
   check(!v.blocked.length,"Поправи грешките в XML.");
   check(v.docs.reduce((a,x)=>a+x.bytes,0)<13500000,"Приложенията са твърде големи за едно писмо.");
   const attachments=[{name:"OrderDesk_"+m+".xlsx",content:excel().toString("base64")},...xml.map(f=>({name:f.fileName,content:f.bytes!.toString("base64")}))];
+  for(const f of xml)attachments.push({name:napPdfName(f),content:Buffer.from(await napPdf(f)).toString("base64")});
   for(const [i,x] of v.docs.entries())attachments.push({name:pdfName(m,i),content:await content(m,x.id)});
   check(attachments.reduce((n,x)=>n+x.content.length,0)<18000000,"Писмото е твърде голямо. Не е изпратено.");
   const key=docKey(m,"delivery:"+v.version),at=new Date().toISOString();
   const lock=await one("INSERT INTO settings (key,value,updated_at) VALUES ($1,$2,now()) ON CONFLICT (key) DO NOTHING RETURNING key",[key,JSON.stringify({at,who,state:"pending"})]);
   check(lock,"Този пакет вече е обработен. Провери изпращането.");
   try{
-    const r=await sendEmail({to:v.to,subject:"Счетоводни документи • "+m,text:["Здравейте,","Прилагам месечната справка за "+m+", "+v.docs.length+" PDF документа и "+xml.length+" XML файла.","EduBel 9% след отстъпки, без доставка и преди възстановявания • "+v.education.gross.toFixed(2)+" EUR с ДДС, основа "+v.education.net.toFixed(2)+" EUR, ДДС "+v.education.vat.toFixed(2)+" EUR.",...v.warnings,"Поздрави"].join("\n"),attachments});
+    const r=await sendEmail({to:v.to,subject:"Счетоводни документи • "+m,text:["Здравейте,","Прилагам месечната справка за "+m+", "+v.docs.length+" PDF документа и "+xml.length+" XML файла за НАП (всеки и като PDF за четене).","EduBel 9% след отстъпки, без доставка и преди възстановявания • "+v.education.gross.toFixed(2)+" EUR с ДДС, основа "+v.education.net.toFixed(2)+" EUR, ДДС "+v.education.vat.toFixed(2)+" EUR.",...v.warnings,"Поздрави"].join("\n"),attachments});
     const receipt={at,who,state:"accepted",to:v.to,id:r.id};
     await setSetting(key,receipt);await setSetting(docKey(m,"last"),receipt);return receipt;
   }catch{
