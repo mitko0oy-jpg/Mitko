@@ -168,6 +168,15 @@ const WELL_STORES = PRODUCTS.filter(p => p.wellness).map(p => p.store).concat(PA
 Object.keys(typeof GIFT_HALF === 'object' ? GIFT_HALF : {}).forEach(id => { const q = P(id); if (!q) return; WELL_STORES.push(q.store); if (HALF[id]) WELL_STORES.push(HALF[id]); (q.packs && PACKS[q.packs] || []).forEach(k => WELL_STORES.push(k.store)); });
 // комплектите с подарък в BUNDLES (напр. „Спрей + гел“ – 2 продукта) носят подаръка и под 3 броя
 const GIFT_BUNDLE_STORES = BUNDLES.filter(b => b.bf !== false && b.gift && b.gift.length).map(b => b.store);
+// пакетите с gift в PACKS (2 и 3 спрея – 12 пластира за стави) носят същия подарък, без да са комплект в BUNDLES
+Object.values(PACKS).forEach(l => l.forEach(k => {
+  if (!k.gift || k.bundle || GIFT_BUNDLE_STORES.includes(k.store)) return;
+  GIFT_BUNDLE_STORES.push(k.store);
+  if (k.gift > 1) GIFT_PACKS[k.store] = k.gift;
+}));
+// пакетите на един продукт, които носят подаръка, и от колко броя нагоре е той (гел – 3, спрей – 2)
+const giftPacksOf = p => (p && p.packs && PACKS[p.packs] || []).filter(k => hasGift(k.store));
+const giftFromOf = p => { const l = giftPacksOf(p).map(k => unitsOf(k.store)); return l.length ? Math.min(...l) : GIFT_FROM; };
 // носи ли този продукт от магазина подаръка (пластирите за стави)
 const hasGift = store => giftOn() && (GIFT_BUNDLE_STORES.includes(store) || (bfOn() && unitsOf(store) >= GIFT_FROM));
 function giftEarned(items) {
@@ -735,7 +744,7 @@ function renderProduct() {
             return `
           <label class="pack ${k.key === sel ? 'on' : ''}">${k.featured ? '<span class="flag">Най-избиран</span>' : ''}
             <input type="radio" name="pack" value="${k.key}" ${k.key === sel ? 'checked' : ''}>
-            <span class="pl"><b>${esc(k.label)}${gift && unitsOf(k.store) >= GIFT_FROM ? ' + ' + giftTextFor(k.store) : ''}</b><span>${esc(sub)}</span></span>
+            <span class="pl"><b>${esc(k.label)}${hasGift(k.store) ? ' + ' + giftTextFor(k.store) : ''}</b><span>${esc(sub)}</span></span>
             <span class="pp-price">${fmt(k.price)}</span></label>`; }).join('')}</div>`
           : `<div class="buyrow"><span class="price big">${fmt(p.price)}</span>
              <div class="qty"><button type="button" data-q="-1" aria-label="По-малко">−</button><input id="qty" type="number" min="1" max="20" value="1" aria-label="Количество"><button type="button" data-q="1" aria-label="Повече">+</button></div></div>`}

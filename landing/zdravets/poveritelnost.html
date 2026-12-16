@@ -804,7 +804,9 @@ const GIFT_HALF = { ghk: ['skin', 'vein', 'gel'] };
 /* ---------- ПАКЕТИ НА ПРОДУКТОВАТА СТРАНИЦА ----------
    store = продуктът в магазина на ConvertBuilder. Подаръкът (пластирите за стави) е към пакетите с gift в BUNDLES
    (седмичната оферта: 3 и 4 гела – 12 пластира, 5 и 7 гела – 24) – текстът за него се показва сам.
-   Гелът вече няма пакет от 1 брой (седмичната оферта започва от 1+1).                    */
+   Гелът вече няма пакет от 1 брой (седмичната оферта започва от 1+1).
+   gift в пакет тук (без запис в BUNDLES) = колко плика от същите пластири за стави са подарък към него:
+   от 16.12.2026 към 2 и 3 спрея – по 1 плик (12 пластира). Важи, докато подаръците са пуснати (CONFIG.promo.active). */
 const PACKS = {
   gel: [
     { key: 'bf2', label: '2 гела (1+1)', sub: '9,95\u00a0€ за гел', bundle: 'bf2', store: 25, price: 19.90 },
@@ -828,8 +830,8 @@ const PACKS = {
   ],
   spray: [
     { key: 'spray1', label: '1 спрей', sub: 'За да опиташ', store: 5, price: 17.90 },
-    { key: 'spray2', label: '2 спрея', sub: '13,95\u00a0€ за спрей', store: 44, price: 27.90 },
-    { key: 'spray3', label: '3 спрея', sub: '11,63\u00a0€ за спрей · най-изгодно', store: 45, price: 34.90, featured: true }
+    { key: 'spray2', label: '2 спрея', sub: '13,95\u00a0€ за спрей', store: 44, price: 27.90, gift: 1 },
+    { key: 'spray3', label: '3 спрея', sub: '11,63\u00a0€ за спрей · най-изгодно', store: 45, price: 34.90, featured: true, gift: 1 }
   ],
   hyal: [
     { key: 'hyal1', label: '1 крем', sub: 'За да опиташ', store: 11, price: 19.90 },
@@ -1566,6 +1568,15 @@ const WELL_STORES = PRODUCTS.filter(p => p.wellness).map(p => p.store).concat(PA
 Object.keys(typeof GIFT_HALF === 'object' ? GIFT_HALF : {}).forEach(id => { const q = P(id); if (!q) return; WELL_STORES.push(q.store); if (HALF[id]) WELL_STORES.push(HALF[id]); (q.packs && PACKS[q.packs] || []).forEach(k => WELL_STORES.push(k.store)); });
 // комплектите с подарък в BUNDLES (напр. „Спрей + гел“ – 2 продукта) носят подаръка и под 3 броя
 const GIFT_BUNDLE_STORES = BUNDLES.filter(b => b.bf !== false && b.gift && b.gift.length).map(b => b.store);
+// пакетите с gift в PACKS (2 и 3 спрея – 12 пластира за стави) носят същия подарък, без да са комплект в BUNDLES
+Object.values(PACKS).forEach(l => l.forEach(k => {
+  if (!k.gift || k.bundle || GIFT_BUNDLE_STORES.includes(k.store)) return;
+  GIFT_BUNDLE_STORES.push(k.store);
+  if (k.gift > 1) GIFT_PACKS[k.store] = k.gift;
+}));
+// пакетите на един продукт, които носят подаръка, и от колко броя нагоре е той (гел – 3, спрей – 2)
+const giftPacksOf = p => (p && p.packs && PACKS[p.packs] || []).filter(k => hasGift(k.store));
+const giftFromOf = p => { const l = giftPacksOf(p).map(k => unitsOf(k.store)); return l.length ? Math.min(...l) : GIFT_FROM; };
 // носи ли този продукт от магазина подаръка (пластирите за стави)
 const hasGift = store => giftOn() && (GIFT_BUNDLE_STORES.includes(store) || (bfOn() && unitsOf(store) >= GIFT_FROM));
 function giftEarned(items) {
@@ -2133,7 +2144,7 @@ function renderProduct() {
             return `
           <label class="pack ${k.key === sel ? 'on' : ''}">${k.featured ? '<span class="flag">Най-избиран</span>' : ''}
             <input type="radio" name="pack" value="${k.key}" ${k.key === sel ? 'checked' : ''}>
-            <span class="pl"><b>${esc(k.label)}${gift && unitsOf(k.store) >= GIFT_FROM ? ' + ' + giftTextFor(k.store) : ''}</b><span>${esc(sub)}</span></span>
+            <span class="pl"><b>${esc(k.label)}${hasGift(k.store) ? ' + ' + giftTextFor(k.store) : ''}</b><span>${esc(sub)}</span></span>
             <span class="pp-price">${fmt(k.price)}</span></label>`; }).join('')}</div>`
           : `<div class="buyrow"><span class="price big">${fmt(p.price)}</span>
              <div class="qty"><button type="button" data-q="-1" aria-label="По-малко">−</button><input id="qty" type="number" min="1" max="20" value="1" aria-label="Количество"><button type="button" data-q="1" aria-label="Повече">+</button></div></div>`}

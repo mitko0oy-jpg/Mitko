@@ -24,6 +24,27 @@ for(const [id,office,gifts] of [['bf2',24.8,0],['bf3',29.8,1],['bf4',32.8,1],['b
  assert.equal(quoteCart([],main(b.store,b.price),[]).office,office);
  assert.equal(hasGift(b.store)?giftPacksFor(b.store):0,gifts);
 }
+// спреят: 12 пластира за стави подарък към 2 и 3 спрея (gift в PACKS), 1 спрей – без подарък
+for(const [store,gifts] of [[5,0],[44,1],[45,1]]) assert.equal(hasGift(store)?giftPacksFor(store):0,gifts);
+assert.equal(giftFromOf(P('spray')),2);
+assert.equal(giftFromOf(P('gel')),3);
+assert.ok(giftEarned([{productId:44,quantity:1}]));
+assert.ok(giftEarned([{productId:45,quantity:1},{productId:25,quantity:1}]));
+assert.ok(!giftEarned([{productId:5,quantity:2}]));
+assert.equal(giftQty([{productId:45,quantity:1}]),1);
+assert.equal(giftQty([{productId:45,quantity:1},{productId:87,quantity:1}]),2);
+{
+ const sp=P('spray'), top=productTop(sp,LANDING.spray,{packs:PACKS.spray,theme:THEMES.spray,reviewsOn:false}), offers=landingOffers(sp,LANDING.spray);
+ assert.equal(top.split('+ подарък: 12 пластира за стави и мускули').length-1,2);
+ assert.ok(top.includes('Вземи <b>2 или повече</b>'));
+ assert.equal(offers.split('bv-gift--pic').length-1,2);
+ assert.ok(offers.includes('2 × 17,90') && offers.includes('пластири 14,90'));
+ assert.ok(!top.includes('undefined') && !offers.includes('undefined'));
+ // продукт без подарък към пакетите си остава както беше
+ const hy=P('hyal'), hyTop=productTop(hy,LANDING.hyal,{packs:PACKS.hyal,theme:THEMES.hyal,reviewsOn:false});
+ assert.ok(!hyTop.includes('пластира за стави и мускули'));
+ assert.equal(giftPacksOf(hy).length,0);
+}
 const spray=P('spray').store, combo=main(87,37.9), five=main(43,29.9);
 assert.equal(quoteCart([],combo,[spray]).office,46.85);
 assert.equal(quoteCart([],combo,[spray]).address,52.75);
