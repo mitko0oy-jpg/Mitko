@@ -310,7 +310,15 @@ test("BigArena: a token per shop, checked, kept secret; orders get waybill and s
   assert.deepEqual(rf, { stage: "returned", parcel_status: "returned", parcel_final: true });
   assert.equal((await db.query("SELECT stage FROM orders WHERE id = $1", [moving])).rows[0].stage, "shipped");
 
-  // Next run, the courier's tracking does not answer: BigArena's „sent“ does not take the Z-Point back.
+  // Next run, an hour later: the live parcels were read less than 2 h ago – nothing is asked, nothing is taken back.
+  const before = calls.filter((c) => c.track).length;
+  const soon = (await api("/api/bigarena/run", {})).data.result;
+  assert.equal(soon.tracked, 0);
+  assert.equal(calls.filter((c) => c.track).length, before, "a live parcel is read at most every 2 h");
+  assert.equal((await db.query("SELECT stage FROM orders WHERE id = $1", [atPoint])).rows[0].stage, "at_office");
+
+  // Later, the courier's tracking does not answer: BigArena's „sent“ does not take the Z-Point back.
+  await db.query("DELETE FROM settings WHERE key LIKE 'bigarena_track%'");
   trackDown = true;
   const again = (await api("/api/bigarena/run", {})).data.result;
   assert.match(again.trackError || "", /Too Many|429/);

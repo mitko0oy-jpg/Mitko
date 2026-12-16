@@ -465,12 +465,14 @@ export async function runBigArena(deadline: number, apply: (id: number, tracking
   }
   if (later.length) {
     // The ones not read for the longest time first, so every parcel gets its turn when the time is short.
-    // The live parcels first, then the closed ones whose times are missing (each read once; one without events waits 12 h).
+    // The ones not read for the longest time first (never read = first), live parcels before closed ones on a tie. A live
+    // parcel is read at most every 2 h and a closed one without events every 12 h, so ~90 parcels „sent“ for days do
+    // not take every run's time from the closed ones still missing their times (16.12.2026: 76 reads a run, all live).
     const seen: Record<string, string> = (await getSetting<{ o?: Record<string, string> }>(TRACK_KEY()))?.o || {};
-    const recent = (id: unknown) => Date.now() - Date.parse(seen[String(id)] || "") < 12 * 3600e3;
+    const recent = (id: unknown, h: number) => Date.now() - Date.parse(seen[String(id)] || "") < h * 3600e3;
     const order = later
-      .filter((x) => !(x.fix && recent(x.o.id)))
-      .sort((a, b) => Number(Boolean(a.fix)) - Number(Boolean(b.fix)) || String(seen[a.o.id] || "").localeCompare(String(seen[b.o.id] || "")) || Date.parse(a.o.ordered_at) - Date.parse(b.o.ordered_at));
+      .filter((x) => !recent(x.o.id, x.fix ? 12 : 2))
+      .sort((a, b) => String(seen[a.o.id] || "").localeCompare(String(seen[b.o.id] || "")) || Number(Boolean(a.fix)) - Number(Boolean(b.fix)) || Date.parse(a.o.ordered_at) - Date.parse(b.o.ordered_at));
     const read = new Map<number, TrackInfo>();
     const lastCall = new Map<string, number>();
     const broken = new Set<string>();
