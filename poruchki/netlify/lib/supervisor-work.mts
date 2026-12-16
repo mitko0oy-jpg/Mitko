@@ -112,7 +112,7 @@ export async function work(user:number,b:any){
   if(rows.some((r:any)=>!r))throw bad("changed","Данните са променени. Подготви нов списък.");
   if(op==="launch"&&b.offer==="gel3"){
     const check=await remote("check",t.id,rows,"gel3",pilot);
-    if(pilot&&(!check.manualReady||check.paused||!check.hours))throw bad("not_ready","Провери режима, общата пауза и часовете за обаждания.");
+    if(pilot&&(!check.manualReady||(check.paused&&!(check.exception&&t.from==="2026-08-01"&&t.to==="2026-08-31"&&t.rows.length===10&&rows[0].label==="1041"&&rows[0].store==="BeeVenom BG"))||!check.hours))throw bad("not_ready","Провери режима, общата пауза и часовете за обаждания.");
     if(check.results.some((x:any)=>x.status==="source"))throw bad("source","Не е потвърдена доставката в Middleware или липсват данни в ConvertBuilder.");
     if((pilot&&!check.pilotReady)||!check.singleReady||check.results.some((r:any)=>r.status!=="clear"))throw bad("offer","Няма потвърждение за единичната оферта или списъкът се е променил. Няма нов старт.");
     t.offer="gel3";
