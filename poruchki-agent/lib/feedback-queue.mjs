@@ -345,7 +345,12 @@ export async function runFeedbackQueue(deps, now = new Date()) {
   const tries = (next.rec.tries || 0) + 1;
   // Claim it before calling, so the webhook finds the record when the customer answers.
   if (!(await update(store, next, { status: "calling", tries, startedAt: now.toISOString(), answeredAt: null }))) return { feedback: "busy" };
-  const variables = feedbackVariables(next.rec.order, now, next.rec.callback || null);
+  const variables = feedbackVariables(next.rec.order, now, next.rec.callback || null,next.rec.deskOffer);
+  if(next.rec.deskOffer==="gel3" && deps.config.callRoute!=="zadarma"){
+    const entry=await store.getWithMetadata(next.key,{type:"json"});
+    if(entry?.data?.status==="calling")await update(store,{key:next.key,etag:entry.etag,rec:entry.data},{status:"skipped",blocked:true});
+    return {feedback:"single offer route unavailable"};
+  }
   try {
     await deps.call({ to: next.rec.order.phone, variables, script: "feedback" });
     return { feedback: `calling #${next.rec.label} (try ${tries})` };

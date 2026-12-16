@@ -161,7 +161,7 @@ function offerText(extras, where, o = FEEDBACK_OFFER) {
  * @param {Date} now
  * @param {{when?: string, prevAt?: string}|null} callback a call we promised („след месец“)
  */
-export function feedbackVariables(order, now = new Date(), callback = null) {
+export function feedbackVariables(order, now = new Date(), callback = null, deskOffer = null) {
   const tubes = gelTubes(order.items);
   const persona = feedbackPersona(order.name, order.label);
   const office = officeName(order.address).replace(/\s*\([^)]*\)/g, "");
@@ -204,6 +204,10 @@ export function feedbackVariables(order, now = new Date(), callback = null) {
     tea_offer: `${FEEDBACK_OFFER.extras.tea.name} – ${moneyBG(FEEDBACK_OFFER.extras.tea.price)}`,
     extras_text: [FEEDBACK_OFFER.extras.milk, FEEDBACK_OFFER.extras.tea].map((e) => `${e.name} – ${moneyBG(e.price)}`).join("; "),
     sums_text: sumsText(),
+    ...(deskOffer==="gel3"?{
+      desk_offer:"gel3",alt_pack:"",alt_offer:"",alt_total:"",patches_name:"",milk_offer:"",tea_offer:"",extras_text:"",
+      sums_text:["office","address"].map(place=>"три гела "+PLACE_WORDS[place]+": "+moneyBG(feedbackTotal(3,[],FEEDBACK_OFFER,place))).join("; ")
+    }:{}),
   };
 }
 

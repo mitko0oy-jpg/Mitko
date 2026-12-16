@@ -17,6 +17,9 @@ export default async function supervisorFeedback(req:Request){
     return Response.json({error:"input"},{status:400});
   const deps=realDeps(),store=deps.store,site=deps.config.sites[0];
   const launch=b.op==="launch";
+  const single=b.offer==="gel3";
+  const singleReady=deps.config.callRoute==="zadarma" && FEEDBACK_OFFER.packs[3].price===15.9 && FEEDBACK_OFFER.delivery.office===4.9 && FEEDBACK_OFFER.delivery.address===5.9;
+  if(launch&&single&&!singleReady)return Response.json({error:"unavailable"},{status:409});
   const paused=async()=>{const s=await getSettings(store);return s.paused||s.feedbackPaused};
   if(launch&&(await paused()||b.approved!==true||FEEDBACK_OFFER.packs[3].price!==15.9||FEEDBACK_OFFER.extras.patches.price!==4||
     FEEDBACK_OFFER.delivery.office!==4.9||FEEDBACK_OFFER.delivery.address!==5.9))return Response.json({error:"paused_or_offer"},{status:409});
@@ -42,7 +45,7 @@ export default async function supervisorFeedback(req:Request){
       !Number.isFinite(Date.parse(order.orderedAt))||Date.now()-Date.parse(order.orderedAt)<14*86400000||
       await alreadyCalled(store,r.label,order.phone)||await paused())return "excluded";
     const at=new Date().toISOString();
-    const res=await store.setJSON(path,{order,label:r.label,deskBatch:b.batch,status:"waiting",tries:0,queuedAt:at,notBefore:at},{onlyIfNew:true});
+    const res=await store.setJSON(path,{order,...(single?{deskOffer:"gel3"}:{}),label:r.label,deskBatch:b.batch,status:"waiting",tries:0,queuedAt:at,notBefore:at},{onlyIfNew:true});
     return res.modified?"waiting":"changed";
   }
   for(let i=0;i<b.rows.length;i+=4){
@@ -56,6 +59,6 @@ export default async function supervisorFeedback(req:Request){
     }
   }
   const settings=await getSettings(store);
-  return Response.json({results,enabled:!!settings.feedbackOn&&!settings.paused&&!settings.feedbackPaused},{headers:{"cache-control":"no-store"}});
+  return Response.json({results,singleReady,enabled:!!settings.feedbackOn&&!settings.paused&&!settings.feedbackPaused},{headers:{"cache-control":"no-store"}});
 }
 export const config={path:"/api/supervisor-feedback",method:"POST"};

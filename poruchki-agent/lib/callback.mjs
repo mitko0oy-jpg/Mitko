@@ -123,6 +123,7 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
   const orderKey = pending.variables?.order_key || null;
   const edu=education(pending.variables||{});
   const confirmEdu=edu&&!pending.script&&!pending.agentId;
+  const single=pending.script==="feedback"&&pending.variables?.desk_offer==="gel3";
   const bundled = confirmEdu?eduConfirmation:BUNDLED[pending.script] || null;
   let script = bundled
     ? { prompt: bundled.prompt, firstMessage: bundled.firstMessage, language: bundled.language }
@@ -138,6 +139,7 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
     script={...script,prompt:script.prompt+"\n# Справка само при въпрос. Не променяй целта на разговора.\n"+productInfo+
       (task==="pickup"?"\nСамо за невзета пратка. Не предлагай нова покупка.":task==="feedback"?"\nИзползвай само личната оферта от данните за обратна връзка. Не комбинирай с офертите от сайта.":"\nСумата и подаръците от вече направената поръчка са водещи. Не добавяй нищо от каталога.")};
   }
+  if(single)script={...script,prompt:"# Само обратна връзка за гела и една възможна оферта\nТи си Елена, дигитален асистент на магазина beevenombg.eu. Вече се представи. Изчакай отговора. Говори на български, на „Вие“, кратко и естествено. Не се представяй за човек. Не оставяй гласови съобщения.\nАко отговори друг човек, не разкривай данни и приключи. Ако не е удобно, благодари и приключи. При отказ от бъдещи обаждания отбележи do_not_call и приключи.\nАко говориш с клиента и му е удобно, попитай „Как Ви се стори гелът?“. Изслушай отговора, без да подсказваш. Не повтаряй въпрос, на който клиентът е отговорил.\nАко не го е ползвал, има достатъчно, колебае се, недоволен е, бърза или не дава ясно положителен отговор, не споменавай цена или оферта. При оплакване изслушай и предай на колега. При нежелана реакция отбележи side_effect. Не давай медицински съвети, обещания или оценки. Приключи учтиво.\nСамо ако клиентът е използвал гела и изрично казва, че е доволен, попитай „Искате ли да Ви кажа каква цена можем да Ви предложим за повторна поръчка?“. Изчакай ясно съгласие. Без съгласие приключи.\nПри съгласие кажи веднъж „Можем да Ви предложим {{main_offer}}. Доставката се заплаща отделно.“ Изчакай. Това е единствената оферта. Няма подарък, добавки или други предложения. Не настоявай. При отказ благодари и приключи.\nСамо ако иска да поръча, уточни дали до {{delivery_text}} или до друго място. Доставката е {{delivery_fee}}. Повтори количеството, мястото, плащането при получаване и точната обща сума за избраната доставка от {{sums_text}}. Не смятай сам. Попитай „Потвърждавате ли поръчката?“. Единствено при ясно потвърждение след сумата запиши reorder_pack 3, extras none и reorder. При неяснота предай на колега. Не искай данни за банкова карта, ЕГН или пароли. Приключи с благодарност."};
   // ElevenLabs refuses to start if a {{variable}} in the script has no value.
   const variables = { ...(pending.variables || {}) };
   // Which voice makes this call (an order keeps its voice on retries); it comes back with the result.
@@ -167,7 +169,7 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
       agent: {
         // Learned rules are about confirming orders: not added to another agent's script.
         // Each script gets the rules learned for it: order rules, or the feedback rules Mitko approved.
-        prompt: { prompt: renamePersona(script.prompt, persona) + personaNote(persona) + (pending.script === "feedback" ? fbRulesSection(feedbackRules) : bundled || pending.agentId ? "" : lessonsSection(lessons)) + (pending.agentId ? "" : rulesFor(night,pending.script || "confirm")) },
+        prompt: { prompt: renamePersona(script.prompt, persona) + personaNote(persona) + (single ? "" : pending.script === "feedback" ? fbRulesSection(feedbackRules) : bundled || pending.agentId ? "" : lessonsSection(lessons)) + (single || pending.agentId ? "" : rulesFor(night,pending.script || "confirm")) },
         ...(script.firstMessage ? { first_message: renamePersona(script.firstMessage, persona) } : {}),
         ...(script.language ? { language: script.language } : {}),
       },
