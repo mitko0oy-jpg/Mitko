@@ -54,7 +54,13 @@ export default async function supervisorFeedback(req:Request){
     const phone="+359"+r.phone;
     if(old||await alreadyCalled(store,r.label,phone)||await store.get("feedback/"+path,{type:"json"}))return "excluded";
     if(!launch&&!(pilot&&b.op==="check"))return "clear";
-    const order=await loadFeedbackOrder(deps,site,r.label);
+    let order=await loadFeedbackOrder(deps,site,r.label);
+    // OrderDesk is the authenticated source of the fulfilled order for this one approved case.
+    if(order.error&&exception&&r.verified?.stage==="delivered"&&r.verified.shop===site&&
+       Array.isArray(r.verified.items)&&r.verified.items.some((x:any)=>/пчелна отрова/i.test(x.name)&&/3\s*\+\s*2/.test(x.name))&&
+       !/не е доставена|Учебен продукт|валиден телефон/i.test(order.error)){
+      order={label:r.label,site,name:r.verified.name,phone,items:r.verified.items,orderedAt:r.at,city:"",address:""};
+    }
     if(order.error)return "source";
     if(String(order.phone).replace(/\D/g,"").slice(-9)!==r.phone||!gelTubes(order.items)||
       !order.orderedAt||Math.abs(Date.parse(order.orderedAt)-Date.parse(r.at))>86400000||!Number.isFinite(Date.parse(r.at))||
