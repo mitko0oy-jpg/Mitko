@@ -781,3 +781,9 @@ $("history").onclick = pullHistory;
 for (const b of $("tabs").querySelectorAll("button")) b.classList.toggle("on", b.dataset.tab === st.tab);
 await loadShops();
 await loadAll();
+
+import { managerChat } from "./manager-chat.js";
+managerChat({user,api,openCall,scope:()=>({
+  label:($("shop").selectedOptions[0]?.textContent || "Всички магазини")+" · "+rangeLabel(st.from,st.to),
+  params:{area:"calls",shop:st.shop,from:st.from,to:st.to}
+})});

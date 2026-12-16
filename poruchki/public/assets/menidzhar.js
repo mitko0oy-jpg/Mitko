@@ -1758,3 +1758,9 @@ function viewConnect() {
 await loadOverview();
 if (WITH_REPORT.includes(st.tab)) loadReport();
 else render();
+
+import { managerChat } from "./manager-chat.js";
+managerChat({user:me,api,scope:()=>({
+  label:($("acc").selectedOptions[0]?.textContent || "Без профил")+" · "+(PERIODS.find(([d])=>d===st.days)?.[1] || ""),
+  valid:!!st.acc,params:{area:"ads",account:st.acc,days:st.days}
+})});
