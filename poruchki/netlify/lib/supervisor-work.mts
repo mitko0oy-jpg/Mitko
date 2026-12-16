@@ -54,7 +54,7 @@ async function remote(op:string,batch:string,rows:any[],offer="standard",pilot=f
   if(!agentReady())throw bad("agent","Липсва връзка с телефонния агент.");
   const url=(env("AGENT_URL")||"https://mitko-obazhdania.netlify.app").replace(/\/$/,"");
   const res=await fetch(url+"/api/supervisor-feedback",{method:"POST",redirect:"error",headers:{authorization:"Bearer "+env("AGENT_TOKEN"),"content-type":"application/json"},
-    body:JSON.stringify({op,batch,offer,pilot,approved:op==="launch",rows:rows.map(({label,phone,at})=>({label,phone,at}))}),signal:AbortSignal.timeout(24000)}).catch(()=>null);
+    body:JSON.stringify({op,batch,offer,pilot,manual:pilot,approved:op==="launch",rows:rows.map(({label,phone,at})=>({label,phone,at}))}),signal:AbortSignal.timeout(24000)}).catch(()=>null);
   if(res?.status===409)throw bad("paused","Провери паузата и офертата на телефонния агент.");
   const result=await res?.json().catch(()=>null);
   if(!res?.ok||!Array.isArray(result?.results)||result.results.length!==rows.length)throw new HttpError(503,"agent","Няма потвърден отговор от телефонния агент. Провери статуса преди нов опит.");
@@ -111,13 +111,17 @@ export async function work(user:number,b:any){
   const rows=(pilot?t.rows.slice(0,1):t.rows).map((r:any)=>pool.find((o:any)=>"o"+o.id===r.ref&&o.label===r.label&&phoneHash(o.phone)===r.hash));
   if(rows.some((r:any)=>!r))throw bad("changed","Данните са променени. Подготви нов списък.");
   if(op==="launch"&&b.offer==="gel3"){
-    const check=await remote("check",t.id,rows,"gel3");
+    const check=await remote("check",t.id,rows,"gel3",pilot);
+    if(pilot&&(!check.manualReady||check.paused||!check.hours))throw bad("not_ready","Провери режима, общата пауза и часовете за обаждания.");
+    if(check.results.some((x:any)=>x.status==="source"))throw bad("source","Не е потвърдена доставката в Middleware или липсват данни в ConvertBuilder.");
     if((pilot&&!check.pilotReady)||!check.singleReady||check.results.some((r:any)=>r.status!=="clear"))throw bad("offer","Няма потвърждение за единичната оферта или списъкът се е променил. Няма нов старт.");
     t.offer="gel3";
   }
   const result=await remote(op,t.id,rows,t.offer,pilot);
   if(pilot)t.pilot=true;
   t.pilotReady=!!result.pilotReady;
+  t.manualReady=!!result.manualReady;t.paused=!!result.paused;t.feedbackPaused=!!result.feedbackPaused;t.hours=result.hours;
+  if(pilot&&["busy","paused","source","excluded","changed"].includes(result.results[0]?.status))throw bad("skipped","Няма стартирано обаждане. Статус "+result.results[0].status);
   t.singleReady=!!result.singleReady;
   for(const row of t.rows)row.status=result.results.find((x:any)=>x.label===row.label)?.status||"unknown";
   if(t.pilot)for(const r of t.rows.slice(1))if(r.status==="unknown"||r.status==="missing")r.status="held";

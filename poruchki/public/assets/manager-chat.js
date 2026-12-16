@@ -152,6 +152,7 @@ export function managerChat({user,api,scope,openCall}) {
     offer.onchange();
     const status=line(!t.rows.length?"Няма подходящи клиенти.":!t.sent?(t.verified?"Подготвен списък. Няма започнати обаждания.":"Липсва проверка от телефонния агент. Направи нов подбор."):"Последно известни резултати. "+(t.enabled?"Опашката е включена.":"Опашката не е активна."));
     if(t.pilot)line("Само първият номер · без автоматично повторно набиране. Останалите са извън опашката.");
+    if(t.manualReady)line("Единичен режим · обща пауза "+(t.paused?"да":"не")+" · пауза на опашката "+(t.feedbackPaused?"да":"не")+" · работно време "+(t.hours?"да":"не"));
     if(t.pilotReady&&!t.sent)line("Агентът поддържа единично обаждане.");
     if(t.singleReady&&!t.sent)line("Агентът поддържа и офертата само за 3 гела.");
     const controls=document.createElement("div");panel.append(controls);
@@ -170,7 +171,7 @@ export function managerChat({user,api,scope,openCall}) {
         action(controls,"Само първия · 3 гела за 15,90 €",()=>{
           controls.replaceChildren();
           const msg=document.createElement("p");
-          msg.textContent="Едно реално обаждане до №"+t.rows[0].label+" без повторен опит. Само при доволен клиент и съгласие да чуе офертата. Проверка на точния адрес или офис и крайната сума. Останалите номера няма да бъдат набирани.";
+          msg.textContent="Едно реално обаждане извън автоматичната опашка, без промяна на паузите, до №"+t.rows[0].label+" без повторен опит. Само при доволен клиент и съгласие да чуе офертата. Проверка на точния адрес или офис и крайната сума. Останалите номера няма да бъдат набирани.";
           controls.append(msg);
           offer.value="gel3";offer.onchange();offer.disabled=true;
           action(controls,"Потвърждавам съгласието за контакт и стартирам само първия",()=>run("launch",true));
