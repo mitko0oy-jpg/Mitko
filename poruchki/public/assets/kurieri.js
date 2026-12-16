@@ -300,7 +300,7 @@ function baRender(note = "") {
     : `<span class="statepill off">Не е свързан</span>`;
   const l = ba.last;
   const last = l
-    ? `Последна проверка ${esc(when(l.at))}: ${num(l.orders || 0)} поръчки в BigArena, ${num(l.matched || 0)} вързани${l.numbered ? `, ${num(l.numbered)} получиха товарителница` : ""}${l.changed ? `, ${num(l.changed)} с нов статус` : ""}${l.waiting ? ` · ${num(l.waiting)} още без товарителница` : ""}${l.canceled ? ` · ${num(l.canceled)} отказани там` : ""}${l.unmatched ? ` · ${num(l.unmatched)} без поръчка в OrderDesk` : ""}.${l.unknown?.length ? ` Непознати статуси: ${esc(l.unknown.join(", "))}.` : ""}`
+    ? `Последна проверка ${esc(when(l.at))}: ${num(l.orders || 0)} поръчки в BigArena, ${num(l.matched || 0)} вързани${l.numbered ? `, ${num(l.numbered)} получиха товарителница` : ""}${l.changed ? `, ${num(l.changed)} с нов статус` : ""}${l.waiting ? ` · ${num(l.waiting)} още без товарителница` : ""}${l.canceled ? ` · ${num(l.canceled)} отказани там` : ""}${l.unmatched ? ` · ${num(l.unmatched)} без поръчка в OrderDesk` : ""}${l.revived ? ` · ${num(l.revived)} изоставени станаха поръчки` : ""}.${l.tracked ? ` Проследяване при куриера: ${num(l.tracked)} пратки${l.byTrack ? `, ${num(l.byTrack)} със статус от куриера` : ""}.` : ""}${l.trackError ? ` Проследяването спря: ${esc(l.trackError)}.` : ""}${l.unknown?.length ? ` Непознати статуси: ${esc(l.unknown.join(", "))}.` : ""}`
     : "";
   const rows = ba.shops
     .map(

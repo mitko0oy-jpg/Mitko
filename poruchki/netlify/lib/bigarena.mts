@@ -4,8 +4,10 @@
 // криптирани в `settings` `bigarena@<фирма>` → { tokens: { <магазин>: { sealed, last4, at } } } и никога не се
 // връщат към браузъра. API: https://my.bigarena.net/api/v1 (документация my.bigarena.net/docs, OpenAPI
 // /docs.openapi), `Authorization: Bearer <токен>`. Тегленето е в `runTracking` (всеки час), както Next Level.
+import { reviveAbandoned } from "./abandoned.mts";
 import type { ParcelState, ParcelStatus } from "./couriers.mts";
 import { getSetting, one, q, setSetting } from "./db.mts";
+import { addEvent } from "./edit.mts";
 import { env, HttpError } from "./http.mts";
 import { seal, unseal } from "./secret.mts";
 import { cKey, companyId } from "./tenant.mts";
@@ -109,6 +111,8 @@ export async function listBaOrders(token: string, from: string, to: string, dead
 // BigArena gives words, not codes (seen in their docs: pending, processing, process, processed, fulfillment_validation,
 // sent, delivered, collected, failed_delivery; live on 30.11.2026: not-sent = label made, still in the warehouse;
 // requires_correction = waits for the merchant). Unknown words are kept in `last.unknown`, to be added here.
+// failed_delivery: on 16.12.2026 all 11 such parcels were refused or on their way back (the courier's tracking), and
+// BigArena's own panel counts them as „Върнати“ – so it is a return, but not a final one (see `baState`).
 const has = (s: string, ...w: string[]) => w.some((x) => s.includes(x));
 export function statusOf(word: unknown): ParcelStatus | "canceled" | "before" | null {
   const s = String(word || "").toLowerCase().replace(/[\s-]+/g, "_");
@@ -119,7 +123,8 @@ export function statusOf(word: unknown): ParcelStatus | "canceled" | "before" | 
   if (has(s, "cancel")) return "canceled";
   if (has(s, "refus", "reject")) return "refused";
   if (has(s, "return")) return "returned";
-  if (has(s, "deliver", "collected", "received_by_customer")) return s.includes("failed") ? "in_transit" : "delivered";
+  if (has(s, "out_for", "in_delivery", "delivery_attempt")) return "in_transit";
+  if (has(s, "deliver", "collected", "received_by_customer")) return s.includes("failed") ? "returned" : "delivered";
   if (has(s, "office", "locker", "parcelshop", "parcel_shop", "pickup_point", "awaiting_pickup", "ready_for_pickup")) return "at_office";
   if (has(s, "sent", "shipped", "transit", "handed", "courier", "on_the_way", "out_for")) return "in_transit";
   if (has(s, "pending", "process", "validation", "correction", "new", "packed", "packing", "ready", "picking", "waiting", "hold", "stock")) return "before";
@@ -133,6 +138,7 @@ const SAY: Record<string, string> = {
   returned: "Върната",
   refused: "Отказана от клиента",
   prepared: "Подготвена в склада",
+  failed: "Неуспешна доставка – връща се",
 };
 
 /** One BigArena order → the parcel state (null = nothing sent yet, or cancelled). */
@@ -151,15 +157,17 @@ export function baState(o: any): { state: ParcelState | null; number: string; wo
   if (!status) return { state: null, number, word, canceled };
   const at = String(o?.updated_at || o?.created_at || "") || null;
   const courier = String(o?.shipping_details?.courier_service || "").replace(/_/g, " ").trim();
+  // A failed delivery is a return for BigArena, but it can still change (the courier tries again) – not final.
+  const failed = status === "returned" && /fail/i.test(word);
   return {
     number,
     word,
     canceled,
     state: {
       status,
-      text: `BigArena${courier ? ` (${courier})` : ""}: ${SAY[status]}${word ? ` · ${word}` : ""}`.slice(0, 300),
+      text: `BigArena${courier ? ` (${courier})` : ""}: ${SAY[failed ? "failed" : status]}${word ? ` · ${word}` : ""}`.slice(0, 300),
       at,
-      final: status === "delivered" || status === "returned" || status === "refused",
+      final: !failed && (status === "delivered" || status === "returned" || status === "refused"),
       deliveredAt: status === "delivered" ? at : null,
       events: [],
       officeAt: status === "at_office" ? at : null,
@@ -170,10 +178,107 @@ export function baState(o: any): { state: ParcelState | null; number: string; wo
 const digits = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 const key9 = (p: unknown) => digits(p).slice(-9);
 
+// ---------- the courier's own tracking (GET /orders/{id}/track) ----------
+// BigArena's status of a parcel can stay „sent“ / „Предадена на куриер“ for days after the courier has it in a
+// pick-up point, has delivered it or is sending it back (16.12.2026: 88 parcels „sent“, some since 30.11, while the
+// courier's events said „Ready for pickup“, „Returned to the sender“…). So for the parcels still „sent“ (or failed)
+// after a day, the courier's events decide – read in order, the last meaningful one wins:
+//   a refusal / back to the sender → returned, and a later „delivered“ is the parcel reaching the sender (still returned);
+//   „delivered“, „final delivery“, „the parcel is with you“ → delivered; „ready for pickup“ / „arrived at the final
+//   destination“ → in a pick-up point (until delivered or returned). Anything else says nothing new.
+// The texts seen live: Packeta (EN), Express One HU („Recipient refuses the package (V13)“, „Back to the sender (VV)“,
+// „Successfully delivered (D00)“), Pošta Slovenije („Item prepared for pick-up at the post office. (PVI)“,
+// „Final delivery. (VR)“, „Returned to the sender. (VRP)“). Unknown texts change nothing.
+const RETURN_RE = /refus|to (the )?sender|will return it|^return\b|odmietnut|odmítnut|zavrnjen|visszak[uü]ld/i;
+const NOT_DELIVERED_RE = /\b(not|un|cannot|could ?n[o']?t|can'?t|failed|attempt\w*)\b[^.]{0,20}deliver|\b(be|being|will)\b[^.]{0,15}delivered|undeliver|nedoru|nevro|nedostav|nem k[eé]zbes|sikertelen/i;
+const TO_POINT_RE = /delivered to (the )?(pick ?-?up|branch|depot|z-?point|z-?box|parcel ?shop|post office|locker|box)/i;
+const DELIVERED_RE = /\bdelivered\b|final delivery|parcel is with you|(picked up|collected) by (the )?(recipient|customer|addressee)|doru[čc]en|k[eé]zbes[ií]tve|vro[čc]en|dostavljen|p[řr]evzat|[aá]tvette/i;
+const OFFICE_RE = /ready for (pick ?-?up|collection)|prepared for pick ?-?up|awaiting (pick ?-?up|collection)|available for (pick ?-?up|collection)|arrived at the final destination|in the (parcel )?locker/i;
+/** The part of the text that marks a status read from the courier's events (see `mergeState`). */
+export const TRACK_MARK = "· куриерът:";
+
+const iso = (t: unknown) => {
+  const s = String(t ?? "").trim();
+  if (!s) return null;
+  // „2026-01-23 14:01:58“ without a zone is UTC (it matches the „…Z“ times of the same order in BigArena's docs).
+  const x = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(s) ? `${s.replace(" ", "T")}Z` : s;
+  const ms = Date.parse(x);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+};
+
+/** The events of `GET /orders/{id}/track` ({"0": {loading_num, status: {events: [{time, message, depot}]}}}), oldest first. */
+export function trackEvents(r: any): { at: string | null; text: string }[] {
+  const items: any[] = Array.isArray(r) ? r : Array.isArray(r?.data) ? r.data : r?.data && typeof r.data === "object" ? Object.values(r.data) : r && typeof r === "object" ? Object.values(r) : [];
+  const out: { at: string | null; text: string; i: number }[] = [];
+  for (const it of items) {
+    const evs: any[] = Array.isArray(it?.status?.events) ? it.status.events : Array.isArray(it?.events) ? it.events : it && (it.message || it.description) ? [it] : [];
+    for (const e of evs) {
+      const text = String(e?.message ?? e?.description ?? e?.status_id ?? e?.text ?? "").replace(/\s+/g, " ").trim();
+      if (text) out.push({ at: iso(e?.time ?? e?.timestamp ?? e?.date ?? e?.created_at), text, i: out.length });
+    }
+  }
+  // By time; events without one keep their place after the timed ones before them.
+  return out.sort((a, b) => (a.at && b.at ? Date.parse(a.at) - Date.parse(b.at) : 0) || a.i - b.i).map(({ at, text }) => ({ at, text }));
+}
+
+/** The parcel's state from the courier's events, or null when they say nothing beyond „on the way“. */
+export function trackState(r: any, courier = ""): ParcelState | null {
+  let status: ParcelStatus | null = null;
+  let at: string | null = null;
+  let officeAt: string | null = null;
+  let msg = "";
+  let back = false;
+  for (const e of trackEvents(r)) {
+    const t = e.text;
+    if (RETURN_RE.test(t)) {
+      back = true;
+      status = "returned";
+    } else if (TO_POINT_RE.test(t) || (OFFICE_RE.test(t) && !NOT_DELIVERED_RE.test(t))) {
+      if (back || status === "delivered") continue;
+      if (status !== "at_office") officeAt = e.at;
+      status = "at_office";
+    } else if (DELIVERED_RE.test(t) && !NOT_DELIVERED_RE.test(t)) {
+      status = back ? "returned" : "delivered";
+    } else continue;
+    at = e.at;
+    msg = t;
+  }
+  if (!status) return null;
+  const who = courier.replace(/_/g, " ").trim();
+  return {
+    status,
+    text: `BigArena${who ? ` (${who})` : ""}: ${SAY[status]} ${TRACK_MARK} ${msg}`.slice(0, 300),
+    at,
+    final: status === "delivered" || status === "returned",
+    deliveredAt: status === "delivered" ? at : null,
+    events: [],
+    officeAt: status === "at_office" ? officeAt || at : null,
+  };
+}
+
+const RANK: Record<string, number> = { prepared: 0, in_transit: 1, at_office: 2, returned: 3, refused: 3, delivered: 3 };
+
+/**
+ * BigArena's status (`list`) and the courier's (`track`, when read in this run) → the one to keep; null = keep what the
+ * order has. The courier wins when it knows more (a pick-up point, a final status over a not-final one). Without a
+ * fresh reading, a status the courier gave earlier is not taken back by BigArena's older „sent“.
+ */
+export function mergeState(list: ParcelState, track: ParcelState | null, tracked: boolean, now: { status?: string | null; text?: string | null }): ParcelState | null {
+  if (track && (RANK[track.status] > RANK[list.status] || (track.final && !list.final))) return track;
+  if (!tracked && String(now.text || "").includes(TRACK_MARK) && (RANK[String(now.status)] ?? -1) > RANK[list.status]) return null;
+  return list;
+}
+
+const TRACK_KEY = () => cKey("bigarena_track");
+const TRACK_AFTER = 20 * 3600e3; // a parcel sent less than ~a day ago is surely still on the way
+const TRACK_PACE = 550; // BigArena: 2 requests a second per shop
+
 /**
  * Every BigArena order of the last 60 days, shop by shop (each shop has its own token) → the order in OrderDesk
  * with the same number (BigArena „Ref“ = client_order_id / api_order_id), else the same phone and sum.
- * The order gets the waybill number (`tracking_source = 'bigarena'`) and the parcel status.
+ * The order gets the waybill number (`tracking_source = 'bigarena'`) and the parcel status. A cart made into an order
+ * by hand and sent through BigArena (Ref „И<номер>“, like „ODR-…“ from Gmail) is matched only by that exact Ref and
+ * stops being „Изоставена“. Parcels still „sent“ (or failed) after a day: the courier's events (`trackState`).
  */
 export async function runBigArena(deadline: number, apply: (id: number, trackingNo: string, st: ParcelState, orderedAt: string) => Promise<boolean>) {
   const s = await stored();
@@ -181,7 +286,23 @@ export async function runBigArena(deadline: number, apply: (id: number, tracking
   if (!shops.length) return { skipped: "not connected" };
   const to = new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
   const from = new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10);
-  const out = { orders: 0, matched: 0, numbered: 0, changed: 0, unmatched: 0, canceled: 0, waiting: 0, unknown: [] as string[], errors: [] as string[] };
+  const out = {
+    orders: 0, matched: 0, numbered: 0, changed: 0, unmatched: 0, canceled: 0, waiting: 0, revived: 0,
+    tracked: 0, byTrack: 0, trackError: null as string | null, unknown: [] as string[], errors: [] as string[],
+  };
+  type Later = { shop: string; token: string; b: any; o: any; no: string; list: ParcelState };
+  const later: Later[] = [];
+  const save = async (o: any, no: string, st: ParcelState) => {
+    if (await apply(Number(o.id), no, st, o.ordered_at)) out.changed++;
+    // „Изпратена“ only when the courier has it: a label still in the warehouse has no sent date (the trigger writes „now“).
+    await q(
+      `UPDATE orders SET sent_at = CASE WHEN $2 THEN coalesce(sent_at, $3::timestamptz, now()) ELSE NULL END
+        WHERE id = $1 AND tracking_source = 'bigarena' AND sent_at IS DISTINCT FROM CASE WHEN $2 THEN coalesce(sent_at, $3::timestamptz, now()) ELSE NULL END`,
+      [o.id, st.status !== "prepared", st.at],
+    );
+  };
+  // Exact Refs: Gmail orders (recovery.mts) and carts made into orders by hand („И<номер>“ – the number in OrderDesk).
+  const EXACT = /^(ODR-|И)/;
   for (const shop of shops) {
     if (Date.now() > deadline) break;
     const token = await baToken(shop);
@@ -195,16 +316,18 @@ export async function runBigArena(deadline: number, apply: (id: number, tracking
     }
     out.orders += list.length;
     const mine = await q<any>(
-      `SELECT o.id, o.order_no, o.phone, o.total::float AS total, o.ordered_at, o.tracking_no, o.tracking_source, o.parcel_final
+      `SELECT o.id, o.order_no, o.phone, o.total::float AS total, o.ordered_at, o.tracking_no, o.tracking_source, o.parcel_final,
+              o.parcel_status, o.parcel_text, o.stage
          FROM orders o JOIN shops s ON s.id = o.shop
-        WHERE o.shop = $1 AND s.company_id = $2 AND o.ordered_at > now() - interval '75 days' AND o.stage <> 'abandoned'`,
+        WHERE o.shop = $1 AND s.company_id = $2 AND o.ordered_at > now() - interval '75 days'
+          AND (o.stage <> 'abandoned' OR o.order_no LIKE 'И%')`,
       [shop, companyId()],
     );
-    const recovered = new Map(mine.filter(o=>/^ODR-/.test(o.order_no)).map(o=>[o.order_no,o]));
+    const exact = new Map(mine.filter((o) => EXACT.test(String(o.order_no))).map((o) => [String(o.order_no), o]));
     const byNo = new Map<string, any>();
     const byPhone = new Map<string, any[]>();
     for (const o of mine) {
-      if(recovered.has(o.order_no))continue;
+      if (EXACT.test(String(o.order_no)) || o.stage === "abandoned") continue;
       byNo.set(digits(o.order_no), o);
       const k = key9(o.phone);
       if (k.length === 9) (byPhone.get(k) || byPhone.set(k, []).get(k)!).push(o);
@@ -212,9 +335,12 @@ export async function runBigArena(deadline: number, apply: (id: number, tracking
     for (const b of list) {
       if (Date.now() > deadline) break;
       const refs = [b?.client_order_id, b?.api_order_id].map(digits).filter(Boolean);
-      const recoveryRef=[b?.client_order_id,b?.api_order_id].find(x=>/^ODR-/.test(String(x||"")));
-      let o = recoveryRef ? recovered.get(recoveryRef) : refs.map((r) => byNo.get(r)).find(Boolean);
-      if(recoveryRef&&!o){out.unmatched++;continue;}
+      const exactRef = [b?.client_order_id, b?.api_order_id].map((x) => String(x ?? "").trim()).find((x) => EXACT.test(x));
+      let o = exactRef ? exact.get(exactRef) : refs.map((r) => byNo.get(r)).find(Boolean);
+      if (exactRef && !o) {
+        out.unmatched++;
+        continue;
+      }
       if (!o) {
         const sum = Number(b?.original_order_payment_amount ?? b?.payment_amount);
         const near = (byPhone.get(key9(b?.customer_telephone)) || []).filter((x) => !Number.isFinite(sum) || Math.abs(x.total - sum) <= 1);
@@ -229,6 +355,11 @@ export async function runBigArena(deadline: number, apply: (id: number, tracking
       if (canceled) {
         out.canceled++;
         continue;
+      }
+      // A cart sent through BigArena by hand is an order now.
+      if (o.stage === "abandoned" && (await reviveAbandoned(Number(o.id)))) {
+        out.revived++;
+        await addEvent(Number(o.id), "create", "Изоставената количка е пратена през BigArena – вече е поръчка", { bigarena: b?.id ?? null });
       }
       if (word && statusOf(word) === null && !out.unknown.includes(word)) out.unknown.push(word);
       if (!number) {
@@ -250,14 +381,49 @@ export async function runBigArena(deadline: number, apply: (id: number, tracking
         continue; // another waybill (Next Level, the shop) – not ours to change
       }
       if (o.parcel_final || !state) continue;
-      if (await apply(Number(o.id), no, state, o.ordered_at)) out.changed++;
-      // „Изпратена“ only when the courier has it: a label still in the warehouse has no sent date (the trigger writes „now“).
-      await q(
-        `UPDATE orders SET sent_at = CASE WHEN $2 THEN coalesce(sent_at, $3::timestamptz, now()) ELSE NULL END
-          WHERE id = $1 AND tracking_source = 'bigarena' AND sent_at IS DISTINCT FROM CASE WHEN $2 THEN coalesce(sent_at, $3::timestamptz, now()) ELSE NULL END`,
-        [o.id, state.status !== "prepared", state.at],
-      );
+      // Still „sent“ (or failed) a day later: the courier's events are asked first (below).
+      const stuck = state.status === "in_transit" || (state.status === "returned" && !state.final);
+      if (stuck && b?.id && Date.now() - Date.parse(o.ordered_at) > TRACK_AFTER) later.push({ shop, token, b, o, no, list: state });
+      else await save(o, no, state);
     }
+  }
+  if (later.length) {
+    // The ones not read for the longest time first, so every parcel gets its turn when the time is short.
+    const seen: Record<string, string> = (await getSetting<{ o?: Record<string, string> }>(TRACK_KEY()))?.o || {};
+    const order = [...later].sort((a, b) => String(seen[a.o.id] || "").localeCompare(String(seen[b.o.id] || "")) || Date.parse(a.o.ordered_at) - Date.parse(b.o.ordered_at));
+    const read = new Map<number, ParcelState | null>();
+    const lastCall = new Map<string, number>();
+    const broken = new Set<string>();
+    for (const x of order) {
+      if (Date.now() > deadline - 1500) break;
+      if (broken.has(x.shop)) continue;
+      const wait = (lastCall.get(x.shop) || 0) + TRACK_PACE - Date.now();
+      if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
+      lastCall.set(x.shop, Date.now());
+      try {
+        const r = await ba(x.token, `orders/${encodeURIComponent(String(x.b.id))}/track`, {}, Math.max(2000, Math.min(15_000, deadline - Date.now() - 1000)));
+        read.set(Number(x.o.id), trackState(r, String(x.b?.shipping_details?.courier_service || "")));
+        seen[x.o.id] = new Date().toISOString();
+        out.tracked++;
+      } catch (e: any) {
+        // An order BigArena has no tracking for is skipped; anything else (limit, token, timeout) stops this shop for now.
+        if (/\b404\b|not found|no query results/i.test(String(e?.message))) seen[x.o.id] = new Date().toISOString();
+        else {
+          broken.add(x.shop);
+          out.trackError = `${x.shop}: ${e.message}`.slice(0, 200);
+        }
+      }
+    }
+    for (const x of later) {
+      const tracked = read.has(Number(x.o.id));
+      const t = read.get(Number(x.o.id)) || null;
+      const st = mergeState(x.list, t, tracked, { status: x.o.parcel_status, text: x.o.parcel_text });
+      if (!st) continue;
+      if (st === t) out.byTrack++;
+      await save(x.o, x.no, st);
+    }
+    const keep = new Set(later.map((x) => String(x.o.id)));
+    await setSetting(TRACK_KEY(), { o: Object.fromEntries(Object.entries(seen).filter(([k]) => keep.has(k))) });
   }
   const ok = out.errors.length === 0;
   await setSetting(KEY(), { ...(await stored()), ok, error: ok ? null : out.errors.join(" · ").slice(0, 400), last: { ...out, at: new Date().toISOString() } });
