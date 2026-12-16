@@ -30,15 +30,19 @@ export function managerChat({user,api,scope,openCall}) {
   #odManager textarea{width:100%;box-sizing:border-box;resize:none;font:16px/1.4 system-ui;background:white;color:#182d38;border:1px solid #afc8c4;border-radius:12px;padding:10px}
   #odManager form div{display:flex;gap:8px;align-items:center;margin-top:6px}
   #odManager output{color:#993622;font-size:13px}
+  #odManager form button.voice{display:inline-flex;align-items:center;gap:6px;border-radius:20px;flex-shrink:0;background:#e6f4f0;color:#10554a;margin:0}
+  #odManager form button.voice[aria-pressed=true]{background:#ae2634;color:white;border-color:#ae2634}
+  #odManager form div:has(.voice){margin:4px 0 10px}
   </style>
   <section><button type="button" aria-label="Затвори">✕</button><button type="button">Нов чат</button><strong>${title}</strong><small></small></section>
   <div class="log" role="log" aria-live="polite"></div>
-  <form><output></output><textarea rows="2" maxlength="1600" placeholder="Напиши въпрос…" aria-label="Съобщение" required></textarea>
+  <form><small class="webHint" hidden>Търсене в интернет само за този въпрос. Не въвеждай имена и данни за клиенти.</small><output></output><textarea rows="2" maxlength="1600" placeholder="Напиши въпрос…" aria-label="Съобщение" required></textarea>
   <div><small>Само за обсъждане · Без автоматични действия<br>${calls?"Пазят се последните 30 въпроса и отговори.":"Чатът се пази до презареждане."}</small><button>Изпрати</button></div></form>`;
   document.body.append(dlg);
   const get=s=>dlg.querySelector(s);
   const [close,reset,send]=dlg.querySelectorAll("button");
   const log=get(".log"),input=get("textarea"),error=get("output");
+  const voice=calls?attachDictation({dlg,input,send,reset,error}):null;
   const threads=new Map();
   let active,selected=null,toolbar,panel,version=0;
   const action=(parent,text,fn)=>{
@@ -49,6 +53,7 @@ export function managerChat({user,api,scope,openCall}) {
   };
   const request=body=>api("/api/manager-chat",{method:"POST",body:{area:"calls",...body}});
   function hidePanel(){
+    voice?.cancel();
     version++;
     panel.hidden=true;panel.replaceChildren();
     log.hidden=get("form").hidden=false;
@@ -139,6 +144,15 @@ export function managerChat({user,api,scope,openCall}) {
     btn.onclick=fn;
     log.append(btn);
   }
+  function webMode(t,on){
+    t.web=on;
+    const btn=toolbar.querySelector("[data-web]");
+    btn.setAttribute("aria-pressed",String(on));
+    btn.textContent=on?"✓ Интернет":"Интернет";
+    btn.style.background=on?"#126356":"white";
+    btn.style.color=on?"white":"#10554a";
+    get(".webHint").hidden=!on;
+  }
   function draw(){
     const t=active;
     get("section small").textContent=t.label;
@@ -146,6 +160,9 @@ export function managerChat({user,api,scope,openCall}) {
       toolbar.replaceChildren();
       action(toolbar,"Контакти",()=>lookup());
       action(toolbar,"Памет",()=>notes(false));
+      const web=action(toolbar,"Интернет",()=>{webMode(t,!t.web);input.focus()});
+      web.dataset.web="1";web.disabled=!!t.pending||!!t.loading;
+      webMode(t,!!t.web);
       if(selected){
         action(toolbar,"Бележка за клиента",()=>notes(true));
         action(toolbar,"Всички",()=>choose(null));
@@ -156,9 +173,9 @@ export function managerChat({user,api,scope,openCall}) {
     if(t.loading)bubble('Зареждам историята…');
     if(!t.loading&&!t.items.length && !t.pending){
       bubble(selected?"Ще проверя до 20 разговора и 12 поръчки за този номер от всички магазини, включително извън избрания период.":calls?"Мога да подредя случаите за проверка и да предложа какво да каже агентът.":"Мога да сравня кампаниите и да предложа бюджет и следващ тест.");
-      const prompts=selected?["Какво сме обсъждали и какво сме обещали?","Има ли отказ от контакт или уговорено обаждане?","Какво се случи с последните поръчки?"]:calls?["На кого да се обадим първо и защо?","Кои случаи изискват човек?","Какво да упражним с агентите днес?"]:
+      const prompts=selected?["Какво сме обсъждали и какво сме обещали?","Има ли отказ от контакт или уговорено обаждане?","Какво се случи с последните поръчки?"]:calls?["На кого да се обадим първо и защо?","Кои случаи изискват човек?","Какво научи от оценките за последните 28 дни?"]:
         ["Къде губим пари?","Как да разпределим бюджета?","Какво да тестваме през следващите 72 часа?"];
-      for(const q of prompts) choice(q,()=>{input.value=q;input.focus()});
+      for(const q of prompts) choice(q,()=>{voice?.cancel();input.value=q;input.focus()});
     }
     for(const item of t.items){
       if(calls&&item.at){
@@ -168,13 +185,22 @@ export function managerChat({user,api,scope,openCall}) {
       }
       bubble(item.q,true);
       bubble(item.answer);
+      for(const src of item.sources||[]){
+        if(!/^https:\/\//i.test(src.url))continue;
+        const link=document.createElement("a");
+        link.href=src.url;link.target="_blank";link.rel="noopener noreferrer";
+        link.textContent="↗ "+src.title;
+        link.style.cssText="display:block;color:#10554a;overflow-wrap:anywhere;margin:6px";
+        log.append(link);
+      }
       for(const id of item.cases||[]) if(calls){
         choice("Прегледай разговор #"+id,()=>{dlg.close();openCall(Number(id))});
         if(!selected)choice("Контакт #"+id,()=>lookup("#"+id));
       }
     }
-    if(t.pending){bubble(t.pending,true);bubble("Преглеждам отчета…")}
+    if(t.pending){bubble(t.pending,true);bubble(t.web?"Търся в интернет…":"Преглеждам отчета…")}
     input.disabled=reset.disabled=send.disabled=!!t.pending || !!t.loading || !t.valid;
+    voice?.sync();
     log.scrollTop=log.scrollHeight;
   }
   async function restore(t,action="thread"){
@@ -218,16 +244,16 @@ export function managerChat({user,api,scope,openCall}) {
   get("form").onsubmit=async e=>{
     e.preventDefault();
     const t=active,q=input.value.trim();
-    if(!q||t.pending||t.loading||!t.valid)return;
+    if(input.readOnly||!q||t.pending||t.loading||!t.valid)return;
     t.pending=q;
     input.value=t.error=t.draft="";
     draw();
     try{
       const history=t.items.slice(-6).flatMap(x=>[x.q,x.answer]);
       while(history.length && JSON.stringify(history).length>30000) history.splice(0,2);
-      const result=await api("/api/manager-chat",{method:"POST",body:{...t.params,version:t.version,messages:[...history,q]}});
+      const result=await api("/api/manager-chat",{method:"POST",body:{...t.params,web:!!t.web,version:t.version,messages:[...history,q]}});
       if(!result?.answer)throw new Error("Няма отговор. Опитай пак.");
-      if(calls)t.version=result.version;
+      if(calls){t.version=result.version;t.web=false}
       t.items.push({q,...result,at:new Date().toISOString()});
       if(t.items.length>30)t.items.shift();
       if(!calls)t.label=t.label.split(" · ")[0]+" · "+result.from+" – "+result.to;
@@ -237,4 +263,91 @@ export function managerChat({user,api,scope,openCall}) {
       if(active===t){input.value=t.draft;draw();if(dlg.open)input.focus()}
     }
   };
+}
+
+// Dictate into the draft. Only the normal form submission sends text to OrderDesk.
+function attachDictation({dlg,input,send,reset,error}) {
+  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const row=document.createElement("div");
+  const button=document.createElement("button");
+  const status=document.createElement("small");
+  button.type="button";
+  button.className="voice";
+  button.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg><span>Микрофон</span>';
+  const label=button.querySelector("span");
+  status.setAttribute("role","status");
+  const hint="Диктувай на български. Провери текста преди изпращане.";
+  status.textContent=Speech?hint:"За диктовка използвай Chrome или микрофона на клавиатурата.";
+  row.append(button,status);
+  input.after(row);
+  let current=null,timer;
+  const sync=()=>{button.disabled=!Speech||input.disabled};
+  function finish(rec,message,abort=false){
+    if(rec!==current)return;
+    current=null;
+    clearTimeout(timer);
+    if(abort)try{rec.abort()}catch{}
+    input.readOnly=false;
+    send.disabled=reset.disabled=input.disabled;
+    label.textContent="Микрофон";
+    button.setAttribute("aria-pressed","false");
+    status.textContent=message;
+    sync();
+  }
+  function cancel(){
+    if(current)finish(current,hint,true);
+  }
+  dlg.addEventListener("close",cancel);
+  dlg.addEventListener("cancel",cancel);
+  window.addEventListener("pagehide",cancel);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)cancel()});
+  button.onclick=()=>{
+    if(current){
+      const rec=current;
+      status.textContent="Завършвам диктовката…";
+      button.disabled=true;
+      clearTimeout(timer);
+      timer=setTimeout(()=>finish(rec,"Провери разпознатия текст.",true),3000);
+      try{rec.stop()}catch{cancel()}
+      return;
+    }
+    if(!Speech||input.disabled||!dlg.open)return;
+    const before=input.value;
+    if(before.length>=input.maxLength){status.textContent="Няма място за още текст.";return}
+    error.textContent="";
+    let rec;
+    try{rec=new Speech()}catch{status.textContent="Диктовката не е достъпна в този браузър.";return}
+    current=rec;
+    rec.lang="bg-BG";
+    rec.continuous=true;
+    rec.interimResults=true;
+    input.readOnly=true;
+    reset.disabled=send.disabled=true;
+    label.textContent="Спри";
+    button.setAttribute("aria-pressed","true");
+    status.textContent="Разреши достъпа до микрофона, ако браузърът попита.";
+    rec.onstart=()=>{if(current===rec)status.textContent="Слушам… Натисни „Спри“, когато приключиш."};
+    rec.onresult=e=>{
+      if(current!==rec||!dlg.open)return;
+      const phrase=Array.from(e.results,r=>r[0].transcript.trim()).filter(Boolean).join(" ");
+      if(!phrase)return;
+      const draft=before+(before&&!/\s$/.test(before)?" ":"")+phrase;
+      input.value=draft.slice(0,input.maxLength);
+      input.scrollTop=input.scrollHeight;
+      if(draft.length>=input.maxLength)finish(rec,"Достигна лимита за съобщение. Провери края на текста.",true);
+    };
+    rec.onend=()=>finish(rec,input.value===before?"Не чух реч. Опитай пак.":"Провери текста и натисни „Изпрати“.");
+    rec.onerror=e=>finish(rec,({
+      "not-allowed":"Разреши микрофона за този сайт от настройките до адреса.",
+      "service-not-allowed":"Браузърът не разрешава гласово разпознаване.",
+      "no-speech":"Не чух реч. Опитай пак.",
+      "audio-capture":"Провери дали има включен микрофон.",
+      "network":"Няма връзка с услугата за диктовка. Опитай пак.",
+      "language-not-supported":"Браузърът не поддържа диктовка на български."
+    })[e.error]||"Диктовката прекъсна. Провери текста.");
+    timer=setTimeout(()=>finish(rec,"Диктовката спря след 90 секунди. Можеш да продължиш.",true),90000);
+    try{rec.start()}catch{finish(rec,"Не успях да включа микрофона.",true)}
+  };
+  sync();
+  return {sync,cancel};
 }
