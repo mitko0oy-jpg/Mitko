@@ -34,7 +34,7 @@ export function managerChat({user,api,scope,openCall}) {
   <section><button type="button" aria-label="Затвори">✕</button><button type="button">Нов чат</button><strong>${title}</strong><small></small></section>
   <div class="log" role="log" aria-live="polite"></div>
   <form><output></output><textarea rows="2" maxlength="1600" placeholder="Напиши въпрос…" aria-label="Съобщение" required></textarea>
-  <div><small>Само за обсъждане · Без автоматични действия<br>Чатът се пази до презареждане.</small><button>Изпрати</button></div></form>`;
+  <div><small>Само за обсъждане · Без автоматични действия<br>${calls?"Пазят се последните 30 въпроса и отговори.":"Чатът се пази до презареждане."}</small><button>Изпрати</button></div></form>`;
   document.body.append(dlg);
   const get=s=>dlg.querySelector(s);
   const [close,reset,send]=dlg.querySelectorAll("button");
@@ -153,13 +153,19 @@ export function managerChat({user,api,scope,openCall}) {
     }
     log.replaceChildren();
     error.textContent=t.error||"";
-    if(!t.items.length && !t.pending){
+    if(t.loading)bubble('Зареждам историята…');
+    if(!t.loading&&!t.items.length && !t.pending){
       bubble(selected?"Ще проверя до 20 разговора и 12 поръчки за този номер от всички магазини, включително извън избрания период.":calls?"Мога да подредя случаите за проверка и да предложа какво да каже агентът.":"Мога да сравня кампаниите и да предложа бюджет и следващ тест.");
       const prompts=selected?["Какво сме обсъждали и какво сме обещали?","Има ли отказ от контакт или уговорено обаждане?","Какво се случи с последните поръчки?"]:calls?["На кого да се обадим първо и защо?","Кои случаи изискват човек?","Какво да упражним с агентите днес?"]:
         ["Къде губим пари?","Как да разпределим бюджета?","Какво да тестваме през следващите 72 часа?"];
       for(const q of prompts) choice(q,()=>{input.value=q;input.focus()});
     }
     for(const item of t.items){
+      if(calls&&item.at){
+        const date=document.createElement("small");
+        date.textContent=new Date(item.at).toLocaleString("bg-BG",{dateStyle:"short",timeStyle:"short"})+(selected?"":" · "+item.from+" – "+item.to);
+        log.append(date);
+      }
       bubble(item.q,true);
       bubble(item.answer);
       for(const id of item.cases||[]) if(calls){
@@ -168,8 +174,19 @@ export function managerChat({user,api,scope,openCall}) {
       }
     }
     if(t.pending){bubble(t.pending,true);bubble("Преглеждам отчета…")}
-    input.disabled=reset.disabled=send.disabled=!!t.pending || !t.valid;
+    input.disabled=reset.disabled=send.disabled=!!t.pending || !!t.loading || !t.valid;
     log.scrollTop=log.scrollHeight;
+  }
+  async function restore(t,action="thread"){
+    if(t.pending||t.loading)return;
+    t.loading=true;
+    draw();
+    try{
+      const data=await request({...t.params,action,version:t.version});
+      t.items=data.items;t.version=data.version;t.valid=true;t.error="";
+      if(action==="clear"){t.draft="";if(active===t)input.value=""}
+    }catch(e){t.error=e.message;t.valid=false}
+    finally{t.loading=false;if(active===t){draw();if(dlg.open)input.focus()}}
   }
   launch.onclick=()=>{
     if(active && !active.pending) active.draft=input.value;
@@ -184,27 +201,34 @@ export function managerChat({user,api,scope,openCall}) {
     active=threads.get(key);
     input.value=active.draft||"";
     if(!dlg.open)dlg.showModal();
+    if(calls)restore(active);
     draw();
     input.focus();
   };
   close.onclick=()=>dlg.close();
-  reset.onclick=()=>{active.items=[];active.error=input.value=active.draft="";draw();input.focus()};
+  reset.onclick=()=>{
+    if(calls){
+      if(!active.items.length||confirm("Да изтрия историята на този чат? Записаните бележки остават."))restore(active,"clear");
+      return;
+    }
+    active.items=[];active.error=input.value=active.draft="";draw();input.focus()};
   input.onkeydown=e=>{
     if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();get("form").requestSubmit()}
   };
   get("form").onsubmit=async e=>{
     e.preventDefault();
     const t=active,q=input.value.trim();
-    if(!q||t.pending||!t.valid)return;
+    if(!q||t.pending||t.loading||!t.valid)return;
     t.pending=q;
     input.value=t.error=t.draft="";
     draw();
     try{
       const history=t.items.slice(-6).flatMap(x=>[x.q,x.answer]);
       while(history.length && JSON.stringify(history).length>30000) history.splice(0,2);
-      const result=await api("/api/manager-chat",{method:"POST",body:{...t.params,messages:[...history,q]}});
+      const result=await api("/api/manager-chat",{method:"POST",body:{...t.params,version:t.version,messages:[...history,q]}});
       if(!result?.answer)throw new Error("Няма отговор. Опитай пак.");
-      t.items.push({q,...result});
+      if(calls)t.version=result.version;
+      t.items.push({q,...result,at:new Date().toISOString()});
       if(t.items.length>30)t.items.shift();
       if(!calls)t.label=t.label.split(" · ")[0]+" · "+result.from+" – "+result.to;
     } catch(err){t.error=err.message;t.draft=q}

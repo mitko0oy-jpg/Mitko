@@ -77,3 +77,20 @@ export async function memoryContext(ref:unknown,shop:string){
   return {team,note,blocked:!!history[0]?.blocked,ordersByPhone,history:history.map(r=>({...r,summary:clean(r.summary),
     issues:r.issues?.slice(0,3).map((i:any)=>({kind:i.kind,fix:clean(i.fix)}))}))};
 }
+
+export async function supervisorThread(user:number,b:any,item?:any){
+  const n=await resolve(b.contact);
+  if(typeof b.shop!=="string"||b.shop.length>40)throw bad("shop","Провери магазина.");
+  const scope=n?"phone:"+n:"shop:"+b.shop;
+  const k=cKey("svchat:"+user+":"+createHash("sha256").update(companyId()+":"+scope).digest("hex").slice(0,32));
+  if(!item && b.action==="thread")return (await getSetting(k))||{items:[],version:0};
+  return tx(async db=>{
+    await db("INSERT INTO settings (key,value) VALUES ($1,$2) ON CONFLICT DO NOTHING",[k,JSON.stringify({items:[],version:0})]);
+    const [row]=await db("SELECT value FROM settings WHERE key=$1 FOR UPDATE",[k]);
+    const {items,version}=row.value;
+    if(version!==b.version)throw new HttpError(409,"thread","Разговорът е обновен в друг раздел. Затвори и отвори чата.");
+    const next={items:item?[...items,{...item,at:new Date().toISOString()}].slice(-30):[],version:version+1};
+    await db("UPDATE settings SET value=$2,updated_at=now() WHERE key=$1",[k,JSON.stringify(next)]);
+    return next;
+  });
+}

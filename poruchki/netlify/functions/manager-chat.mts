@@ -1,4 +1,4 @@
-import {memoryContext,searchContacts,supervisorNote} from "../lib/supervisor-memory.mts";
+import {supervisorThread,memoryContext,searchContacts,supervisorNote} from "../lib/supervisor-memory.mts";
 import type { Config } from "@netlify/functions";
 import { requireUser } from "../lib/auth.mts";
 import { bad, body, handle, HttpError, json, notFound } from "../lib/http.mts";
@@ -38,9 +38,10 @@ async function callsData(b:any) {
 
 export default handle(async req=>{
   if(req.method!=="POST") throw notFound();
-  await requireUser(req,["admin"]);
+  const user=await requireUser(req,["admin"]);
   const b=await body(req,40000);
   if(b?.area==="calls" && b.action){
+    if(["thread","clear"].includes(b.action))return json(await supervisorThread(user.id,b));
     return json(await (b.action==="search"?searchContacts(b):supervisorNote(b)));
   }
   if(!b || !["calls","ads"].includes(b.area) || !Array.isArray(b.messages) || b.messages.length%2!==1 || b.messages.length>13)
@@ -50,9 +51,21 @@ export default handle(async req=>{
     return {role:i%2?"assistant":"user",content:value.trim()};
   });
   const calls=b.area==="calls";
-  const data=await (calls?callsData(b):adsData(b));
+  let focus=b.contact;
+  if(calls&&!focus){
+    const question=messages.at(-1).content;
+    const ids=question.match(/#\d{1,15}/g)||[];
+    const last=messages.at(-2)?.content||"";
+    const follow=/обеща|последн.*разговор|с него|с нея|този клиент|този човек|историята му|историята ѝ/i.test(question);
+    const candidates=ids.length?ids:follow?[...new Set(last.match(/#\d{1,15}/g)||[])]:[];
+    if(candidates.length===1){
+      const found=await searchContacts({term:candidates[0],shop:b.shop});
+      focus=found.contacts[0]?.ref;
+    }
+  }
+  const data=await (calls?callsData({...b,contact:focus}):adsData(b));
   const role=calls?
-    "Ти си AI ръководител на кол центъра. Подреждай задачите за проверка по спешност, давай конкретни реплики. Цитирай реални разговори като #ID. При memory.history разглеждаш избран телефон за всички магазини и периоди (последни 20 разговора и 12 поръчки). Възможно е споделен номер. Не приписвай поръчка на конкретен разговор без доказателство. При blocked=true започни с предупреждение да не се звъни и не предлагай контакт. Иначе без избран клиент използвай queue за проверка до 40 случая, memory.lessons са по-стари оценки извън филтъра за период и не са задачи. За конкретен човек без избран контакт насочи към Контакти. Разграничавай бележките team и note от потвърдените данни. За запомняне насочи към Памет. Не твърди достъп до външни чатове. При обучение използвай пропуските и предложи вечерно упражнение. При optOut или отказ забрани повторно набиране. Преди контакт изисквай проверка на последния статус и съгласието. Приоритизирай потвържденията, работно време 10–19 ч.":
+    "Ти си AI ръководител на кол центъра. Води естествен разговор на ти. Отговаряй директно на последния въпрос в контекста на предишните реплики, без да повтаряш отчета. Обсъждай идеи и алтернативи, аргументирай позицията си. При неяснота попитай кратко. Подреждай задачите за проверка по спешност, давай конкретни реплики. Цитирай реални разговори като #ID. При memory.history разглеждаш избран телефон за всички магазини и периоди (последни 20 разговора и 12 поръчки). Възможно е споделен номер. Не приписвай поръчка на конкретен разговор без доказателство. При blocked=true започни с предупреждение да не се звъни и не предлагай контакт. Иначе без избран клиент използвай queue за проверка до 40 случая, memory.lessons са по-стари оценки извън филтъра за период и не са задачи. За конкретен човек без избран контакт насочи към Контакти. Разграничавай бележките team и note от потвърдените данни. За запомняне насочи към Памет. Не твърди достъп до външни чатове. При обучение използвай пропуските и предложи вечерно упражнение. При optOut или отказ забрани повторно набиране. Преди контакт изисквай проверка на последния статус и съгласието. Приоритизирай потвържденията, работно време 10–19 ч.":
     "Ти си рекламният мениджър. Посочвай кампании по име, аргументи с числа и план за тест със срок и критерий. Сумите са евро. Различавай Meta purchases, проследени поръчки orders и конверсии conv за CPA. Не събирай различни нива. Показани са водещи обекти по разход. При остарели или непълни данни предупреди. Не предлагай спиране на нови реклами преди достатъчен тест.";
   const model=ADS_MODEL();
   const client=ai();
@@ -62,7 +75,12 @@ export default handle(async req=>{
     messages} as any,{timeout:26000,maxRetries:0}).catch(()=>null);
   const answer=(result as any)?.content?.filter((x:any)=>x.type==="text").map((x:any)=>x.text).join("\n").trim();
   if(!answer) throw new HttpError(503,"ai","Мениджърът не отговори. Опитай пак след малко.");
-  return json({answer:answer.slice(0,6000),from:data.from,to:data.to,
-    cases:calls?(data as any).queue.filter((x:any)=>answer.match(/#\d+/g)?.includes("#"+x.id)).map((x:any)=>x.id).slice(0,8):[]});
+  const response={answer:answer.slice(0,6000),from:data.from,to:data.to,
+    cases:calls?(data as any).queue.filter((x:any)=>answer.match(/#\d+/g)?.includes("#"+x.id)).map((x:any)=>x.id).slice(0,8):[]};
+  if(calls && Number.isSafeInteger(b.version)){
+    const state=await supervisorThread(user.id,b,{...response,q:messages.at(-1).content});
+    return json({...response,version:state.version});
+  }
+  return json(response);
 });
 export const config:Config={path:"/api/manager-chat"};
