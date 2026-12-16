@@ -100,6 +100,27 @@ export function managerChat({user,api,scope,openCall}) {
     field.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();run()}};
     field.focus();if(term)run();
   }
+  async function lessons(){
+    const current=showPanel();
+    line("Уроци от разговорите · всички магазини");
+    const state=line("Зареждам оценките…");
+    try{
+      const data=await request({action:"lessons"});
+      if(current!==version)return;
+      if(data.limited){state.textContent="Твърде много разговори за надеждно сравнение.";return}
+      state.textContent="Преглед на "+new Date(data.at).toLocaleString("bg-BG")+" · "+data.total+" оценени разговора за 28 дни. Всяка вечер в 20:15 ч. сверявам новите оценки.";
+      line("Сравнявам 14 дни преди предложението с до 14 дни след него. Нужни са по 30 оценки за същия агент и задача. Промяната не доказва, че упражнението е приложено.");
+      if(!data.entries.length)line("Още няма критичен или повтарящ се пропуск за проследяване.");
+      const kinds={confirm:"Потвърждение",feedback:"Обратна връзка",pickup:"Невзета пратка",inbound:"Входящ разговор"};
+      for(const x of data.entries){
+        const header=line(x.problem+" · "+x.agent+" · "+(kinds[x.task]||x.task));
+        header.style.cssText="font-weight:700;border-top:1px solid #bbcfc9;padding-top:12px";
+        line(new Date(x.start).toLocaleDateString("bg-BG")+" · "+x.correction);
+        line("Преди "+x.occurrences+" от "+x.reviewed+" · След "+x.errors+" от "+x.after+" · "+x.status+(x.delta==null?"":" ("+x.delta+" пр. п.)"));
+        if(x.example)action(panel,"Разговор #"+x.example,()=>{dlg.close();openCall(x.example)});
+      }
+    }catch(e){state.textContent=e.message}
+  }
   async function notes(personal){
     const current=showPanel(),contact=personal?selected.ref:"";
     line(personal?"Бележка за този телефон · всички магазини":"Общи правила за кол центъра · всички магазини");
@@ -160,6 +181,7 @@ export function managerChat({user,api,scope,openCall}) {
       toolbar.replaceChildren();
       action(toolbar,"Контакти",()=>lookup());
       action(toolbar,"Памет",()=>notes(false));
+      action(toolbar,"Уроци",lessons);
       const web=action(toolbar,"Интернет",()=>{webMode(t,!t.web);input.focus()});
       web.dataset.web="1";web.disabled=!!t.pending||!!t.loading;
       webMode(t,!!t.web);
