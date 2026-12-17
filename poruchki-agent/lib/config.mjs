@@ -3,6 +3,7 @@ import { BG_HOURS,inCallingHours } from "./format.mjs";
 import { openStore, getSettings } from "./store.mjs";
 import { startCall, ringSeconds, conversationState } from "./elevenlabs.mjs";
 import { sendTelegram } from "./telegram.mjs";
+import { deskNotify } from "./desk-inbox.mjs";
 import { convertBuilder } from "./convertbuilder.mjs";
 import { middleware } from "./middleware.mjs";
 import { startCallbackCall } from "./callback.mjs";
@@ -45,12 +46,14 @@ export function zadarmaConfig() {
   };
 }
 
-/** Messages go to the chat that registered with /start <TELEGRAM_SETUP_CODE> (or TELEGRAM_CHAT_ID). */
+/** Operational alerts live in OrderDesk. Telegram is an optional backup. */
 export function telegramNotify(store) {
-  return async (text) => {
+  return text => deskNotify(store,text,async summary => {
+    const token = env("TELEGRAM_BOT_TOKEN");
+    if (!token) return false;
     const chatId = env("TELEGRAM_CHAT_ID") || (await getSettings(store)).telegramChatId;
-    return sendTelegram({ token: env("TELEGRAM_BOT_TOKEN"), chatId, text });
-  };
+    return !!chatId && sendTelegram({token,chatId,text:summary});
+  });
 }
 
 export function realCall(store, clock=()=>new Date()) {
