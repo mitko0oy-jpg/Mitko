@@ -1,12 +1,12 @@
 import { getRates, rateFor } from "./fx.mts";
-// Service messages are manual and tied to the current order, independent of
+// Manual and BG dispatch messages are tied to the current order, independent of
 // the optional marketing, cart and automatic SMSAPI settings.
 import { createHash } from "node:crypto";
 import { bad, env, forbidden, HttpError, tooMany } from "./http.mts";
 import { getSetting, setSetting, hit, one } from "./db.mts";
 import { cKey, companyId, ENV_COMPANY } from "./tenant.mts";
 import { MARKETS } from "./countries.mts";
-import { serviceTexts, orderMarket, smsDestination } from "./sms-markets.mts";
+import { bgShippingText, serviceTexts, orderMarket, smsDestination } from "./sms-markets.mts";
 import { smsParts } from "./sms.mts";
 import { addEvent } from "./edit.mts";
 
@@ -46,9 +46,19 @@ async function remote(input:Record<string,unknown>) {
   throw new HttpError(code==="unknown"||code==="unavailable"?503:400,code,why[code]);
 }
 
+const styles=["standard","brief","cod"];
+export async function dispatchConfig(){
+  const cfg=companyId()===ENV_COMPANY ? await getSetting(pref()) : null;
+  const shippedBG=cfg?.enabled===true && cfg.shippedBG===true && Number.isFinite(Date.parse(cfg.since));
+  return {enabled:cfg?.enabled===true,style:styles.includes(cfg?.style)?cfg.style:"standard",shippedBG,since:shippedBG?String(cfg.since):null};
+}
+
 export async function serviceSettings(user:Actor) {
   if(companyId()!==ENV_COMPANY)return null;
-  return {enabled:await active(),canManage:owner(user),markets:routes.map(cc=>MARKETS[cc].name)};
+  return {...await dispatchConfig(),canManage:owner(user),markets:routes.map(cc=>MARKETS[cc].name),
+    examples:Object.fromEntries(styles.map(style=>[style,["speedy","econt"].map(courier=>bgShippingText({
+      shop_label:"BeeVenom BG",order_no:"1234",tracking_no:"12345678901",courier,tracking_source:"own",waybill_no:"12345678901",waybill_cod:24.80
+    },style))]))};
 }
 async function account(){
   const d=await remote({op:"status"});
@@ -62,6 +72,30 @@ export async function serviceAdmin(user:Actor, action:string, b:any) {
   if(action==="service-enable"&&b?.enabled===false){
     await setSetting(pref(),{enabled:false,at:new Date(),by:user.id});
     return {enabled:false};
+  }
+  if(action==="service-style" && styles.includes(b?.style)) {
+    // Changing the text in another tab cannot resume stopped automation.
+    const changed=await one(`UPDATE settings SET value=value || jsonb_build_object('style',$2::text),updated_at=now()
+      WHERE key=$1 AND value->>'enabled'='true' RETURNING key`,[pref(),b.style]);
+    if(!changed)throw bad("off","Включи първо служебните SMS.");
+    return dispatchConfig();
+  }
+  if(action==="service-shipped"&&typeof b?.enabled==="boolean"){
+    const cfg=await getSetting(pref());
+    if(!cfg?.enabled)throw bad("off","Включи първо служебните SMS.");
+    const style=b.style??cfg.style??"standard";
+    if(!styles.includes(style))throw bad("style","Избери текст за изпратена пратка.");
+    if(b.enabled && !cfg.shippedBG){
+      const a=await account();
+      if(a.balance<.15)throw bad("funds",why.funds);
+      if(a.available!==true)throw bad("sender",why.sender);
+    }
+    const since=b.enabled ? (cfg.shippedBG&&cfg.since || new Date().toISOString()) : null;
+    const changed=await one(`UPDATE settings SET value=value || $2::jsonb,updated_at=now()
+      WHERE key=$1 AND value=$3::jsonb RETURNING key`,
+      [pref(),JSON.stringify({style,shippedBG:b.enabled,since,by:user.id,at:new Date()}),JSON.stringify(cfg)]);
+    if(!changed)throw bad("stale","Настройките са променени. Обнови страницата.");
+    return dispatchConfig();
   }
   if(!(await hit("sms:admin:"+companyId(),12,60)))throw tooMany();
   if(action==="service-status")return account();
@@ -77,7 +111,7 @@ export async function serviceAdmin(user:Actor, action:string, b:any) {
     const a=await account();
     if(a.balance<=0)throw bad("funds",why.funds);
     if(a.templateCount===null && a.available!==true)throw bad("unavailable",why.unavailable);
-    await setSetting(pref(),{enabled:true,at:new Date(),by:user.id});
+    if(!await active())await setSetting(pref(),{enabled:true,at:new Date(),by:user.id});
     return {enabled:true};
   }
   if(action==="service-test"&&b?.confirm===true&&await active()){
@@ -100,7 +134,8 @@ export function serviceHours(cc:string, now=new Date()){
 }
 
 export async function serviceDraft(o:any,now=new Date()){
-  if(!await active())return null;
+  const cfg=await dispatchConfig();
+  if(!cfg.enabled)return null;
   const cc=orderMarket(o);
   const number=smsDestination(o.phone,cc);
   if(!cc||!tariffs[cc])throw bad("market","Провери държавата на магазина и поръчката. Няма еднозначен пазар за SMS.");
@@ -113,14 +148,20 @@ export async function serviceDraft(o:any,now=new Date()){
   if(key==="shipped" && o.parcel_status!=="in_transit" && !o.cb_shipped && o.cb_status!=="shipped" && o.mw_status!=="shipped")
     throw bad("stage","Изчакай потвърждение, че пратката е изпратена.");
   if(key==="office"&&o.parcel_status!=="at_office")throw bad("stage","Изчакай потвърждение от куриера.");
-  const text=serviceTexts(o,cc)[key];
+  if(key==="shipped" && (cc!=="BG" || o.shop_region==="abroad" || ["bigarena","nextlevel"].includes(o.tracking_source)))
+    throw bad("fulfilment","За тази пратка известяването се управлява от логистичния партньор.");
+  const text=serviceTexts({...o,shipStyle:cfg.style},cc)[key];
   if(!text||text.length>280)throw bad("template","Провери името на магазина и номера на поръчката.");
   const parts=smsParts(text).parts;
-  const id=digest(JSON.stringify([companyId(),o.id,key,o.tracking_no||"",key==="office"?o.office_since:null]));
+  const legacyId=digest(JSON.stringify([companyId(),o.id,key,o.tracking_no||"",key==="office"?o.office_since:null]));
+  // The same carrier waybill can be linked to two orders. Use one key on
+  // both manual and automatic requests, also checking earlier order keys.
+  const id=key==="shipped" && o.tracking_no && o.courier
+    ? digest(JSON.stringify([companyId(),key,o.courier,String(o.tracking_no).trim()])) : legacyId;
   const revision=digest(JSON.stringify([id,number,text,cc,o.stage]));
   if(await one("SELECT 1 FROM optouts WHERE company_id=$1 AND contact=ANY($2::text[]) LIMIT 1",[companyId(),[number.slice(-9),number,String(o.phone||"").replace(/\D/g,"").slice(-9)]]))
     throw bad("optout","Клиентът е отказал контакт.");
-  if(await one("SELECT 1 FROM order_events WHERE order_id=$1 AND kind='sms' AND info->>'requestId'=$2 AND (info->>'status') IN ('accepted','unknown') LIMIT 1",[o.id,id]))
+  if(await one("SELECT 1 FROM order_events WHERE order_id=$1 AND kind='sms' AND info->>'requestId'=ANY($2::text[]) AND (info->>'status') IN ('accepted','unknown') LIMIT 1",[o.id,[legacyId,id]]))
     throw bad("duplicate",why.duplicate);
   return {provider:"zadarma",name:o.customer_name,phone:"+"+number,cc,market:MARKETS[cc].name,lang:MARKETS[cc].langName,
     label:({confirm:"Приета поръчка",shipped:"Изпратена пратка",office:"Чака за получаване"} as Record<string,string>)[key],
@@ -131,9 +172,28 @@ export async function serviceSend(user:Actor,o:any,b:any,now=new Date()){
   const draft=await serviceDraft(o,now);
   if(!draft||b.confirm!==true||draft.revision!==b.revision)throw bad("stale","Данните са променени. Отвори поръчката отново.");
   if(!draft.open)throw bad("hours","SMS до клиент се изпраща от 9 до 21 ч. в България и в страната на получателя.");
+  return submitDraft(o,draft,user.id);
+}
+
+type Draft=NonNullable<Awaited<ReturnType<typeof serviceDraft>>>;
+export async function sendDispatch(o:any,since:string,clock:()=>Date) {
+  const draft=await serviceDraft(o,clock());
+  if(!draft || draft.key!=="shipped" || draft.cc!=="BG" || o.shop_region!=="bg" ||
+    !["speedy","econt"].includes(o.courier) || o.parcel_status!=="in_transit" || !o.tracking_no)
+    throw bad("stage","Няма потвърдено изпращане в България.");
+  if(draft.parts!==1 || !draft.text.includes(o.tracking_no))throw bad("template_size","Текстът надхвърля един SMS.");
+  return submitDraft(o,draft,null,{since,clock});
+}
+
+async function submitDraft(o:any,draft:Draft,userId:number|null,auto?:{since:string;clock:()=>Date}) {
   const {requestId,phone,text,key,parts,cc}=draft;
-  const info={provider:"zadarma",requestId,parts,cc,template:key};
+  const info={provider:"zadarma",requestId,parts,cc,template:key,...(key==="shipped"?{tracking:o.tracking_no}:{}),...(auto?{auto:"shipped"}:{})};
   const rates=await getRates();
+  if(auto){
+    const cfg=await dispatchConfig();
+    if(!cfg.shippedBG||cfg.since!==auto.since)throw bad("off","Спрени автоматични SMS.");
+    if(!serviceHours("BG",auto.clock()))throw bad("hours","Извън часовете за SMS.");
+  }
   let r;
   try {
     r=await remote({op:"send",requestId,number:phone.slice(1),text});
@@ -142,11 +202,11 @@ export async function serviceSend(user:Actor,o:any,b:any,now=new Date()){
       const status=e.code==="unknown"?"unknown":"rejected";
       const err=why[e.code]||why.unknown;
       await addEvent(o.id,"sms",status==="unknown"?"SMS с неясен статус. "+err:"SMS не е изпратен. "+err,
-        {...info,ok:false,status,error:err},user.id);
+        {...info,ok:false,status,error:err},userId,auto?"OrderDesk":null);
     }
     throw e;
   }
-  await addEvent(o.id,"sms","SMS до "+phone+": "+text,{...info,ok:true,cost:r.cost,currency:r.currency,costEur:r.cost/rateFor(r.currency,rates),status:"accepted"},user.id)
+  await addEvent(o.id,"sms",(auto?"Автоматичен SMS (изпратена пратка) до ":"SMS до ")+phone+": "+text,{...info,ok:true,cost:r.cost,currency:r.currency,costEur:r.cost/rateFor(r.currency,rates),status:"accepted"},userId,auto?"OrderDesk":null)
     .catch(()=>{throw new HttpError(503,"unknown","Zadarma прие SMS-а, но записът в хронологията не успя. Не изпращай повторно.")});
   return {status:"accepted",cost:r.cost,currency:r.currency,parts};
 }

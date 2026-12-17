@@ -78,11 +78,29 @@
           <div><b>Zadarma</b> · <span id="serviceMode" role="status"></span></div>
           <button type="button" class="btn" id="serviceSwitch" hidden></button>
         </div>
-        <div class="small">
-          В <a href="/poruchki/">Поръчки</a> избери „Изпрати SMS“. OrderDesk подготвя текста според статуса на поръчката и езика на пазара.
-          <div class="muted">Изпращаш ръчно. През Zadarma няма автоматични съобщения и рекламни оферти.</div>
+        <div class="note stack" id="dispatchBox" hidden>
+          <div class="row spread">
+            <div><b>Изпратена пратка · България</b><div class="small" role="status" id="dispatchStatus"></div></div>
+            <button type="button" class="btn sm" id="dispatchSwitch" hidden>Включи автоматичния SMS</button>
+          </div>
+          <div class="small">Един SMS след потвърдено приемане от Спиди или Еконт, между 9 и 21 ч. Около 0,15 € на пратка. За чужбина известява BigArena.</div>
+          <div class="row wrap">
+            <label class="small">Текст на SMS-а
+              <select id="dispatchStyle">
+                <option value="standard">Поръчка, куриер и товарителница</option>
+                <option value="brief">Кратък текст</option>
+                <option value="cod">С наложен платеж, когато е известен</option>
+              </select>
+            </label>
+            <button type="button" class="btn sm" id="dispatchSave" hidden>Запиши текста</button>
+          </div>
+          <div class="small"><b>Примерни текстове</b></div>
+          <div id="dispatchPreviews" class="small" style="display:grid;gap:6px;overflow-wrap:anywhere"></div>
+          <div class="small muted">Магазинът и номерата се попълват от поръчката. При дълги данни текстът се съкращава до една SMS част.</div>
+          <a class="small" href="/kol-centar/#sms">Преглед на изпратените SMS</a>
         </div>
         <div id="serviceAccount" class="note" role="status" hidden></div>
+        <div class="small">Ръчни служебни съобщения от <a href="/poruchki/">Поръчки</a> → „Изпрати SMS“</div>
         <div id="serviceMarkets" class="small muted"></div>
         <div class="row" id="serviceActions" hidden>
           <button type="button" class="btn sm" id="serviceCheck">Провери пазарите</button>

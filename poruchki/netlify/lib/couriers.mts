@@ -5,7 +5,7 @@ import { env } from "./http.mts";
 
 export type Creds = { user: string; pass: string };
 export type ParcelStatus = "prepared" | "in_transit" | "at_office" | "delivered" | "returned" | "refused";
-export type ParcelEvent = { officeArrival?:boolean; delivered?: boolean; at: string | null; text: string; place?: string };
+export type ParcelEvent = { dispatchAt?: string; officeArrival?:boolean; delivered?: boolean; at: string | null; text: string; place?: string };
 export type ParcelState = {
   status: ParcelStatus;
   text: string; // what the courier says, in Bulgarian
@@ -88,6 +88,12 @@ export function speedyState(opsIn: any[]): ParcelState {
   }
   // Only "Получена информация за пратка" (148): the waybill exists, the courier has not taken the parcel.
   if (ops.every((o) => SP_PREPARED.has(o.code))) return { ...base, status: "prepared", final: false, deliveredAt: null };
+  // Only a physical scan counts for dispatch. A label, forecast, failed
+  // pickup or a later redirect must never start a shipment notification.
+  const scan = ops.find(o => [1,2,11,21,39].includes(o.code));
+  if (scan?.at && base.events.length && !ops.some(o =>
+    [38,44,114,115,116,120,121,125,127,128,129,134,176,1134].includes(o.code)))
+    base.events[0].dispatchAt = scan.at;
   return { ...base, status: "in_transit", final: false, deliveredAt: null };
 }
 
@@ -212,6 +218,9 @@ export function econtState(st: any): ParcelState {
     return { ...base, status: "at_office", final: false, deliveredAt: null, officeAt: base.at };
   }
   if (en.startsWith("awaiting") || bg.startsWith("очаква предаване") || lastType === "prepared" || !types.length) return { ...base, status: "prepared", final: false, deliveredAt: null };
+  const handover = base.dispatchedAt || raw.filter(e => e?.destinationType && e.destinationType !== "prepared").map(e => toIso(e.time)).filter(Boolean).sort()[0];
+  if (handover && base.events.length && !/отмен|анули|пренасоч|cancel|redirect|undeliver|неуспеш/.test(bg+" "+en))
+    base.events[0].dispatchAt = handover;
   return { ...base, status: "in_transit", final: false, deliveredAt: null };
 }
 

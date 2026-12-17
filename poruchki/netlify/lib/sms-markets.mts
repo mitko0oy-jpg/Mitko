@@ -53,7 +53,7 @@ export function orderMarket(o: any): string {
     const raw = String(field || "").trim();
     if (!raw) continue;
     // ConvertBuilder uses EL for Greece on orders from the GR shop.
-    const hint = /^EL$/i.test(raw) ? "GR" : /^[A-Za-z]{2}$/.test(raw) ? market(raw) : shopCountry({ label: raw });
+    const hint = /^BGR$/i.test(raw) ? "BG" : /^EL$/i.test(raw) ? "GR" : /^[A-Za-z]{2}$/.test(raw) ? market(raw) : shopCountry({ label: raw });
     if (hint) hints.add(hint);
     else if (/^[A-Za-z]{2}$/.test(raw)) return "";
     else needsInternational = true;
@@ -75,6 +75,29 @@ function storeLabel(o: any): string {
   const domain = String(o.shop_domain || "").trim().replace(/^https?:\/\//i, "").replace(/^www\./i, "");
   const stem = /^([a-z0-9][a-z0-9-]{0,29})\.(?:[a-z]{2,6}|convertbuilder\.com)\/?$/i.exec(domain)?.[1];
   return stem || "";
+}
+
+// Keep the tracking number intact and shorten the wording before dropping
+// the order number. Omit COD unless it belongs to this exact active waybill.
+export function bgShippingText(o:any, style="standard"){
+  const store=storeLabel(o);
+  const number=String(o.order_no ?? "").trim().replace(/^#/,"");
+  const waybill=String(o.tracking_no ?? "").trim();
+  const courier=o.courier==="speedy"?"Спиди":o.courier==="econt"?"Еконт":"";
+  if(!store||!courier||!/^\d{6,24}$/.test(waybill)||!/^(?=.*\d)[a-zA-Z0-9][a-zA-Z0-9-]{0,39}$/.test(number))return "";
+  const transit=courier==="Спиди"?"със Спиди":"с Еконт";
+  const amount=Number(o.waybill?.cod ?? o.waybill_cod);
+  const hasCod=!o.paid && o.tracking_source==="own" && (o.currency||"EUR")==="EUR" &&
+    String(o.waybill?.number ?? o.waybill_no)===waybill && Number.isFinite(amount) && amount>0 && amount<=5000;
+  const cod=hasCod && style==="cod" ? ` НП ${amount.toFixed(2).replace(".",",")} €.`:"";
+  const short=`${store}. Изпратихме поръчка №${number}. ${courier} №${waybill}.`;
+  return [
+    ...(cod?[`${store}. Пратката Ви е на път. ${courier} №${waybill}.${cod}`,
+              `${store}. На път ${transit} №${waybill}.${cod}`]:[]),
+    ...(style==="brief"?[]:[`${store}. Поръчка №${number} е на път ${transit}. Пратка №${waybill}.`]),
+    short,`${store}. Пратката Ви е на път. ${courier} №${waybill}.`,
+    `${store}. На път ${transit}. №${waybill}.`
+  ].find(t=>t.length<=70)||"";
 }
 
 /** Ready-to-send order notifications. Missing identifying data means no template. */
@@ -100,5 +123,6 @@ export function serviceTexts(o: any, cc: string): Record<string, string> {
   const info = /^(?=.*\d)[A-Za-z0-9][A-Za-z0-9-]{0,31}$/.test(tracking) ? ` ${trackingLabel} ${tracking}.` : "";
   const prefix = shop + ". ";
   const tracked = prefix + shipped + info;
-  return { confirm: prefix + confirm, shipped: tracked.length <= 70 ? tracked : prefix + shipped, office: prefix + office };
+  const local=code==="BG"?bgShippingText(o,o.shipStyle):"";
+  return { confirm: prefix + confirm, shipped: local || (tracked.length <= 70 ? tracked : prefix + shipped), office: prefix + office };
 }

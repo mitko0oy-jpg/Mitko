@@ -88,13 +88,41 @@ function setupServiceSms(service) {
 
   const toggle = $("serviceSwitch"), test = $("serviceTest"), check = $("serviceCheck");
   const box = $("serviceConfirm"), result = $("serviceResult"), routes = $("serviceRoutes");
+  const ship = $("dispatchSwitch");
+  let shipped = service.shippedBG === true;
   let enabled = service.enabled === true, last4 = "", pending = false;
+  const style=$("dispatchStyle"), saveStyle=$("dispatchSave");
+  let current=service.style || "standard";
+  const preview=()=>{
+    if(!ship || !style || !service.examples?.[style.value])return;
+    $("dispatchPreviews").innerHTML=service.examples[style.value].map(t=>`<div>${esc(t)}</div>`).join("");
+    saveStyle.hidden=!enabled||!service.canManage||style.value===current;
+  };
+  if(ship && style && service.examples?.[current]) {
+    $("dispatchBox").hidden=false;
+    style.value=current;
+    style.onchange=preview;
+    preview();
+  }
   function showMode() {
     $("serviceMode").textContent = enabled ? "Служебните SMS са включени" : "Служебните SMS са изключени";
     $("serviceMode").className = enabled ? "ok" : "muted";
     toggle.textContent = enabled ? "Изключи служебните SMS" : "Включи служебните SMS";
     toggle.classList.toggle("primary", !enabled);
     test.hidden = !enabled || !last4;
+    if (ship) {
+      ship.hidden = !service.canManage || !enabled;
+      ship.disabled = pending;
+      if(style){
+        style.disabled=!enabled||!service.canManage||pending;
+        saveStyle.disabled=pending;
+        preview();
+      }
+      ship.classList.toggle("primary",!shipped);
+      ship.textContent = shipped ? "Спри автоматичния SMS" : "Включи автоматичния SMS";
+      $("dispatchStatus").textContent = shipped && enabled ? "Автоматичният SMS е включен" : "Автоматичният SMS е изключен";
+      $("dispatchStatus").className = shipped && enabled ? "small ok" : "small muted";
+    }
   }
   showMode();
   if (service.canManage !== true) return;
@@ -125,6 +153,8 @@ function setupServiceSms(service) {
   async function run(label, action) {
     if (pending) return;
     pending = true;
+    if(ship)ship.disabled=true;
+    if(style)style.disabled=saveStyle.disabled=true;
     box.hidden = true;
     toggle.disabled = check.disabled = test.disabled = $("serviceSend").disabled = true;
     result.hidden = false;
@@ -146,7 +176,20 @@ function setupServiceSms(service) {
   toggle.onclick = () => run("Записвам…", async () => {
     const r = await post("enable", { enabled: !enabled });
     enabled = r.enabled === true;
+    if(!enabled)shipped=false;
     return enabled ? "Можеш да изпращаш SMS от поръчките." : "Изпращането през Zadarma е спряно.";
+  });
+  if(ship)ship.onclick = () => run("Записвам настройката за България…",async()=>{
+    const r=await post("shipped",{enabled:!shipped,style:shipped?current:style.value});
+    style.value=current=r.style;
+    shipped=r.shippedBG===true;
+    return shipped ? "Включено само за нови изпращания в България." : "Автоматичният SMS е спрян.";
+  });
+  if(saveStyle)saveStyle.onclick=()=>run("Записвам текста…",async()=>{
+    const r=await post("style",{style:style.value});
+    style.value=current=r.style;
+    shipped=r.shippedBG===true;
+    return "Текстът е записан.";
   });
   check.onclick = () => run("Проверявам подателите без изпращане…", async () => {
     routes.hidden = true;

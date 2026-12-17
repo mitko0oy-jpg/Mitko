@@ -11,7 +11,9 @@ import { addEvent } from "./edit.mts";
 import { env } from "./http.mts";
 import { optedOut, shortUnsubLink } from "./reminders.mts";
 import { fillTemplate, sendSms, smsSettings, toLatin, type ReorderRule } from "./sms.mts";
-import { inCompany } from "./tenant.mts";
+import { inCompany, companyId, ENV_COMPANY } from "./tenant.mts";
+import { dispatchConfig } from "./service-sms.mts";
+import { runBgDispatch } from "./bg-dispatch.mts";
 
 /** The day of waiting by Sofia days (the arrival day is day 1) – the same count as the badge in the list. */
 const DAY_SQL = `((now() AT TIME ZONE 'Europe/Sofia')::date - (o.office_since AT TIME ZONE 'Europe/Sofia')::date + 1)`;
@@ -87,6 +89,10 @@ export async function runOfficeReminders(deadline: number) {
 // ---- 2) The parcel is on its way ----
 
 export async function runShippedSms(deadline: number) {
+  if(companyId()===ENV_COMPANY && (await dispatchConfig()).enabled) {
+    if(quietNow())return {skipped:"night"};
+    return runBgDispatch(deadline);
+  }
   const cfg = await smsSettings();
   if (!cfg.shippedAuto.on) return { skipped: "off" };
   if (!cfg.token) return { skipped: "no sms" };
