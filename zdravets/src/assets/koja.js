@@ -1,6 +1,6 @@
 /* Здравец Натура · крем за кожа, версия „Кошер“: избор на пакет на живо, размер на текста,
    „Спри движението“ и наклонът на питата при движение на мишката. Без външни библиотеки.
-   Бутонът „Купи“ води към поръчката на избраната оферта (data-kj-to на реда ѝ). */
+   Бутонът „Купи“ носи data-pack с ключа на избрания пакет – поръчката я прави app.js; ред с data-kj-to води направо към своя адрес. */
 (function () {
   var root = document.querySelector('.kj');
   if (!root) return;
@@ -19,11 +19,11 @@
     var shots = pick.querySelectorAll('[data-kj-shot]');
     var show = function (input) {
       var d = input.dataset;
-      for (var i = 0; i < shots.length; i++) shots[i].classList.toggle('on', shots[i].getAttribute('data-kj-shot') === d.kjShotFor);
+      for (var i = 0; i < shots.length; i++) shots[i].classList.toggle('on', shots[i].getAttribute('data-kj-shot') === (d.kjShotFor || input.value));
       if (name) name.textContent = d.kjName;
       if (sub) sub.textContent = d.kjSub.replace(/&nbsp;/g, '\u00a0');
       if (price) price.textContent = d.kjPrice.replace(/&nbsp;/g, '\u00a0');
-      if (buy) { buy.setAttribute('data-kj-to', d.kjTo || ''); buy.textContent = d.kjLabel + ' – ' + d.kjPrice.replace(/&nbsp;/g, '\u00a0'); }
+      if (buy) { buy.setAttribute('data-kj-to', d.kjTo || ''); buy.setAttribute('data-pack', d.kjTo ? '' : input.value); buy.textContent = d.kjLabel + ' – ' + d.kjPrice.replace(/&nbsp;/g, '\u00a0'); }
     };
     pick.addEventListener('change', function (e) { if (e.target && e.target.name === 'kj-pack') show(e.target); });
     // „Купи“ води към поръчката на избраната оферта (адресът е в data-kj-to на реда ѝ)
