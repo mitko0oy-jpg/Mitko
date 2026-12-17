@@ -60,6 +60,22 @@
 
 /* how many sets of the three decks: shown once one deck of each kind is picked */
 .bx-sets{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--bx-soft)}
+/* the tick for the book-game under the decks (data-bundle-book) */
+.bx-book{position:relative;display:grid;grid-template-columns:26px 36px minmax(0,1fr) auto;gap:11px;align-items:center;margin:12px 0 0;padding:10px 12px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 2px var(--bx-line);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:box-shadow .2s,background-color .2s}
+.bx-book.on{background:var(--bx-soft);box-shadow:inset 0 0 0 2.5px var(--bx-acc)}
+.bx-book input{position:absolute;opacity:0;pointer-events:none}
+.bx-book:has(input:focus-visible){outline:3px solid var(--bx-acc);outline-offset:3px}
+.bx-book-tick{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:#fff;color:transparent;box-shadow:inset 0 0 0 2px var(--bx-line)}
+.bx-book-tick svg{width:17px;height:17px}
+.bx-book.on .bx-book-tick{background:var(--bx-acc);color:#fff;box-shadow:none}
+.bx-book img{display:block;width:36px;height:auto;border-radius:3px;box-shadow:0 6px 10px -6px rgba(0,0,0,.5)}
+.bx-book-t{display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left}
+.bx-book-t b{color:var(--bx-ink);font-weight:800;font-size:16px;line-height:1.25}
+.bx-book-t small{color:var(--bx-muted);font-size:14px;line-height:1.3}
+.bx-book-p{display:flex;flex-direction:column;align-items:flex-end;gap:1px;white-space:nowrap}
+.bx-book-p s{color:var(--bx-muted);font-size:13.5px}
+.bx-book-p b{color:var(--bx-ok);font-weight:800;font-size:18px}
+@media (max-width:420px){.bx-book{grid-template-columns:24px 30px minmax(0,1fr) auto;gap:9px;padding:9px 10px}.bx-book img{width:30px}.bx-book-t b{font-size:15px}.bx-book-p b{font-size:17px}}
 .bx-sets[hidden]{display:none}
 .bx-sets-t{flex:1 1 120px;min-width:0;display:flex;flex-direction:column;line-height:1.25}
 .bx-sets-t b{font-weight:800;font-size:16.5px}

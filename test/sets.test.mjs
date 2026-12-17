@@ -71,3 +71,16 @@ test("what the address says is what the cart held", () => {
   assert.equal(o.sets, 2);
   assert.deepEqual(o.more, c(1, 1, 0));
 });
+
+// the picker's tick for the book-game: the order goes to the cart checkout, which adds the extra
+import { kasaLink, setsQuery as setsQueryOf } from "../public/assets/sets.js";
+
+test("the cart checkout's address says the package, the sets and the extras", () => {
+  assert.equal(kasaLink("/komplekt/poruchka", "lit-1"), "/komplekt/poruchka?p=lit-1");
+  assert.equal(kasaLink("/komplekt/poruchka", "lit-1", 1, ["dos"]), "/komplekt/poruchka?p=lit-1&x=dos");
+  assert.equal(kasaLink("/komplekt/poruchka", "ezik-mat", 1, ["dos"]), "/komplekt/poruchka?p=ezik-mat&x=dos");
+  assert.equal(kasaLink("/komplekt/poruchka", "trio", 2, ["dos"]), "/komplekt/poruchka?p=trio&n=2&x=dos");
+  assert.equal(kasaLink("/komplekt/poruchka", "trio", 3), "/komplekt/poruchka?p=trio&n=3");
+  // the same address the picker already made for two sets
+  assert.equal(kasaLink("/k", "trio", 2), `/k?${setsQueryOf({ lit: 2, ezik: 2, mat: 2 })}`);
+});

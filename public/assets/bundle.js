@@ -13,9 +13,9 @@
 // store.delivery, store.freeFrom) win, as everywhere else.
 import { ROOT } from "/assets/eb-root.js";
 import {
-  DECKS, DECK_KEYS, LADDER, PRICES, CHECKOUT, KASA, DELIVERY_FROM, FREE_SHIP_FROM, MAX_DECKS, TRIO_GIFT, ORDER_GIFT, CONTACT, comboKey,
+  DECKS, DECK_KEYS, LADDER, PRICES, CHECKOUT, KASA, DELIVERY_FROM, FREE_SHIP_FROM, MAX_DECKS, TRIO_GIFT, ORDER_GIFT, CONTACT, EXTRAS, comboKey,
 } from "/assets/store-config.js";
-import { MAX_SETS, setsQuery } from "/assets/sets.js";
+import { MAX_SETS, setsQuery, kasaLink } from "/assets/sets.js";
 
 const L = window.EB_LANDING || {};
 const set = L.store || {};
@@ -57,6 +57,10 @@ function mount(box) {
   for (const k of (box.dataset.bundle || "lit").split(/[\s,]+/)) if (k in c && n(c) < MAX_DECKS) c[k]++;
   // how many whole sets of the three kinds (more than one only with one deck of each picked)
   let sets = 1;
+  // data-bundle-book: a tick under the decks adds the book-game „Литературни досиета“ (EXTRAS.dos); with it
+  // the order goes to the cart checkout, which puts the book after the decks
+  const BOOK = "bundleBook" in box.dataset ? EXTRAS.dos : null;
+  let book = false;
 
   const tile = (k) => `
     <div class="bx-deck" data-k="${k}">
@@ -87,6 +91,12 @@ function mount(box) {
       </div>
       <p class="bx-sets-max" hidden>В една поръчка влизат до ${MAX_SETS} комплекта. За повече се обади на <a href="tel:${CONTACT.tel}">${CONTACT.phone}</a>.</p>
     </div>
+    ${BOOK ? `<label class="bx-book">
+      <input type="checkbox"><span class="bx-book-tick" aria-hidden="true">${ICON.check}</span>
+      <img src="${media}${BOOK.img.replace(".webp", "-mini.webp")}" alt="" width="160" height="227" loading="lazy" decoding="async">
+      <span class="bx-book-t"><b>Добави книжката „Литературни досиета“</b><small>Черно-бял формат · книга-игра по творбите за НВО</small></span>
+      <span class="bx-book-p">${BOOK.was > BOOK.price ? `<s>${eur(BOOK.was)}</s>` : ""}<b>+ ${eur(BOOK.price)}</b></span>
+    </label>` : ""}
     <div class="bx-sum" aria-live="polite">
       <p class="bx-names"></p>
       <p class="bx-price"><b></b><s></s><span class="bx-save"></span></p>
@@ -110,6 +120,10 @@ function mount(box) {
     const many = sets > 1;
     const p = key ? price(key, count) * sets : 0;
     const was = regular(c) * sets;
+    // the book, when it is ticked: once, whatever the number of sets
+    const add = BOOK && book && count ? BOOK.price : 0;
+    const total = p + add;
+    if (BOOK) { $(".bx-book input").checked = book; $(".bx-book").classList.toggle("on", book); }
     for (const el of box.querySelectorAll(".bx-deck")) {
       const q = c[el.dataset.k];
       el.classList.toggle("on", q > 0);
@@ -146,12 +160,12 @@ function mount(box) {
     tip.classList.toggle("warn", Boolean(note));
     // the sum
     const names = DECK_KEYS.filter((k) => c[k]).map((k) => (c[k] > 1 ? `${c[k]} × ${DECKS[k].short}` : DECKS[k].short));
-    $(".bx-names").textContent = count ? `${many ? `${sets} комплекта: ` : ""}${names.join(" + ")} · ${DECK_KEYS.reduce((s, k) => s + c[k] * cards(k), 0) * sets} карти` : "";
-    $(".bx-price b").textContent = count ? eur(p) : "";
-    $(".bx-price s").textContent = was > p ? eur(was) : "";
+    $(".bx-names").textContent = count ? `${many ? `${sets} комплекта: ` : ""}${names.join(" + ")} · ${DECK_KEYS.reduce((s, k) => s + c[k] * cards(k), 0) * sets} карти${add ? " + книжката" : ""}` : "";
+    $(".bx-price b").textContent = count ? eur(total) : "";
+    $(".bx-price s").textContent = was > p ? eur(was + add) : "";
     $(".bx-save").textContent = was > p ? `Спестяваш ${eur(was - p)}` : "";
     $(".bx-save").hidden = !(was > p);
-    const free = count && freeFrom && p >= freeFrom;
+    const free = count && freeFrom && total >= freeFrom;
     $(".bx-ship").innerHTML = count ? `${ICON.truck}<span>${free ? "<b>Безплатна доставка</b>" : `Доставка от ${eur(delivery)}`} · преглед преди плащане</span>` : "";
     // the gifts
     const gift = $(".bx-gift");
@@ -159,12 +173,15 @@ function mount(box) {
     gift.hidden = !count || !gifts.length;
     if (!gift.hidden) gift.innerHTML = `${ICON.gift}<span><b>${trio && giftNow() ? "Още подаръци" : gifts.length > 1 ? "Подаръци" : "Подарък"}:</b> ${gifts.join(" и ")} (PDF)</span>`;
     // the button
-    $(".bx-go-l").textContent = count ? `Поръчай – ${eur(p)}` : "Избери тесте";
-    if (key) { go.href = many ? `${kasa}?${setsQuery(Object.fromEntries(DECK_KEYS.map((k) => [k, sets])))}` : goOf(key); go.removeAttribute("aria-disabled"); }
+    $(".bx-go-l").textContent = count ? `Поръчай – ${eur(total)}` : "Избери тесте";
+    if (key) {
+      go.href = add ? kasaLink(kasa, key, sets, ["dos"]) : many ? `${kasa}?${setsQuery(Object.fromEntries(DECK_KEYS.map((k) => [k, sets])))}` : goOf(key);
+      go.removeAttribute("aria-disabled");
+    }
     else { go.removeAttribute("href"); go.setAttribute("aria-disabled", "true"); }
     box.dataset.key = key || "";
     // "count" is one set's decks; "sets" says how many such sets, "price" is for all of them
-    box.dispatchEvent(new CustomEvent("eb-bundle-change", { bubbles: true, detail: { key, count: { ...c }, price: p, sets } }));
+    box.dispatchEvent(new CustomEvent("eb-bundle-change", { bubbles: true, detail: { key, count: { ...c }, price: p, sets, book: Boolean(add), total } }));
   };
 
   const full = () => {
@@ -179,11 +196,18 @@ function mount(box) {
     note = "";
     if (d.set) for (const k of DECK_KEYS) c[k] = Math.max(0, Math.min(MAX_DECKS, d.set[k] || 0));
     sets = d.set ? Math.max(1, Math.min(MAX_SETS, Math.floor(d.sets) || 1)) : 1;
+    if ("book" in d) book = Boolean(d.book);
     if (d.add && d.add in c && !c[d.add]) { if (n(c) >= MAX_DECKS) full(); else c[d.add] = 1; }
     if (d.remove && d.remove in c) c[d.remove] = 0;
     render();
   });
-  const tell = () => document.dispatchEvent(new CustomEvent("eb-bundle", { detail: { set: { ...c }, sets, from: box } }));
+  const tell = () => document.dispatchEvent(new CustomEvent("eb-bundle", { detail: { set: { ...c }, sets, book, from: box } }));
+  box.addEventListener("change", (e) => {
+    if (!e.target.closest(".bx-book")) return;
+    book = e.target.checked;
+    render();
+    tell();
+  });
   box.addEventListener("click", (e) => {
     // one set more or less
     const s = e.target.closest("[data-s]");

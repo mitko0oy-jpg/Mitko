@@ -44,3 +44,8 @@ export function orderOf(q) {
   for (const k of DECK_KEYS) more[k] -= whole;
   return { pkg, sets, more };
 }
+
+// The address of the cart checkout for a package: kasa?p=<package>[&n=<sets>][&x=<extras>]. The picker
+// uses it when an extra is ticked (the book-game "dos"): the cart checkout adds the extra after the decks.
+export const kasaLink = (kasa, key, sets = 1, extras = []) =>
+  `${kasa}?p=${encodeURIComponent(key)}${sets > 1 ? `&n=${sets}` : ""}${extras.length ? `&x=${extras.join(",")}` : ""}`;
