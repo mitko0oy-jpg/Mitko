@@ -9,6 +9,7 @@
 //    order's variables plus the order-confirmation agent's script and first
 //    sentence. A caller with no pending call gets the normal incoming line:
 //    Стела with the zdravets.eu catalogue (agent/inbound-zdravets*), filled in per call.
+import {sofiaNow} from "./format.mjs";
 import {catalog,shortZ,eduGuide,inboundEdu,eduConfirmation,education} from "./catalog.mjs";
 import {readNight,rulesFor} from "./night-state.mjs";
 import { requestCallback } from "./zadarma.mjs";
@@ -133,6 +134,10 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
       });
   // An order-confirmation call (the ElevenLabs order agent): its script plus the hard situations from git.
   if (!bundled && !pending.agentId && script?.prompt) script = { ...script, prompt: `${script.prompt}\n\n${ORDER_SITUATIONS}` };
+  if (pending.script==="pickup" && script?.prompt && sofiaNow(now).hour>=18) {
+    // Resolve at answer time, including calls queued before 18:00 in Sofia.
+    script.prompt=script.prompt.replace("Извинете за безпокойството. Приятен ден!", "Извинете за безпокойството. Лека вечер!");
+  }
   if(script?.prompt&&!pending.agentId){
     const productInfo=edu?eduGuide(e,now):shortZ(z);
     const task=confirmEdu?"confirm":pending.script||"confirm";

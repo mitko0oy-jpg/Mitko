@@ -59,13 +59,11 @@ async function stopReason(deps, to, clock, claimed = false) {
   const check = () => {
     if (!to || to !== ownerPhone(config.testPhone)) return "Няма валиден тестов номер на собственика.";
     if (!config.ready || config.callRoute !== "zadarma") return "Тестовата линия през Zadarma не е настроена.";
-    if (config.pausedByEnv) return "Изходящите тестове са спрени от настройките в Netlify.";
     if (!inCallingHours(BG_HOURS, clock())) return "Обажданията са между 10:00 и 19:00 ч. българско време.";
     return "";
   };
   const block = check();
   if (block) return block;
-  if ((await getSettings(store)).paused) return "Обажданията са на пауза.";
   if (await lineBusy(store, clock(), claimed ? testLineKey : "")) return busy;
   const { blobs } = await store.list({ prefix:"order/" });
   for (let i=0; i<blobs.length; i+=10) {
@@ -73,7 +71,6 @@ async function stopReason(deps, to, clock, claimed = false) {
     if (orders.some(order => order?.state === "calling")) return busy;
   }
   if ((await alreadyCalled(store, null, to))?.doNotCall) return "За този номер е отбелязан отказ от обаждания.";
-  if ((await getSettings(store)).paused) return "Обажданията са на пауза.";
   return check();
 }
 
@@ -94,7 +91,11 @@ export async function deskDemo(deps, input, clock = () => new Date()) {
   if (!privatePickupTest(variables)) fail("Изолирането на тестовете не е налично.");
   const key = "desk-demo/v1/" + scenario + "/" + voice;
   const prior = await store.getWithMetadata(key, json);
-  const bind = token => digest([token, scenario, voice, to, script, first, variables]);
+  // Owner-only manual practice is independent of customer queue settings.
+  // A change to either pause still invalidates an outstanding preview.
+  const stops=async()=>[!!config.pausedByEnv,!!(await getSettings(store)).paused].join("/");
+  const policy=await stops();
+  const bind = token => digest([token, scenario, voice, to, script, first, variables,policy]);
   const fresh = () => prior?.data?.until > clock().getTime() && /^[a-f0-9]{64}$/.test(prior.data.digest || "") &&
     timingSafeEqual(bind(permit), Buffer.from(prior.data.digest, "hex"));
   if (dial && !fresh()) fail(expired);
@@ -115,7 +116,7 @@ export async function deskDemo(deps, input, clock = () => new Date()) {
       line ? { onlyIfMatch:line.etag } : { onlyIfNew:true })).modified) fail(busy);
   const stopped = await stopReason(deps, to, clock, true);
   if (stopped) fail(stopped);
-  if (!fresh() || !(await store.setJSON(key, { used:true }, { onlyIfMatch:prior.etag })).modified) fail(expired);
+  if (policy!==await stops() || !fresh() || !(await store.setJSON(key, { used:true }, { onlyIfMatch:prior.etag })).modified) fail(expired);
   // Never retry after an indeterminate response or release the shared line early.
   try {
     const result = await deps.call({ to, variables, script });
