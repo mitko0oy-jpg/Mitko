@@ -4,6 +4,11 @@
 body{background:#FFF6E1}
 .payment-step-wrapper{font-family:'Fira Sans',system-ui,'Segoe UI',Arial,sans-serif;font-feature-settings:"locl" 0;color:#24150A}
 .payment-step-wrapper .checkouts-wrapper{background:#FFF6E1!important}
+/* една колона, подравнена с „Вашият избор“ (724 px): формата на ConvertBuilder идва със сива лява колона и дясна с продуктите.
+   Отстоянията на колоната са с !important в темата – затова ги слага app.js (renderKojaKasa → dress) направо на елемента. */
+.widget.widget-checkout{margin-top:0!important;background:#FFF6E1}
+.payment-step-wrapper .checkouts-wrapper .checkout-info,.payment-step-wrapper .checkouts-wrapper .checkout-summary{float:none!important;width:100%!important;background:transparent!important;box-sizing:border-box!important}
+.payment-step-wrapper .checkouts-wrapper .checkout-info-inner,.payment-step-wrapper .checkouts-wrapper .checkout-summary-inner{max-width:724px!important;margin:0 auto!important;float:none!important}
 .payment-step-wrapper h3,.payment-step-wrapper h2{font-family:'Fira Sans Condensed','Fira Sans',Arial,sans-serif!important;font-size:25px!important;font-weight:800!important;color:#24150A!important;letter-spacing:0!important}
 .payment-step-wrapper [data-role="member"]>h3,.payment-step-wrapper h3.address-title{display:none!important}
 .payment-step-wrapper input:not([type=checkbox]):not([type=radio]):not(.cart-row-quantity):not(.iti__search-input),.payment-step-wrapper select{font-size:19px!important;min-height:58px!important;border:2px solid #D9C9A3!important;border-radius:14px!important;color:#24150A!important;background:#fff!important}

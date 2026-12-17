@@ -1255,6 +1255,11 @@ function renderKojaKasa() {
   // сумата точно над бутона „Завърши поръчката“ (взима се от формата; редовете ѝ с продуктите са скрити)
   const eur = v => String(v || '').replace(/^\s*€\s*([\d.,]+)\s*$/, (m, n) => n.replace('.', ',') + ' €');
   function totals() {
+    // колоните на формата: еднакви отстояния отляво и отдясно (темата ги задава с !important, затова са на самия елемент)
+    document.querySelectorAll('.payment-step-wrapper .checkout-info-inner, .payment-step-wrapper .checkout-summary-inner').forEach(i => {
+      const col = i.parentElement;
+      if (col && col.dataset.kjk !== '1') { col.dataset.kjk = '1'; col.style.setProperty('padding', '8px 18px 22px', 'important'); }
+    });
     const btns = document.querySelector('.payment-step-wrapper .next-prev-buttons');
     if (!btns) return;
     const read = s => { const x = document.querySelector('.payment-step-wrapper ' + s); return x ? x.textContent.trim() : ''; };
