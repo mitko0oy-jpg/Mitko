@@ -27,14 +27,12 @@ function render(template,variables) {
   return text;
 }
 
-async function stopReason(deps,o,to,now,practiceOnPause,claimed=false) {
+async function stopReason(deps,o,to,now,claimed=false) {
   const {config,store}=deps;
   if (!to || to!==phone(config.testPhone)) return "Няма валиден тестов номер на собственика.";
   if (to===phone(o.phone)) return "Тестовият номер съвпада с този на получателя. Обаждането е блокирано.";
   if (!config.ready || config.callRoute!=="zadarma") return "Линията за тест с Елена през Zadarma не е настроена.";
-  if (config.pausedByEnv) return "Всички изходящи обаждания са спрени от Netlify (CALLS_PAUSED).";
-  if (Boolean((await getSettings(store)).paused)!==practiceOnPause)
-    return "Променена или активна пауза на обажданията. Отвори отново учебния тест.";
+  if (config.pausedByEnv || (await getSettings(store)).paused) return "Изходящите обаждания са на пауза.";
   if (!inCallingHours(BG_HOURS,now)) return "Тестовите обаждания са от 10:00 до 19:00 ч. българско време.";
   const marks = await Promise.all([
     alreadyCalled(store,null,to),
@@ -80,13 +78,10 @@ export async function runPickupTest(deps,input,clock=()=>new Date(),telegramOrde
   const to=phone(config.testPhone);
   // No contact, address, phone, prompt or raw order identifier in these locks.
   const key=demo ? "pickup-test/v1/demo/"+sofiaDay(clock()) : "pickup-test/v1/stays/"+hash([id,since]);
-  // Like /test, a manually confirmed, fictional exercise to TEST_PHONE never
-  // runs the customer queue. A pause change invalidates the signed preview.
-  const practiceOnPause=demo && !telegramOrder && (await getSettings(store)).paused===true;
-  const digest=hash([id,since,day,attempt,trackingNo,phone(o.phone),to,variables,first,reminder,practiceOnPause]);
+  const digest=hash([id,since,day,attempt,trackingNo,phone(o.phone),to,variables,first,reminder]);
   const prior=await store.getWithMetadata(key,json);
   const reason=prior?.data?.dialed ? (demo?"Вече е заявен учебен тест днес. Следващият е възможен утре.":used)
-    : await stopReason(deps,o,to,clock(),practiceOnPause);
+    : await stopReason(deps,o,to,clock());
   if (action==="preview" || action==="demoPreview") {
     if (!reason) {
       const result=await store.setJSON(key,{digest,until:clock().getTime()+ttl},prior?{onlyIfMatch:prior.etag}:{onlyIfNew:true});
@@ -101,7 +96,7 @@ export async function runPickupTest(deps,input,clock=()=>new Date(),telegramOrde
   const line=await store.getWithMetadata(testLineKey,json);
   if (line?.data?.until>now || !(await store.setJSON(testLineKey,{until:now+ttl},line?{onlyIfMatch:line.etag}:{onlyIfNew:true})).modified)
     return failed(busy);
-  const stopped=await stopReason(deps,o,to,clock(),practiceOnPause,true);
+  const stopped=await stopReason(deps,o,to,clock(),true);
   if (stopped) return failed(stopped);
   const claim=await store.setJSON(key,{dialed:true},prior?{onlyIfMatch:prior.etag}:{onlyIfNew:true});
   if (!claim.modified) return failed("Тестът е променен или вече е заявен.");
