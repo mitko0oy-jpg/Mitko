@@ -87,9 +87,10 @@
 
 @media (max-width:420px){
   .of-main{gap:9px;padding:10px 12px}
-  .of-pic img{height:46px}
-  .of-pic img+img{margin-left:-16px}
-  .of-pic-3 img+img{margin-left:-22px}
+  .of-pic img{height:42px}
+  .of-pic img+img{margin-left:-20px}
+  .of-pic-3 img+img{margin-left:-27px}
+  .of-perks span{font-size:13px}
   .of-t b{font-size:16px}
   .of-p b{font-size:19px}
   .of-pair,.of-sets{padding-left:12px}
