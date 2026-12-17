@@ -47,7 +47,9 @@ test("the bar says the offer and until when – not what the deck cost before", 
   for (const p of PAGES) {
     const bar = barOf(fs.readFileSync(new URL(`../public/magazin/${p}/index.html`, import.meta.url), "utf8"));
     assert.ok(bar, `${p}: no offer bar`);
-    assert.match(bar, /Допълнително намаление до 18\.12/, p);
+    // until 20.12.2026 (Митко, 17.12: two days more than the first 18.12)
+    assert.match(bar, /Допълнително намаление до 20\.12/, p);
+    assert.match(bar, /data-promo-until="2026-12-20T23:59:59\+02:00"/, p);
     assert.match(bar, /24,90/, p);
     assert.doesNotMatch(bar, /pb-was|Тестето беше|39,90|27,90/, p);
   }
