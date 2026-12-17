@@ -2679,9 +2679,45 @@ function renderKojaKasa() {
     document.body.appendChild(k);
   }
 
+  // доставката, както в /kasa: офисът на Еконт е избран по подразбиране (иначе при 3 + 1 формата избира първия метод
+  // в списъка – „до адрес“ – и безплатната доставка до офис не се вижда); изборът на клиента се помни (zn_ship)
+  let shipKind = local.get('zn_ship', null);
+  if (!['econt', 'speedy', 'address'].includes(shipKind)) shipKind = null;
+  let autoClicks = 0, picking = false;
+  const kindOf = s => /спиди|speedy/i.test(s) ? 'speedy' : /еконт|econt/i.test(s) ? 'econt' : 'address';
+  const SHIP_LABEL = { econt: 'До офис на Еконт', speedy: 'До офис на Спиди', address: 'До адрес (с куриер)' };
+  const ADDR_HINT = { econt: 'Офис на Еконт – име или адрес на офиса', speedy: 'Офис на Спиди – име или адрес на офиса', address: 'Улица, номер, блок, вход, апартамент' };
+  document.addEventListener('change', e => {
+    const x = e.target;
+    if (e.isTrusted && !picking && x && x.name === 'shippingOption' && x.closest('label')) { shipKind = kindOf(x.closest('label').textContent); local.set('zn_ship', shipKind); }
+  }, true);
+  function fixShipping() {
+    const wrap = document.querySelector('.payment-step-wrapper [data-role="shipping-methods"]');
+    if (!wrap) return;
+    const rows = [...wrap.querySelectorAll('label')].map(l => {
+      const inp = l.querySelector('input[type="radio"]'), name = l.querySelector('span:not(.price)');
+      return inp && name ? { l, inp, name, kind: kindOf(name.textContent) } : null;
+    }).filter(Boolean);
+    if (!rows.length) return;
+    rows.forEach(r => {
+      const tn = [...r.name.childNodes].find(n => n.nodeType === 3 && n.textContent.trim());
+      if (tn && tn.textContent.trim() !== SHIP_LABEL[r.kind]) tn.textContent = SHIP_LABEL[r.kind];
+    });
+    let cur = rows.find(r => r.inp.checked);
+    const office = rows.find(r => r.kind === 'econt') || rows.find(r => r.kind !== 'address');
+    const want = shipKind ? rows.find(r => r.kind === shipKind) : (!cur || cur.kind === 'address' ? office : null);
+    if (want && want !== cur && autoClicks < 6) { autoClicks++; picking = true; try { want.l.click(); } finally { picking = false; } cur = want; }
+    const kind = cur ? cur.kind : 'address';
+    const addr = document.querySelector('.payment-step-wrapper input[name="shippingAddress"]');
+    if (addr && addr.placeholder !== ADDR_HINT[kind]) addr.placeholder = ADDR_HINT[kind];
+    const city = document.querySelector('.payment-step-wrapper input[name="shippingCity"]');
+    if (city && city.placeholder !== 'Град или село') city.placeholder = 'Град или село';
+  }
+
   // сумата точно над бутона „Завърши поръчката“ (взима се от формата; редовете ѝ с продуктите са скрити)
   const eur = v => String(v || '').replace(/^\s*€\s*([\d.,]+)\s*$/, (m, n) => n.replace('.', ',') + ' €');
   function totals() {
+    fixShipping();
     // колоните на формата: еднакви отстояния отляво и отдясно (темата ги задава с !important, затова са на самия елемент)
     document.querySelectorAll('.payment-step-wrapper .checkout-info-inner, .payment-step-wrapper .checkout-summary-inner').forEach(i => {
       const col = i.parentElement;
@@ -2703,7 +2739,8 @@ function renderKojaKasa() {
     const w = document.querySelector('.payment-step-wrapper');
     if (!w) { if (n < 100) setTimeout(() => watch(n + 1), 300); return; }
     totals();
-    try { new MutationObserver(() => totals()).observe(w, { subtree: true, childList: true, characterData: true }); } catch (e) {}
+    let q = 0;
+    try { new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0; totals(); }); }).observe(w, { subtree: true, childList: true, characterData: true }); } catch (e) {}
     setInterval(totals, 1500);
   })(0);
 
@@ -2711,7 +2748,7 @@ function renderKojaKasa() {
   // в количката: точно един пакет от избора, 1 брой; други продукти (от сайта) остават и тогава формата показва редовете си
   async function choose(id) {
     if (working) return;
-    working = true; box.classList.add('is-busy'); say('Подготвяме поръчката…');
+    working = true; autoClicks = 0; box.classList.add('is-busy'); say('Подготвяме поръчката…');
     try {
       let o = await Cart.get();
       for (const it of (o.items || []).filter(i => IDS.includes(i.productId) && (i.productId !== id || (i.quantity || 1) !== 1))) await Cart.remove(it.productId, true);
