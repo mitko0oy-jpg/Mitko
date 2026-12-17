@@ -73,6 +73,34 @@
 
     <section class="card stack" id="smsCard">
       <h2 id="sms">SMS</h2>
+      <div id="serviceSms" class="stack" hidden>
+        <div class="row spread">
+          <div><b>Zadarma</b> · <span id="serviceMode" role="status"></span></div>
+          <button type="button" class="btn" id="serviceSwitch" hidden></button>
+        </div>
+        <div class="small">
+          В <a href="/poruchki/">Поръчки</a> избери „Изпрати SMS“. OrderDesk подготвя текста според статуса на поръчката и езика на пазара.
+          <div class="muted">Изпращаш ръчно. През Zadarma няма автоматични съобщения и рекламни оферти.</div>
+        </div>
+        <div id="serviceAccount" class="note" role="status" hidden></div>
+        <div id="serviceMarkets" class="small muted"></div>
+        <div class="row" id="serviceActions" hidden>
+          <button type="button" class="btn sm" id="serviceCheck">Провери пазарите</button>
+          <button type="button" class="btn sm" id="serviceTest" hidden>Тестов SMS до мен</button>
+        </div>
+        <div id="serviceConfirm" class="note" hidden>
+          <p id="serviceQuestion" style="margin:0 0 10px"></p>
+          <div class="row">
+            <button type="button" id="serviceSend" class="btn primary">Изпрати 1 платен SMS</button>
+            <button type="button" id="serviceCancel" class="btn">Отказ</button>
+            <a class="small" href="https://zadarma.com/en/tariffs/sms/bulgaria/" target="_blank" rel="noopener">Тарифа за България</a>
+          </div>
+        </div>
+        <div id="serviceResult" class="small" role="status" hidden></div>
+        <div id="serviceRoutes" class="small" role="status" hidden></div>
+      </div>
+      <details class="stack" id="otherSms" open>
+      <summary class="muted small" style="cursor:pointer" hidden>Друг доставчик · SMSAPI</summary>
       <p class="muted small">SMS-ите се пращат през <a href="https://www.smsapi.bg/" target="_blank" rel="noopener">SMSAPI</a> (~0,05 € за SMS, без договор). Там: регистрация → OAuth токени → нов токен с право „SMS“ → постави го тук. Името на подателя (до 11 латински букви, напр. BeeVenom) се одобрява от SMSAPI.</p>
       <div id="smsState" class="small"></div>
       <form id="smsForm" class="grid2">
@@ -104,6 +132,7 @@
         </fieldset>
       </form>
       <p class="muted small">В текстовете може: {име}, {номер}, {сума}, {магазин}, {товарителница}, {куриер}, {офис}; в „време за нова поръчка“ и {продукт}, {дни}, {линк}, {отписване}.</p>
+      </details>
     </section>
 
     <section class="card stack" id="nekCard">

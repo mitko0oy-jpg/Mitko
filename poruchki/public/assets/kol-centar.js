@@ -636,7 +636,7 @@ async function loadSms() {
   $("smsTiles").innerHTML = [
     tile("Изпратени", num(d.totals.sent), `${num(d.totals.parts)} части`),
     tile("Неуспешни", num(d.totals.failed), d.totals.failed ? "виж причината в списъка" : "всички са тръгнали"),
-    tile("Цена ≈", eur(d.totals.cost, true), `по ${String(d.totals.pricePerPart).replace(".", ",")} € на част (SMSAPI)`),
+    tile("Цена ≈", eur(d.totals.cost, true), `Zadarma по отчет · SMSAPI по ориентировъчна цена`),
     tile("По вид", types.length ? types.slice(0, 3).map(([, v]) => `${esc(v.label)} <b>${num(v.n)}</b>`).join("<br>") : "–"),
   ].join("");
   const list = d.sms;
@@ -650,7 +650,7 @@ async function loadSms() {
           <td>${x.order_id ? `<a href="/poruchka/?id=${x.order_id}">№ ${esc(x.order_no || x.order_id)}</a>` : "–"}</td>
           <td><div class="kc-smstext">${esc(x.text)}</div></td>
           <td class="r">${x.ok ? num(x.parts) : "–"}</td>
-          <td>${x.ok ? `<span class="kc-chip good">изпратен</span>` : `<span class="kc-chip bad" title="${esc(x.error)}">не е изпратен</span><div class="muted small">${esc(x.error.slice(0, 120))}</div>`}</td></tr>`,
+          <td>${x.provider==="zadarma" && x.status==="unknown" ? '<span class="kc-chip warn">Провери в Zadarma</span>' : x.ok ? (x.provider==="zadarma" ? `<span class="kc-chip good">Приет от Zadarma</span><div class="muted small">${eur(x.cost,true)}</div>` : `<span class="kc-chip good">изпратен</span>`) : `<span class="kc-chip bad" title="${esc(x.error)}">не е изпратен</span><div class="muted small">${esc(x.error.slice(0, 120))}</div>`}</td></tr>`,
         )
         .join("")}</tbody></table></div>
       <div class="row spread small" style="margin-top:8px"><span class="muted">страница ${d.page + 1}</span><span class="row" style="gap:6px"><button class="btn sm" id="sPrev" ${d.page ? "" : "disabled"}>‹ Назад</button><button class="btn sm" id="sNext" ${list.length === 50 ? "" : "disabled"}>Напред ›</button></span></div>`

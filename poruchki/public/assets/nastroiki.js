@@ -79,6 +79,98 @@ try {
 
 
 // ---- SMS ----
+function setupServiceSms(service) {
+  if (!service || !Array.isArray(service.markets) || !$("serviceSms")) return;
+  $("serviceSms").hidden = false;
+  $("otherSms").open = false;
+  $("otherSms").querySelector("summary").hidden = false;
+  $("serviceMarkets").textContent = service.markets.join(" · ");
+
+  const toggle = $("serviceSwitch"), test = $("serviceTest"), check = $("serviceCheck");
+  const box = $("serviceConfirm"), result = $("serviceResult"), routes = $("serviceRoutes");
+  let enabled = service.enabled === true, last4 = "", pending = false;
+  function showMode() {
+    $("serviceMode").textContent = enabled ? "Служебните SMS са включени" : "Служебните SMS са изключени";
+    $("serviceMode").className = enabled ? "ok" : "muted";
+    toggle.textContent = enabled ? "Изключи служебните SMS" : "Включи служебните SMS";
+    toggle.classList.toggle("primary", !enabled);
+    test.hidden = !enabled || !last4;
+  }
+  showMode();
+  if (service.canManage !== true) return;
+  toggle.hidden = $("serviceActions").hidden = false;
+  const post = (action, body) => api(`/api/sms/service-${action}`, { method: "POST", body });
+  const amount = (n, currency) => `${Number(n).toLocaleString("bg-BG", { minimumFractionDigits: 2, maximumFractionDigits: 5 })} ${currency}`;
+  const sender = (available) => available === true ? "има подател" : available === false ? "няма подател" : "няма данни за подател";
+
+  const account = $("serviceAccount");
+  account.hidden = false;
+  account.textContent = "Проверявам връзката със Zadarma…";
+  api("/api/sms/service-status").then((s) => {
+    last4 = /^\d{4}$/.test(s.last4) ? String(s.last4) : "";
+    account.textContent = `Връзката със Zadarma работи · Баланс ${amount(s.balance, s.currency)}`;
+    const phone = document.createElement("div");
+    phone.className = "small";
+    phone.textContent = last4 ? `Тестов номер •••• ${last4} · ${sender(s.available)}` : "Няма записан тестов номер.";
+    account.append(phone);
+    showMode();
+  }).catch((e) => {
+    account.classList.add("err");
+    account.textContent = e.message;
+  });
+
+  async function run(label, action) {
+    if (pending) return;
+    pending = true;
+    box.hidden = true;
+    toggle.disabled = check.disabled = test.disabled = $("serviceSend").disabled = true;
+    result.hidden = false;
+    result.className = "small muted";
+    result.textContent = label;
+    try {
+      result.textContent = await action();
+      result.className = "small ok";
+      result.hidden = !result.textContent;
+    } catch (e) {
+      result.className = "small err";
+      result.textContent = e.message;
+    } finally {
+      toggle.disabled = check.disabled = test.disabled = $("serviceSend").disabled = false;
+      pending = false;
+      showMode();
+    }
+  }
+  toggle.onclick = () => run("Записвам…", async () => {
+    const r = await post("enable", { enabled: !enabled });
+    enabled = r.enabled === true;
+    return enabled ? "Можеш да изпращаш SMS от поръчките." : "Изпращането през Zadarma е спряно.";
+  });
+  check.onclick = () => run("Проверявам подателите без изпращане…", async () => {
+    routes.hidden = true;
+    const r = await post("routes", {});
+    routes.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:8px">${r.routes.map((v) =>
+      `<div><b>${esc(v.name)}</b> · <span class="${v.available === true ? "ok" : v.available === false ? "err" : "muted"}">${sender(v.available)}</span></div>`).join("")}</div>
+      <p class="muted">Проверката е по примерни префикси. Няма изпратени SMS-и. Наличният подател не гарантира доставка.</p>`;
+    routes.hidden = false;
+    return "";
+  });
+  test.onclick = () => {
+    if (!enabled || !last4 || pending) return;
+    result.hidden = true;
+    $("serviceQuestion").textContent = `Да изпратя ли един тестов SMS до •••• ${last4}? Цената е около 0,15 € за една част до България и се приспада от баланса в Zadarma.`;
+    box.hidden = false;
+  };
+  $("serviceCancel").onclick = () => { box.hidden = true; };
+  $("serviceSend").onclick = () => {
+    if (box.hidden || !enabled || !last4 || pending) return;
+    run("Изпращам един тестов SMS…", async () => {
+      const r = await post("test", { last4, confirm: true });
+      if (r.status !== "accepted") throw Error("Няма потвърждение от Zadarma. Провери историята преди нов опит.");
+      return `Zadarma прие SMS за •••• ${last4} · ${amount(r.cost, r.currency)}. Провери дали го получи.`;
+    });
+  };
+}
+
 function renderSms(d) {
   const acc = d.account;
   $("smsState").innerHTML = d.disconnected
@@ -149,7 +241,10 @@ $("smsTest").onclick = () =>
     const r = await api("/api/sms/test", { method: "POST", body: { phone: $("smsTestPhone").value } });
     say(`Пробният SMS е изпратен (${r.parts} SMS).`);
   });
-api("/api/sms/settings?check=1").then(renderSms).catch((e) => say(e.message, false));
+api("/api/sms/settings?check=1").then((d) => {
+  renderSms(d);
+  setupServiceSms(d.service);
+}).catch((e) => say(e.message, false));
 
 // ---- nekorekten.com ----
 function renderNek(d) {

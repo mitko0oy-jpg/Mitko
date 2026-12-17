@@ -1,3 +1,4 @@
+import { serviceAdmin, serviceSend, serviceSettings, serviceDraft } from "../lib/service-sms.mts";
 import type { Config } from "@netlify/functions";
 import { requireUser } from "../lib/auth.mts";
 import { companyId } from "../lib/tenant.mts";
@@ -9,7 +10,7 @@ import { fillTemplate, PRICE_PER_PART, saveSmsSettings, sendSms, smsParts, smsPr
 async function order(id: unknown) {
   const n = Number(id);
   if (!Number.isSafeInteger(n) || n <= 0) throw bad("order", "Няма такава поръчка.");
-  const o = await one<any>("SELECT o.*, s.label AS shop_label, s.domain AS shop_domain FROM orders o JOIN shops s ON s.id = o.shop WHERE o.id = $1 AND s.company_id = $2", [n, companyId()]);
+  const o = await one<any>("SELECT o.*, s.label AS shop_label, s.domain AS shop_domain, s.region AS shop_region, s.active AS shop_active FROM orders o JOIN shops s ON s.id = o.shop WHERE o.id = $1 AND s.company_id = $2", [n, companyId()]);
   if (!o) throw notFound("Няма такава поръчка.");
   o.total = Number(o.total);
   return o;
@@ -23,9 +24,12 @@ export default handle(async (req) => {
   const u = new URL(req.url).searchParams;
 
   if (req.method === "GET") {
+    if (what === "service-status") return json(await serviceAdmin(user, what, {}));
     // The SMS window: every template already filled in for this order.
     if (what === "draft") {
       const o = await order(u.get("order"));
+      const draft = await serviceDraft(o);
+      if (draft) return json(draft);
       const s = await smsSettings();
       const filled = Object.fromEntries(Object.entries(s.templates).map(([k, t]) => [k, fillTemplate(t.text, o)]));
       const suggested = o.stage === "at_office" ? "office" : o.tracking_no ? "shipped" : "confirm";
@@ -35,7 +39,7 @@ export default handle(async (req) => {
       const s = await smsSettings();
       let account = null;
       if (s.token && u.get("check") === "1") account = await smsProfile(s.token).catch((e) => ({ error: e.message }));
-      return json({ ...publicSettings(s), account });
+      return json({ ...publicSettings(s), account, service: await serviceSettings(user) });
     }
     if (what === "count") {
       const text = String(u.get("text") || "");
@@ -47,7 +51,15 @@ export default handle(async (req) => {
   if (req.method !== "POST") throw notFound();
   const b = await body(req);
 
+  if (["service-enable","service-routes","service-test"].includes(what)) return json(await serviceAdmin(user, what, b));
+
+  if (what === "service-send") {
+    if (!(await hit(`sms:${user.id}`, 40, 600))) throw bad("rate", "Твърде много SMS за кратко време. Изчакай малко.");
+    return json(await serviceSend(user, await order(b.orderId), b));
+  }
+
   if (what === "send") {
+    if ((await serviceSettings(user))?.enabled) throw bad("stale","Отвори SMS прозореца отново за актуалния текст.");
     if (!(await hit(`sms:${user.id}`, 40, 600))) throw bad("rate", "Твърде много SMS за кратко време. Изчакай малко.");
     const o = await order(b.orderId);
     const raw = str(b.text, 700);
@@ -64,7 +76,7 @@ export default handle(async (req) => {
     const s = await saveSmsSettings(b);
     let account = null;
     if (s.token) account = await smsProfile(s.token).catch((e) => ({ error: e.message }));
-    return json({ ...publicSettings(s), account });
+    return json({ ...publicSettings(s), account, service: await serviceSettings(user) });
   }
 
   // A real SMS to a number of your choice, to see how it arrives.

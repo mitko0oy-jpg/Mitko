@@ -42,6 +42,7 @@ export async function openSms(orderId) {
     d.querySelector("[data-close]").onclick = () => d.close();
     return false;
   }
+  if (data.provider === "zadarma") return serviceWindow(d, orderId, data);
   return new Promise((resolve) => {
     let sent = false;
     d.onclose = () => resolve(sent);
@@ -99,5 +100,52 @@ export async function openSms(orderId) {
       }
     };
     pick(key);
+  });
+}
+
+// The server creates a new preview immediately before submission and rejects
+// stale revisions. Only the order ID and the reviewed revision leave the dialog.
+function serviceWindow(d, orderId, data) {
+  const price = data.prices.map(n => Number(n).toFixed(2).replace(".", ",")).join("–");
+  return new Promise(resolve => {
+    let sent = false;
+    d.onclose = () => resolve(sent);
+    d.innerHTML = `
+      <div class="mh"><div><h2>${esc(data.label)}</h2>
+      <div class="muted small">${esc(data.market)} · ${esc(data.lang)}</div></div>
+      <button class="iconbtn" data-close aria-label="Затвори">✕</button></div>
+      <div class="mb stack">
+        <div><b>${esc(data.name || "Получател")}</b><div>${esc(data.phone)}</div></div>
+        <div class="note" style="overflow-wrap:anywhere;line-height:1.55">${esc(data.text)}</div>
+        <div class="small">Zadarma · ${data.parts} SMS · около ${price} €</div>
+        <div class="muted small">Сумата се приспада от баланса на кол центъра. Точната цена се записва в хронологията.</div>
+        <div class="err small" role="alert" data-problem>${data.open ? "" : "Можеш да изпратиш SMS между 9 и 21 ч. в България и в страната на получателя."}</div>
+      </div>
+      <div class="mf"><button class="btn" data-close>Отказ</button>
+      <button class="btn primary" data-submit ${data.open ? "" : "disabled"}>Изпрати SMS</button></div>`;
+    const wireClose = () => d.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>d.close());
+    wireClose();
+    const submit = d.querySelector("[data-submit]");
+    submit.onclick = async () => {
+      if (submit.disabled || !data.open) return;
+      submit.disabled = true;
+      submit.textContent = "Изпращам…";
+      d.querySelectorAll("[data-close]").forEach(b=>b.disabled=true);
+      d.oncancel = e=>e.preventDefault();
+      try {
+        const r = await api("/api/sms/service-send", {method:"POST", body:{orderId, revision:data.revision,confirm:true}});
+        if(r.status !== "accepted") throw Error("Провери дневника на Zadarma преди нов опит.");
+        sent = true;
+        d.innerHTML = `<div class="mh"><h2>Zadarma прие SMS-а</h2></div>
+          <div class="mb">${esc(data.phone)} · ${esc(String(r.cost).replace(".", ","))} ${esc(r.currency)}
+          <p>Потвърждение за доставка се проверява в дневника на Zadarma.</p></div>
+          <div class="mf"><button class="btn primary" data-close>Затвори</button></div>`;
+        wireClose();
+      } catch(e) {
+        d.querySelector("[data-problem]").textContent = e.message || "Провери статуса преди нов опит.";
+        submit.hidden=true;
+        d.querySelectorAll("[data-close]").forEach(b=>b.disabled=false);
+      } finally { d.oncancel = null; }
+    };
   });
 }

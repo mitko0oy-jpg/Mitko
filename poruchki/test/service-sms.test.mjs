@@ -1,0 +1,95 @@
+import {test,before,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {NetlifyDB} from '@netlify/database-dev';
+import {q,closeDatabase,getSetting} from '../netlify/lib/db.mts';
+import {withCompany} from '../netlify/lib/tenant.mts';
+import {serviceAdmin,serviceSettings,serviceDraft,serviceHours,serviceSend} from '../netlify/lib/service-sms.mts';
+import {smsSettings} from '../netlify/lib/sms.mts';
+import {smsList} from '../netlify/lib/calls.mts';
+const db=new NetlifyDB({logger:()=>{}});
+const owner={id:1,owner:true,role:"admin"}, staff={id:2,owner:false,role:"staff"};
+const calls=[], testDate=new Date("2026-12-17T11:00:00Z");
+const base={id:1,shop:'bg',shop_label:'BeeVenom BG',shop_region:'bg',order_no:'1500',phone:'0888000000',stage:'new'};
+const token=randomBytes(40).toString('hex');
+const task=f=>withCompany(1,f);
+let issue=false;
+const original=globalThis.fetch;
+before(async()=>{
+ process.env.NETLIFY_DB_URL=await db.start();
+ await db.applyMigrations(new URL('../netlify/database/migrations/', import.meta.url).pathname);
+ process.env.AGENT_TOKEN=token;
+ process.env.AGENT_URL="https://disabled.invalid";
+ globalThis.fetch=async (url,options)=>{
+   assert.equal(url,process.env.AGENT_URL+'/api/desk-sms');
+   assert.equal(options.headers.authorization,'Bearer '+token);
+   const b=JSON.parse(options.body);calls.push(b);
+   if(b.op==="status")return Response.json({ok:true,balance:10,currency:"EUR",templateCount:4,last4:"0123"});
+   if(["check","ownerCheck"].includes(b.op))return Response.json({ok:true,available:true});
+   if(issue)throw Error('timeout');
+   return Response.json({ok:true,status:"accepted",cost:0.15,currency:"EUR"});
+ };
+ await q("INSERT INTO shops(id,label,domain,company_id) VALUES ('bg','BeeVenom BG','test.invalid',1)");
+ await q("INSERT INTO users(id,email,password_hash,name,role,company_id,is_owner) VALUES (1,'test@example.invalid','none','Test','admin',1,true)");
+ await q("INSERT INTO orders(id,shop,cb_id,order_no,ordered_at,day,cb_status,customer_name,phone,note,items) SELECT n,'bg',n,n::text,now(),current_date,'new','Test','0888000000','','[]'::jsonb FROM generate_series(1,2) n");
+});
+after(async()=>{globalThis.fetch=original;await closeDatabase();await db.stop()});
+test('account ownership and isolation',async()=>{
+ await withCompany(2,async()=>{assert.equal(await serviceSettings(owner),null);await assert.rejects(serviceAdmin(owner,"service-status",{}))});
+ await task(async()=>{
+   await assert.rejects(serviceAdmin(staff,"service-enable",{enabled:true}));
+   assert.equal(await serviceDraft(base),null);
+   assert.equal(calls.length,0);
+   assert.ok((await serviceAdmin(owner,"service-enable",{enabled:true})).enabled);
+   assert.equal((await serviceSettings(owner)).markets.length,8);
+   assert.equal((await serviceSettings(staff)).canManage,false);
+   const r=await serviceAdmin(owner,"service-routes",{});
+   assert.equal(r.routes.filter(x=>x.available).length,8);
+   assert.equal((await smsSettings()).token,"");
+   assert.equal(await getSetting("cart_reminders@1"),null);
+   assert.ok(calls.every(x=>["status","check","ownerCheck"].includes(x.op)));
+ });
+});
+test('owner test is separate, confirmed, masked and contains no customer data',()=>task(async()=>{
+ await assert.rejects(serviceAdmin(owner,"service-test",{last4:"1234",confirm:true}));
+ await assert.rejects(serviceAdmin(staff,"service-test",{last4:"0123",confirm:true}));
+ await serviceAdmin(owner,"service-test",{last4:"0123",confirm:true,phone:"other",text:"other"});
+ assert.deepEqual(Object.keys(calls.at(-1)),['op','requestId']);
+ assert.equal(calls.at(-1).op,'ownerTest');
+ await assert.rejects(serviceAdmin(owner,"service-test",{last4:"0123",confirm:true}));
+}));
+test('reject invalid states, changing numbers, optouts and quiet hours',()=>task(async()=>{
+ const b={confirm:true,revision:(await serviceDraft(base,testDate)).revision};
+ for(const stage of ["delivered","returned","archived","canceled","abandoned","duplicate","shipped","at_office"])await assert.rejects(serviceDraft({...base,stage}));
+ await assert.rejects(serviceSend(owner,{...base,phone:"0888000001"},b,testDate),{code:'stale'});
+ assert.equal(serviceHours("SK",new Date("2026-12-17T07:15Z")),false);
+ await assert.rejects(serviceSend(owner,base,b,new Date('2026-12-17T19:00Z')),{code:'hours'});
+ await q("INSERT INTO optouts(company_id,contact) VALUES(1,'888000000')");
+ await assert.rejects(serviceSend(owner,base,b,testDate),{code:"optout"});
+ await q("DELETE FROM optouts WHERE company_id=1");
+ assert.equal(calls.some(x=>x.op==="send"),false);
+}));
+test('accepted status, real cost, linked timeline and no duplicate',()=>task(async()=>{
+ const draft=await serviceDraft(base,testDate);
+ const b={confirm:true,revision:draft.revision,text:"do not use",phone:"do not use"};
+ const receipt=await serviceSend(owner,base,b,testDate);
+ assert.equal(receipt.status,"accepted");
+ assert.equal(calls.at(-1).text,draft.text);
+ assert.equal(calls.at(-1).number,"359888000000");
+ await assert.rejects(serviceSend(owner,base,b,testDate),{code:'duplicate'});
+ const report=await smsList(new URLSearchParams());
+ assert.equal(report.totals.sent,1);
+ assert.equal(report.totals.cost,.15);
+ assert.equal(report.sms[0].status,"accepted");
+ assert.equal(report.sms[0].order_id,1);
+}));
+test('timeout remains unknown and cannot cause an automatic retry',()=>task(async()=>{
+ issue=true;
+ const o={...base,id:2,stage:"shipped",parcel_status:"in_transit",tracking_no:"1234"};
+ const b={revision:(await serviceDraft(o,testDate)).revision,confirm:true};
+ await assert.rejects(serviceSend(owner,o,b,testDate),{code:"unknown"});
+ await assert.rejects(serviceSend(owner,o,b,testDate),{code:"duplicate"});
+ assert.equal(calls.filter(x=>x.op==="send").length,2);
+ await serviceAdmin(owner,"service-enable",{enabled:false});
+ assert.equal(await serviceDraft(base),null);
+}));
