@@ -6,7 +6,7 @@ import fontkit from "@pdf-lib/fontkit";
 import { BOLD, REGULAR } from "./invoice-fonts.mts";
 import { amountWords, bgDate, invoiceNo, money, price, qtyText } from "./invoice-words.mts";
 
-export type PdfParty = { name?: string; eik?: string; vatNo?: string; address?: string; mol?: string; phone?: string; email?: string; iban?: string; bank?: string; bic?: string };
+export type PdfParty = { name?: string; eik?: string; vatNo?: string; exNo?: string; address?: string; mol?: string; phone?: string; email?: string; iban?: string; bank?: string; bic?: string };
 export type PdfInvoice = {
   number: number;
   kind: "invoice" | "credit" | "proforma";
@@ -183,6 +183,8 @@ export async function invoicePdf(inv: PdfInvoice): Promise<Uint8Array> {
     ["Фирма / Име", s.name || "", true],
     ["ЕИК", s.eik || ""],
     ["ДДС №", registered ? s.vatNo || "" : "не е регистриран по ЗДДС"],
+    // a sale to another EU state under the small-enterprise scheme: the number with „-EX“
+    ...(s.exNo ? ([["Идент. № EX", s.exNo]] as [string, string][]) : []),
     ["Адрес", s.address || ""],
     ["МОЛ", s.mol || ""],
     ["Тел. / Имейл", [s.phone, s.email].filter(Boolean).join(" / ")],
@@ -327,7 +329,9 @@ export async function invoicePdf(inv: PdfInvoice): Promise<Uint8Array> {
   para("Словом:", amountWords(inv.total, cur));
   if (credit) para("Основание:", inv.reason);
   if (!registered) para("Забележка:", "Документът е издаден от лице, което не е регистрирано по ЗДДС – не се начислява ДДС.");
-  else para("Основание за 0% ДДС:", inv.vat_note);
+  // the scheme's basis is long – a short label, so it does not run into the text
+  if (inv.seller.exNo) para("Без ДДС:", inv.vat_note);
+  else if (registered) para("Основание за 0% ДДС:", inv.vat_note);
   if (proforma) para("Важно:", `Проформа фактурата не е данъчен документ. Фактурата се издава след получаване на плащането${inv.due_date ? `, което се очаква до ${bgDate(inv.due_date)}` : ""}.`);
   para("Бележка:", inv.note);
 

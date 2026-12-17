@@ -10,11 +10,13 @@ import { addDays, isDay, sofiaDay } from "./dates.mts";
 import { cKey, companyId, ENV_COMPANY, ownOrder } from "./tenant.mts";
 import { sendEmail, validEmail } from "./email.mts";
 import { addEvent } from "./edit.mts";
-import { accSettings, companyShops, DELIVERED_AT, payKind, r2, splitOrder } from "./sales.mts";
+import { accSettings, companyShops, DELIVERED_AT, payKind, r2, smeCovers, splitOrder } from "./sales.mts";
+import { saveSettings as saveAccSettings } from "./acc.mts";
 import { invoicePdf, type PdfInvoice } from "./invoice-pdf.mts";
 import { bgDate, invoiceNo, money } from "./invoice-words.mts";
 
 export type Seller = { name: string; eik: string; vatNo: string; address: string; mol: string; phone: string; email: string; iban: string; bank: string; bic: string };
+// On an issued document the seller also has `registered` and, for a sale under the EU small-enterprise scheme, `exNo` (BG…-EX).
 export type Buyer = { type: "company" | "person"; name: string; eik: string; vatNo: string; address: string; mol: string; phone: string; email: string };
 export type InvSettings = {
   seller: Seller;
@@ -38,6 +40,8 @@ export const PROFORMA_TEXT =
   "Здравейте, {име}!\n\nИзпращаме Ви проформа фактура № {номер} от {дата} на стойност {сума}. Може да я платите по банков път до {срок}:\n\nПолучател: {фирма}\nIBAN: {iban}\nBIC: {bic}\nБанка: {банка}\nОснование: Проформа № {номер}\n\nСлед плащането ще Ви изпратим фактура.\n\nПоздрави,\n{фирма}";
 const PROFORMA_DAYS = 7;
 const NOT_REGISTERED = "Доставчикът не е регистриран по ЗДДС – не се начислява ДДС.";
+// A sale to another EU state under the EU small-enterprise scheme (the EX number): no VAT, with this basis.
+export const SME_NOTE = "Освободена доставка по режима за малки предприятия в ЕС – чл. 284, пар. 2 от Директива 2006/112/ЕО.";
 export const PAYMENTS = ["Наложен платеж", "По банков път", "С карта", "В брой", "Платено онлайн"];
 
 const s = (v: unknown, max = 200) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : typeof v === "number" ? String(v) : "");
@@ -66,7 +70,7 @@ async function usedNumbers(proforma = false) {
 
 /** The settings as they work now: saved → Netlify defaults (company 1) → what Счетоводство knows (company, ЕИК). */
 export async function invoiceSettings(): Promise<
-  InvSettings & { next: number; lastDate: string; count: number; proformaNextNo: number; proformaCount: number; vatFrom: string; missing: string[] }
+  InvSettings & { next: number; lastDate: string; count: number; proformaNextNo: number; proformaCount: number; vatFrom: string; sme: { no: string; from: string }; missing: string[] }
 > {
   const [saved, acc, used, usedPf] = await Promise.all([getSetting<any>(cKey("invoice")), accSettings(), usedNumbers(), usedNumbers(true)]);
   const sv = saved || {};
@@ -104,6 +108,8 @@ export async function invoiceSettings(): Promise<
     proformaNextNo: Math.max(usedPf.max + 1, set.proformaNext),
     proformaCount: usedPf.count,
     vatFrom: acc.vatFrom || "",
+    // The EX number lives in Счетоводство → Настройки (one value); Фактури → Настройки shows and changes the same.
+    sme: { ...acc.sme },
     missing,
   };
 }
@@ -186,6 +192,8 @@ export async function saveInvoiceSettings(input: any) {
   }
   if (input?.proformaSubject !== undefined) next.proformaSubject = s(input.proformaSubject, 200) || PROFORMA_SUBJECT;
   if (input?.proformaText !== undefined) next.proformaText = (typeof input.proformaText === "string" ? input.proformaText.trim().slice(0, 3000) : "") || PROFORMA_TEXT;
+  // Everything above is checked; a wrong EX number stops here, before anything is saved.
+  if (input?.sme && typeof input.sme === "object") await saveAccSettings({ sme: { no: input.sme.no, from: input.sme.from } });
   await setSetting(cKey("invoice"), next);
   return invoiceSettings();
 }
@@ -317,6 +325,8 @@ export async function draftFor(orderId: number) {
   const taxDate = o.delivered_day && o.delivered_day <= today ? o.delivered_day : today;
   const registered = registeredOn(acc.vatFrom, taxDate);
   const sale = splitOrder({ ...o, delivered_day: taxDate }, acc, shop);
+  // A sale to another EU state from the start of the small-enterprise scheme: no VAT, the EX number on the invoice.
+  const smeOn = smeCovers(acc, sale.country, taxDate);
 
   // The customer: the invoice data they had last time (same phone), else from the order form, else the order.
   const p9 = phone9(o.phone);
@@ -358,12 +368,15 @@ export async function draftFor(orderId: number) {
     order: { id: Number(o.id), order_no: o.order_no, shop: o.shop_label, stage: o.stage, total: Number(o.total_eur), currency: o.currency, delivered_day: o.delivered_day, day: o.day },
     buyer,
     buyerFrom: prev?.buyer ? "previous" : form.eik || form.name ? "form" : "order",
-    lines: sale.lines.map((l) => ({ name: l.name, qty: l.qty, unit: "бр.", gross: l.gross, rate: registered ? l.rate : 0 })),
+    // `usual` – the rate from Счетоводство, for when the scheme is switched off in the editor
+    lines: sale.lines.map((l) => ({ name: l.name, qty: l.qty, unit: "бр.", gross: l.gross, rate: registered && !smeOn ? l.rate : 0, usual: registered ? l.rate : 0 })),
     issueDate: today,
     taxDate,
     dueDate: addDays(today, set.proformaDays),
     payment: PAY_TEXT[payKind(o)] || "Наложен платеж",
     registered,
+    sme: smeInfo(set, smeOn, sale.country),
+    vatNote: smeOn ? SME_NOTE : "",
     payments: PAYMENTS,
     existing,
     openProformas: openProformasOf(existing),
@@ -376,6 +389,8 @@ export async function draftFor(orderId: number) {
 }
 
 type Settings = Awaited<ReturnType<typeof invoiceSettings>>;
+/** For the editor: the EX number, from when, whether it is on for this document and the country of the order. */
+const smeInfo = (set: Settings, on: boolean, country = "") => ({ no: set.sme.no, from: set.sme.from, on, country, note: SME_NOTE });
 const settingsBrief = (set: Settings) => ({
   next: set.next,
   proformaNext: set.proformaNextNo,
@@ -416,6 +431,7 @@ export async function blankDraft() {
     dueDate: addDays(today, set.proformaDays),
     payment: "По банков път",
     registered,
+    sme: smeInfo(set, false),
     payments: PAYMENTS,
     existing: [],
     openProformas: [],
@@ -439,6 +455,7 @@ export async function draftFromProforma(proformaId: number) {
   const [set, acc, buyers, existing] = await Promise.all([invoiceSettings(), accSettings(), knownBuyers(), pf.order_id ? list({ order: pf.order_id }) : Promise.resolve([])]);
   const today = sofiaDay(new Date());
   const registered = registeredOn(acc.vatFrom, today);
+  const smeOn = Boolean(pf.seller?.exNo);
   const o = pf.order_id
     ? await one<any>("SELECT o.id, o.order_no, o.stage, o.total_eur, o.currency, o.day::text AS day, s.label AS shop_label FROM orders o JOIN shops s ON s.id = o.shop WHERE o.id = $1", [pf.order_id])
     : null;
@@ -450,7 +467,7 @@ export async function draftFromProforma(proformaId: number) {
     buyer: pf.buyer as Buyer,
     buyerFrom: "proforma",
     // Same sums with VAT; the rate as in the proforma (made before the VAT registration and invoiced after it → the usual rate).
-    lines: (pf.lines as OutLine[]).map((l) => ({ name: l.name, qty: l.qty, unit: l.unit || "бр.", gross: l.gross, rate: registered ? (pf.seller?.registered === false ? acc.vat.physical : l.rate) : 0 })),
+    lines: (pf.lines as OutLine[]).map((l) => ({ name: l.name, qty: l.qty, unit: l.unit || "бр.", gross: l.gross, rate: registered && !smeOn ? (pf.seller?.registered === false ? acc.vat.physical : l.rate) : 0 })),
     issueDate: today,
     taxDate: today,
     dueDate: "",
@@ -464,7 +481,8 @@ export async function draftFromProforma(proformaId: number) {
     warnings,
     taxWarning: "",
     note: pf.note || "",
-    vatNote: registered && pf.seller?.registered !== false ? pf.vat_note || "" : "",
+    vatNote: smeOn ? pf.vat_note || SME_NOTE : registered && pf.seller?.registered !== false ? pf.vat_note || "" : "",
+    sme: smeInfo(set, smeOn),
     settings: settingsBrief(set),
   };
 }
@@ -480,14 +498,18 @@ async function prepare(input: any, set: Settings, vatDay: string, orderId: numbe
     await ownOrder(one, orderId);
   }
   const registered = registeredOn(set.vatFrom, vatDay);
+  // The EU small-enterprise scheme: the EX number must be set and the day must be from its start; every line is 0%.
+  const sme = input?.sme === true;
+  if (sme && !set.sme.no) throw fail("Няма номер по режима за малки предприятия – напиши го във Фактури → Настройки.");
+  if (sme && set.sme.from && vatDay < set.sme.from) throw fail(`Режимът за малки предприятия е от ${bgDate(set.sme.from)} – документът е с по-ранна дата.`);
   const buyer = cleanBuyer(input?.buyer);
-  const lines = cleanLines(input?.lines, registered);
+  const lines = cleanLines(input?.lines, registered && !sme);
   const calc = compute(lines);
   if (calc.total <= 0) throw fail("Сумата за плащане трябва да е над 0.");
   const zero = calc.rates.some((r) => r.rate === 0 && Math.abs(r.gross) >= 0.01);
-  const vatNote = registered ? s(input?.vatNote, 200) : NOT_REGISTERED;
+  const vatNote = sme ? s(input?.vatNote, 200) || SME_NOTE : registered ? s(input?.vatNote, 200) : NOT_REGISTERED;
   if (registered && zero && !vatNote) throw fail("Има ред с 0% ДДС – напиши основанието (членът от ЗДДС).");
-  const seller = { ...set.seller, vatNo: registered ? set.seller.vatNo : "", registered };
+  const seller = { ...set.seller, vatNo: registered ? set.seller.vatNo : "", registered, ...(sme ? { exNo: set.sme.no } : {}) };
   if (registered && !seller.vatNo) throw fail("Напиши ДДС номера на фирмата във Фактури → Настройки.");
   return { buyer, calc, vatNote, seller };
 }

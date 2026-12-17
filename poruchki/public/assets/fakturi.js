@@ -124,6 +124,12 @@ async function loadSettings() {
       <label>Съставил<input type="text" id="sCompiler" value="${esc(st.compiler)}" ${ro}></label>
     </div>
     <p class="muted small" style="margin:0">${st.vatFrom ? `Регистрация по ДДС от ${esc(st.vatFrom)} (от Счетоводство → Настройки): фактурите с данъчно събитие преди това излизат без ДДС и с „не е регистриран по ЗДДС“.` : `В Счетоводство → Настройки няма дата на регистрацията по ДДС – всички фактури са с ДДС.`}</p>
+    <h2 style="margin-top:8px">Режим за малки предприятия в ЕС</h2>
+    <div class="grid2">
+      <label>Идентификационен № с „-EX“<input type="text" id="sSmeNo" value="${esc(st.sme?.no || "")}" placeholder="BG208651506-EX" ${ro}></label>
+      <label>Режимът важи от<input type="date" id="sSmeFrom" value="${esc(st.sme?.from || "")}" ${ro}></label>
+    </div>
+    <p class="muted small" style="margin:0">Фактура към клиент в друга държава от ЕС с данъчно събитие от тази дата излиза без ДДС, с този номер под „ДДС №“ и с основание за освобождаването (може да се изключи във фактурата). ДДС № остава за продажбите в България. Същото поле е и в Счетоводство → Настройки.</p>
     <h2 style="margin-top:8px">Номерация</h2>
     <div class="row" style="gap:18px;align-items:flex-end;flex-wrap:wrap">
       <div><div class="muted small">Следващата фактура ще бъде</div><div class="nextno">№ ${invNo(st.next)}</div></div>
@@ -164,6 +170,7 @@ async function loadSettings() {
       proformaDays: $("sPfDays").value,
       proformaSubject: $("sPfSubj").value,
       proformaText: $("sPfText").value,
+      sme: { no: $("sSmeNo").value, from: $("sSmeFrom").value },
     };
     if ($("sNext").value.trim()) body.nextNumber = $("sNext").value.trim();
     if ($("sPfNext").value.trim()) body.proformaNext = $("sPfNext").value.trim();

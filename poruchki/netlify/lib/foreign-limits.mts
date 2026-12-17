@@ -1,7 +1,7 @@
 import {q} from "./db.mts";
 import {companyId} from "./tenant.mts";
 import {sofiaDay,addDays} from "./dates.mts";
-import {deliveredBetween,type SaleOrder} from "./sales.mts";
+import {accSettings,deliveredBetween,type SaleOrder} from "./sales.mts";
 
 const key=(s:string)=>s.trim().toLowerCase();
 const cents=(n:number)=>Math.round(n*100);
@@ -38,7 +38,9 @@ export function foreignSummary(orders:SaleOrder[],costs:Map<string,number>,start
 
 export async function foreignReport(){
   const today=sofiaDay(Date.now()),year=today.slice(0,4)+"-01-01";
-  const start=year>"2026-12-09"?year:"2026-12-09";
+  // The start of the scheme: Счетоводство → Настройки (the EX number and its day), else 09.12.2026 as Митко said.
+  const acc=await accSettings(),from=acc.sme.from||"2026-12-09";
+  const start=year>from?year:from;
   const [{orders},rows]=await Promise.all([
     deliveredBetween(year,addDays(today,1)),
     q<any>(`SELECT lower(btrim(l.product)) AS name,
@@ -46,5 +48,5 @@ export async function foreignReport(){
       FROM stock_links l JOIN stock_items i ON i.id=l.item_id
       WHERE i.company_id=$1 GROUP BY 1`,[companyId()])]);
   const costs=new Map<string,number>(rows.map(r=>[r.name,Number(r.cost)]));
-  return {period:foreignSummary(orders,costs,start,today),annual:foreignSummary(orders,costs,year,today)};
+  return {period:foreignSummary(orders,costs,start,today),annual:foreignSummary(orders,costs,year,today),sme:{no:acc.sme.no,from}};
 }

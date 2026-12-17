@@ -452,6 +452,8 @@ async function nastroiki() {
         <label>Имейл на счетоводителя<input type="email" name="a_email" maxlength="200" value="${v(s.accountant.email)}"></label>
         <label>Регистрация по ДДС от месец (ГГГГ-ММ; празно = винаги)<input type="text" name="vatFrom" maxlength="7" placeholder="2026-09" value="${v(s.vatFrom)}"></label>
         <label>Поръчките в OrderDesk са пълни от месец (по-рано – приходи от банката)<input type="text" name="ordersFrom" maxlength="7" placeholder="2026-10" value="${v(s.ordersFrom)}"></label>
+        <label>Режим за малки предприятия в ЕС – № с „-EX“<input type="text" name="smeNo" maxlength="24" placeholder="BG208651506-EX" value="${v(s.sme?.no)}"></label>
+        <label>Режимът за малки предприятия важи от (за лимитите и фактурите)<input type="date" name="smeFrom" value="${v(s.sme?.from)}"></label>
         <label>Собственикът – име за колоната (напр. Митко)<input type="text" name="ownerLabel" maxlength="30" value="${v(s.owner.label)}"></label>
         <label>Имената му в банката (през запетая)<input type="text" name="ownerNames" maxlength="300" value="${v(s.owner.names)}"></label>
         <label>Реалният ДДС за внасяне по месеци (от счетоводителя; по ред: 2026-10 = 2133.44)<textarea name="vatActual" rows="3">${esc(Object.entries(s.vatActual || {}).map(([m, n]) => `${m} = ${n}`).join("\n"))}</textarea></label>
@@ -520,6 +522,7 @@ async function nastroiki() {
             eik: d.eik,
             vatFrom: d.vatFrom,
             ordersFrom: d.ordersFrom,
+            sme: { no: d.smeNo, from: d.smeFrom },
             owner: { label: d.ownerLabel, names: d.ownerNames },
             vatActual: Object.fromEntries(
               String(d.vatActual || "")
@@ -564,6 +567,7 @@ async function limiti(){
     view.innerHTML=`<section class="card stack">
       <div class="row spread"><h2>Малко предприятие · извън България</h2><select aria-label="Период за лимитите" id="foreignRange"><option value="period">От началото на режима през годината</option><option value="annual" ${x===data.annual?"selected":""}>Цялата текуща година до днес</option></select></div>
       <div class="muted">${day(x.start)} – ${day(x.end)} · ${num(t.orders)} доставени поръчки · по дата на доставка</div>
+      <div class="small">${data.sme?.no?`Идентификационен № по режима: <b>${esc(data.sme.no)}</b> · от ${day(data.sme.from)}`:`Номерът с „-EX“ и началото на режима се пишат в <a href="#nastroiki" data-go="nastroiki">Настройки</a>.`}</div>
       <strong role="status" class="${f?'err':''}">${msg}${f&&unclear?" · предварително":""}</strong>
       <div class="small">Сигнал при първия достигнат праг. При 80% и 90% се показва предупреждение. Продажбите продължават.</div></section>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px">

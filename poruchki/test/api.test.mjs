@@ -3111,6 +3111,77 @@ test("proformas: own numbering, due date, bank details in the PDF and the e-mail
   assert.ok((await api(`/api/invoices?order=${o.id}`)).data.invoices.some((x) => x.kind === "proforma" && x.invoice_number === invNext));
 });
 
+test("EU small-enterprise scheme: the EX number in Фактури and Счетоводство, an invoice abroad without VAT and with the number", async () => {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(new Date());
+  const shift = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+  const o = (await api("/api/orders?tab=&q=5090")).data.orders.find((x) => x.order_no === "5090");
+  const company = { type: "company", name: "Kupec s.r.o.", eik: "SK2020000001", address: "Hlavná 1, Košice", email: "kupec@example.com" };
+
+  // The number: a wrong one is refused, one written by hand is cleaned; one value for Фактури and Счетоводство.
+  assert.equal((await api("/api/invoices/settings", { sme: { no: "BG208651506" } })).status, 400);
+  assert.equal((await api("/api/acc/settings", { sme: { from: "09.12.2026" } })).status, 400);
+  let r = await api("/api/invoices/settings", { sme: { no: "bg 208651506 ex", from: shift(today, -3) } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.deepEqual(r.data.settings.sme, { no: "BG208651506-EX", from: shift(today, -3) });
+  assert.equal(r.data.settings.seller.vatNo, "BG123456789", "the Bulgarian VAT number stays");
+  assert.deepEqual((await api("/api/acc/settings")).data.settings.sme, { no: "BG208651506-EX", from: shift(today, -3) });
+  assert.deepEqual((await api("/api/acc/foreign-limits")).data.sme, { no: "BG208651506-EX", from: shift(today, -3) }, "the limits start with the scheme");
+
+  // An order in Bulgaria – the scheme is not for it.
+  let d = (await api(`/api/invoices/draft?order=${o.id}`)).data;
+  assert.equal(d.sme.no, "BG208651506-EX");
+  assert.equal(d.sme.on, false);
+  assert.ok(d.lines.some((l) => l.rate > 0));
+
+  const pg = (await import("pg")).default;
+  const db = new pg.Client({ connectionString: dbUrl });
+  await db.connect();
+  const { rows: [was] } = await db.query("SELECT country FROM orders WHERE id = $1", [o.id]);
+  await db.query("UPDATE orders SET country = 'Slovakia' WHERE id = $1", [o.id]);
+  try {
+    // The same order to Slovakia: every line 0%, the basis filled in, the usual rate kept for switching off.
+    d = (await api(`/api/invoices/draft?order=${o.id}`)).data;
+    assert.equal(d.sme.on, true);
+    assert.equal(d.sme.country, "SK");
+    assert.ok(d.lines.every((l) => l.rate === 0));
+    assert.ok(d.lines.some((l) => l.usual > 0));
+    assert.match(d.vatNote, /малки предприятия/);
+
+    // Before the start of the scheme – refused; otherwise no VAT whatever the browser sends, the number on the document.
+    r = await api("/api/invoices", { orderId: o.id, buyer: company, lines: d.lines, sme: true, issueDate: today, taxDate: shift(today, -5) });
+    assert.equal(r.status, 400);
+    assert.match(r.data.message, /малки предприятия е от/);
+    r = await api("/api/invoices", { orderId: o.id, buyer: company, lines: d.lines.map((l) => ({ ...l, rate: 20 })), sme: true, issueDate: today, taxDate: today });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    const inv = r.data;
+    assert.equal(inv.seller.exNo, "BG208651506-EX");
+    assert.equal(inv.seller.vatNo, "BG123456789");
+    assert.equal(inv.vat, 0);
+    assert.equal(inv.total, 60.3);
+    assert.match(inv.vat_note, /Директива 2006\/112\/ЕО/);
+    const pdf = await fetch(`${B}/api/invoices/${inv.id}/pdf`, { headers: { cookie } });
+    assert.equal(pdf.status, 200);
+    // The credit note keeps the number (the same seller).
+    r = await api(`/api/invoices/${inv.id}/credit`, { reason: "Върната пратка" });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.equal(r.data.seller.exNo, "BG208651506-EX");
+    // Unticked in the editor – an ordinary invoice with VAT and no EX number.
+    r = await api("/api/invoices/proforma", { orderId: o.id, buyer: company, lines: d.lines.map((l) => ({ ...l, rate: l.usual })), payment: "Наложен платеж" });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.ok(r.data.vat > 0);
+    assert.equal(r.data.seller.exNo, undefined);
+  } finally {
+    await db.query("UPDATE orders SET country = $2 WHERE id = $1", [o.id, was.country]);
+    await db.end();
+  }
+
+  // Without the number the scheme cannot be ticked.
+  assert.equal((await api("/api/acc/settings", { sme: { no: "", from: "" } })).status, 200);
+  r = await api("/api/invoices", { buyer: { type: "person", name: "Ján Novák", address: "Bratislava" }, lines: [{ name: "Gél", qty: 1, gross: 10, rate: 0 }], sme: true });
+  assert.equal(r.status, 400);
+  assert.match(r.data.message, /Няма номер/);
+});
+
 test("the office in full: the courier's own name and its address (street, block…) come with the order", async () => {
   const make = (phone, delivery) => api("/api/orders", { shop: "bg", name: "Клиент Офис", phone, city: "София", delivery, items: [{ name: "BeeVenom Care Gel", qty: 1, price: 20 }] });
   const ec = await make("0877 555 101", { courier: "econt", type: "office", officeId: "1234", officeName: "Осогово" });

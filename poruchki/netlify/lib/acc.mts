@@ -6,7 +6,7 @@ import { isDay } from "./dates.mts";
 import { cKey, companyId } from "./tenant.mts";
 import { validEmail } from "./email.mts";
 import {
-  accSettings, AccSettings, companyShops, deliveredBetween, DELIVERED_AT, monthRange, PAY_KINDS, r2, shopAcc,
+  accSettings, AccSettings, companyShops, deliveredBetween, DELIVERED_AT, monthRange, PAY_KINDS, r2, shopAcc, smeNumber,
 } from "./sales.mts";
 
 // ---- categories ----
@@ -155,6 +155,18 @@ export async function saveSettings(input: any) {
       if (m && !isMonth(m)) throw bad(k, "Месецът е във вида ГГГГ-ММ (напр. 2026-09).");
       next[k] = m;
     }
+  if (input?.sme && typeof input.sme === "object") {
+    if (input.sme.no !== undefined) {
+      const n = smeNumber(input.sme.no);
+      if (n === null) throw bad("sme", "Номерът по режима за малки предприятия е като BG208651506-EX.");
+      next.sme.no = n;
+    }
+    if (input.sme.from !== undefined) {
+      const d = s(input.sme.from, 10);
+      if (d && !isDay(d)) throw bad("sme", "Датата, от която важи режимът, е във вида ГГГГ-ММ-ДД.");
+      next.sme.from = d;
+    }
+  }
   if (input?.procId !== undefined) next.procId = s(input.procId, 200);
   if (input?.posN !== undefined) next.posN = s(input.posN, 200);
   if (input?.shops && typeof input.shops === "object") {

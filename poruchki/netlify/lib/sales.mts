@@ -36,6 +36,8 @@ export type AccSettings = {
   owner: { label: string; names: string };
   // Реалният ДДС за внасяне по месеци (ГГГГ-ММ → евро), от справката на счетоводителя; иначе отчетът показва оценка.
   vatActual: Record<string, number>;
+  // Режим за малки предприятия в ЕС: номерът с „-EX“ (за продажбите в другите държави от ЕС) и от кой ден важи.
+  sme: { no: string; from: string };
 };
 
 export const DEFAULTS: AccSettings = {
@@ -54,6 +56,7 @@ export const DEFAULTS: AccSettings = {
   ordersFrom: "",
   owner: { label: "собственик", names: "" },
   vatActual: {},
+  sme: { no: "", from: "" },
 };
 
 const rate = (v: unknown): number | null => {
@@ -72,7 +75,23 @@ export async function accSettings(): Promise<AccSettings> {
     owner: { ...DEFAULTS.owner, ...(s.owner || {}) },
     vatActual: { ...(s.vatActual || {}) },
     shops: { ...(s.shops || {}) },
+    sme: { ...DEFAULTS.sme, ...(s.sme || {}) },
   };
+}
+
+/** The member states of the EU (Greece as GR, like the orders). */
+export const EU = new Set(["AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK"]);
+
+/** The EU small-enterprise scheme covers a sale to `country` on `day`: the EX number is set, the day is from its start and the country is another EU state. */
+export const smeCovers = (set: Pick<AccSettings, "sme">, country: string, day: string) =>
+  Boolean(set.sme.no) && country !== "BG" && EU.has(country) && (!set.sme.from || day >= set.sme.from);
+
+/** The EX number as written by hand („bg 208651506 ex“) → BG208651506-EX; null when it is not one. */
+export function smeNumber(v: unknown): string | null {
+  const t = String(v ?? "").toUpperCase().replace(/[\s.]/g, "");
+  if (!t) return "";
+  const m = /^([A-Z]{2}[0-9A-Z]{2,13}?)-?EX$/.exec(t);
+  return m ? `${m[1]}-EX` : null;
 }
 
 export type ShopRow = { id: string; label: string; domain: string; region: string; currency: string; active: boolean };

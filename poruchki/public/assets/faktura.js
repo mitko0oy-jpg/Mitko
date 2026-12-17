@@ -67,7 +67,8 @@ export async function openInvoice(orderId = null, opts = {}) {
     o = data.order;
     buyer = { ...data.buyer };
     lines = data.lines.map((l) => ({ ...l }));
-    meta = { issueDate: data.issueDate, taxDate: data.taxDate, dueDate: data.dueDate, payment: data.payment, note: data.note || "", vatNote: data.vatNote || "" };
+    // sme – a sale to another EU state under the small-enterprise scheme (EX number): every line 0%, the number on the document
+    meta = { issueDate: data.issueDate, taxDate: data.taxDate, dueDate: data.dueDate, payment: data.payment, note: data.note || "", vatNote: data.vatNote || "", sme: Boolean(data.sme?.on) };
     if (kind === "proforma" && /наложен/i.test(meta.payment)) meta.payment = "По банков път";
   };
   take();
@@ -94,12 +95,19 @@ export async function openInvoice(orderId = null, opts = {}) {
       if (isPf() && !data.settings.seller?.iban && /банков/i.test(meta.payment)) warns.push("Във Фактури → Настройки няма IBAN – проформата е за плащане по банков път и клиентът няма да знае къде да плати.");
       d.innerHTML = `
         <div class="mh"><div><h2>${o || pf ? title : isPf() ? "Нова проформа" : "Нова фактура"}</h2>
-          <div class="muted small">${o ? `${esc(o.shop)} · ${eur(o.total, true)} · ` : ""}${pf ? `от ${bgDate(pf.issue_date)} · ${eur(pf.total, true)} · ` : ""}ще бъде <b>№ ${nextNo()}</b>${data.registered ? "" : " · без ДДС (преди регистрацията)"}</div></div>
+          <div class="muted small">${o ? `${esc(o.shop)} · ${eur(o.total, true)} · ` : ""}${pf ? `от ${bgDate(pf.issue_date)} · ${eur(pf.total, true)} · ` : ""}ще бъде <b>№ ${nextNo()}</b>${meta.sme ? " · режим за малки предприятия в ЕС (без ДДС)" : data.registered ? "" : " · без ДДС (преди регистрацията)"}</div></div>
           <button class="iconbtn" data-close aria-label="Затвори">✕</button></div>
         <div class="mb">
           ${pf ? "" : `<div class="seg" id="kType" role="tablist" aria-label="Вид документ"><button type="button" data-k="invoice" class="${isPf() ? "" : "on"}">🧾 Фактура</button><button type="button" data-k="proforma" class="${isPf() ? "on" : ""}">Проформа</button></div>`}
           ${warns.map((w) => `<div class="note warnnote">⚠ ${esc(w)}</div>`).join("")}
           ${!isPf() && data.openProformas?.length ? data.openProformas.map((x) => `<div class="note">Има неплатена проформа № ${esc(x.no)} от ${bgDate(x.issue_date)} за ${eur(x.total, true)}. Ако клиентът я е платил, <button type="button" class="btn sm" data-frompf="${x.id}">издай фактурата по нея</button></div>`).join("") : ""}
+          ${
+            data.sme?.no
+              ? `<div class="note"><label class="chk"><input type="checkbox" id="smeOn" ${meta.sme ? "checked" : ""}> Продажба в друга държава от ЕС по режима за малки предприятия – без ДДС, с № <b>${esc(data.sme.no)}</b></label>${
+                  data.sme.on && meta.sme && data.sme.country ? `<div class="muted small">Включено само: поръчката е за ${esc(data.sme.country)}${data.sme.from ? `, режимът е от ${bgDate(data.sme.from)}` : ""}.</div>` : ""
+                }</div>`
+              : ""
+          }
           ${data.existing.length ? `<div class="small">Издадени: ${data.existing.map((x) => `<a href="${pdfUrl(x.id)}" target="_blank" rel="noopener">${KIND[x.kind]} № ${x.no}</a>${x.voided_at ? " (анулирана)" : ""}`).join(", ")}</div>` : ""}
           <fieldset><legend>Получател</legend>
             <div class="row spread" style="margin-bottom:8px">
@@ -125,7 +133,7 @@ export async function openInvoice(orderId = null, opts = {}) {
                   <td><input type="text" data-l="unit" value="${esc(l.unit || "бр.")}" style="width:56px"></td>
                   <td class="r"><input type="text" inputmode="decimal" data-l="qty" value="${esc(String(l.qty).replace(".", ","))}" style="width:56px;text-align:right"></td>
                   <td class="r"><input type="text" inputmode="decimal" data-l="gross" value="${esc(Number(l.gross).toFixed(2).replace(".", ","))}" style="width:90px;text-align:right"></td>
-                  ${data.registered ? `<td class="r"><select data-l="rate">${[...new Set([...rateOpts, l.rate])].map((r) => `<option value="${r}" ${r === l.rate ? "selected" : ""}>${r}%</option>`).join("")}</select></td>` : ""}
+                  ${data.registered ? `<td class="r"><select data-l="rate" ${meta.sme ? 'disabled title="По режима за малки предприятия – без ДДС"' : ""}>${[...new Set([...rateOpts, l.rate])].map((r) => `<option value="${r}" ${r === l.rate ? "selected" : ""}>${r}%</option>`).join("")}</select></td>` : ""}
                   <td><button type="button" class="iconbtn" data-del="${i}" title="Махни реда" aria-label="Махни реда">✕</button></td></tr>`,
               )
               .join("")}</tbody></table></div>
@@ -153,7 +161,7 @@ export async function openInvoice(orderId = null, opts = {}) {
     function sums() {
       const t = totals(lines);
       const zero = data.registered && t.rates.some((r) => r.rate === 0 && Math.abs(r.gross) >= 0.01);
-      d.querySelector("#vatNoteWrap").hidden = !zero;
+      d.querySelector("#vatNoteWrap").hidden = !(zero || meta.sme);
       const diff = o ? r2(t.total - o.total) : 0;
       d.querySelector("#invSums").innerHTML = `${
         data.registered ? t.rates.map((r) => `Основа ${r.rate}%: <b>${eur(r.base, true)}</b> · ДДС: <b>${eur(r.vat, true)}</b>`).join("<br>") + "<br>" : ""
@@ -196,6 +204,22 @@ export async function openInvoice(orderId = null, opts = {}) {
           }),
       );
       d.querySelectorAll("[data-b]").forEach((inp) => (inp.oninput = () => (buyer[inp.dataset.b] = inp.value)));
+      const smeBox = d.querySelector("#smeOn");
+      if (smeBox)
+        smeBox.onchange = () => {
+          meta.sme = smeBox.checked;
+          if (meta.sme) {
+            for (const l of lines) {
+              l.usual = l.usual ?? l.rate;
+              l.rate = 0;
+            }
+            if (!meta.vatNote) meta.vatNote = data.sme.note;
+          } else {
+            for (const l of lines) l.rate = data.registered ? (l.usual ?? 20) : 0;
+            if (meta.vatNote === data.sme.note) meta.vatNote = "";
+          }
+          render();
+        };
       const pick = d.querySelector("#bPick");
       if (pick)
         pick.onchange = () => {
@@ -224,7 +248,7 @@ export async function openInvoice(orderId = null, opts = {}) {
           }),
       );
       d.querySelector("#addLine").onclick = () => {
-        lines.push({ name: "", qty: 1, unit: "бр.", gross: 0, rate: data.registered ? lines[0]?.rate ?? 20 : 0 });
+        lines.push({ name: "", qty: 1, unit: "бр.", gross: 0, rate: data.registered && !meta.sme ? lines[0]?.rate ?? 20 : 0, usual: lines[0]?.usual });
         render();
         d.querySelector(`.invlines tbody tr:last-child [data-l="name"]`)?.focus();
       };
@@ -255,6 +279,7 @@ export async function openInvoice(orderId = null, opts = {}) {
         payment: meta.payment,
         note: meta.note,
         vatNote: meta.vatNote,
+        sme: meta.sme,
       };
       if (isPf()) body.dueDate = meta.dueDate;
       else {
