@@ -1,0 +1,43 @@
+/* Поръчката на крема за кожа („Кошер“): блокът над формата на ConvertBuilder – „Вашият избор“. */
+.kjk{--prop:#24150A;--milk:#FFF6E1;--honey:#F5A800;--honey-l:#FFD566;--honey-d:#C98300;--ink:#24150A;--f:19px;
+  --disp:"Fira Sans Extra Condensed","Fira Sans Condensed","Arial Narrow",Arial,sans-serif;
+  --cond:"Fira Sans Condensed","Fira Sans","Arial Narrow",Arial,sans-serif;
+  --body:"Fira Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  position:relative;isolation:isolate;overflow:hidden;background:var(--prop);color:#FFF8EA;font:400 var(--f)/1.5 var(--body);font-feature-settings:"locl" 0;text-align:left}
+.kjk *{box-sizing:border-box}
+.kjk-comb{position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.42;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='98' viewBox='0 0 56 98'%3E%3Cpath d='M28 66L0 50V16L28 0l28 16v34L28 66zm0 32L0 82V66l28 16 28-16v16L28 98z' fill='none' stroke='%23F5A800' stroke-opacity='.3' stroke-width='1.1'/%3E%3C/svg%3E");background-size:56px 98px}
+.kjk-wrap{max-width:760px;margin:0 auto;padding:14px 18px 34px}
+.kjk-top{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:4px 0 14px;border-bottom:1px solid rgba(255,235,203,.22);font-size:calc(var(--f)*.86);font-weight:700;line-height:1.25}
+.kjk-top a{color:#fff;text-decoration:none;padding:10px 0;white-space:nowrap}
+.kjk-top a:hover{text-decoration:underline}
+.kjk-top span{color:var(--honey-l);text-align:right}
+.kjk h1{font:800 clamp(40px,10.6vw,64px)/.98 var(--disp);font-feature-settings:"locl" 0;letter-spacing:0;margin:26px 0 10px;color:#fff}
+.kjk-lead{margin:0;color:#F4E4C8;font-size:calc(var(--f)*1.06)}
+.kjk h2{font:800 calc(var(--f)*1.7)/1.05 var(--cond);font-feature-settings:"locl" 0;letter-spacing:0;margin:30px 0 14px;color:#fff}
+.kjk-opts{display:grid;gap:12px;transition:opacity .2s ease}
+.kjk-opts.is-busy{opacity:.55;pointer-events:none}
+.kjk-opt{position:relative;display:grid;grid-template-columns:28px 76px 1fr auto;gap:12px;align-items:center;background:rgba(255,255,255,.06);border:2px solid rgba(255,235,203,.24);border-radius:20px;padding:12px 16px 12px 14px;cursor:pointer;transition:background .2s ease,border-color .2s ease}
+.kjk-opt input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.kjk-dot{width:26px;height:26px;border-radius:50%;border:2.5px solid rgba(255,235,203,.65);display:grid;place-items:center}
+.kjk-dot::after{content:"";width:12px;height:12px;border-radius:50%;background:var(--honey);transform:scale(0);transition:transform .2s ease}
+.kjk-opt input:checked + .kjk-dot{border-color:var(--honey-d)}
+.kjk-opt input:checked + .kjk-dot::after{transform:none}
+.kjk-opt img{width:76px;height:76px;object-fit:cover;border-radius:14px;display:block}
+.kjk-txt b{display:block;font:800 calc(var(--f)*1.32)/1.08 var(--cond)}
+.kjk-txt small{display:block;font-size:calc(var(--f)*.82);font-weight:600;line-height:1.3;opacity:.9;margin-top:3px}
+.kjk-tag{display:inline-block;margin-top:8px;font-style:normal;border-radius:999px;padding:3px 11px;font-weight:800;font-size:calc(var(--f)*.72);line-height:1.4;background:var(--honey);color:var(--ink)}
+.kjk-tag--ship{background:#DFF3E2;color:#14592A}
+.kjk-price{font:800 calc(var(--f)*1.42)/1 var(--cond);color:var(--honey-l);white-space:nowrap}
+.kjk-opt:has(input:checked){background:#fff;border-color:var(--honey);color:var(--ink)}
+.kjk-opt:has(input:checked) .kjk-price{color:#B25203}
+.kjk-opt:has(input:focus-visible){outline:3px solid var(--honey-l);outline-offset:3px}
+.kjk-note{margin:14px 0 0;color:var(--honey-l);font-weight:700;font-size:calc(var(--f)*.92);line-height:1.4}
+.kjk-status{margin:8px 0 0;min-height:1.4em;font-weight:700;color:#FFEBCB;font-size:calc(var(--f)*.9)}
+.kjk-sheet{background:var(--milk);color:var(--ink);border-radius:30px 30px 0 0;padding:26px 18px 4px}
+.kjk-sheet h2{color:var(--ink);margin:0 auto;max-width:724px}
+@media(max-width:440px){
+  .kjk-opt{grid-template-columns:26px 58px 1fr auto;gap:10px;padding:12px}
+  .kjk-opt img{width:58px;height:58px}
+  .kjk-price{font-size:calc(var(--f)*1.26)}
+  .kjk-txt b{font-size:calc(var(--f)*1.14)}
+}

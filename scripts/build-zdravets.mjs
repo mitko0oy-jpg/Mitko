@@ -34,6 +34,8 @@ const PAGES = [
   { src: "downsell", out: "downsell", url: "/kasa/posledna-oferta (над елемента „Ъпсел / Даунсел“)" },
   // кремът за кожа, версия „Кошер“ (17.12.2026): самостоятелна дълга страница със свои стилове и скрипт (pcss, pjs)
   { src: "koja", out: "koja", url: "/krem-pchelna-otrova-koja" },
+  // поръчката на крема за кожа (фунията „Поръчка – крем за кожа“): този блок над формата, „dolu“ под нея
+  { src: "koja-kasa", out: "koja-kasa", url: "/poruchka-krem (над формата за поръчка)" },
 ];
 // the old file names in the sources → the pages on the live site
 const LINKS = {
