@@ -19,6 +19,7 @@ export function phase(row:any,now=new Date()) {
   const outcome=row.outcome || "";
   const late=day===7 && at.hour>=15;
   const key=(group:string,why:string)=>({day,group,why});
+  if(row.manual_only) return key("check","Само ръчна проверка. Свери куриера и статуса в поръчката.");
   if(row.pending) return key("check","Има започната промяна. Провери статуса ѝ.");
   if(row.locker) return key("check","Автомат. Провери индивидуалния срок при куриера.");
   if(day>7) return key("check","Срокът е минал. Провери дали пратката вече се връща.");
@@ -38,6 +39,13 @@ export function phase(row:any,now=new Date()) {
 async function currentRows(id:number|null=null) {
   return q<any>(`SELECT o.id, o.order_no, o.ordered_at, o.courier, o.tracking_no, o.office_since,
       floor(extract(epoch FROM o.office_since))::bigint::text AS since, s.label AS shop,
+      NOT coalesce((s.region='bg' AND o.courier IN ('econt','speedy') AND o.stage='at_office'
+        AND upper(trim(o.country)) IN ('','BG','BGR','BULGARIA','БЪЛГАРИЯ')
+        AND upper(trim(coalesce(o.delivery->>'country',''))) IN ('','BG','BGR','BULGARIA','БЪЛГАРИЯ')
+        AND o.tracking_no IS NOT NULL AND btrim(o.tracking_no)<>'' AND NOT o.parcel_final
+        AND o.dup_state IS DISTINCT FROM 'held' AND o.cb_status NOT IN ('canceled','abandoned','archived')
+        AND coalesce(o.mw_status,'') NOT IN ('returned','cancelled')
+        AND o.delivered_at IS NULL AND o.canceled_at IS NULL AND o.archived_at IS NULL),false) AS manual_only,
       o.tracked_at, o.track_error, o.paid, o.delivery->>'type'='automat' AS locker,
       (o.waybill->>'transferPending' IS NOT NULL OR o.waybill->>'pending' IS NOT NULL) AS pending,
       o.call->>'state' IN ('requested','calling') AS busy, o.city,
@@ -50,11 +58,9 @@ async function currentRows(id:number|null=null) {
         AND (coalesce(info->>'trackingNo','')='' OR info->>'trackingNo'=o.tracking_no)
       ORDER BY (info->>'done'='true') DESC NULLS LAST, at DESC, id DESC LIMIT 1
     ) e ON true
-    WHERE ${inCompany("o.shop")} AND s.active AND s.region='bg'
-      AND ($1::bigint IS NULL OR o.id=$1) AND o.courier IN ('econt','speedy')
-      AND o.stage='at_office' AND o.parcel_status='at_office' AND NOT o.parcel_final
-      AND o.archived_at IS NULL AND o.canceled_at IS NULL AND o.delivered_at IS NULL
-      AND o.tracking_no IS NOT NULL AND btrim(o.tracking_no)<>'' AND o.office_since IS NOT NULL
+    WHERE ${inCompany("o.shop")} AND s.active
+      AND ($1::bigint IS NULL OR o.id=$1) AND o.stage<>'abandoned'
+      AND o.parcel_status='at_office' AND o.office_since IS NOT NULL
       AND (o.office_since AT TIME ZONE 'Europe/Sofia')::date <= (now() AT TIME ZONE 'Europe/Sofia')::date
       AND ((o.office_since AT TIME ZONE 'Europe/Sofia')::date <= (now() AT TIME ZONE 'Europe/Sofia')::date-4
         OR e.info->>'outcome'='refuse')
@@ -65,7 +71,7 @@ export async function watchList(now=new Date()) {
   const priority:Record<string,number>={match:0,call:1,check:2,wait:3};
   const rows=raw.map(r=>({
     id:Number(r.id), orderNo:r.order_no, trackingNo:r.tracking_no, stay:r.since, shop:r.shop, city:r.city,
-    courier:r.courier, arrived:r.office_since, trackedAt:r.tracked_at, trackingError:!!r.track_error,
+    manualOnly:r.manual_only, courier:r.courier, arrived:r.office_since, trackedAt:r.tracked_at, trackingError:!!r.track_error,
     calledAt:r.called_at, outcome:r.outcome || null, ...phase(r,now),
   })).sort((a,b)=>priority[a.group]-priority[b.group] || b.day-a.day);
   return {rows,now:now.toISOString()};
@@ -86,7 +92,7 @@ export async function checkParcel(input:any, read=freshStatus) {
   if(!Number.isSafeInteger(id)||id<1||!["check","match"].includes(input.action))throw bad("order","Избери пратка.");
   const row=(await currentRows(id))[0];
   if(!row)throw notFound("Пратката не е сред чакащите. Обнови списъка.");
-  const matches=(r:any)=>r && r.since===input.stay && r.tracking_no===input.trackingNo && r.courier===input.courier;
+  const matches=(r:any)=>r && !r.manual_only && r.since===input.stay && r.tracking_no===input.trackingNo && r.courier===input.courier;
   if(!matches(row))throw conflict("Пратката или престоят са се променили.");
   if(input.action==="match" && phase(row).group!=="match")throw conflict("Пратката не е за пренасочване.");
   const state=await read(row);

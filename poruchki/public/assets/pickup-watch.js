@@ -3,7 +3,7 @@ import {openRedirect} from "./waybill.js";
 
 const $=id=>document.getElementById(id);
 const groups={all:"Всички",match:"За пренасочване",call:"За обаждане",wait:"Изчакваме",check:"За проверка"};
-const names={econt:"Еконт",speedy:"Спиди"};
+const names={econt:"Еконт",speedy:"Спиди",gls:"GLS",sameday:"Sameday",boxnow:"BOX NOW"};
 const outcomes={will_pickup:"Ще я вземе",already_picked:"Казва, че е взета",refuse:"Отказ по телефона",
   redirect:"Иска друг адрес",someone_else:"Ще я вземе друг човек",busy:"Зает",wrong_number:"Грешен номер",
   wrong_person:"Друг човек",do_not_call:"Без обаждания",needs_human:"Иска оператор",no_answer:"Без отговор",
@@ -17,18 +17,18 @@ function notify(text){
 }
 function render(){
   const q=$("query").value.trim().toLowerCase();
-  const base=rows.filter(r=>(!$("carrier").value||r.courier===$("carrier").value)&&
+  const base=rows.filter(r=>(!$("carrier").value||r.courier===$("carrier").value||($("carrier").value==="other"&&!["econt","speedy"].includes(r.courier)))&&
     (!q||[r.trackingNo,r.orderNo,r.city,r.shop].join(" ").toLowerCase().includes(q)));
   const list=key=>key==="all"?base:base.filter(x=>x.group===key);
-  $("queue").innerHTML=Object.entries(groups).map(([k,t])=>`<button type="button" data-key="${k}" aria-pressed="${k===filter}">${t} <b>${num(list(k).length)}</b></button>`).join("");
+  $("pwQueue").innerHTML=Object.entries(groups).map(([k,t])=>`<button type="button" data-key="${k}" aria-pressed="${k===filter}">${t} <b>${num(list(k).length)}</b></button>`).join("");
   const shown=list(filter);
   $("list").innerHTML=shown.map(r=>`<article class="pw-row" data-group="${esc(r.group)}">
-    <div><div class="pw-day">Ден ${num(r.day)}</div><small>${names[r.courier]}</small></div>
-    <div><strong>${order(r.id,r.orderNo)}</strong> · ${esc(r.city)}<small>${esc(r.shop)}</small><small>Товарителница ${esc(r.trackingNo)}</small></div>
+    <div><div class="pw-day">Ден ${num(r.day)}</div><small>${esc(names[r.courier] || r.courier || "Друг куриер")}</small></div>
+    <div><strong>${order(r.id,r.orderNo)}</strong> · ${esc(r.city)}<small>${esc(r.shop)}</small><small>Товарителница ${esc(r.trackingNo || "—")}</small></div>
     <div><strong>${outcomes[r.outcome] || groups[r.group]}</strong><div>${esc(r.why)}</div>
       ${r.calledAt ? `<small>Разговор · ${clock(r.calledAt)}</small>` : ""}
       <small>${r.trackingError?"Нужна е проверка при куриера":"Данни от "+clock(r.trackedAt)}</small></div>
-    <button class="btn${r.group==="match"?" primary":""}" type="button" data-check="${r.id}" ${pending?"disabled":""}>${r.group==="match"?"Търси съвпадение":"Провери пратката"}</button>
+    ${r.manualOnly ? `<a class="btn" href="/poruchka/?id=${r.id}">Виж поръчката</a>` : `<button class="btn${r.group==="match"?" primary":""}" type="button" data-check="${r.id}" ${pending?"disabled":""}>${r.group==="match"?"Търси съвпадение":"Провери пратката"}</button>`}
   </article>`).join("") || `<div class="card">${rows.length?"Няма пратки по тези филтри.":"Няма пратки, които чакат от поне 5 дни или са отказани по телефона."}</div>`;
 }
 async function load(){
@@ -43,7 +43,7 @@ async function load(){
   } catch(e) {
     if(n!==last)return;
     rows=[];
-    $("queue").innerHTML="";
+    $("pwQueue").innerHTML="";
     $("list").innerHTML=`<div role="alert" class="card err">${esc(e.message)} Обнови списъка.</div>`;
   } finally {if(n===last)$("reload").disabled=false;}
 }
@@ -55,7 +55,7 @@ function choices(o,r){
   d.className="modal";
   const speedy=r.courier==="speedy";
   const has=r.matches.length>0;
-  d.innerHTML=`<form method="dialog" class="mh"><h2>${names[r.courier]} · № ${esc(r.orderNo)}</h2><button class="iconbtn" aria-label="Затвори">×</button></form>
+  d.innerHTML=`<form method="dialog" class="mh"><h2>${esc(names[r.courier] || r.courier || "Друг куриер")} · № ${esc(r.orderNo)}</h2><button class="iconbtn" aria-label="Затвори">×</button></form>
     <div class="mb pw-choice"><b>Пратката е в офиса · ${eur(r.cod,true)}</b>
     <div>${r.lines.map(esc).join(" · ")}</div>
     ${has?`<div>Подходящи нови поръчки · ${num(r.matches.length)}</div>
@@ -98,7 +98,7 @@ async function inspect(o,b){
   finally{pending=false;await load()}
 }
 await shell("nevzeti");
-$("queue").onclick=e=>{const b=e.target.closest("[data-key]");if(b){filter=b.dataset.key;render()}};
+$("pwQueue").onclick=e=>{const b=e.target.closest("[data-key]");if(b){filter=b.dataset.key;render()}};
 $("query").oninput=$("carrier").onchange=render;
 $("reload").onclick=()=>{notify("");return load()};
 $("list").onclick=e=>{const b=e.target.closest("[data-check]");if(b)inspect(rows.find(r=>r.id===Number(b.dataset.check)),b)};
