@@ -23,10 +23,14 @@ const inFlight = new Set(), uncertain = new Set(), invalidSelection = new Set();
 const parseLabels = text => [...new Set(text.split(/[\s,;]+/).filter(Boolean))];
 const validLabels = labels => Array.isArray(labels) && labels.length > 0 && labels.length <= 20 &&
   labels.every(value => typeof value === "string" && /^\d{1,12}$/.test(value));
+const tomorrow = () => addDays(today(),1);
+const validScope = job => job.scheduledDay == null ? job.rows.length <= 20 :
+  job.scheduledDay === tomorrow() && job.shop === "bg" && !job.labels && !job.pilot &&
+  job.rows.length <= 100 && job.rows.length <= job.count && job.rows.every(r=>r.shop==="bg");
 const selectedOnly = job => !invalidSelection.has(job.id) && (job.labels == null ||
   (validLabels(job.labels) && job.rows.every(r => job.labels.includes(String(r.label)))));
 const ready = job => !job.sent && !expired(job) && !uncertain.has(job.id) && !inFlight.has(job.id)
-  && selectedOnly(job) && job.verified === true && job.rows.length && job.rows.every(r => r.status === "clear");
+  && validScope(job) && selectedOnly(job) && job.verified === true && job.rows.length && job.rows.every(r => r.status === "clear");
 
 export async function mountCallJobs(root, {api, esc, refresh}) {
   const request = body => api("/api/manager-chat", {method:"POST", body:{area:"calls", ...body}});
@@ -64,6 +68,8 @@ export async function mountCallJobs(root, {api, esc, refresh}) {
 
   function render(job, message = "") {
     const now = today();
+    const tomorrowISO = addDays(now,1);
+    const scheduled = !!job?.scheduledDay;
     const shop = document.getElementById("shop");
     const options = shop?.options?.length ? Array.from(shop.options) : [new Option("Всички магазини","")];
     const draft = job && !job.sent;
@@ -74,14 +80,15 @@ export async function mountCallJobs(root, {api, esc, refresh}) {
       ? rows.slice(1).filter(r=>r.status==="held" || r.status==="clear").map(r=>r.label) : [];
     const canStop = job && (job.sent || uncertain.has(job.id)) &&
       rows.some(r => !["done","excluded","held","stopped","skipped","no_answer","failed"].includes(r.status));
-    const label = j => period(j) + " · " + count(j.rows.length) + " · " +
-      (active(j) ? "В ход" : j.sent ? "Изпратен" : !j.rows.length ? "Празен" : expired(j) ? "Изтекъл" : "Подбор");
+    const label = j => period(j) + " · " + count(j.rows.length) + (j.scheduledDay ? " · За " + dateBG(j.scheduledDay) : "") + " · " +
+      (active(j) ? (j.scheduledDay > now ? "Насрочен" : "В ход") : j.sent ? "Изпратен" : !j.rows.length ? "Празен" : expired(j) ? "Изтекъл" : "Подбор");
     const hint = !job ? "" : !selectedOnly(job) ? "Системата не потвърди избраните номера. Стартът е блокиран." :
       !n ? "Няма подходящи клиенти. Пробвай с друг период." :
       uncertain.has(job.id) ? "Няма потвърден резултат. Провери статуса преди следващо действие." :
       inFlight.has(job.id) ? "Изчаква се отговор от агента. После обнови списъците." :
       job.sent ? (job.pilot ? "Само първият клиент е избран за обаждане. Няма повторно набиране." :
         "Последни данни от агента. Обнови статуса за текущите резултати.") :
+      scheduled && job.scheduledDay !== tomorrowISO ? "Датата вече не е утрешният ден. Подготви нов списък." :
       expired(job) ? "Изминали са 24 часа. Подготви нов списък." :
       !canLaunch ? "Списъкът не е потвърден. Направи нов подбор." :
       "Провери номерата и съгласието за контакт преди старт.";
@@ -102,7 +109,8 @@ export async function mountCallJobs(root, {api, esc, refresh}) {
               <label>Магазин <select name="shop" style="max-width:100%">${options.map(o =>
                 `<option value="${esc(o.value)}" ${o.selected?"selected":""}>${esc(o.textContent)}</option>`).join("")}</select></label>
             </div>
-            <details>
+            ${options.some(o=>o.value==="bg") ? `<label class="chk"><input type="checkbox" data-tomorrow> Само на дата ${dateBG(tomorrowISO)} · 10:00–19:00 ч. · BeeVenom BG</label>` : ""}
+            <details data-specific>
               <summary>Само определени поръчки</summary>
               <label>Номера на поръчки
                 <input type="text" name="labels" placeholder="Например 123, 456, 789" autocomplete="off" maxlength="400" style="max-width:100%">
@@ -124,10 +132,11 @@ export async function mountCallJobs(root, {api, esc, refresh}) {
         <div class="co-row"><strong>${draft ? "Подбрани" : "В списъка"} · ${n} от ${esc(job.count)}</strong>
           <span class="co-muted">${esc(job.examined)} поръчки · ${esc(job.delivered)} доставени · ${esc(job.eligible)} след филтрите</span></div>
         <div class="co-muted">${hint}</div>
+        ${scheduled ? `<div class="co-note">BeeVenom BG · ${esc(offers.gel3)} · Само на ${esc(dateBG(job.scheduledDay))}, 10:00–19:00 ч. българско време. По един опит на клиент. Без прехвърляне за следващия ден.</div>` : ""}
         ${validLabels(job.labels) ? `<div class="co-muted">Избрани поръчки · ${esc(job.labels.join(", "))}</div>` : ""}
-        ${job.sent && n ? `<div class="co-muted">${esc(offers[job.offer==="gel3"?"gel3":"standard"])} · ${rows.filter(r=>r.status==="done").length} проведени · ${rows.filter(r=>r.status==="waiting").length} чакат</div>` : ""}
+        ${job.sent && n ? `<div class="co-muted">${scheduled?"":esc(offers[job.offer==="gel3"?"gel3":"standard"])+" · "}${rows.filter(r=>r.status==="done").length} проведени · ${rows.filter(r=>r.status==="waiting").length} чакат</div>` : ""}
         ${remaining.length?`<div class="co-actions"><button class="btn" type="button" data-remaining>Подготви останалите · ${remaining.length}</button><small class="co-muted">Нова проверка без набиране.</small></div>`:""}
-        ${canLaunch ? `<div class="co-actions">
+        ${canLaunch && scheduled ? `<div class="co-actions"><button type="button" class="btn primary" data-all>Насрочи за ${esc(dateBG(job.scheduledDay))} · ${count(n)}</button></div>` : canLaunch ? `<div class="co-actions">
           <label>Оферта <select data-offer style="max-width:100%"><option value="gel3">${offers.gel3}</option><option value="standard">${offers.standard}</option></select></label>
           <button type="button" class="btn primary" data-one>${n===1?"Едно обаждане":"Само първия клиент"}</button>
           <button type="button" class="btn" data-all>${n===1?"До два опита":"Целия списък · "+n}</button>
@@ -140,8 +149,26 @@ export async function mountCallJobs(root, {api, esc, refresh}) {
     notice(message);
     el("[data-reload]").onclick = load;
     const countField = el('[name="count"]');
+    const schedule = el("[data-tomorrow]");
+    const shopField = el('[name="shop"]');
+    const labelField = el('[name="labels"]');
     let previousCount = countField.value;
-    el('[name="labels"]').oninput = e => {
+    let previousShop = shopField.value;
+    if (schedule) schedule.onchange = () => {
+      if (schedule.checked && labelField.value.trim()) {
+        schedule.checked = false;
+        return notice("Изчисти въведените номера, за да подбереш клиенти за утре.",true);
+      }
+      if (schedule.checked) previousShop = shopField.value;
+      shopField.value = schedule.checked ? "bg" : previousShop;
+      countField.max = schedule.checked ? "100" : "20";
+      el("[data-specific]").hidden = schedule.checked;
+      el("[data-limit]").textContent = schedule.checked ?
+        "До 100 души. Един опит на клиент. За насрочване се изисква отделно потвърждение." :
+        "До 20 души. Подборът не започва обаждания.";
+      notice("");
+    };
+    labelField.oninput = e => {
       const labels = parseLabels(e.target.value);
       if (!countField.readOnly) previousCount = countField.value;
       countField.readOnly = !!labels.length;
@@ -156,6 +183,11 @@ export async function mountCallJobs(root, {api, esc, refresh}) {
       const requested = p.labels.trim();
       const labels = parseLabels(requested);
       delete p.labels;
+      if (schedule?.checked) {
+        if (tomorrowISO !== tomorrow()) return notice("Обнови списъците, за да видиш актуалната дата.",true);
+        if (p.shop !== "bg" || requested) return notice("За утре избери BeeVenom BG без ръчно въведени номера.",true);
+        p.scheduledDay = tomorrowISO;
+      }
       if (requested && !validLabels(labels))
         return notice("Въведи до 20 номера на поръчки. Използвай само цифри, до 12 на номер.",true);
       if (p.from > p.to || Date.parse(p.to)-Date.parse(p.from) > 366*86400000)
@@ -169,19 +201,23 @@ export async function mountCallJobs(root, {api, esc, refresh}) {
     if (remaining.length) el("[data-remaining]").onclick = () => run({action:"prepare",labels:remaining,count:remaining.length,shop:job.shop,from:job.from,to:job.to});
     if (canStop) el("[data-stop]").onclick = () => confirmJob(job, "stop");
     if (canLaunch) {
-      el("[data-offer]").onchange = e => { el("[data-one]").hidden = e.target.value !== "gel3"; };
-      el("[data-one]").onclick = () => confirmJob(job,"launch",true);
+      if (!scheduled) {
+        el("[data-offer]").onchange = e => { el("[data-one]").hidden = e.target.value !== "gel3"; };
+        el("[data-one]").onclick = () => confirmJob(job,"launch",true);
+      }
       el("[data-all]").onclick = () => confirmJob(job,"launch",false);
     }
   }
 
   function confirmJob(job, action, pilot = false) {
     const launch = action === "launch";
-    const offer = launch && el("[data-offer]").value;
-    if (pending || el("dialog") || (launch && (!ready(job) || (pilot && offer !== "gel3")))) return;
+    const scheduled = !!job.scheduledDay;
+    const offer = launch && (scheduled ? "gel3" : el("[data-offer]").value);
+    if (pending || el("dialog") || (launch && (!ready(job) || (pilot && (scheduled || offer !== "gel3"))))) return;
     const first = job.rows[0];
     const single = pilot || job.rows.length === 1;
-    const target = single ? "Само поръчка № " + esc(first.label) + " · " + esc(masked(first)) +
+    const target = scheduled ? "BeeVenom BG · " + count(job.rows.length) + " · Само на " + esc(dateBG(job.scheduledDay)) :
+      single ? "Само поръчка № " + esc(first.label) + " · " + esc(masked(first)) +
       (pilot ? ". Без повторен опит." : ". До два опита.") :
       "Всички от този списък · " + count(job.rows.length) + ". До два опита на клиент.";
     const dialog = document.createElement("dialog");
@@ -189,15 +225,16 @@ export async function mountCallJobs(root, {api, esc, refresh}) {
     dialog.setAttribute("aria-label",launch ? "Потвърди реалните обаждания" : "Спиране на списъка");
     dialog.innerHTML = `<div class="mh"><strong>${!launch ? "Спиране на чакащите" : single ? "Реално обаждане до клиент" : "Реални обаждания до клиенти"}</strong></div>
       <div class="mb">
-        <div>${esc(period(job))}</div>
+        <div>Поръчки от ${esc(period(job))}</div>
         ${launch ? `<strong>${target}</strong>
           <div>${esc(offers[offer])}. Доставка до офис 4,90 €, до адрес 5,90 €. Офертата се представя само при интерес от доволен клиент.</div>
-          <div>Обаждания от 10 до 19 ч. българско време.</div>
+          <div>Обаждания от 10:00 до 19:00 ч. българско време.</div>
+          ${scheduled ? "<div>По един опит на клиент, без повторно набиране. Потвържденията и обажданията за невзети пратки остават на пауза.</div>" : ""}
           <label class="chk"><input type="checkbox" required> Потвърждавам, че ${single ? "този клиент е дал" : "всички избрани клиенти са дали"} съгласие да се обадим с оферта.</label>` :
           "Ще спра чакащите обаждания от този списък. Започнатият разговор може да продължи."}
       </div>
       <div class="mf"><button class="btn" type="button" data-cancel autofocus>Отказ</button>
-        <button type="button" class="btn ${launch?"primary":"danger"}" data-confirm ${launch?"disabled":""}>${!launch?"Спри чакащите":pilot?"Звънни само на първия":"Започни обажданията"}</button></div>`;
+        <button type="button" class="btn ${launch?"primary":"danger"}" data-confirm ${launch?"disabled":""}>${!launch?"Спри чакащите":scheduled?"Насрочи за "+esc(dateBG(job.scheduledDay)):pilot?"Звънни само на първия":"Започни обажданията"}</button></div>`;
     host.append(dialog);
     dialog.onclose = () => dialog.remove();
     el("[data-cancel]").onclick = () => dialog.close();
@@ -207,7 +244,7 @@ export async function mountCallJobs(root, {api, esc, refresh}) {
       if (!dialog.open || pending || !current() || (launch && !checkbox.checked)) return;
       dialog.close();
       if (launch && !ready(job)) return notice("Обнови списъците преди старт.",true);
-      run({action,batch:job.id,...(launch?{pilot,offer,approved:true}:{})});
+      run({action,batch:job.id,...(launch?{pilot,offer,approved:true}:{}),...(launch && scheduled ? {scheduledDay:job.scheduledDay} : {})});
     };
     dialog.showModal();
   }
@@ -223,6 +260,11 @@ export async function mountCallJobs(root, {api, esc, refresh}) {
       const {task} = await request(body);
       if (!task || !Array.isArray(task.rows) || (batch && task.id !== batch) || (write && !task.sent))
         throw new Error("Не получих потвърждение от агента.");
+      if (body.scheduledDay && (task.scheduledDay !== body.scheduledDay || task.shop !== "bg" ||
+          (action === "prepare" && (task.count !== body.count || !validScope(task))))) {
+        invalidSelection.add(task.id);
+        throw new Error("Датата или подборът не са потвърдени. Обнови списъците и провери статуса.");
+      }
       if (body.labels && (JSON.stringify(task.labels)!==JSON.stringify(body.labels) || !selectedOnly(task))) {
         invalidSelection.add(task.id);
         throw new Error("Системата не потвърди избраните номера. Не стартирай този списък.");

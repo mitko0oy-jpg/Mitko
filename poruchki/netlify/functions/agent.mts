@@ -11,6 +11,7 @@ import { one } from "../lib/db.mts";
 import { ownOrder } from "../lib/tenant.mts";
 import { pickupEligible, pickupResult, pickupToCall } from "../lib/pickup.mts";
 import { saveCall, saveReview } from "../lib/calls.mts";
+import { feedbackEligible } from "../lib/supervisor-work.mts";
 
 const idOf = (v: unknown) => {
   const n = Number(v);
@@ -52,6 +53,9 @@ export default handle(async (req) => {
   if (req.method !== "POST") throw notFound();
   // A call with its transcript can be big (Кол център).
   const b = await body(req, what === "calls" ? 3_000_000 : 64_000);
+  if (what === "feedback-eligible" && !idStr) {
+    return json({ eligible: await feedbackEligible(b).catch(() => false) });
+  }
 
   // Кол център: every call when it ends (one or a list), and the coach's review of a call a few minutes later.
   if (what === "calls") {

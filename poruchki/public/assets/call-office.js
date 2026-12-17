@@ -20,6 +20,7 @@ function tile(title,count,text,href,action,urgent=false){
 }
 function state(s){
   if(s.paused)return "Пауза за клиенти";
+  if(s.scheduledDay)return "Само обратна връзка · "+esc(s.scheduledDay.split("-").reverse().join("."));
   if(!s.ready||!s.linked)return "Провери връзката";
   if(!s.open)return "Извън работно време";
   if([s.orders,s.pickup,s.feedback].some(v=>v.calling))return "Има текущо обаждане";
@@ -31,22 +32,23 @@ function status(s){
     <h2>Работа за днес</h2><div class="co-muted">Всички магазини на линията · обновено в ${date(s.asOf,true)} ч.</div></div>
     <div class="co-actions">${button("refresh","Обнови")}${button(s.paused?"resume":"pause",s.paused?"Възобнови за клиенти":"Пауза за клиенти")}</div>
     </section>
+    ${s.scheduledDay?dayNote(s):""}
     ${s.orderPaused?'<div class="co-note">Netlify спира потвържденията по телефон. От „Тествай“ можеш да пуснеш учебен разговор само към записания тестов номер.</div>':""}
     ${s.partial?'<div class="co-note">Част от списъка не се зареди. Неизвестните стойности са отбелязани с тире.</div>':""}`;
 }
 function home(s,inbox,attention){
-  const confirm=s.orderPaused?"Спрени от Netlify":s.paused?"На пауза":labels[s.mode];
+  const confirm=s.scheduledDay?"На пауза":s.orderPaused?"Спрени от Netlify":s.paused?"На пауза":labels[s.mode];
   const pp=s.pickup,fb=s.feedback;
   const blocked=s.promises.filter(p=>p.status==="blocked").length;
   return status(s)+`<div class="co-tiles">
     ${tile("Нужна намеса",attention,"Неприключени сигнали за 30 дни","#namesa","Прегледай",attention>0)}
     ${tile("Потвърждения",s.orders.waiting,"Чакат на линията · "+confirm,"/poruchki/?tab=active&stage=new&confirmed=waiting","Към поръчките")}
-    ${tile("Невзети пратки",pp.waiting,"В опашката · "+(!pp.on?"изключени":s.paused?"на пауза":day(pp.day)),"/nevzeti/","Виж пратките")}
-    ${tile("Обратна връзка",fb.waiting,fb.paused||s.paused?"На пауза":fb.on?"Чакат обаждане":"Няма активна кампания","#kampanii","Подбери клиенти")}
+    ${tile("Невзети пратки",pp.waiting,"В опашката · "+(!pp.on?"изключени":s.paused||s.scheduledDay?"на пауза":day(pp.day)),"/nevzeti/","Виж пратките")}
+    ${tile("Обратна връзка",s.scheduledDay?s.scheduledCount:fb.waiting,s.scheduledDay?"Избрани за кампанията":fb.paused||s.paused?"На пауза":fb.on?"Чакат обаждане":"Няма активна кампания","#kampanii","Подбери клиенти")}
   </div>
   <div class="co-cols"><section class="co-panel"><h3>Бързи действия</h3>
     ${row("Чакащи обаждания",`Уговорени · ${s.promises.length-blocked}${s.more?"+":""}${blocked?" · Блокирани · "+blocked:""}`,link("#opashka","Опашка"))}
-    ${row("Невзети пратки",pp.on?(s.paused?"На пауза · ":"Елена звъни ")+day(pp.day):"Избери от кой ден да звъни Елена",link("#nastroyki","Настрой"))}
+    ${row("Невзети пратки",pp.on?(s.paused||s.scheduledDay?"На пауза · ":"Елена звъни ")+day(pp.day):"Избери от кой ден да звъни Елена",link("#nastroyki","Настрой"))}
     ${row("Пробен разговор",s.testLast4?"Само към •••• "+s.testLast4:"Няма тестов номер",link("#proba","Тествай"))}
     ${row("Гласове и режими","Пауза, автоматични обаждания и избор на глас",link("#nastroyki","Настройки"))}
     </section>
@@ -56,7 +58,11 @@ function home(s,inbox,attention){
     </section></div>
     <div class="co-actions">${link("/poruchki/?nova=1","Създай поръчка")}${link("#obazhdaniya","Записи и разговори")}${link("#supervisor","AI ръководител")}</div>`;
 }
+function dayNote(s){
+  return `<div class="co-note">BeeVenom BG · ${esc(s.scheduledDay.split("-").reverse().join("."))} · 10:00–19:00 · до ${Number(s.scheduledCount)} клиенти. Другите изходящи обаждания са спрени. ${link("#kampanii","Виж списъка и резултатите")}</div>`;
+}
 function settings(s){
+  if(s.scheduledDay)return dayNote(s)+button("pause","Спри кампанията и върни паузата");
   const pp=s.pickup,fb=s.feedback;
   return `<section class="co-panel"><h3>Изходящи обаждания</h3>
     ${row("Пауза за клиенти",s.paused?"Спрени са новите обаждания към клиенти.":"Спира новите обаждания към клиенти. Текущият разговор продължава.",button(s.paused?"resume":"pause",s.paused?"Възобнови за клиенти":"Пауза за клиенти"))}
@@ -127,7 +133,7 @@ function command(s,k,panel){
   const c=(control,value,text)=>({control,value,text});
   const v=code=>panel.querySelector("[data-"+code+"]").value;
   switch(k){
-    case "pause":return c("pause",true,"Спри новите обаждания към клиенти. Текущият разговор ще завърши. Учебните тестове към твоя номер остават достъпни.");
+    case "pause":return c("pause",true,s.scheduledDay?"Спри оставащите набирания от кампанията. Линията ще остане на пауза и след утрешния ден.":"Спри новите обаждания към клиенти. Текущият разговор ще завърши. Учебните тестове към твоя номер остават достъпни.");
     case "resume":{
       const details=[
         s.orderPaused?"Потвържденията остават спрени от Netlify.":"Потвърждения · "+labels[s.mode]+". Ръчни заявки · "+num(s.orders.manual)+".",

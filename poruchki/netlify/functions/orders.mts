@@ -1,5 +1,5 @@
 import type { Config } from "@netlify/functions";
-import { requireUser, ROLES } from "../lib/auth.mts";
+import { requireUser, ROLES, type User } from "../lib/auth.mts";
 import { body } from "../lib/http.mts";
 import { getOrder, siteFor } from "../lib/cb.mts";
 import { trackingUrl } from "../lib/couriers.mts";
@@ -353,7 +353,7 @@ async function customers(u: URLSearchParams, includeCarts:boolean) {
   };
 }
 
-async function detail(id: number) {
+async function detail(id: number, user: User) {
   const o = await one<any>(
     `SELECT o.*, s.label AS shop_label, s.domain AS shop_domain, s.region FROM orders o JOIN shops s ON s.id = o.shop WHERE o.id = $1 AND s.company_id = $2${shopScopeSql("o.shop")}`,
     [id, companyId()],
@@ -365,9 +365,40 @@ async function detail(id: number) {
     "SELECT checked_at, count, reports, error FROM phone_checks WHERE company_id = $2 AND phone_key = right(regexp_replace($1, '\\D', '', 'g'), 9)",
     [o.phone || "", companyId()],
   );
+  // Show feedback once per stored call, including historical attempts. Never copy a
+  // transcript into an editable note or infer a link from just a phone/order number.
   const events = await q<any>(
-    `SELECT e.kind, e.text, e.at, coalesce(u.name, e.who) AS who FROM order_events e LEFT JOIN users u ON u.id = e.user_id WHERE e.order_id = $1 ORDER BY e.at`,
-    [id],
+    `SELECT e.kind, e.text, e.at, coalesce(u.name, e.who) AS who
+       FROM order_events e LEFT JOIN users u ON u.id = e.user_id WHERE e.order_id = $1
+     UNION ALL
+     SELECT 'feedback',
+            concat('Обратна връзка', CASE WHEN c.attempt > 0 THEN ' · опит ' || c.attempt END, ' · ',
+              CASE
+                WHEN c.outcome = 'do_not_call' OR c.flags->>'do_not_call' = 'true' THEN 'без повече обаждания'
+                WHEN c.outcome IN ('side_effect', 'complaint') OR c.flags->>'side_effect' = 'true' THEN 'за проверка от колега'
+                WHEN c.outcome = 'wrong_person' THEN 'отговори друг човек'
+                WHEN c.outcome = 'wrong_number' THEN 'грешен номер'
+                WHEN c.outcome = 'voicemail' THEN 'гласова поща'
+                WHEN c.outcome = 'busy' THEN 'заето'
+                WHEN c.outcome = 'dial_error' THEN 'няма потвърждение за набиране'
+                WHEN c.outcome IN ('no_answer', 'no-answer') OR NOT c.answered THEN 'без отговор'
+                WHEN NOT c.talked THEN 'без разговор'
+                WHEN c.outcome = 'unclear_order' THEN 'провери заявката'
+                WHEN c.outcome = 'needs_human' OR c.flags->>'needs_human' = 'true' THEN 'нужен е колега'
+                WHEN c.outcome = 'reorder' THEN 'заявена повторна поръчка'
+                WHEN c.outcome = 'later' THEN 'поискано по-късно обаждане'
+                WHEN c.outcome = 'declined' THEN 'отказ от офертата'
+                WHEN c.outcome = 'unhappy' THEN 'недоволен клиент'
+                WHEN c.outcome = 'not_using' THEN 'продуктът още не е използван'
+                ELSE 'проведен разговор'
+              END),
+            c.started_at, CASE c.persona WHEN 'elena' THEN 'Елена' WHEN 'nikolay' THEN 'Николай'
+              WHEN 'aleksandra' THEN 'Александра' WHEN 'stela' THEN 'Стела' ELSE 'Кол център' END
+       FROM calls c
+      WHERE $4::boolean AND c.order_id = $1 AND c.company_id = $2 AND (c.shop IS NULL OR c.shop = $3)
+        AND c.kind = 'feedback' AND c.direction = 'out'
+      ORDER BY at`,
+    [id, companyId(), o.shop, user.role !== "partner" && user.plan.level >= 4],
   );
   // „Откъде дойде“: the visit that filled in the order form (the same lead the attribution used) – the device and
   // the city by IP – and how many visits the same browser made before the order.
@@ -553,18 +584,18 @@ export default handle(async (req) => {
   // Every action on an order: only the company's own.
   await ownOrder(one, id);
   if(me.plan.level<2 && await one("SELECT 1 FROM orders WHERE id=$1 AND stage='abandoned'",[id])) throw notFound();
-  if (req.method === "GET" && !action) return json(await detail(id));
+  if (req.method === "GET" && !action) return json(await detail(id, me));
 
   // Correct products, quantities, prices, shipping or discount (kept here; the shop's API cannot change them).
   if (req.method === "POST" && action === "edit") {
     const user = await requireUser(req);
     const r = await editOrder(id, await body(req), user.id);
-    return json({ ...r, order: await detail(id) });
+    return json({ ...r, order: await detail(id, me) });
   }
   if (req.method === "POST" && action === "reset") {
     const user = await requireUser(req);
     const r = await resetOrder(id, user.id);
-    return json({ ...r, order: await detail(id) });
+    return json({ ...r, order: await detail(id, me) });
   }
 
   if (req.method === "POST" && ["confirm", "unconfirm", "note", "contact", "archive", "unarchive", "duplicate", "not-duplicate", "ai-call", "cancel-order", "uncancel-order", "stage"].includes(action)) {
@@ -596,9 +627,9 @@ export default handle(async (req) => {
       if (!r.length) throw bad("confirmed", "Поръчката вече е потвърдена.");
       await addEvent(id, "call", "„Обади се“ – Александра да звънне за потвърждение", {}, user.id);
       const callNow = await askAgentToCall();
-      return json({ ...(await detail(id)), call_now: callNow });
+      return json({ ...(await detail(id, me)), call_now: callNow });
     }
-    return json(await detail(id));
+    return json(await detail(id, me));
   }
 
   // Re-read this order from the shop and ask the courier again.
@@ -607,13 +638,13 @@ export default handle(async (req) => {
     if (!o) throw notFound();
     if (o.source !== "shop") {
       await runTracking({ deadline: Date.now() + 15000, orderIds: [id], job: "track-one" });
-      return json(await detail(id));
+      return json(await detail(id, me));
     }
     const site = await siteFor(o.shop);
     if (!site) throw bad("no_site", "Липсва API ключ за този магазин.");
     await upsertOrders({ id: o.shop, currency: o.currency }, [await getOrder(site, o.cb_id)], await getRates());
     await runTracking({ deadline: Date.now() + 15000, orderIds: [id], job: "track-one" });
-    return json(await detail(id));
+    return json(await detail(id, me));
   }
   throw notFound();
 });
