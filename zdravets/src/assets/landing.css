@@ -1730,3 +1730,5 @@
 }
 .sm-top .bv-hook{padding-top:18px}
 .sm-buynote{margin:8px 0 0;text-align:center;font-size:calc(var(--fs) * .8889);font-weight:700;color:#5B4A36}
+/* на широк екран обещанието се пренася по цели части, не по средата на червената */
+.sm-top .bv-hook__big span{white-space:nowrap}
