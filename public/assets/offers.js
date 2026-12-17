@@ -1,6 +1,6 @@
 // The offers of a deck page (literature, language, math), as the option list of a product in a Shopify
 // store: one deck of the page, two decks (the second one picked with a chip) or the three kinds (with the
-// number of sets), a tick that adds the book-game „Литературни досиета“, and the order button with the sum,
+// number of sets) – each row with the picture of its boxes –, a tick that adds the book-game „Литературни досиета“, and the order button with the sum,
 // which goes straight to the order of exactly that (offer-rule.js: the package, the sum, the address).
 // A page has the list twice – in the first screen and in the order block – and both, with the bar at the
 // bottom, show one pick: a change in one is a change in all.
@@ -28,6 +28,8 @@ const freeFrom = set.freeFrom > 0 ? Math.round(set.freeFrom * 100) : FREE_SHIP_F
 const DECK = ((ROOT || document.body).dataset.deck || "lit").replace(/^hub$/, "lit");
 const BOOK = EXTRAS.dos;
 
+// the small picture of a deck's box (the same files as in „Избери тестетата“)
+const mini = (media, k) => media + DECKS[k].img.replace(".webp", "-mini.webp");
 const eur = (c) => `${(c / 100).toFixed(2).replace(".", ",")} €`;
 // the number of decks in a package key of the list: "lit-1" 1, "duo" and "lit-mat" 2, "trio" 3
 const decksIn = (k) => (k === "trio" ? 3 : /-1$/.test(k) ? 1 : 2);
@@ -67,25 +69,28 @@ function build(box, i) {
   const all = DECK_KEYS.map((k) => (k === DECK_KEYS[0] ? DECKS[k].short : low(DECKS[k].short))).join(" + ");
   const total = DECK_KEYS.reduce((s, k) => s + cards(k), 0);
   const radio = (n) => `<input type="radio" name="of-${i}" value="${n}"><span class="of-dot" aria-hidden="true"></span>`;
+  // the picture of a row: the boxes of its decks, each a little over the edge of the one before
+  const img = (k) => `<img src="${mini(media, k)}" alt="" height="200" loading="lazy" decoding="async">`;
+  const pic = (keys) => `<span class="of-pic of-pic-${keys.length}" aria-hidden="true">${keys.map(img).join("")}</span>`;
   box.innerHTML = `
     <p class="of-h">Избери оферта</p>
     <div class="of-rows" role="radiogroup" aria-label="Оферти">
       <div class="of-row" data-n="1">
-        <label class="of-main">${radio(1)}
+        <label class="of-main">${radio(1)}${pic([DECK])}
           <span class="of-t"><b>1 тесте · ${DECKS[DECK].short}</b><small>${cards(DECK)} карти в кутия · колкото 1 частен урок</small></span>
           <span class="of-p"><b>${eur(one)}</b></span>
         </label>
       </div>
       <div class="of-row" data-n="2">
-        <label class="of-main">${radio(2)}
+        <label class="of-main">${radio(2)}${pic([DECK, others[0]])}
           <span class="of-t"><b>2 тестета <i class="of-off">−${off(2)}%</i></b><small class="of-two"></small></span>
           <span class="of-p"><b>${eur(LADDER[2])}</b><s>${eur(2 * one)}</s></span>
         </label>
-        <div class="of-more of-pair" role="group" aria-label="Второто тесте"><span>Второто тесте:</span>${others.map((k) => `<button class="of-chip" type="button" data-second="${k}" aria-pressed="false">${DECKS[k].short}</button>`).join("")}</div>
+        <div class="of-more of-pair" role="group" aria-label="Второто тесте"><span>Второто тесте:</span>${others.map((k) => `<button class="of-chip" type="button" data-second="${k}" aria-pressed="false">${img(k)}${DECKS[k].short}</button>`).join("")}</div>
       </div>
       <div class="of-row of-best" data-n="3">
         <span class="of-flag">Най-изгодно</span>
-        <label class="of-main">${radio(3)}
+        <label class="of-main">${radio(3)}${pic([DECK, ...others])}
           <span class="of-t"><b>Трите тестета <i class="of-off">−${off(3)}%</i></b><small>${all} · ${total} карти</small>
             <span class="of-perks"><span>${ICON.truck}Безплатна доставка</span>${giftNow() ? `<span>${ICON.gift}Подарък: 100 въпроса и задачи (PDF)</span>` : ""}</span>
           </span>
@@ -131,6 +136,8 @@ function render() {
       row.classList.toggle("on", on);
       row.querySelector("input").checked = on;
     }
+    const two = $('.of-row[data-n="2"] .of-pic img:last-child');
+    if (two.dataset.k !== p.second) { two.src = mini(box.dataset.media || "/karti-nvo/media/", p.second); two.dataset.k = p.second; }
     $(".of-two").textContent = p.n === 2
       ? `${DECKS[DECK].short} + ${low(DECKS[p.second].short)} · ${cards(DECK) + cards(p.second)} карти`
       : `${DECKS[DECK].short} + още едно по избор`;
