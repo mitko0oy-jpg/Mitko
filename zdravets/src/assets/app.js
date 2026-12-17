@@ -552,6 +552,12 @@ function bindAddButtons(root = ROOT) {
     const x = B(b.dataset.bundle);
     addFlow({ store: x.store, qty: 1, go: true, btn: b, value: x.price, contentId: x.id, bf: x.bf !== false });
   }));
+  // пакет по ключ от PACKS (data-pack="skin3"): слага го в количката и води към поръчката. Ключът се чете при натискането –
+  // на страницата на крема за кожа „Кошер“ (pages/koja.html) бутонът го сменя според избрания брой.
+  $$('[data-pack]', root).filter(fresh).forEach(b => b.addEventListener('click', () => {
+    const k = Object.values(PACKS).flat().find(x => x.key === b.dataset.pack);
+    if (k) addFlow({ store: k.store, qty: 1, go: true, btn: b, value: k.price, contentId: k.key, bf: !!(k.bundle && B(k.bundle) && B(k.bundle).bf !== false) });
+  }));
 }
 
 /* ---------- pages ---------- */
@@ -1242,6 +1248,7 @@ if (page === 'product') renderProduct();
 if (page === 'checkout') renderCheckoutHelper();
 if (page === 'thanks') renderThanks();
 if (page === 'upsell' || page === 'downsell') renderUpsell();
+if (page === 'koja') track('ViewContent', { content_ids: ['skin'], content_type: 'product', value: P('skin').price, currency: 'EUR', content_name: P('skin').shortName });
 bindAddButtons();
 tickCountdowns(); setInterval(tickCountdowns, 1000);
 // броят в количката (магазинът се зарежда малко след страницата)

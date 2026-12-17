@@ -1,0 +1,75 @@
+/* Здравец Натура · крем за кожа, версия „Кошер“: избор на пакет на живо, размер на текста,
+   „Спри движението“ и наклонът на питата при движение на мишката. Без външни библиотеки.
+   Бутонът „Купи“ носи data-pack – поръчката я прави app.js (на живо) или прегледът (тестово). */
+(function () {
+  var root = document.querySelector('.kj');
+  if (!root) return;
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+
+  /* ---- избор на пакет: снимката, сумата и бутонът следват избора ---- */
+  var pick = root.querySelector('[data-kj-pick]');
+  if (pick) {
+    var buy = pick.querySelector('[data-kj-buy]');
+    var name = pick.querySelector('[data-kj-sum-name]');
+    var sub = pick.querySelector('[data-kj-sum-sub]');
+    var price = pick.querySelector('[data-kj-sum-price]');
+    var shots = pick.querySelectorAll('[data-kj-shot]');
+    var show = function (input) {
+      var d = input.dataset;
+      for (var i = 0; i < shots.length; i++) shots[i].classList.toggle('on', shots[i].getAttribute('data-kj-shot') === input.value);
+      if (name) name.textContent = d.kjName;
+      if (sub) sub.textContent = d.kjSub.replace(/&nbsp;/g, '\u00a0');
+      if (price) price.textContent = d.kjPrice.replace(/&nbsp;/g, '\u00a0');
+      if (buy) { buy.setAttribute('data-pack', input.value); buy.textContent = d.kjLabel + ' – ' + d.kjPrice.replace(/&nbsp;/g, '\u00a0'); }
+    };
+    pick.addEventListener('change', function (e) { if (e.target && e.target.name === 'kj-pack') show(e.target); });
+    var first = pick.querySelector('input[name="kj-pack"]:checked');
+    if (first) show(first);
+  }
+
+  /* ---- размер на текста (A− / A+) – помни се за следващото отваряне ---- */
+  var SIZES = [17, 19, 21, 23];
+  var at = SIZES.indexOf(parseInt(store.get('kj-fs'), 10));
+  if (at < 0) at = 1;
+  var applySize = function () { if (at !== 1) root.style.setProperty('--f', SIZES[at] + 'px'); else root.style.removeProperty('--f'); };
+  applySize();
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-kj-fs]') : null;
+    if (!b) return;
+    at = Math.max(0, Math.min(SIZES.length - 1, at + parseInt(b.getAttribute('data-kj-fs'), 10)));
+    applySize();
+    store.set('kj-fs', String(SIZES[at]));
+  });
+
+  /* ---- „Спри движението“: спира всичко, което се движи само ---- */
+  var still = root.querySelector('[data-kj-still]');
+  var setStill = function (on) {
+    root.classList.toggle('kj--still', on);
+    if (still) { still.setAttribute('aria-pressed', on ? 'true' : 'false'); still.textContent = on ? 'Пусни движението' : 'Спри движението'; }
+  };
+  if (still) {
+    if (store.get('kj-still') === '1') setStill(true);
+    still.addEventListener('click', function () { var on = !root.classList.contains('kj--still'); setStill(on); store.set('kj-still', on ? '1' : '0'); });
+  }
+
+  /* ---- питата се накланя леко след мишката (само с мишка и без „намалено движение“) ---- */
+  var comb = root.querySelector('[data-kj-tilt]');
+  var fine = window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches;
+  var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (comb && fine && !calm) {
+    var inner = comb.querySelector('.kj-comb__tilt');
+    var raf = 0, rx = 0, ry = 0;
+    var paint = function () { raf = 0; inner.style.transform = 'perspective(900px) rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg)'; };
+    comb.addEventListener('pointermove', function (e) {
+      if (root.classList.contains('kj--still')) return;
+      var r = comb.getBoundingClientRect();
+      ry = ((e.clientX - r.left) / r.width - 0.5) * 14;
+      rx = (0.5 - (e.clientY - r.top) / r.height) * 12;
+      if (!raf) raf = requestAnimationFrame(paint);
+    });
+    comb.addEventListener('pointerleave', function () { rx = 0; ry = 0; inner.style.transition = 'transform .5s ease'; paint(); setTimeout(function () { inner.style.transition = ''; }, 520); });
+  }
+})();

@@ -32,6 +32,8 @@ const PAGES = [
   // фунията „Сайт поръчка“ (/kasa): поръчка → ъпсел → даунсел → благодарим; над елемента „Ъпсел / Даунсел“
   { src: "upsell", out: "upsell", url: "/kasa/oferta-za-vas (над елемента „Ъпсел / Даунсел“)" },
   { src: "downsell", out: "downsell", url: "/kasa/posledna-oferta (над елемента „Ъпсел / Даунсел“)" },
+  // кремът за кожа, версия „Кошер“ (17.12.2026): самостоятелна дълга страница със свои стилове и скрипт (pcss, pjs)
+  { src: "koja", out: "koja", url: "/krem-koja-test" },
 ];
 // the old file names in the sources → the pages on the live site
 const LINKS = {
@@ -160,16 +162,20 @@ for (const p of PAGES) {
   const mbar = meta.mbar === "no" ? "" : " data-mbar";
   // the page's own unscoped styles (the checkout form of ConvertBuilder on /poruchka)
   const extra = meta.css ? (await readFile(path.join(SRC, "assets", meta.css), "utf8")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s*\n\s*/g, "") : "";
+  // стилове и скрипт само за тази страница (pcss / pjs в заглавния коментар): стиловете се ограждат като останалите и идват
+  // след тях, за да надделяват; скриптът е отделен <script> след общия
+  const pcss = meta.pcss ? remToFs(scopeBlock((await readFile(path.join(SRC, "assets", meta.pcss), "utf8")).replace(/\/\*[\s\S]*?\*\//g, ""))).replace(/\s*\n\s*/g, "").replace(/\s{2,}/g, " ") : "";
+  const pjs = meta.pjs ? `\n<script>${await readFile(path.join(SRC, "assets", meta.pjs), "utf8")}</script>` : "";
   const out = `<!-- ЗДРАВЕЦ НАТУРА · ${meta.title} (${p.url}) · целият код отива в един HTML/Code блок в ConvertBuilder.
      Направен от scripts/build-zdravets.mjs – промените се правят в zdravets/src/ и после се генерира наново. -->
-<style>${css}${extra}</style>
+<style>${css}${pcss}${extra}</style>
 <link rel="stylesheet" href="${FONTS}">
 <div id="${id}" class="zn-root" data-page="${meta.page || ""}"${mbar}>
 ${header}<div class="zn-main">
 ${body}
 </div>${footer}
 </div>
-<script>${js}</script>
+<script>${js}</script>${pjs}
 `;
   await writeFile(path.join(OUT, `${p.out}.html`), out);
   list.push({ ...p, title: meta.title, desc: meta.desc || "" });
