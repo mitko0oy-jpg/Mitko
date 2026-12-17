@@ -81,7 +81,7 @@
 .kj-brand i{width:18px;height:21px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:var(--honey);display:block;flex:none}
 .kj-hero__pre{display:block;font:700 clamp(19px,5.3vw,30px)/1.2 var(--cond);letter-spacing:0;color:var(--honey-l);margin:0 0 10px;max-width:21em;text-wrap:pretty}
 /* „100% натурален“ – зелената капсула от тубата */
-.kj-hero__pre em{font-style:normal;display:inline-block;background:var(--leaf);color:#fff;border-radius:999px;padding:.06em .56em .1em;margin-right:.12em;white-space:nowrap}
+.kj-hero__nat{font:inherit;display:inline-block;background:var(--leaf);color:#fff;border-radius:999px;padding:.06em .56em .1em;margin-right:.12em;white-space:nowrap}
 .kj-hero h1{font-size:clamp(32px,9vw,54px);line-height:.98;letter-spacing:0;margin:0;color:#fff}
 .kj-hero__list{display:block;max-width:13.5em}
 .kj-hero__list>span{display:inline-block;vertical-align:top;overflow:hidden;padding:.07em 0;margin-top:-.07em;white-space:nowrap}
