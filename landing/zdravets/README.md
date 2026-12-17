@@ -277,12 +277,13 @@ git commit … && git push                 # сайтът се сменя до 5
 
 ## Пластири за стави и мускули – нова версия (18.12.2026)
 
-- Блок `plastiri` (същата страница-блок като `produkt`, но от по-нов commit): голямо обещание най-горе (`promise` в `SM_JOINT('plastiri', …)`), ред под бутона (`buyNote`), нови текстове.
-- Продуктът няма своя страница в ConvertBuilder – излиза на общата `/produkt?p=plastiri`. Затова на страницата `/produkt` редът е заменен с превключвател: при `p=plastiri` зарежда блок `plastiri`, иначе `produkt`, както досега:
+- Нови текстове в `SM_JOINT('plastiri', …)`: голямо обещание най-горе (`promise`), ред под бутона (`buyNote`), по-силни ползи.
+- Продуктът няма своя страница в ConvertBuilder – излиза на общата `/produkt?p=plastiri`. Затова на страницата `/produkt` редът е заменен с превключвател: при `p=plastiri` зарежда блок `sprey` (той е същата продуктова страница, но от по-нов commit, и показва продукта от `?p=`), иначе `produkt`, както досега:
 
 ```html
-<script data-zn-switch>(function(){var me=document.currentScript||document.querySelector('script[data-zn-switch]');var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@<commit>/landing/zdravets/load.js';s.setAttribute('data-zn',/[?&]p=plastiri(&|#|$)/.test(location.search)?'plastiri':'produkt');me.parentNode.insertBefore(s,me.nextSibling);})();</script>
+<script data-zn-switch>(function(){var me=document.currentScript||document.querySelector('script[data-zn-switch]');var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@<commit>/landing/zdravets/load.js';s.setAttribute('data-zn',/[?&]p=plastiri(&|#|$)/.test(location.search)?'sprey':'produkt');me.parentNode.insertBefore(s,me.nextSibling);})();</script>
 ```
 
-- Връщане: старият ред на `/produkt` – `<script src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@<стария commit>/landing/zdravets/load.js" data-zn="produkt"></script>`.
-- Когато новата версия на сайта излезе през `version.txt`, превключвателят вече не е нужен (блокът `produkt` ще носи същите текстове).
+- Не добавяме отделен блок `plastiri.html`: хранилището е на границата от 50 MB на jsDelivr (над нея `load.js` от новия commit връща 403 „Package size exceeded“; .html файловете продължават да се дават). Преди да се добавят нови блокове или медия – първо да се освободи място.
+- Връщане: старият ред на `/produkt` – `<script src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@c503a01d5b3c8fb50ec9ae56cdcc2b513c05122b/landing/zdravets/load.js" data-zn="produkt"></script>`.
+- Когато новата версия на сайта излезе през `version.txt`, превключвателят вече не е нужен.

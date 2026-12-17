@@ -39,8 +39,6 @@ const PAGES = [
   // спреят, новата версия (18.12.2026): свой блок на живата страница, докато версията не влезе в живия клон – load.js го
   // взима от commit-а в адреса си, защото в живата версия няма блок „sprey“. После страницата се връща на блок „produkt“.
   { src: "sprey", out: "sprey", url: "/sprey-za-stavi" },
-  // новата версия на „Пластири за стави и мускули“ – излиза на /produkt?p=plastiri през превключвателя в CB (виж README)
-  { src: "plastiri", out: "plastiri", url: "/produkt" },
 ];
 // the old file names in the sources → the pages on the live site
 const LINKS = {
