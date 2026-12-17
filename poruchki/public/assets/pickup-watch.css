@@ -50,3 +50,50 @@
   #list .pw-row {padding:15px;grid-template-columns:82px minmax(0,1fr)}
   .pw-row>:nth-child(3),.pw-row>:last-child {grid-column:1/-1}
 }
+
+/* The extension can be connected without a signed-in MySpeedy session. */
+.pw-sp {padding:14px 18px;background:var(--surface);border:1px solid var(--line);border-radius:16px;line-height:1.5;font-size:14px;overflow-wrap:anywhere}
+.pw-sp-head {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px}
+.pw-sp-head strong {font-size:15px;letter-spacing:-.01em}
+.pw-sp-head .btn.link,.pw-hold summary {font-weight:550;cursor:pointer}
+#spStatus {display:inline-flex;align-items:center;gap:6px;margin-left:8px;font-size:13px}
+#spStatus::before {content:"";width:7px;height:7px;background:currentColor;border-radius:50%}
+#spError {color:var(--bad);margin-top:10px}
+#spHelp {max-width:90ch;color:var(--text-2)}
+#spHelp ol {margin:8px 0 0;padding-left:1.3em}
+#spHelp li+li {margin-top:5px}
+#spHelp a {font-weight:600}
+#spHolds {margin-top:12px;border-top:1px solid var(--line);padding-top:16px}
+#spHolds h2 {font-size:17px}
+#spHolds p,#spHelp p {margin:5px 0}
+.pw-hold {padding:14px 16px;margin-top:12px;background:var(--surface-2);border-radius:13px}
+.pw-hold .pw-end {gap:8px;margin:12px 0 4px}
+.pw-hold .btn,.pw-choice [data-reserve] {min-height:40px}
+.pw-hold .btn:disabled,.pw-choice .btn:disabled {cursor:not-allowed}
+.pw-hold details {margin-top:10px;font-size:13px;color:var(--text-2)}
+.pw-hold details summary {width:fit-content}
+.pw-hold details label {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}
+.pw-hold details label.pw-clear {flex-wrap:nowrap}
+.pw-hold [data-number] {max-width:100%;min-width:0}
+.pw-hold [data-link] {margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.pw-choice label.pw-clear {margin:12px 0;font-size:14px}
+.pw-clear {cursor:pointer}
+.pw-clear input {flex-shrink:0;margin:0}
+.pw-sp [inert] {opacity:.68}
+@media(max-width:580px){
+  .pw-sp,.pw-hold {padding:13px}
+  .pw-sp-head>div {display:grid;gap:3px}
+  #spStatus {margin-left:0}
+  .pw-hold .pw-end .btn,.pw-choice [data-reserve] {width:100%;min-height:44px}
+}
+
+.pw-row-actions {display:grid;gap:3px;align-content:center}
+.pw-row-actions .btn.link {min-height:34px;padding:5px}
+dialog.pw-pilot {width:min(530px,calc(100vw - 24px))}
+.pw-pilot .mb {font-size:15px;line-height:1.55}
+.pw-pilot .mf {flex-wrap:wrap;gap:10px}
+.pw-pilot [data-script]:not(:empty) {background:var(--surface-2);border-radius:16px;margin-top:12px;padding:16px;overflow-wrap:anywhere}
+.pw-pilot h3 {font-size:13px;font-weight:600;color:var(--accent);margin:0 0 3px}
+.pw-pilot [data-script] p {margin:0}
+.pw-pilot p+h3 {margin-top:16px}
+.pw-pilot [data-info] {font-size:14px;color:var(--text-2);margin-bottom:0}

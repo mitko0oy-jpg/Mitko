@@ -64,6 +64,7 @@ export async function lookupSpeedy(creds: Creds | undefined, deadline: number) {
   const rows = await q<any>(
     `SELECT o.id, o.order_no, o.phone, o.ordered_at FROM orders o JOIN shops s ON s.id = o.shop
       WHERE o.tracking_no IS NULL AND s.region = 'bg' AND s.active AND s.company_id = ${companyId()} AND o.delivery->>'courier' = 'speedy'
+        AND o.waybill->>'speedyTransfer' IS DISTINCT FROM 'true'
         AND o.ordered_at > now() - interval '20 days' AND o.ordered_at < now() - interval '15 minutes'
         AND (o.lookup_at IS NULL OR o.lookup_at < now() - interval '2 hours')
       ORDER BY o.lookup_at NULLS FIRST, o.ordered_at DESC LIMIT 300`,
@@ -77,12 +78,24 @@ export async function lookupSpeedy(creds: Creds | undefined, deadline: number) {
     const part: Order[] = rows.slice(i, i + 10);
     const hits = await speedyByRef(creds, part, skip);
     for (const h of hits) {
+      // Keep externally issued numbers for review. A reference match alone is
+      // not proof of forwarding, and must never take over a reserved order.
       const r = await q(
-        `UPDATE orders SET tracking_no = $2, courier = 'speedy', tracking_source = 'speedy_ref',
+        `WITH conflict AS (
+           UPDATE orders SET waybill = jsonb_set(waybill, '{transferPending,conflict}',
+             jsonb_build_object('number',$2::text,'via','speedy_ref','at',now()))
+           WHERE id = $1 AND tracking_no IS NULL AND waybill #>> '{transferPending,kind}' = 'myspeedy'
+             AND waybill #>> '{transferPending,number}' IS DISTINCT FROM $2
+             AND waybill #> '{transferPending,conflict}' IS NULL
+         )
+         UPDATE orders SET tracking_no = $2, courier = 'speedy', tracking_source = 'speedy_ref',
                 parcel_status = $3, parcel_text = $4, parcel_at = $5, parcel_final = $6, parcel_events = $7,
                 delivered_at = $8, tracked_at = now(), track_error = NULL, lookup_at = now(),
                 office_since = CASE WHEN $3 = 'at_office' THEN coalesce($9::timestamptz, $5::timestamptz) END
-          WHERE id = $1 AND tracking_no IS NULL RETURNING id`,
+          WHERE id = $1 AND tracking_no IS NULL
+            AND waybill #>> '{transferPending,kind}' IS DISTINCT FROM 'myspeedy'
+            AND waybill->>'speedyTransfer' IS DISTINCT FROM 'true'
+            AND waybill->>'canceledNumber' IS DISTINCT FROM $2 RETURNING id`,
         [h.orderId, h.number, h.state.status, h.state.text.slice(0, 300), h.state.at, h.state.final, JSON.stringify(h.state.events), h.state.deliveredAt, h.state.officeAt || null],
       );
       found += r.length;

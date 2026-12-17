@@ -44,7 +44,7 @@ const chunks = <T,>(list: T[], size: number) => Array.from({ length: Math.ceil(l
 
 const speedyBase = () => env("SPEEDY_API_URL") || "https://api.speedy.bg/v1";
 
-async function speedy(path: string, creds: Creds, body: Record<string, unknown>) {
+export async function speedy(path: string, creds: Creds, body: Record<string, unknown>) {
   const res = await fetchImpl(speedyBase() + path, {
     method: "POST",
     headers: { "Content-Type": "application/json; charset=utf-8", Accept: "application/json" },

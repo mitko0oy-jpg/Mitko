@@ -683,6 +683,8 @@ async function log(orderId: number, courier: string, action: "create" | "cancel"
 
 export async function createFor(id: number, input: any, userId: number | null) {
   const o = await loadOrder(id);
+  if (o.waybill?.transferPending?.kind === "myspeedy" || o.waybill?.speedyTransfer)
+    throw fail("Поръчката участва в преизпращане през MySpeedy. Провери я в „Невзети пратки“.");
   if (o.tracking_no) throw fail(`Поръчката вече има товарителница № ${o.tracking_no}${o.tracking_source === "own" ? "" : " (от Middleware или магазина)"}.`);
   if ((o.currency || "EUR") !== "EUR") throw fail("Товарителници правим само за поръчки в евро.");
   if (o.cb_status === "abandoned") throw fail("Това е изоставена количка: първо я потвърди (след разговор с клиента), после товарителница.");
@@ -694,6 +696,7 @@ export async function createFor(id: number, input: any, userId: number | null) {
   const lock = await q(
     `UPDATE orders SET waybill = coalesce(waybill, '{}'::jsonb) || jsonb_build_object('pending', now())
       WHERE id = $1 AND tracking_no IS NULL AND waybill->'transferPending' IS NULL
+        AND waybill->>'speedyTransfer' IS DISTINCT FROM 'true'
         AND (waybill IS NULL OR waybill->>'pending' IS NULL OR (waybill->>'pending')::timestamptz < now() - interval '2 minutes')
       RETURNING id`,
     [id],
@@ -728,22 +731,35 @@ export async function cancelFor(id: number, userId: number | null) {
   const o = await loadOrder(id);
   if(o.waybill?.transferPending)throw fail("Първо провери смяната на получател.");
   const w = o.waybill || {};
+  if (w.speedyTransfer) throw fail("Пратката е преизпратена през MySpeedy. Провери я при куриера.");
   if (o.tracking_source !== "own" || !w.number || w.number !== o.tracking_no) throw fail("Можем да анулираме само товарителници, създадени от платформата.");
   const creds = await credsFor(w.courier);
+  // Claim the same pending flag checked by reservation before contacting
+  // Speedy. A hold may have started since loadOrder.
+  if (w.courier === "speedy") {
+    const claim = await q(`UPDATE orders SET waybill = waybill || jsonb_build_object('pending', now())
+      WHERE id=$1 AND tracking_no=$2 AND waybill->'transferPending' IS NULL
+        AND waybill->>'speedyTransfer' IS DISTINCT FROM 'true'
+        AND (waybill->>'pending' IS NULL OR (waybill->>'pending')::timestamptz < now() - interval '2 minutes')
+      RETURNING id`, [id, w.number]);
+    if (!claim.length) throw fail("Пратката е променена или се обработва. Обнови поръчката.");
+  }
   try {
     if (w.courier === "speedy") await speedyCancel(creds, String(w.shipmentId || w.number));
     else await econtCancel(creds, String(w.number));
   } catch (e: any) {
+    if (w.courier === "speedy") await q("UPDATE orders SET waybill = waybill - 'pending' WHERE id=$1 AND tracking_no=$2", [id, w.number]);
     await log(id, w.courier, "cancel", false, w.number, { error: e.message }, userId);
     throw e;
   }
   await q(
     `UPDATE orders SET tracking_no = NULL, courier = NULL, tracking_source = NULL, tracking_url = NULL,
-            waybill = waybill || jsonb_build_object('canceledAt', now(), 'canceledNumber', tracking_no),
+            waybill = (waybill - 'pending') || jsonb_build_object('canceledAt', now(), 'canceledNumber', tracking_no),
             parcel_status = NULL, parcel_text = NULL, parcel_at = NULL, parcel_final = false, parcel_events = '[]'::jsonb,
             tracked_at = NULL, track_error = NULL, delivered_at = NULL, office_since = NULL, lookup_at = now()
-      WHERE id = $1`,
-    [id],
+      WHERE id = $1 AND tracking_no = $2 AND waybill #>> '{transferPending,kind}' IS DISTINCT FROM 'myspeedy'
+        AND waybill->>'speedyTransfer' IS DISTINCT FROM 'true'`,
+    [id, w.number],
   );
   await log(id, w.courier, "cancel", true, w.number, {}, userId);
   await addEvent(id, "waybill_cancel", `Анулирана товарителница № ${w.number}`, {}, userId);
@@ -752,8 +768,10 @@ export async function cancelFor(id: number, userId: number | null) {
   return { canceled: w.number };
 }
 
+const printable = `waybill #>> '{transferPending,kind}' IS DISTINCT FROM 'myspeedy' AND waybill->>'speedyTransfer' IS DISTINCT FROM 'true'`;
+
 async function markPrinted(ids: number[]) {
-  await q(`UPDATE orders SET waybill = waybill || jsonb_build_object('printedAt', now()) WHERE id = ANY($1) AND ${inCompany()} AND waybill IS NOT NULL AND waybill->>'number' = tracking_no`, [ids]);
+  await q(`UPDATE orders SET waybill = waybill || jsonb_build_object('printedAt', now()) WHERE id = ANY($1) AND ${inCompany()} AND waybill IS NOT NULL AND waybill->>'number' = tracking_no AND ${printable}`, [ids]);
 }
 
 /** Waybills made here that were not printed yet (the print page prints them). */
@@ -761,7 +779,8 @@ export async function printQueue() {
   const rows = await q<any>(
     `SELECT o.id, o.order_no, o.courier, o.tracking_no, o.customer_name, o.waybill->>'at' AS at, s.label AS shop_label
        FROM orders o JOIN shops s ON s.id = o.shop
-      WHERE s.company_id = ${companyId()} AND o.tracking_source = 'own' AND o.waybill->>'number' = o.tracking_no AND o.waybill->>'printedAt' IS NULL
+      WHERE ${inCompany("o.shop")} AND o.tracking_source = 'own' AND o.waybill->>'number' = o.tracking_no AND o.waybill->>'printedAt' IS NULL
+        AND ${printable}
         AND (o.waybill->>'at')::timestamptz > now() - interval '3 days'
       ORDER BY (o.waybill->>'at')`,
   );
@@ -776,6 +795,8 @@ export async function markPrintedPublic(ids: number[]) {
 export async function labelsFor(ids: number[]): Promise<Uint8Array> {
   const rows = await q<any>(`SELECT id, courier, tracking_no, waybill FROM orders WHERE id = ANY($1) AND ${inCompany()} AND tracking_no IS NOT NULL`, [ids]);
   if (!rows.length) throw fail("Няма товарителници за печат.");
+  if (rows.some(o => o.waybill?.transferPending?.kind === "myspeedy" || o.waybill?.speedyTransfer))
+    throw fail("Не печатай втори етикет за преизпращане през MySpeedy. Провери „Невзети пратки“.");
   const couriers = new Set(rows.map((r) => r.courier));
   if (couriers.size > 1) throw fail("Отпечатай етикетите на Спиди и Еконт поотделно.");
   const courier = rows[0].courier;

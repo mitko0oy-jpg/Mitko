@@ -1,5 +1,5 @@
 // Read the current office stay, never the age of an order or the time since dispatch.
-import { q } from "./db.mts";
+import { q, type Q } from "./db.mts";
 import { inCompany } from "./tenant.mts";
 import { bad, HttpError, notFound } from "./http.mts";
 import { COURIERS, type CourierId } from "./couriers.mts";
@@ -36,8 +36,8 @@ export function phase(row:any,now=new Date()) {
   return key("wait","Изчакваме получаване до ден 7 в 15:00.");
 }
 
-async function currentRows(id:number|null=null) {
-  return q<any>(`SELECT o.id, o.order_no, o.ordered_at, o.courier, o.tracking_no, o.office_since,
+export async function currentRows(id:number|null=null, run:Q=q) {
+  return run<any>(`SELECT o.id, o.order_no, o.ordered_at, o.courier, o.tracking_no, o.office_since,
       floor(extract(epoch FROM o.office_since))::bigint::text AS since, s.label AS shop,
       NOT coalesce((s.region='bg' AND o.courier IN ('econt','speedy') AND o.stage='at_office'
         AND upper(trim(o.country)) IN ('','BG','BGR','BULGARIA','БЪЛГАРИЯ')
@@ -71,6 +71,7 @@ export async function watchList(now=new Date()) {
   const priority:Record<string,number>={match:0,call:1,check:2,wait:3};
   const rows=raw.map(r=>({
     id:Number(r.id), orderNo:r.order_no, trackingNo:r.tracking_no, stay:r.since, shop:r.shop, city:r.city,
+    pilotEligible:!!r.callable && !r.locker && !r.manual_only && !r.pending && !r.done,
     manualOnly:r.manual_only, courier:r.courier, arrived:r.office_since, trackedAt:r.tracked_at, trackingError:!!r.track_error,
     calledAt:r.called_at, outcome:r.outcome || null, ...phase(r,now),
   })).sort((a,b)=>priority[a.group]-priority[b.group] || b.day-a.day);

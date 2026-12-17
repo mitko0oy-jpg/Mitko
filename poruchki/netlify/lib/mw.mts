@@ -57,7 +57,16 @@ async function page(cfg: ReturnType<typeof mwConfig>, storeId: string, n: number
   return res.json();
 }
 
+// A competing waybill needs review before a MySpeedy reservation can be
+// released. Ordinary repeats of the original number are not conflicts.
 const UPDATE = `
+WITH conflict AS (
+  UPDATE orders SET waybill = jsonb_set(waybill, '{transferPending,conflict}',
+    jsonb_build_object('number',$4::text,'via','middleware','at',now()))
+  WHERE shop = $1 AND order_no = $2 AND waybill #>> '{transferPending,kind}' = 'myspeedy'
+    AND $4::text IS NOT NULL AND $4::text IS DISTINCT FROM waybill #>> '{transferPending,number}'
+    AND waybill #> '{transferPending,conflict}' IS NULL
+)
 UPDATE orders SET
   mw_status = $3,
   parcel_status = CASE WHEN tracking_source IN ('own', 'cb') OR $4::text IS NULL OR $4::text = tracking_no THEN parcel_status ELSE NULL END,
@@ -71,7 +80,9 @@ UPDATE orders SET
   tracking_url  = CASE WHEN tracking_source IN ('own', 'cb') OR $4::text IS NULL THEN tracking_url ELSE $6 END,
   tracking_source = CASE WHEN tracking_source IN ('own', 'cb') OR $4::text IS NULL THEN tracking_source ELSE 'middleware' END,
   tracking_no   = CASE WHEN tracking_source IN ('own', 'cb') OR $4::text IS NULL THEN tracking_no ELSE $4 END
-WHERE shop = $1 AND order_no = $2`;
+WHERE shop = $1 AND order_no = $2
+  AND waybill #>> '{transferPending,kind}' IS DISTINCT FROM 'myspeedy'
+  AND waybill->>'speedyTransfer' IS DISTINCT FROM 'true'`;
 
 export async function applyMw(shopId: string, list: MwOrder[]): Promise<number> {
   let n = 0;

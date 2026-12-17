@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "OrderDesk · Спиди",
+  "description": "Подготвя избрана невзета пратка за нов получател в MySpeedy. Потвърждаването остава ръчно.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "112",
+  "permissions": ["storage", "alarms"],
+  "background": {"service_worker": "worker.js"},
+  "action": {"default_title": "Спиди · Невзети пратки"},
+  "icons": {"16":"icon16.png","48":"icon48.png","128":"icon128.png"},
+  "content_scripts": [
+    {
+      "matches":["https://mitko-poruchki.netlify.app/nevzeti/*"],
+      "js":["desk.js"]
+    },
+    {
+      "matches":[
+        "https://myspeedy.speedy.bg/shipment/to-report*",
+        "https://myspeedy.speedy.bg/consignments/forward*"
+      ],
+      "js":["form.js","panel.js"]
+    }
+  ]
+}

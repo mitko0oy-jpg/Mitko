@@ -14,6 +14,7 @@
     <div class="pagehead">
       <div><a href="/poruchki/">‹ Поръчки</a><h1>Невзети пратки</h1></div>
       <div class="row"><span id="asof" class="muted small"></span>
+        <button class="btn" type="button" id="demoPilot" hidden>Тест с Елена</button>
         <button class="btn" type="button" id="reload">Обнови списъка</button></div>
     </div>
     <div class="pw-guide">
@@ -25,15 +26,31 @@
       <summary>Как работи проследяването</summary>
       <p>Автоматичните проверки са за Еконт и Спиди в България. Останалите куриери се виждат само за ръчен преглед. Ден 1 е денят на пристигане в офиса. Броим календарните дни по българско време. Пратките до автомат изискват отделна проверка на срока.</p>
       <p>„За обаждане“ показва подходящите пратки. Елена звъни само при включена кампания за невзети пратки в телефонния агент. Тук виждаш резултата за конкретния престой. Отварянето на раздела не започва разговор.</p>
-      <p>При отказ по телефона или от 15:00 на ден 7 провери къде е пратката. Търсим потвърдена нова поръчка със същия куриер, продукти, количества, подаръци и наложен платеж. Пренасочването се таксува отделно и изисква потвърждение.</p>
+      <p>При отказ по телефона или от 15:00 на ден 7 провери къде е пратката. Търсим потвърдена нова поръчка със същия куриер, продукти, количества, подаръци и наложен платеж. Преди да потвърдиш, провери цената и кой плаща доставката.</p>
       <p>При отказ пред куриера или започнало връщане няма предложение за пренасочване. Срокът при куриера има предимство пред часа в таблото.</p>
     </details>
+    <div id="notice" role="status" hidden></div>
+    <section id="spPanel" class="pw-sp" aria-label="Преизпращане със Спиди">
+      <div class="pw-sp-head">
+        <div><strong>MySpeedy</strong> <span id="spStatus" role="status">Проверявам връзката…</span></div>
+        <button id="spHelpToggle" class="btn link" type="button" aria-expanded="false" aria-controls="spHelp">Как работи</button>
+      </div>
+      <div id="spHelp" hidden>
+        <p id="spSetup"><a id="spInstall" href="/assets/OrderDesk-Speedy.zip" target="_blank" rel="noopener noreferrer">Вземи разширението за Chrome ↗</a>. Разархивирай го. В <code>chrome://extensions</code> включи „Режим за програмисти“, избери „Зареждане на разопаковано разширение“ и посочи папката с <code>manifest.json</code>. Обнови тази страница.</p>
+        <ol>
+          <li>Избери „Търси съвпадение“ и подготви новата поръчка. OrderDesk ще я запази, за да не издадеш втора товарителница.</li>
+          <li>В MySpeedy натисни „Търси“, после „Преизпращане“ и „Провери и попълни“. Избери точния офис или адрес и натисни „Изчисли“. Свери името, телефона, доставката, наложения платеж, цената и платеца. Само ти потвърждаваш пред Спиди.</li>
+          <li>Върни се тук. Избери „Провери в Спиди“ и свържи новата товарителница с поръчката.</li>
+        </ol>
+      </div>
+      <div id="spError" role="alert" hidden></div>
+      <div id="spHolds" hidden></div>
+    </section>
     <div id="pwQueue" role="group" aria-label="Какво предстои"></div>
     <div class="pw-filters">
       <input id="query" type="search" aria-label="Търсене по поръчка, товарителница, град или магазин" placeholder="№ поръчка, товарителница, град или магазин">
       <select id="carrier" aria-label="Куриер"><option value="">Всички куриери</option><option value="econt">Еконт</option><option value="speedy">Спиди</option><option value="other">Други</option></select>
     </div>
-    <div id="notice" role="status" hidden></div>
     <section id="list" aria-label="Пратки"><div class="loading muted">Зареждам…</div></section>
   </main>
   <script type="module" src="/assets/pickup-watch.js"></script>

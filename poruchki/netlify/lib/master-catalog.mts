@@ -355,6 +355,36 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   ]
  },
  {
+  "fn": "manager-chat",
+  "paths": [
+   "/api/manager-chat"
+  ],
+  "about": "",
+  "routes": [
+   "/api/manager-chat"
+  ]
+ },
+ {
+  "fn": "manager-inbox",
+  "paths": [
+   "/api/manager-inbox"
+  ],
+  "about": "",
+  "routes": [
+   "/api/manager-inbox"
+  ]
+ },
+ {
+  "fn": "market-budgets",
+  "paths": [
+   "/api/market-budgets"
+  ],
+  "about": "",
+  "routes": [
+   "/api/market-budgets"
+  ]
+ },
+ {
   "fn": "mcp",
   "paths": [
    "/mcp/*",
@@ -421,6 +451,16 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   ]
  },
  {
+  "fn": "order-trace",
+  "paths": [
+   "/api/order-trace"
+  ],
+  "about": "",
+  "routes": [
+   "/api/order-trace"
+  ]
+ },
+ {
   "fn": "orders",
   "paths": [
    "/api/orders",
@@ -459,6 +499,16 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   "routes": [
    "/api/pat",
    "/api/pat/clarity"
+  ]
+ },
+ {
+  "fn": "pickup-watch",
+  "paths": [
+   "/api/pickup-watch"
+  ],
+  "about": "",
+  "routes": [
+   "/api/pickup-watch"
   ]
  },
  {
@@ -549,6 +599,16 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   ]
  },
  {
+  "fn": "speedy-transfer",
+  "paths": [
+   "/api/speedy-transfer"
+  ],
+  "about": "Запазване на поръчки за MySpeedy, проверка и свързване на потвърдената товарителница.",
+  "routes": [
+   "/api/speedy-transfer"
+  ]
+ },
+ {
   "fn": "stats",
   "paths": [
    "/api/stats",
@@ -580,6 +640,13 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   ]
  },
  {
+  "fn": "supervisor-cron",
+  "paths": [],
+  "schedule": "15 17,18 * * *",
+  "about": "",
+  "routes": []
+ },
+ {
   "fn": "sync-cron",
   "paths": [],
   "schedule": "*/30 * * * *",
@@ -601,6 +668,16 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   ],
   "about": "The \"unsubscribe\" link in the reminder e-mails: no more reminders to this e-mail (or phone).",
   "routes": []
+ },
+ {
+  "fn": "visual-review",
+  "paths": [
+   "/api/visual-review"
+  ],
+  "about": "",
+  "routes": [
+   "/api/visual-review"
+  ]
  },
  {
   "fn": "waybills",

@@ -13,7 +13,7 @@ type Match = {
 };
 
 // Manual statuses can mask cancelled, shipped or duplicate orders.
-const available = (o: any) =>
+export const pickupAvailable = (o: any) =>
   o.active && o.region === "bg" && (!o.country || /^(bg|bgr|bulgaria|българия)$/i.test(clean(o.country))) &&
   !o.archived_at && !o.canceled_at && !o.parcel_final && !o.delivered_at && o.dup_state !== "held" &&
   !["canceled", "cancelled", "completed", "archived", "abandoned", "returned"].includes(o.cb_status) &&
@@ -45,7 +45,7 @@ export async function pickupMatches(orderId: number) {
   const courier: Courier = source.courier;
   const cod = Number(source.waybill?.cod ?? source.total);
   const parcel = pickupBasket(source.items);
-  if (!available(source) || source.stage !== "at_office" || source.parcel_status !== "at_office" ||
+  if (!pickupAvailable(source) || source.stage !== "at_office" || source.parcel_status !== "at_office" ||
       !source.office_since || source.track_error || !clean(source.tracking_no) ||
       (courier !== "econt" && courier !== "speedy") ||
       (source.waybill?.courier && source.waybill.courier !== courier) ||
@@ -55,15 +55,9 @@ export async function pickupMatches(orderId: number) {
 
   const matches: Match[] = [];
   for (const target of rows) {
-    if (target === source || !available(target) || clean(target.customer_name) === clean(source.customer_name) ||
-        target.cb_status === "shipped" || ["shipped","redirected"].includes(target.mw_status) ||
-        target.waybill?.number || (target.waybill?.cod != null && Number(target.waybill.cod) !== cod)) continue;
+    const match = pickupCandidate(source,target,courier);
+    if (!match) continue;
     const d = target.delivery || {};
-    const shipVia = d.courier || target.courier || courierOf(target.shipping_name);
-    if ((target.courier && target.courier !== shipVia) ||
-        (target.waybill?.courier && target.waybill.courier !== shipVia)) continue;
-    const match = recipientMatch(source, { ...target, shipVia }, courier, true);
-    if (!match?.eligible || !Number.isSafeInteger(match.id)) continue;
     // Do not put personal names, phones, full addresses or free-form office
     // descriptions into the suggestion list. Details belong on the order page.
     const destination = d.type === "address" ? "Адрес" :
@@ -73,4 +67,23 @@ export async function pickupMatches(orderId: number) {
   }
   return { courier, orderNo: String(source.order_no), trackingNo: String(source.tracking_no),
     lines: parcel.lines, cod, matches };
+}
+
+
+// Same checks for a suggestion and a locked pair. The list query already
+// applies these conditions, but a reservation must recheck the selected row.
+export function pickupCandidate(source:any,target:any,courier:Courier) {
+    if (!target || target.stage!=="new" || target.tracking_no != null || target.parcel_status != null ||
+        target.cb_shipped || target.waybill?.redirectedTo || !target.confirmed_at) return null;
+    const cod = Number(source.waybill?.cod ?? source.total);
+    if (target === source || !pickupAvailable(target) || clean(target.customer_name) === clean(source.customer_name) ||
+        target.cb_status === "shipped" || ["shipped","redirected"].includes(target.mw_status) ||
+        target.waybill?.number || (target.waybill?.cod != null && Number(target.waybill.cod) !== cod)) return null;
+    const d = target.delivery || {};
+    const shipVia = d.courier || target.courier || courierOf(target.shipping_name);
+    if ((target.courier && target.courier !== shipVia) ||
+        (target.waybill?.courier && target.waybill.courier !== shipVia)) return null;
+    const match = recipientMatch(source, { ...target, shipVia }, courier, true);
+    if (!match?.eligible || !Number.isSafeInteger(match.id)) return null;
+    return match;
 }

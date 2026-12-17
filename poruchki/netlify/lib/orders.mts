@@ -21,8 +21,12 @@ const CONTACT = "orders.contact_edit IS NOT NULL";
 // The courier's data for a parcel – forgotten when the shop starts showing a different waybill.
 // A waybill we cancelled may still be in the shop (its API may not let us empty it): it never comes back from there.
 const CANCELED_HERE = "(EXCLUDED.tracking_no IS NOT NULL AND EXCLUDED.tracking_no = orders.waybill->>'canceledNumber')";
-const KEEP_OWN = `orders.tracking_source = 'own' OR EXCLUDED.tracking_no IS NULL OR ${CANCELED_HERE}`;
-const NEW_WAYBILL = `(orders.tracking_source IS DISTINCT FROM 'own' AND EXCLUDED.tracking_no IS NOT NULL AND EXCLUDED.tracking_no IS DISTINCT FROM orders.tracking_no AND NOT ${CANCELED_HERE})`;
+// A store sync may report a second number during the MySpeedy handoff.
+// Retain it for reconciliation without overwriting the reserved parcel.
+const SPEEDY_HOLD = "coalesce(orders.waybill #>> '{transferPending,kind}' = 'myspeedy',false)";
+const SPEEDY_LOCK = `(${SPEEDY_HOLD} OR coalesce(orders.waybill->>'speedyTransfer' = 'true',false))`;
+const KEEP_OWN = `${SPEEDY_LOCK} OR orders.tracking_source = 'own' OR EXCLUDED.tracking_no IS NULL OR ${CANCELED_HERE}`;
+const NEW_WAYBILL = `(NOT ${SPEEDY_LOCK} AND orders.tracking_source IS DISTINCT FROM 'own' AND EXCLUDED.tracking_no IS NOT NULL AND EXCLUDED.tracking_no IS DISTINCT FROM orders.tracking_no AND NOT ${CANCELED_HERE})`;
 const SAME_CURRENCY = "orders.currency = EXCLUDED.currency";
 
 const UPSERT_TAIL = `
@@ -48,7 +52,15 @@ ON CONFLICT (shop, cb_id) DO UPDATE SET
   fx = CASE WHEN ${SAME_CURRENCY} THEN orders.fx ELSE EXCLUDED.fx END,
   total_eur = round(CASE WHEN ${OURS} THEN orders.total ELSE EXCLUDED.total END / CASE WHEN ${SAME_CURRENCY} THEN orders.fx ELSE EXCLUDED.fx END, 2),
   paid = EXCLUDED.paid, payment_method = EXCLUDED.payment_method, raw = EXCLUDED.raw,
-  cb_shipped = CASE WHEN ${CANCELED_HERE} THEN false ELSE EXCLUDED.cb_shipped END,
+  waybill = CASE WHEN ${SPEEDY_HOLD} AND EXCLUDED.tracking_no IS NOT NULL
+       AND EXCLUDED.tracking_no IS DISTINCT FROM orders.tracking_no
+       AND orders.waybill #> '{transferPending,conflict}' IS NULL
+    THEN jsonb_set(orders.waybill,'{transferPending,conflict}',
+      jsonb_build_object('number',EXCLUDED.tracking_no,'via','cb','at',now()))
+    ELSE orders.waybill END,
+  cb_shipped = CASE WHEN ${SPEEDY_HOLD} AND EXCLUDED.tracking_no IS NOT NULL THEN orders.cb_shipped
+    WHEN ${CANCELED_HERE} OR orders.waybill->>'speedyTransfer'='true' AND orders.waybill->>'redirectedTo' IS NOT NULL
+    THEN false ELSE EXCLUDED.cb_shipped END,
   synced_at = now(),
   courier = CASE WHEN ${KEEP_OWN} THEN orders.courier ELSE EXCLUDED.courier END,
   tracking_url = CASE WHEN ${KEEP_OWN} THEN orders.tracking_url ELSE EXCLUDED.tracking_url END,
