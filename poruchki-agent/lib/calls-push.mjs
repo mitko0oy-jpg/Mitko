@@ -15,6 +15,10 @@ const yes = (v) => v === true || String(v).toLowerCase() === "true";
 const NO_TALK = new Set(["voicemail", "no_conversation", "busy", "no-answer", "no_answer", ""]);
 const round2 = (x) => Math.round(Number(x) * 100) / 100;
 
+// Dashboard rehearsals stay out of both webhook ingestion and manual imports.
+export const privatePickupTest = v => v?.private_pickup_test==="yes" && v?.campaign==="pickup" &&
+  v?.test==="yes" && v?.order_key==="test";
+
 /** confirm / feedback / pickup / test / inbound – from the call's variables. */
 export function callKind(v = {}) {
   if (v.order_key === "test" || v.test === "yes") return "test";
@@ -203,6 +207,7 @@ export async function historyPage({ store, env, fetchImpl = fetch }, { cursor = 
         if (!data) return null;
         const payload = { type: "post_call_transcription", data };
         const v = data.conversation_initiation_client_data?.dynamic_variables || {};
+        if (privatePickupTest(v)) return null;
         const ctx = await contextFor(store, v);
         const start = Number(data.metadata?.start_time_unix_secs) ? new Date(data.metadata.start_time_unix_secs * 1000) : now;
         const rv = await store.get(`review/${sofiaDay(start)}/${c.conversation_id}`, { type: "json" }).catch(() => null);

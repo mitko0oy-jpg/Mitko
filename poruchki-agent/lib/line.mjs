@@ -3,10 +3,18 @@
 // before starting a call.
 import { PENDING_TTL_MIN } from "./callback.mjs";
 
+// A test has no pk- record. Keep the line occupied after its ringing marker
+// is consumed by the callback, including on an uncertain provider response.
+export const testLineKey = "pickup-test/v1/line";
+export async function pickupTestBusy(store,now = new Date()){
+  return (await store.get(testLineKey,{type:"json"}))?.until > now.getTime();
+}
+
 const QUEUES = { "fb-": "feedback call in progress", "pk-": "pickup call in progress" };
 
 /** Why the line is busy for a queue (its own prefix is checked by the queue itself), or "" when it is free. */
 export async function lineBusy(store, now = new Date(), own = "") {
+  if (own !== testLineKey && await pickupTestBusy(store,now)) return "pickup test in progress";
   for (const { key } of (await store.list({ prefix: "pending/" })).blobs) {
     const p = await store.get(key, { type: "json" });
     if (p && now - new Date(p.at) < PENDING_TTL_MIN * 60_000) return "another call is connecting";

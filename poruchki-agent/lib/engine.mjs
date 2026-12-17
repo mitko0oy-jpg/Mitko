@@ -12,8 +12,9 @@ import { reportBody } from "./platform.mjs";
 import { handleFeedbackCall } from "./feedback.mjs";
 import { runFeedbackQueue } from "./feedback-queue.mjs";
 import { handlePickupCall, runPickupQueue } from "./pickup-calls.mjs";
+import { pickupTestBusy } from "./line.mjs";
 import { NO_ANSWER_MIN } from "./callback.mjs";
-import { callRecord, contextFor, noAnswerRecord, pushCalls } from "./calls-push.mjs";
+import { callRecord, contextFor, noAnswerRecord, pushCalls, privatePickupTest } from "./calls-push.mjs";
 
 const seenKey = (site, orderNo) => `seen/${site}/${orderNo}`;
 const doneKey = (key) => key.replace(/^order\//, "done/");
@@ -228,6 +229,7 @@ export async function runDueCalls(/** @type {Deps} */ deps, now = new Date()) {
       report.skipped++;
       continue;
     }
+    if (await pickupTestBusy(store,now)) return { ...report, reason: "pickup test in progress" };
     const claimed = { ...rec, state: "calling", attempts: rec.attempts + 1, callingSince: now.toISOString(), answeredAt: null };
     const { modified, etag: claimEtag } = await store.setJSON(key, claimed, { onlyIfMatch: etag });
     if (!modified) continue; // another run took it
@@ -275,6 +277,9 @@ export async function runDueCalls(/** @type {Deps} */ deps, now = new Date()) {
 
 /** Handle one ElevenLabs webhook (already signature-checked); then the call goes to Кол център in OrderDesk. */
 export async function handleWebhook(/** @type {Deps} */ deps, payload, now = new Date()) {
+  // Test recordings never reach the order, Telegram, the CRM or the coach.
+  if (privatePickupTest(payload?.data?.conversation_initiation_client_data?.dynamic_variables))
+    return { pickup: "private test" };
   const ctx = {};
   const result = await routeWebhook(deps, payload, now, ctx);
   await pushWebhookCall(deps, payload, ctx, now).catch((err) => console.error("push call", err.message));

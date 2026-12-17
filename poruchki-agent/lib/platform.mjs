@@ -56,10 +56,13 @@ export function platform({ env, fetchImpl = fetch }) {
     report: (rec, body) => (rec.platformId ? call(`orders/${rec.platformId}/result`, body) : null),
     createPhoneOrder: (body) => call("orders", body),
     /** Parcels waiting at the courier's office since day `day` (the arrival day is day 1), not called yet for this stay. */
-    async pickupOrders(day = 6) {
-      return (await call(`pickup?day=${encodeURIComponent(day)}`)).orders || [];
+    async pickupOrders(day = 6, limit) {
+      return (await call(`pickup?day=${encodeURIComponent(day)}${limit ? "&limit="+encodeURIComponent(limit) : ""}`)).orders || [];
     },
-    /** What the customer said about the waiting parcel (OrderDesk writes it in the order and a note when someone must act). */
+    /** Fresh single-parcel check in OrderDesk and with the courier, before each attempt. */
+    pickupEligible: (id,since,day,attempt) =>
+      call(`orders/${encodeURIComponent(id)}/pickup-eligible?${new URLSearchParams({since,day,attempt})}`),
+    /** Record the outcome and the exact waybill for this stay. */
     pickupResult: (id, body) => call(`orders/${id}/pickup`, body),
     /** Кол център: finished calls (lib/calls-push.mjs), up to 100 at once; the same call again updates it. */
     pushCalls: (calls) => call("calls", { calls }, 8000),

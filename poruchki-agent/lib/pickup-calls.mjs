@@ -7,8 +7,9 @@
 // What the customer said goes to OrderDesk (the order's history; a „Провери“ note when someone must act, e.g.
 // redirect the parcel) and to Telegram. Records: "pk-<order id>-<since>" (one per stay at the office).
 import { addressBG } from "./feedback.mjs";
+import { alreadyCalled, rememberCalled } from "./feedback-callbacks.mjs";
 import { feedbackHoursOpen } from "./feedback-queue.mjs";
-import { moneyBG } from "./format.mjs";
+import { moneyBG, normalizePhoneBG } from "./format.mjs";
 import { lineBusy } from "./line.mjs";
 import { getSettings, saveSettings } from "./store.mjs";
 import { phoneDigits } from "./callback.mjs";
@@ -61,7 +62,12 @@ export function officeText(o) {
 /** What Елена knows for the call. */
 import {education} from "./catalog.mjs";
 export function pickupVariables(o, { test = false } = {}) {
-  const edu = education(o)||/edu|еду/i.test(String(o.shop || ""));
+  const shop = String(o.shop || "").trim();
+  const shopName = education(o) || /^(edu|еду)$/iu.test(shop) ? "Еду БЕЛ"
+    : /здравец|zdrave[tc]s?/iu.test(shop) ? "Здравец Натура"
+    : /bee[ ._-]*venom|бий[ ._-]*венъм|пчелна отрова/iu.test(shop) ? "Бий Венъм"
+    : /book[ ._-]*peek/iu.test(shop) ? "Бук Пийк"
+    : "онлайн магазина, от който поръчахте";
   const items = (o.items || []).map((i) => `${Number(i.qty) > 1 ? `${i.qty} броя ` : ""}${String(i.name || "").replace(/\s*[-–]\s*\d.*$/, "").trim()}`).filter(Boolean);
   const amount = String(o.currency || "EUR") === "EUR" ? moneyBG(o.total) : `${o.total} ${o.currency}`;
   return {
@@ -69,8 +75,9 @@ export function pickupVariables(o, { test = false } = {}) {
     order_key: test ? "test" : recKey(o),
     persona: "elena",
     test: test ? "yes" : "no",
-    customer_name: addressBG(o.name),
-    shop_name: edu ? "Еду БЕЛ" : "магазина за продукти с пчелна отрова",
+    // The opening uses "С … ли разговарям?", not a direct address.
+    customer_name: addressBG(o.name).replace(/^госпожо /iu,"госпожа "),
+    shop_name: shopName,
     order_number: String(o.orderNo || ""),
     items_text: items.join(", ") || "поръчката Ви",
     office_text: officeText(o),
@@ -78,7 +85,7 @@ export function pickupVariables(o, { test = false } = {}) {
     courier_name: COURIER[o.courier] || "куриера",
     tracking_text: String(o.trackingNo || "").replace(/(\d{3})(?=\d)/g, "$1 "),
     amount_text: amount || "сумата по поръчката",
-    redirect_text: o.canRedirect ? "да – колега може да я пренасочи към друг офис или адрес" : "не – при този куриер не може; може да я вземе друг човек с номера на пратката",
+    redirect_text: o.canRedirect ? "да – колега може да я пренасочи към друг офис или адрес" : "не обещавай пренасочване или получаване от друг човек, колега ще провери при куриера",
   };
 }
 
@@ -105,7 +112,30 @@ async function update(store, { key, etag, rec }, changes) {
 /** Tell OrderDesk (never stops the queue). */
 async function report(deps, rec, body) {
   if (!deps.platform?.enabled || !rec.order?.id) return null;
-  return deps.platform.pickupResult(rec.order.id, { since: rec.order.since, attempt: rec.tries || 1, ...body }).catch((err) => ({ error: err.message }));
+  return deps.platform.pickupResult(rec.order.id, { since: rec.order.since, trackingNo: rec.order.trackingNo, attempt: rec.tries || 1, ...body }).catch((err) => ({ error: err.message }));
+}
+
+// Never rely on a queued phone, destination or state, even on retry.
+function bgPhone(value) {
+  const clean = String(value || "").replace(/[\s().-]/g, "");
+  return /^((0|00359|[+]?359)[2-9]\d{7,8}|(8[789]|9[89])\d{7})$/.test(clean) ? normalizePhoneBG(clean) : null;
+}
+async function recheck(deps, rec, day, attempt) {
+  const o = rec.order, phone = bgPhone(o.phone);
+  if (!phone || !["speedy","econt"].includes(o.courier) || !o.trackingNo ||
+      !Number.isSafeInteger(o.id) || o.id<1 || !/^\d{6,12}$/.test(o.since) ||
+      !Number.isInteger(attempt) || attempt<1 || attempt>MAX_TRIES) return {};
+  if (!deps.platform?.enabled || !deps.platform.pickupEligible) return {retry:true};
+  const result = await deps.platform.pickupEligible(o.id, o.since, day, attempt);
+  if (result?.eligible !== true) return {retry:result?.eligible !== false || result?.retry === true};
+  const live = result.order;
+  if (!live || live.id!==o.id || live.since!==o.since || live.trackingNo!==o.trackingNo ||
+      live.courier!==o.courier || bgPhone(live.phone)!==phone || live.orderNo!==o.orderNo ||
+      !Number.isInteger(live.officeDay) || live.officeDay<day || live.officeDay>(day===5 ? 5 : day+2)) return {};
+  const mark = await alreadyCalled(deps.store, live.orderNo, live.phone);
+  const old = await deps.store.get("feedback/fb-"+live.orderNo, {type:"json"});
+  if (mark?.doNotCall || old?.doNotCall) return {};
+  return {order:live};
 }
 
 /** New parcels from OrderDesk into the queue (and old finished records out). */
@@ -114,14 +144,14 @@ async function refresh(deps, settings, now) {
   const list = await deps.platform.pickupOrders(settings.pickupDay || PICKUP_DAY);
   let added = 0;
   for (const o of list) {
-    if (!phoneDigits(o.phone)) continue;
+    if (!bgPhone(o.phone) || (settings.pickupDay === 5 && o.officeDay !== 5)) continue;
     const key = recKey(o);
     if (await deps.store.get(key, { type: "json" })) continue;
-    await deps.store.setJSON(key, { status: "waiting", tries: 0, order: o, queuedAt: now.toISOString(), notBefore: now.toISOString() });
-    added++;
+    const created = await deps.store.setJSON(key, { status: "waiting", tries: 0, order: o, queuedAt: now.toISOString(), notBefore: now.toISOString() }, { onlyIfNew:true });
+    if (created.modified) added++;
   }
   for (const r of await records(deps.store)) {
-    if (["done", "no_answer", "failed"].includes(r.rec.status) && now - new Date(r.rec.finishedAt || r.rec.queuedAt) > KEEP_DAYS * 86_400_000) await deps.store.delete(r.key);
+    if (["done", "no_answer", "failed", "skipped"].includes(r.rec.status) && now - new Date(r.rec.finishedAt || r.rec.queuedAt) > KEEP_DAYS * 86_400_000) await deps.store.delete(r.key);
   }
   return { added, found: list.length };
 }
@@ -163,8 +193,12 @@ export async function runPickupQueue(deps, now = new Date()) {
   let refreshed = null;
   if (open && (!settings.pickupRefreshedAt || now - new Date(settings.pickupRefreshedAt) > REFRESH_MIN * 60_000)) {
     refreshed = await refresh(deps, settings, now).catch((err) => ({ error: err.message }));
-    settings = { ...(await getSettings(store)), pickupRefreshedAt: now.toISOString() };
-    await saveSettings(store, settings);
+    // Do not undo a concurrent /stop or reset a newly chosen day.
+    const snapshot = await store.getWithMetadata("meta/settings", {type:"json"});
+    if (snapshot?.data?.pickupOn && snapshot.data.pickupDay === settings.pickupDay && !refreshed.error)
+      await store.setJSON("meta/settings", {...snapshot.data, pickupRefreshedAt:now.toISOString()}, {onlyIfMatch:snapshot.etag});
+    settings = await getSettings(store);
+    if (!settings.pickupOn) return { pickup:"off", refreshed };
   }
 
   // 3. The next call, if the line is free.
@@ -176,9 +210,27 @@ export async function runPickupQueue(deps, now = new Date()) {
   const next = (await records(store)).find((r) => r.rec.status === "waiting" && new Date(r.rec.notBefore || 0) <= now);
   if (!next) return { pickup: "nothing to call", refreshed };
   const tries = (next.rec.tries || 0) + 1;
-  if (!(await update(store, next, { status: "calling", tries, startedAt: now.toISOString(), answeredAt: null }))) return { pickup: "busy", refreshed };
+  const day = settings.pickupDay || PICKUP_DAY;
+  const check = await recheck(deps,next.rec,day,tries).catch(()=>({retry:true}));
+  if (!check.order) {
+    await update(store,next,check.retry ? { notBefore:new Date(now.getTime()+5*60000).toISOString() }
+      : { status:"skipped", finishedAt:now.toISOString() });
+    return {pickup:check.retry ? "verification unavailable" : "no longer eligible",refreshed};
+  }
+  const latest = await getSettings(store);
+  if (!latest.pickupOn || latest.paused || (latest.pickupDay || PICKUP_DAY)!==day)
+    return {pickup:"settings changed",refreshed};
+  // The confirmation queue has separate records and may still be talking
+  // after its short-lived pending callback key was removed.
+  for (const {key} of (await store.list({prefix:"order/"})).blobs) {
+    const active = await store.get(key,{type:"json"});
+    if (active?.state==="calling") return {pickup:"confirmation call in progress",refreshed};
+  }
+  const busyNow = await lineBusy(store,now);
+  if (busyNow) return {pickup:busyNow,refreshed};
+  if (!(await update(store, next, { status: "calling", order:check.order, tries, startedAt: now.toISOString(), answeredAt: null }))) return { pickup: "busy", refreshed };
   try {
-    await deps.call({ to: next.rec.order.phone, variables: pickupVariables(next.rec.order), script: "pickup" });
+    await deps.call({ to: check.order.phone, variables: pickupVariables(check.order), script: "pickup" });
     return { pickup: `calling #${next.rec.order.orderNo} (try ${tries})`, refreshed };
   } catch (err) {
     const entry = await store.getWithMetadata(next.key, { type: "json" });
@@ -224,6 +276,10 @@ export async function handlePickupCall(deps, call, now = new Date()) {
     return { pickup: "dropped, retry", outcome };
   }
   await deps.store.setJSON(v.order_key, { ...rec, status: "done", outcome, finishedAt: now.toISOString(), conversationId: call.conversationId }, { onlyIfMatch: entry.etag });
+  if (outcome === "do_not_call") {
+    await rememberCalled(deps.store,{label:rec.order.orderNo,phone:rec.order.phone,outcome,doNotCall:true},now)
+      .catch(()=>lines.push("⚠️ Провери забраната за следващи обаждания."));
+  }
   const pr = await report(deps, rec, {
     outcome,
     when: String(f.when || ""),
@@ -251,7 +307,7 @@ export async function startPickup(deps, text = "", now = new Date()) {
   const day = parseDay(text) || settings.pickupDay || PICKUP_DAY;
   await saveSettings(deps.store, { ...settings, pickupOn: true, pickupDay: day, pickupRefreshedAt: null });
   const lines = [
-    `▶️ <b>Невзети пратки</b>: Елена звъни на клиентите, чиято пратка чака в офиса от ${day}-ия ден (денят на пристигане е 1-ви), след двата SMS-а от OrderDesk.`,
+    `▶️ <b>Невзети пратки</b>: Елена звъни на клиентите, чиято пратка чака в офиса ${day === 5 ? "само на 5-ия ден" : `от ${day}-ия ден`} (денят на пристигане е 1-ви).`,
     `Всеки ден ${HOURS_TEXT}, по един – след обратната връзка, никога две обаждания наведнъж. Всеки клиент веднъж за пратка (до 2 опита).`,
     "Какво каза клиентът – тук и в поръчката в OrderDesk (при пренасочване – бележка „Провери“).",
     "Първия път след обновяването пусни веднъж /callback_setup – добавя в ElevenLabs полетата за резултата (pk_…).",
@@ -272,16 +328,16 @@ export async function stopPickup(deps) {
 export async function pickupStatus(deps, now = new Date()) {
   const settings = await getSettings(deps.store);
   const day = settings.pickupDay || PICKUP_DAY;
-  const head = `<b>Невзети пратки</b> – ${settings.pickupOn ? `▶️ звъни (от ${day}-ия ден)` : "⏸ спряно (/nevzeti_start)"}`;
+  const head = `<b>Невзети пратки</b> – ${settings.pickupOn ? `▶️ звъни (${day===5 ? "само на 5-ия ден" : `от ${day}-ия ден`})` : "⏸ спряно (/nevzeti_start)"}`;
   let list = [];
   let err = "";
   if (deps.platform?.enabled) list = await deps.platform.pickupOrders(day).catch((e) => ((err = e.message), []));
   else err = "OrderDesk не е свързан";
   const recs = (await records(deps.store)).filter((r) => now - new Date(r.rec.queuedAt) < 7 * 86_400_000);
-  const STATUS = { waiting: "⏳ на опашката", calling: "📞 звъни се", no_answer: "📵 не вдигна", failed: "⚠️ грешка" };
+  const STATUS = { skipped:"пропусната след проверка", waiting: "⏳ на опашката", calling: "📞 звъни се", no_answer: "📵 не вдигна", failed: "⚠️ грешка" };
   return [
     head,
-    err ? `⚠️ ${esc(err)}` : `Чакат в офис от ${day}-ия ден и не са звънени: ${list.length}`,
+    err ? `⚠️ ${esc(err)}` : `Чакат в офис ${day===5 ? "на 5-ия ден" : `от ${day}-ия ден`} и не са звънени: ${list.length}`,
     ...list.slice(0, 15).map((o) => `#${esc(o.orderNo)} ${esc(first(o.name))} · ден ${o.officeDay} · ${esc(COURIER[o.courier] || o.courier)} · id ${o.id}`),
     ...(recs.length ? ["", "Последните 7 дни:"] : []),
     ...recs.slice(-15).map(({ rec }) => `#${esc(rec.order.orderNo)} ${esc(first(rec.order.name))} – ${rec.status === "done" ? OUTCOME_BG[rec.outcome] || esc(rec.outcome) : STATUS[rec.status] || esc(rec.status)}`),
@@ -294,19 +350,21 @@ export async function pickupStatus(deps, now = new Date()) {
 }
 
 /** /nevzeti_test <id>: the call for that parcel, to Mitko's test phone. */
-export async function testPickup(deps, text = "") {
+export async function testPickup(deps, text = "", clock = () => new Date()) {
   if (!deps.config?.testPhone) return "Няма зададен тестов номер (TEST_PHONE).";
   if (!deps.platform?.enabled) return "OrderDesk не е свързан с агента.";
-  const settings = await getSettings(deps.store);
-  const list = await deps.platform.pickupOrders(2).catch(() => []);
-  const id = Number((String(text).match(/\d+/) || [])[0]);
-  const o = id ? list.find((x) => Number(x.id) === id) : list.find((x) => x.officeDay >= (settings.pickupDay || PICKUP_DAY)) || list[0];
-  if (!o) return id ? `Няма чакаща пратка с id ${id}. /nevzeti показва списъка.` : "Няма пратки, които чакат в офис.";
+  const id = Number(String(text).trim());
+  if (!Number.isSafeInteger(id) || id < 1) return "Въведи /nevzeti_test и вътрешния номер от /nevzeti.";
   try {
-    await deps.call({ to: deps.config.testPhone, variables: pickupVariables(o, { test: true }), script: "pickup" });
-  } catch (err) {
-    return `⚠️ Не успях да звънна: ${esc(String(err.message).slice(0, 300))}`;
+    // Day 2 only covers 2–4. Day 5 is exact, day 6 includes day 7.
+    const lists = await Promise.all([5,6].map(day => deps.platform.pickupOrders(day,100)));
+    const o = lists.flat().find(x => x.id===id && [5,6,7].includes(x.officeDay));
+    if (!o) return `Няма подходяща пратка с id ${id} на ден 5, 6 или 7. /nevzeti показва списъка.`;
+    const { runPickupTest } = await import("./pickup-test.mjs");
+    const result = await runPickupTest(deps,{action:"dial",id,since:o.since,day:o.officeDay,trackingNo:o.trackingNo,attempt:1},clock,o);
+    if (!result.ok) return esc(result.reason);
+    return `📞 Елена звъни на ${esc(deps.config.testPhone)} като за пратка #${esc(o.orderNo)} (${esc(o.name)}, ${esc(officeText(o))}). Отговаряй като клиента. После ще ти пиша резултата – в OrderDesk нищо не се записва.`;
+  } catch {
+    return "Провери връзката с OrderDesk и статуса на теста преди нов опит.";
   }
-  return `📞 Елена звъни на ${esc(deps.config.testPhone)} като за пратка #${esc(o.orderNo)} (${esc(o.name)}, ${esc(officeText(o))}). Отговаряй като клиента. После ще ти пиша резултата – в OrderDesk нищо не се записва.`;
 }
-
