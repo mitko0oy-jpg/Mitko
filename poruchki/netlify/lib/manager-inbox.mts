@@ -13,7 +13,7 @@ import { cKey, companyId } from "./tenant.mts";
 
 type Account = Awaited<ReturnType<typeof accountsList>>[number];
 type Report = Awaited<ReturnType<typeof accountReport>>;
-const cacheKey = (id: string) => cKey("manager-inbox-v1:" + id);
+const cacheKey = (id: string) => cKey("manager-inbox-v2:" + id);
 const maxAge = 30 * 60_000;
 
 function summarize(rep: Report, managed: boolean, trends: Awaited<ReturnType<typeof adTrends>> | null) {
@@ -56,6 +56,7 @@ function summarize(rep: Report, managed: boolean, trends: Awaited<ReturnType<typ
       returned: finance?.returned ?? null, active: items.length, totalBudget,
     },
     proposals, actions, blocked: rep.blocked.length, counts, issues,
+    ...(!stale && { held: rep.blocked.slice(0, 10).map(({ name, reason, kind }) => ({ name, reason, kind })) }),
     budget: { reason: budget.reason, eligible: budget.eligible },
   };
 }
@@ -84,14 +85,16 @@ async function sources(account: string) {
   const selected = accounts.find(a => a.id === account);
   if (!selected) throw notFound("Няма такъв рекламен профил.");
   const byId = new Map(pending.map(p => [p.account_id, p]));
-  const pendingByAccount = Object.fromEntries(accounts.filter(a => a.managed && a.mode === "semi")
+  const managed = accounts.filter(a => a.managed);
+  const otherAccounts = managed.filter(a => a.id !== account).map(a => a.id);
+  const pendingByAccount = Object.fromEntries(managed.filter(a => a.mode === "semi")
     .map(a => [a.id, byId.get(a.id)?.n ?? 0]));
   const version = createHash("sha256").update(JSON.stringify([
     companyId(), selected, sofiaDay(), staleAds({ account: selected }),
     shops.map(s => [s.id, s.synced_at, outdated(s)]),
     byId.get(account)?.revision, row?.objects, row?.drafts, row?.rules,
   ])).digest("hex");
-  return { selected, pendingByAccount, version, cache: row?.cache };
+  return { selected, pendingByAccount, otherAccounts, version, cache: row?.cache };
 }
 
 async function analyze(a: Account) {
@@ -104,10 +107,10 @@ async function analyze(a: Account) {
 }
 
 async function readSummary(account: string, refresh = false) {
-  const { selected, pendingByAccount, version, cache } = await sources(account);
+  const { selected, pendingByAccount, otherAccounts, version, cache } = await sources(account);
   if (!refresh && cache?.version === version && cache.summary?.account === account &&
       Date.now() - Date.parse(cache.summary.analyzedAt) < maxAge) {
-    return { selected, pendingByAccount, summary: cache.summary, cached: true };
+    return { selected, pendingByAccount, otherAccounts, summary: cache.summary, cached: true };
   }
   const summary = await analyze(selected);
   // A decision or sync may have landed during the analysis. Do not publish a
@@ -115,27 +118,36 @@ async function readSummary(account: string, refresh = false) {
   const latest = await sources(account);
   if (version !== latest.version) throw new HttpError(409, "changed", "Данните се обновиха. Зареди таблото отново.");
   await setSetting(cacheKey(account), { version, summary }).catch(() => {});
-  return { selected, pendingByAccount: latest.pendingByAccount, summary, cached: false };
+  return { selected, pendingByAccount: latest.pendingByAccount, otherAccounts: latest.otherAccounts, summary, cached: false };
 }
 
-async function ideaCounts(account: string) {
-  // Same visible set as Автопилот, without loading prompts, images or AI jobs.
-  return one(`SELECT count(*) FILTER (WHERE status='ready')::int AS ready,
-                     count(*) FILTER (WHERE status='review')::int AS review
-       FROM (SELECT status FROM ads_ideas WHERE company_id=$1 AND account_id=$2
-          AND (status NOT IN ('rejected','failed') OR updated_at > now() - interval '7 days')
-          AND (NOT nova OR draft_id IS NOT NULL) ORDER BY created_at DESC LIMIT 80) visible`,
-    [companyId(), account]);
+async function ideaCounts(account: string, otherAccounts: string[]) {
+  // Match Автопилот's look/queue filters *after* taking the 80 visible ideas
+  // per profile. A ready banner can still be waiting for its draft's approval.
+  const rows = await q<{ id: string; ready: number; review: number }>(`
+    SELECT a.id,
+      count(*) FILTER (WHERE i.status='ready' AND d.status IS DISTINCT FROM 'draft')::int AS ready,
+      count(*) FILTER (WHERE i.status='review' OR (i.status='ready' AND d.status='draft'))::int AS review
+    FROM unnest($2::text[]) a(id)
+    LEFT JOIN LATERAL (
+      SELECT status, draft_id FROM ads_ideas WHERE company_id=$1 AND account_id=a.id
+        AND (status NOT IN ('rejected','failed') OR updated_at > now() - interval '7 days')
+        AND (NOT nova OR draft_id IS NOT NULL) ORDER BY created_at DESC LIMIT 80
+    ) i ON true
+    LEFT JOIN ads_drafts d ON d.company_id=$1 AND d.id=i.draft_id
+    GROUP BY a.id`, [companyId(), [account, ...otherAccounts]]);
+  const { ready, review } = rows.find(row => row.id === account)!;
+  const reviewByAccount = Object.fromEntries(rows.filter(row => row.id !== account).map(row => [row.id, row.review]));
+  return { ideas: { ready, review }, reviewByAccount };
 }
 
 export async function managerInbox(account: string, refresh = false) {
-  const [{ selected, summary, cached, pendingByAccount }, state, ideas] = await Promise.all([
-    readSummary(account, refresh), getState(), ideaCounts(account),
-  ]);
+  const { selected, summary, cached, pendingByAccount, otherAccounts } = await readSummary(account, refresh);
+  const [state, { ideas, reviewByAccount }] = await Promise.all([getState(), ideaCounts(account, otherAccounts)]);
   const review = selected.managed && selected.mode !== "manual"
     ? reviewTime(state.lastEval?.[account], selected.goals) : null;
   if (account in pendingByAccount) pendingByAccount[account] = summary.proposals.length;
-  return { ...summary, cached, review, ideas, pendingByAccount };
+  return { ...summary, cached, review, ideas, pendingByAccount, reviewByAccount };
 }
 
 // Scheduled sync runs this last. Prioritize profiles without a snapshot and

@@ -1,10 +1,11 @@
 import {api, esc, num} from "./app.js";
+import {viewIdeaReview} from "./focus-ideas.js";
 import {openDecision} from "./focus-decision.js";
 
 // Keep old links working, including users who bookmarked the autopilot.
 const tabs = {tablo:"Табло", reklami:"Реклами", analizi:"Анализи", nastroiki:"Настройки"};
 const pages = {
-  ...tabs, otchet:"Пълен отчет", pechalba:"Печалба", lendingi:"Страници и A/B тестове",
+  ...tabs, pregled:"Идеи за преглед", otchet:"Пълен отчет", pechalba:"Печалба", lendingi:"Страници и A/B тестове",
   nova:"Нова реклама", celi:"Цели и правила", signal:"Сигнал от сайта",
   dnevnik:"Дневник", analiz:"AI анализ", vruzka:"Връзка с Meta",
 };
@@ -24,7 +25,7 @@ export function parseRoute(hash, admin) {
 }
 export function navMarkup({tab, pilotPanel}) {
   const path = tab === "avtopilot" ? "avtopilot/" + pilotPanel : tab;
-  const parent = Object.hasOwn(tabs, tab) ? tab :
+  const parent = tab === "pregled" ? "tablo" : Object.hasOwn(tabs, tab) ? tab :
     ["celi","vruzka","avtopilot/gear"].includes(path) ? "nastroiki" :
     ["nova","avtopilot/ideas"].includes(path) ? "reklami" : "analizi";
   const nav = Object.entries(tabs).map(([k,t]) =>
@@ -81,7 +82,7 @@ function ideaLink(d) {
   if (!review && !ready && !create) return "";
   return `<article class="fd-line"><span class="fd-icon">${icon("idea")}</span><div><h3>${review ? "Нови идеи за преглед · "+num(review) : ready ? "Готови реклами · "+num(ready) : "Подготви нови реклами"}</h3>
     <p>${review && ready ? "Готови реклами · "+num(ready) : create ? "Липсват варианти за смяна на реклама." : "Виж вариантите за този профил."}</p></div>
-    <a class="btn" href="#avtopilot/ideas">Виж идеите</a></article>`;
+    <a class="btn" href="#${review ? "pregled" : "avtopilot/ideas"}">Виж идеите</a></article>`;
 }
 const actionable = d => d.stale ? [] : (d.mode === "semi" ? d.proposals : d.actions).filter(a => a.kind !== "need_creatives");
 function metrics(d,money) {
@@ -96,7 +97,15 @@ function metrics(d,money) {
 }
 export function dashboard(d,E) {
   const list = actionable(d);
-  const others = E.st.ov.accounts.filter(a => a.id !== d.account && a.managed && d.pendingByAccount[a.id] > 0);
+  const others = E.st.ov.accounts.filter(a => a.id !== d.account && a.managed);
+  const links = others.flatMap(a => {
+    const n = d.reviewByAccount?.[a.id];
+    const pending = d.pendingByAccount[a.id] > 0;
+    return [
+      pending ? `<button type="button" data-profile="${esc(a.id)}">${esc(a.name)} · Предложения ${icon("arrow")}</button>` : "",
+      n > 0 ? `<a href="?a=${encodeURIComponent(a.id)}#pregled">${esc(a.name)} · ${num(n)} ${n === 1 ? "идея" : "идеи"} ${icon("arrow")}</a>` : "",
+    ].filter(Boolean);
+  });
   const plan = !d.managed ? "Извън графика" : d.mode === "manual" ? "Решаваш ръчно" :
     d.review?.due ? "Предстои проверка" : "Следваща проверка от " + clock(d.review?.next);
   const check = !d.stale && E.admin && d.managed && d.mode === "semi";
@@ -109,7 +118,7 @@ export function dashboard(d,E) {
     d.blocked ? "Задържани от правилата · " + num(d.blocked) : d.mode === "semi" ? "Ще видиш следващите предложения тук." : "Анализът се обновява заедно с данните.";
   const row = `<article class="fd-line"><span class="fd-icon done">${icon("check")}</span>
     <div><h3>${empty}</h3><p>${hints}</p></div>
-    ${!d.managed && E.admin ? '<a class="btn" href="#vruzka">Виж профилите</a>' : d.mode === "auto" ? '<a class="btn" href="#dnevnik">Виж дневника</a>' : d.blocked ? '<a class="btn" href="#otchet">Виж отчета</a>' : ""}</article>`;
+    ${!d.managed && E.admin ? '<a class="btn" href="#vruzka">Виж профилите</a>' : d.mode === "auto" ? '<a class="btn" href="#dnevnik">Виж дневника</a>' : d.held?.length ? '<button type="button" class="btn" data-held>Виж защо</button>' : d.blocked ? '<a class="btn" href="#otchet">Виж отчета</a>' : ""}</article>`;
   const heading = d.stale ? "Данни за профила" : d.mode === "auto" && d.managed ? (list.length ? "Възможни автоматични промени" : "Автоматично управление") : d.mode === "semi" && E.admin ? "За одобрение" : "Предложения";
   const attention = d.stale ? [] : d.issues.map(warning);
   const ideas = !d.stale && ideaLink(d);
@@ -122,8 +131,7 @@ export function dashboard(d,E) {
       <footer><span>${plan} · Meta ${clock(d.syncedAt)}</span>
       ${check ? '<button class="fd-link" type="button" data-check>Подготви предложения</button>' : ""}</footer>
     </section>
-    ${others.length ? `<div class="fd-profiles"><span>За преглед в други профили</span>${others.map(a =>
-      `<button type="button" data-profile="${esc(a.id)}">${esc(a.name)} ${icon("arrow")}</button>`).join("")}</div>` : ""}
+    ${links.length ? `<div class="fd-profiles"><span>За преглед в други профили</span>${links.join("")}</div>` : ""}
     ${attention.length ? `<section class="fd-sheet"><div class="fd-bar"><h2>За проверка</h2><a href="#avtopilot/strategy" class="fd-link">Всички реклами ${icon("arrow")}</a></div>${more(attention,2)}</section>` : ""}
     ${metrics(d,E.money)}
     <nav class="fd-shortcuts" aria-label="Бързи действия">${E.admin ? shortcut("plus","nova") : ""}${shortcut("budget","avtopilot/budgets")}${shortcut("idea","avtopilot/ideas")}${shortcut("history","dnevnik")}</nav>
@@ -160,6 +168,13 @@ function settings(E) {
     </div>`;
 }
 
+export function heldMarkup(d) {
+  const names = {budget:"Бюджет",pause:"Спиране",swap:"Смяна",launch_draft:"Нова реклама"};
+  return `<form class="mh" method="dialog"><h2>Защо изчакваме</h2><button class="iconbtn" aria-label="Затвори">×</button></form>
+    <div class="mb"><div class="muted small">${esc(span(d))} · ${d.held.length < d.blocked ? "Показани "+num(d.held.length)+" от "+num(d.blocked) : "Задържани промени · "+num(d.blocked)}</div>
+      ${d.held.map(x=>`<div><div class="muted small">${names[x.kind] || "Промяна"}</div><b>${esc(x.name)}</b><div>${esc(x.reason)}</div></div>`).join("")}</div>
+    <div class="mf"><a class="btn" href="#otchet">Пълен отчет</a><a class="btn" href="#avtopilot/audit">Провери поръчките</a></div>`;
+}
 function explain(E,item) {
   const d = E.dialog(`<form class="mh" method="dialog"><h2>${issues[item.code] || "Проверка"}</h2><button class="iconbtn" aria-label="Затвори">×</button></form>
     <div class="mb stack"><strong>${esc(item.name)}</strong><div>${esc(item.why)}</div>
@@ -180,7 +195,8 @@ export function cancelFocus() {
   clearTimeout(timer);
 }
 export function viewFocus(E) {
-  const root = document.getElementById("view");
+  const root = document.getElementById("view"), currentView = revision;
+  if (E.st.tab === "pregled") return viewIdeaReview(root,E,()=>revision === currentView);
   if (E.st.tab === "analizi") { root.innerHTML = directory(); return; }
   if (E.st.tab === "nastroiki") {
     root.innerHTML = settings(E);
@@ -220,6 +236,13 @@ export function viewFocus(E) {
       for (const b of root.querySelectorAll("[data-review]")) b.onclick = () => {
         if (!current() || !E.admin || d.mode === "auto" || d.stale) return;
         openDecision(E,{account,accountName:E.acc().name,mode:d.mode,from:d.from,to:d.to,days:d.days,action:list[b.dataset.review]},refresh);
+      };
+      const held = root.querySelector("[data-held]");
+      if (held) held.onclick = () => {
+        if (!current()) return;
+        const modal = E.dialog(heldMarkup(d));
+        modal.classList.add("focus-decision");
+        for (const link of modal.querySelectorAll("a")) link.onclick = () => modal.close();
       };
       const sync = root.querySelector("[data-sync]");
       if (sync) sync.onclick = () => E.busy(sync,E.sync);

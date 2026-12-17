@@ -26,8 +26,8 @@
 .fd-bar h2 span:not(.fd-number) {color:var(--muted);font-size:14px;font-weight:500;letter-spacing:0;margin-inline-start:5px}
 .fd-number {display:inline-flex;font-size:14px;font-weight:650;color:var(--accent);background:var(--accent-soft);padding:3px 8px;vertical-align:2px;border-radius:20px}
 .fd-main footer {font-size:13px;color:var(--muted);background:var(--surface-2);padding-block:10px;min-height:45px}
-.fd-home .fd-mode,.fd-link,.fd-profiles button,.fd-shortcuts a {display:inline-flex;align-items:center;justify-content:center;gap:4px}
-.fd-home .fd-mode,.fd-link,.fd-profiles button {background:none;border:none;padding:0;cursor:pointer;font-size:14px;font-weight:580;color:var(--accent);min-height:30px}
+.fd-home .fd-mode,.fd-link,.fd-profiles :is(button,a),.fd-shortcuts a {display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.fd-home .fd-mode,.fd-link,.fd-profiles :is(button,a) {background:none;border:none;padding:0;cursor:pointer;font-size:14px;font-weight:580;color:var(--accent);min-height:30px}
 .fd-home .fd-mode {font-weight:530;font-size:13px;color:var(--text-2)}
 .fd-home .fd-link svg,.fd-mode svg,.fd-profiles svg {width:14px;height:14px}
 .fd-line {margin-inline:var(--pad);padding:18px 0;gap:15px}
@@ -48,7 +48,7 @@
 .fd-stats dd {font-size:clamp(20px,2.4vw,27px);line-height:1.15;letter-spacing:-.035em;font-weight:640;font-variant-numeric:tabular-nums}
 .fd-home .fd-note {font-size:13px;margin:0 var(--pad) 15px;color:var(--warn)}
 .fd-profiles {display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;padding-inline:4px;color:var(--text-2)}
-.fd-profiles button {padding:6px 12px;border-radius:12px;background:var(--accent-soft)}
+.fd-profiles :is(button,a) {padding:6px 12px;border-radius:12px;background:var(--accent-soft)}
 .fd-shortcuts {display:flex;flex-wrap:wrap;gap:10px}
 .fd-shortcuts a {flex:1 0 145px;gap:9px;min-height:51px;border-radius:15px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-weight:570;font-size:15px}
 .fd-shortcuts svg,.fd-directory svg {color:var(--accent)}
@@ -106,3 +106,16 @@
   .fd-bar h2 span:not(.fd-number) {display:block;margin-left:0}
   .fd-shortcuts a {font-size:13px}
 }
+
+.fd-ideas {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,246px),1fr));gap:16px}
+.fd-idea {display:flex;flex-direction:column;justify-content:space-between;text-align:left;color:var(--text);padding:0;cursor:pointer;width:100%}
+.fd-idea img,.fd-idea>span:first-child {display:block;width:100%;height:265px;object-fit:contain;background:var(--surface-2)}
+.fd-idea>span:last-child {width:100%;display:grid;gap:6px;padding:14px 17px;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.fd-idea small {color:var(--muted)}
+.fd-idea .fd-link {justify-content:start}
+.fd-idea:hover {border-color:var(--accent)}
+.fd-review img {display:block;width:100%;max-height:46vh;object-fit:contain}
+.fd-review .mb {max-height:max(135px,calc(100dvh - 290px))}
+.fd-review .mf button {min-height:42px}
+.fd-review .mb p {margin:0;white-space:pre-wrap}
+.fd-review .fd-caution {width:100%;font-size:13px;line-height:1.35;color:var(--warn)}

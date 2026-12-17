@@ -140,9 +140,9 @@ function renderHead() {
     .join("");
   $("period").hidden = !accs.length || !WITH_REPORT.includes(st.tab);
   $("period").innerHTML = PERIODS.map(([d, t]) => `<button type="button" data-d="${d}" class="${st.days === d ? "on" : ""}">${t}</button>`).join("");
-  $("syncBtn").hidden = !accs.length || !admin || ["tablo","analizi"].includes(st.tab);
+  $("syncBtn").hidden = !accs.length || !admin || ["tablo","analizi","pregled"].includes(st.tab);
   const acc = accs.find((a) => a.id === st.acc);
-  $("modeTag").hidden = !acc || ["tablo","analizi","nastroiki"].includes(st.tab);
+  $("modeTag").hidden = !acc || ["tablo","analizi","nastroiki","pregled"].includes(st.tab);
   if (acc) {
     $("modeTag").className = `am-mode ${acc.mode}`;
     $("modeTag").textContent = MODE[acc.mode].t;
@@ -237,7 +237,7 @@ function render() {
       ${admin ? '<div><a class="btn primary" href="#vruzka">Връзка с Meta</a></div>' : ""}</section>`;
     return;
   }
-  if (["tablo","analizi","nastroiki"].includes(st.tab))
+  if (["tablo","analizi","nastroiki","pregled"].includes(st.tab))
     return viewFocus({st,admin,acc,dialog,toast,busy,money,render,selectAccount,sync,setMode,refreshControl});
   ({ otchet: viewTablo, pechalba: viewPf, reklami: viewReklami, avtopilot: viewAuto, lendingi: viewLp, nova: viewNova, celi: viewCeli, signal: viewSg, dnevnik: viewLog, analiz: viewAi, vruzka: viewConnect })[st.tab]();
 }
@@ -251,6 +251,7 @@ async function refreshControl(){
 }
 
 function viewAuto() {
+  $("view").innerHTML = '<div class="loading muted" role="status">Зареждам…</div>';
   return viewAvtopilot({ st, admin, openPanel:key=>{location.hash="avtopilot/"+key}, refreshControl, toast, busy, dialog, money, f2, pctTxt, acc, lightbox });
 }
 

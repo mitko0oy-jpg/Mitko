@@ -14,9 +14,9 @@ const previous = process.env.NETLIFY_DB_URL;
 const today = sofiaDay();
 const last = new Date(Date.now() - 60000).toISOString();
 const account = "act_111";
-const key = "manager-inbox-v1:act_111@1";
+const key = "manager-inbox-v2:act_111@1";
 const warm = (remaining = 60000) => withCompany(1, () => refreshManagerInboxes(Date.now() + remaining));
-const snapshots = () => q("SELECT key,value FROM settings WHERE key LIKE 'manager-inbox-v1:%' ORDER BY key");
+const snapshots = () => q("SELECT key,value FROM settings WHERE key LIKE 'manager-inbox-v2:%' ORDER BY key");
 function request(role = "admin", params = "account=" + account, method = "GET") {
   return api(new Request("https://orderdesk.test/api/manager-inbox?" + params, {
     method, headers: { cookie: "pr_s=mock-" + role, "content-type": "application/json" },
@@ -65,7 +65,7 @@ test.before(async () => {
 });
 
 test.beforeEach(async () => {
-  await q("DELETE FROM settings WHERE key LIKE 'manager-inbox-v1:%' OR key='tier@1'");
+  await q("DELETE FROM settings WHERE key LIKE 'manager-inbox-v2:%' OR key='tier@1'");
   await q("UPDATE shops SET last_error=NULL, synced_at=now()");
   await q("UPDATE meta_accounts SET last_error=NULL, synced_at=now() WHERE id='act_111'");
   await q("UPDATE meta_objects SET daily_budget=40 WHERE id='201'");
@@ -104,7 +104,7 @@ test("GET is scoped by role, plan and company, including a reused Meta account I
   assert.equal(other.managed, false);
   assert.deepEqual(other.pendingByAccount, {});
   assert.deepEqual(other.ideas, { ready: 1, review: 0 });
-  assert.deepEqual((await snapshots()).map(r => r.key), ["manager-inbox-v1:act_111@2"]);
+  assert.deepEqual((await snapshots()).map(r => r.key), ["manager-inbox-v2:act_111@2"]);
 });
 
 test("a cold read caches only one compact local summary, filters ideas and never decides a proposal", async () => {
@@ -162,7 +162,7 @@ test("the background job yields to the deadline and only prepares managed profil
   await warm(100);
   assert.deepEqual(await snapshots(), []);
   await warm();
-  assert.deepEqual((await snapshots()).map(r => r.key), [key, "manager-inbox-v1:act_222@1"]);
+  assert.deepEqual((await snapshots()).map(r => r.key), [key, "manager-inbox-v2:act_222@1"]);
   assert.equal((await load()).cached, true);
   const fresh = await load("account=act_333");
   assert.equal(fresh.cached, false);
@@ -216,4 +216,60 @@ test("a failed shop or outdated Meta read suppresses suggestions even after a wa
   assert.equal(error.metaError, true);
   assert.equal(error.stale, true);
   assert.doesNotMatch(JSON.stringify([error, await snapshots()]), /private-/);
+});
+
+test("Автопилот review includes ready banners awaiting approval and only other linked managed accounts", async () => {
+  await setSetting("ads@1", { accounts: {
+    act_111: { mode: "semi", managed: true }, act_222: { mode: "manual", managed: true },
+    act_333: { mode: "semi", managed: false }, act_444: { mode: "semi", managed: true },
+  } });
+  // act_333 is unmanaged and act_444 is only linked in the other company.
+  await q(`INSERT INTO ads_ideas(company_id,account_id,status) VALUES
+    (1,'act_333','review'),(1,'act_444','review'),(2,'act_222','review'),(2,'act_111','review')`);
+  await q(`WITH drafts AS (
+      INSERT INTO ads_drafts(company_id,account_id,status) VALUES
+        (1,'act_111','draft'),(1,'act_222','draft'),(1,'act_222','ready')
+      RETURNING id,company_id,account_id
+    ) INSERT INTO ads_ideas(company_id,account_id,status,draft_id)
+      SELECT company_id,account_id,'ready',id FROM drafts`);
+  const inbox = await load();
+  assert.deepEqual(inbox.ideas, { ready: 1, review: 2 });
+  assert.deepEqual(inbox.reviewByAccount, { act_222: 2 });
+  const second = await load("account=act_222");
+  assert.deepEqual(second.ideas, { ready: 1, review: 2 });
+  assert.deepEqual(second.reviewByAccount, { act_111: 2 });
+  await q("UPDATE ads_drafts SET status='ready' WHERE company_id=1 AND status='draft'");
+  const updated = await load();
+  assert.deepEqual(updated.ideas, { ready: 2, review: 1 });
+  assert.deepEqual(updated.reviewByAccount, { act_222: 1 });
+  // Only the newest 80 visible ideas count, independently for each account.
+  await q(`INSERT INTO ads_ideas(company_id,account_id,status,created_at)
+    SELECT 1,'act_222','launched',now()+interval '1 minute' FROM generate_series(1,80)`);
+  const limited = await load();
+  assert.equal(limited.cached, true);
+  assert.deepEqual(limited.reviewByAccount, { act_222: 0 });
+  assert.deepEqual(limited.ideas, { ready: 2, review: 1 });
+});
+
+test("held lists at most ten reasons without approval keys and is omitted for stale sources", async () => {
+  await configure("semi", true, { lookbackDays: 3, checkEveryHours: 72 });
+  await q(`INSERT INTO meta_objects(company_id,id,level,account_id,campaign_id,adset_id,name,status,effective_status,created_time,info)
+    SELECT 1,n::text,'ad','act_111','101','201','Young '||n,'ACTIVE','ACTIVE',
+      now()-interval '48 hours','{"url_tags":"od_ad={{ad.id}}"}'
+    FROM generate_series(401,412) n`);
+  await q(`INSERT INTO meta_stats(company_id,ad_id,day,account_id,adset_id,campaign_id,spend,impressions,clicks)
+    SELECT 1,n::text,$1::date-1,'act_111','201','101',80,500,40 FROM generate_series(401,412) n`, [today]);
+  const inbox = await load();
+  assert.ok(inbox.blocked > 10);
+  assert.equal(inbox.held.length, 10);
+  for (const item of inbox.held) {
+    assert.deepEqual(Object.keys(item).sort(), ["kind", "name", "reason"]);
+    assert.ok(item.reason.length > 0);
+  }
+  assert.deepEqual((await load()).held, inbox.held);
+  await q("UPDATE shops SET last_error='private-error'");
+  const stale = await load();
+  assert.equal(stale.stale, true);
+  assert.ok(stale.blocked > 10);
+  assert.equal("held" in stale, false);
 });
