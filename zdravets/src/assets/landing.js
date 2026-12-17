@@ -1876,7 +1876,7 @@ function pdpTop(p, d, ctx) {
         ${packs ? bfTimer() : ''}
         ${bumpsHtml}
         ${addonSelect(p, { only: !!bumps.length })}
-        ${bfOn() || giftOn() ? `<div class="bv-giftbox" data-gift-yes hidden><span class="bv-giftbox__img"><img src="${GIFT_IMG}" alt="" width="52" height="52" loading="lazy"></span><span class="bv-giftbox__t"><b data-gift-what>+ 12 пластира за стави и мускули подарък</b><span>към тази поръчка<span data-gift-was>${giftWas()}</span></span></span></div>
+        ${(bfOn() || giftOn()) && (p.id === 'gel' || bfOn() || giftPacksOf(p).length) ? `<div class="bv-giftbox" data-gift-yes hidden><span class="bv-giftbox__img"><img src="${GIFT_IMG}" alt="" width="52" height="52" loading="lazy"></span><span class="bv-giftbox__t"><b data-gift-what>+ 12 пластира за стави и мускули подарък</b><span>към тази поръчка<span data-gift-was>${giftWas()}</span></span></span></div>
         <div class="bv-giftbox bv-giftbox--no" data-gift-no hidden><span class="bv-giftbox__img"><img src="${GIFT_IMG}" alt="" width="52" height="52" loading="lazy"></span><span class="bv-giftbox__t"><b>Подарък: 12 пластира за стави</b><span>${p.id === 'gel' ? 'към 3 и 4 гела, а към 5 и 7 гела – 24 пластира' : giftPacksOf(p).map((k, i) => `${i ? 'а ' : ''}към ${esc(k.label)}${giftPacksFor(k.store) > 1 ? ` – ${12 * giftPacksFor(k.store)} пластира` : ''}`).join(', ')}</span></span></div>` : ''}
         <div class="bv-total" data-bv-total>
           <p class="bv-total__row"><span>Общо до офис</span><b data-bv-sum></b></p>
