@@ -1,6 +1,6 @@
 /* Здравец Натура · крем за кожа, версия „Кошер“: избор на пакет на живо, размер на текста,
    „Спри движението“ и наклонът на питата при движение на мишката. Без външни библиотеки.
-   Бутонът „Купи“ води към поръчката на избраната оферта (data-kj-href на реда ѝ). */
+   Бутонът „Купи“ води към поръчката на избраната оферта (data-kj-to на реда ѝ). */
 (function () {
   var root = document.querySelector('.kj');
   if (!root) return;
@@ -23,11 +23,11 @@
       if (name) name.textContent = d.kjName;
       if (sub) sub.textContent = d.kjSub.replace(/&nbsp;/g, '\u00a0');
       if (price) price.textContent = d.kjPrice.replace(/&nbsp;/g, '\u00a0');
-      if (buy) { buy.setAttribute('data-kj-href', d.kjHref || ''); buy.textContent = d.kjLabel + ' – ' + d.kjPrice.replace(/&nbsp;/g, '\u00a0'); }
+      if (buy) { buy.setAttribute('data-kj-to', d.kjTo || ''); buy.textContent = d.kjLabel + ' – ' + d.kjPrice.replace(/&nbsp;/g, '\u00a0'); }
     };
     pick.addEventListener('change', function (e) { if (e.target && e.target.name === 'kj-pack') show(e.target); });
-    // „Купи“ води към поръчката на избраната оферта (адресът е в data-kj-href на реда ѝ)
-    if (buy) buy.addEventListener('click', function () { var to = buy.getAttribute('data-kj-href'); if (to) location.href = to; });
+    // „Купи“ води към поръчката на избраната оферта (адресът е в data-kj-to на реда ѝ)
+    if (buy) buy.addEventListener('click', function () { var to = buy.getAttribute('data-kj-to'); if (to) location.href = to; });
     var first = pick.querySelector('input[name="kj-pack"]:checked');
     if (first) show(first);
   }
