@@ -39,6 +39,7 @@
 .of-more{display:none}
 .of-row.on .of-more{display:flex}
 .of-pair{flex-wrap:wrap;align-items:center;gap:6px 8px;padding:0 14px 12px 49px;color:var(--of-muted);font-size:14px;font-weight:700}
+.of-pair span{flex-basis:100%}
 .of-chip{all:unset;box-sizing:border-box;min-height:40px;padding:8px 14px;border-radius:999px;background:var(--cream,#F3EAD6);color:var(--of-ink);font:700 15px/1.2 var(--sans,system-ui,sans-serif);box-shadow:inset 0 0 0 1.5px var(--line,rgba(23,35,28,.13));cursor:pointer;-webkit-tap-highlight-color:transparent}
 .of-chip[aria-pressed="true"]{background:var(--green,#1E5A42);color:#fff;box-shadow:none}
 .of-chip:focus-visible,.of-qty button:focus-visible{outline:3px solid var(--gold-l,#E6C77E);outline-offset:2px}
@@ -62,7 +63,6 @@
 .of-book.on .of-tick{background:var(--green,#1E5A42);color:#fff;box-shadow:none}
 .of-book img{display:block;width:34px;height:auto;border-radius:3px;box-shadow:0 6px 10px -6px rgba(0,0,0,.55)}
 .of-book .of-t b{font-size:16px}
-.of-nb{white-space:nowrap}
 .of-book .of-p b{font-size:18px;color:var(--ok,#2E7D57)}
 
 /* the gifts, the button, the delivery */
@@ -79,7 +79,6 @@
   .of-t b{font-size:16px}
   .of-p b{font-size:19px}
   .of-pair,.of-sets{padding-left:12px}
-  .of-pair span{flex-basis:100%}
   .of-book{grid-template-columns:24px 30px minmax(0,1fr) auto;gap:9px;padding:9px 12px}
   .of-book img{width:30px}
   .of-book .of-t b{font-size:15px}

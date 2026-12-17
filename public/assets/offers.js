@@ -105,7 +105,7 @@ function build(box, i) {
     <label class="of-book">
       <input type="checkbox"><span class="of-tick" aria-hidden="true">${ICON.check}</span>
       <img src="${media}${BOOK.img.replace(".webp", "-mini.webp")}" alt="" width="160" height="227" loading="lazy" decoding="async">
-      <span class="of-t"><b>Добави книжката „Литературни досиета“</b><small>Книга-игра по творбите за НВО · <span class="of-nb">черно-бял формат</span></small></span>
+      <span class="of-t"><b>Добави книжката „Литературни досиета“</b><small>Черно-бял формат · книга-игра по творбите за НВО</small></span>
       <span class="of-p">${BOOK.was > BOOK.price ? `<s>${eur(BOOK.was)}</s>` : ""}<b>+ ${eur(BOOK.price)}</b></span>
     </label>
     <p class="of-gift" hidden></p>
