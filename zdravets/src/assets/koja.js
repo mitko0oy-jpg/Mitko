@@ -1,6 +1,6 @@
 /* Здравец Натура · крем за кожа, версия „Кошер“: избор на пакет на живо, размер на текста,
    „Спри движението“ и наклонът на питата при движение на мишката. Без външни библиотеки.
-   Бутонът „Купи“ носи data-pack с ключа на избрания пакет – поръчката я прави app.js; ред с data-kj-to води направо към своя адрес. */
+   Коледната оферта има брояч до 31.12.2026. Бутонът „Купи“ носи data-pack с ключа на избрания пакет – поръчката я прави app.js; ред с data-kj-to води направо към своя адрес. */
 (function () {
   var root = document.querySelector('.kj');
   if (!root) return;
@@ -31,6 +31,25 @@
     var first = pick.querySelector('input[name="kj-pack"]:checked');
     if (first) show(first);
   }
+
+  /* ---- Коледната оферта: брояч до края на 31.12.2026 българско време (21:59:59 UTC).
+          След това .kj--xmas-over скрива украсата, лентата и брояча (всичко с data-kj-xmas). ---- */
+  var END = Date.UTC(2026, 11, 31, 21, 59, 59);
+  var tEls = root.querySelectorAll('[data-kj-t]');
+  var leftEls = root.querySelectorAll('[data-kj-left]');
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  var timerId = 0;
+  var tick = function () {
+    var ms = END - Date.now(), i;
+    if (ms <= 0) { root.classList.add('kj--xmas-over'); if (timerId) clearInterval(timerId); return; }
+    var s = Math.floor(ms / 1000), d = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60;
+    var vals = { d: pad(d), h: pad(hh), m: pad(mm), s: pad(ss) };
+    for (i = 0; i < tEls.length; i++) tEls[i].textContent = vals[tEls[i].getAttribute('data-kj-t')];
+    var txt = (d > 0 ? d + (d === 1 ? ' ден ' : ' дни ') : '') + pad(hh) + ':' + pad(mm) + ':' + pad(ss);
+    for (i = 0; i < leftEls.length; i++) leftEls[i].textContent = txt;
+  };
+  tick();
+  if (!root.classList.contains('kj--xmas-over')) timerId = setInterval(tick, 1000);
 
   /* ---- размер на текста (A− / A+) – помни се за следващото отваряне ---- */
   var SIZES = [17, 19, 21, 23];

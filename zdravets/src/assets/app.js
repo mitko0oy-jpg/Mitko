@@ -556,7 +556,9 @@ function bindAddButtons(root = ROOT) {
   // на страницата на крема за кожа „Кошер“ (pages/koja.html) бутонът го сменя според избрания брой.
   $$('[data-pack]', root).filter(fresh).forEach(b => b.addEventListener('click', () => {
     const k = Object.values(PACKS).flat().find(x => x.key === b.dataset.pack);
+    const kb = k ? null : B(b.dataset.pack); // или комплект по id от BUNDLES (data-pack="kj3")
     if (k) addFlow({ store: k.store, qty: 1, go: true, btn: b, value: k.price, contentId: k.key, bf: !!(k.bundle && B(k.bundle) && B(k.bundle).bf !== false) });
+    else if (kb) addFlow({ store: kb.store, qty: 1, go: true, btn: b, value: kb.price, contentId: kb.id, bf: kb.bf !== false });
   }));
 }
 

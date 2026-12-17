@@ -721,6 +721,33 @@ const BUNDLES = [
     note: 'Най-ниската цена за крем – и за близък човек',
     freeShip: true,
     media: 'pack-skin-5.webp'
+  },
+  /* Коледната оферта на страницата „Кошер“ (/krem-pchelna-otrova-koja, 17.12.2026): 2+1 и 3+1.
+     Пластирите подарък (12 бр.) са в името на продукта в магазина – не са отделен ред в количката (gift: []).
+     1+1 е продуктът „2 крема“ (PACKS.skin → skin2, продукт 54). 35,90 € = прагът за безплатна доставка до офис. */
+  {
+    id: 'kj3', store: 92, bf: false, tier: 'Най-избиран',
+    title: '3 крема BeeVenom за кожа (2+1) + подарък 12 пластира',
+    items: [['skin', 3]],
+    gift: [],
+    price: 27.90,
+    perUnit: '9,30\u00a0€ за крем',
+    line: '3 крема по 30 г + 12 пластира за стави и мускули',
+    note: 'Една туба и пластирите са подарък',
+    freeShip: false,
+    img: 'https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@0935f6dc28293973c1ca94b2d34d3199597a14cd/landing/zdravets/media/xmas-skin-3-gift.webp'
+  },
+  {
+    id: 'kj4', store: 93, bf: false, tier: 'Най-изгодно',
+    title: '4 крема BeeVenom за кожа (3+1) + подарък 12 пластира',
+    items: [['skin', 4]],
+    gift: [],
+    price: 35.90,
+    perUnit: '8,98\u00a0€ за крем',
+    line: '4 крема по 30 г + 12 пластира за стави и мускули',
+    note: 'Една туба и пластирите са подарък, доставката до офис е безплатна',
+    freeShip: true,
+    img: 'https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@0935f6dc28293973c1ca94b2d34d3199597a14cd/landing/zdravets/media/xmas-skin-4-gift.webp'
   }
 ];
 
