@@ -16,7 +16,8 @@
    6) Сигнал към Meta: с формата за поръчка праща и ключовете на клика от реклама – бисквитките на пиксела на Meta на
       този сайт (_fbp, _fbc) или последния fbclid (90 дни), за да каже OrderDesk на Meta коя потвърдена или доставена
       поръчка от кой клик е. С „без проследяване“ – нищо.
-   Не чете пароли и данни за плащане. Извън Лендинги нищо не променя на страницата.
+   7) При включен SMS за изпращане показва пояснение след физическа поръчка в българските магазини.
+   Не чете пароли и данни за плащане.
    Не помни нищо дълготрайно, ако браузърът иска „без проследяване“ (Global Privacy Control). */
 (function () {
   try {
@@ -606,7 +607,68 @@
         }
         return true;
       };
+      // Delivery information only on a confirmed physical order. The shop
+      // loads its thank-you block asynchronously. No order data or storage.
+      var dispatchNote = function (mode) {
+        if (mode !== "product" && mode !== "tracking") return;
+        var host = location.hostname.toLowerCase().replace(/^www\./, "");
+        var edu = host === "edubel.bg" || host === "edubel.site";
+        var zn = host === "zdravets.eu";
+        if (!edu && !zn && host !== "beevenombg.eu") return;
+        var path = location.pathname.toLowerCase();
+        if (/digital|trenazhor|izteglyane|download|upsell|downsell/.test(path)) return;
+        var success = /thank|blagodar|success|uspeshn|благодар|успешн/i.test(decodeURIComponent(path));
+        var info = mode === "product" ? "името на продукта или магазина, куриера и номера на товарителницата." :
+          "името на куриера и номера на товарителницата.";
+        var place = function () {
+          if (document.querySelector("[data-od-dispatch]")) return true;
+          var target, note;
+          if (zn && document.querySelector('#znl[data-page]:not([data-page="thanks"])')) return true;
+          if (edu && document.querySelector("#ebl") && !document.querySelector(".ty-main")) return true;
+          if (zn) {
+            target = document.querySelector('#znl[data-page="thanks"] .steps .step:nth-child(2) p');
+            if (target && /пратката|еконт|спиди/i.test(target.textContent)) {
+              note = el("span", "", " При изпращане ще получиш SMS с " + info);
+            }
+          } else if (edu) {
+            var lead = document.querySelector(".ty-main .ty-lead");
+            target = document.querySelector(".ty-main .ty-next li:nth-child(2) span");
+            if (lead && /картите тръгват/i.test(lead.textContent) && target && /изпращане/i.test(target.textContent)) {
+              note = el("span", "", " Ще получиш и SMS с " + info);
+            }
+          }
+          if (note) {
+            if (/SMS|СМС/i.test(target.textContent)) return true;
+            note.setAttribute("data-od-dispatch", "1");
+            target.appendChild(note);
+            return true;
+          }
+          // Older ConvertBuilder funnels use a heading instead of a named block.
+          if (document.querySelector("#znl, .ty-main, .cart-table, input[type=tel]")) return false;
+          var headings = document.querySelectorAll("h1,h2,h3,h4,.heading");
+          for (var i = 0; i < headings.length; i++) {
+            var heading = headings[i], s = heading.textContent.replace(/\s+/g," ").trim();
+            if (s.length > 200 || !visible(heading)) continue;
+            if (!/^(?:вашата |твоята )?поръчка(та)? (ви |ти |е |беше |успешно )*(приета|получена|завършена|направена)|^благодарим (ви |ти )?за (вашата |твоята )?поръчка/i.test(s) &&
+                !(success && /^благодарим( ви| ти)?[.!\s✓]*$/i.test(s))) continue;
+            if (/дигитален продукт|изтегли файла|изтегли pdf/i.test(document.body.textContent)) return true;
+            note = el("p", "", "Щом изпратим поръчката Ви, ще получите SMS с " + info);
+            note.setAttribute("data-od-dispatch", "1");
+            note.style.cssText = "box-sizing:border-box;max-width:560px;margin:16px auto;padding:14px 18px;font:normal 17px/1.5 system-ui,sans-serif;text-align:center;border-radius:12px;background:#eef7f1;color:#15462e";
+            heading.parentNode.insertBefore(note, heading.nextSibling);
+            return true;
+          }
+          return false;
+        };
+        if (place() || !window.MutationObserver || (!success && !edu && !zn)) return;
+        var observer = new MutationObserver(function () {
+          if (place()) observer.disconnect();
+        });
+        observer.observe(document.body, {subtree:true, childList:true});
+        setTimeout(function () { observer.disconnect(); }, 15000);
+      };
       var run = function (cfg) {
+        try { dispatchNote(cfg.dispatch); } catch (e) {}
         var list = [];
         var add = function (ops, k) {
           for (var i = 0; ops && i < ops.length && i < 12; i++) if (ops[i] && ops[i].o) list.push({ op: ops[i], k: k + i, src: k, i: i });

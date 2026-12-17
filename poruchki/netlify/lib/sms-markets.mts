@@ -77,6 +77,63 @@ function storeLabel(o: any): string {
   return stem || "";
 }
 
+// Only fixed descriptions may appear on a lock screen. Never echo a title,
+// variant, health claim, free-form note or link from an order.
+const products = {
+  gel: ["с гела с пчелна отрова", "Гелът с пчелна отрова е на път."],
+  berberine: ["с бербериновите лепенки", "Лепенките с берберин са на път."],
+  cards: ["с образователните карти", "Картите Ви са на път."],
+  book: ["с „Литературни досиета“", "„Литературни досиета“ е на път."],
+  spray: ["със спрея с пчелна отрова", "Спреят с пчелна отрова е на път."],
+  cream: ["с крема с пчелна отрова", "Кремът с пчелна отрова е на път."],
+  beePatches: ["с пластирите с пчелна отрова", "Пластирите с пчелна отрова са на път."],
+  legGel: ["с гела за крака", "Гелът за крака е на път."],
+  chestnut: ["с крема с конски кестен", "Кремът с конски кестен е на път."],
+  patches: ["с лепенките", "Лепенките Ви са на път."],
+  plasters: ["с пластирите", "Пластирите Ви са на път."],
+} as const;
+type Product = keyof typeof products;
+
+function itemProduct(name:string): Product | null {
+  // A promotional title can mention a second product as a free gift.
+  const n=name.toLowerCase().replace(/\s+/g," ").split(/\s*\+\s*подарък(?!\p{L})/u)[0].trim();
+  if(/^пчелна отрова пакет 3\s*\+\s*2 бр\.?$/.test(n))return "gel";
+  const bee=/bee[ -]?venom|пчелна отрова/.test(n);
+  const gel=/(?:^|[^\p{L}])(?:гел[аът]*|gel)(?!\p{L})/u.test(n);
+  const spray=/спре[йя]|spray/.test(n),cream=/крем|cream/.test(n);
+  const patch=/лепенк|пластир|patch/.test(n);
+  const cards=/карти(?!\p{L})/u.test(n), book=/литературни досиета/.test(n);
+  if([gel,spray,cream,patch,cards,book].filter(Boolean).length!==1)return null;
+  if(gel && /крака|вени/.test(n))return "legGel";
+  if(gel && bee)return "gel";
+  if(spray && bee)return "spray";
+  if(cream && /конски ке?с[е]?тен/.test(n))return "chestnut";
+  if(cream && bee)return "cream";
+  if(cards && /образователни|литератур|български език|математика|нво|дзи|комплект карти/.test(n))return "cards";
+  if(book)return "book";
+  if(patch){
+    if(/берберин/.test(n) && !/[,;]|по избор|контрол на апетита|енергия|фокус|стрес|nad\+|настроение|либидо/.test(n))return "berberine";
+    if(bee && /пластир/.test(n))return "beePatches";
+    if(/лепенк|уелнес/.test(n))return "patches";
+    if(/пластир/.test(n))return "plasters";
+  }
+  return null;
+}
+
+function shippingProduct(items:unknown): Product | null {
+  if(!Array.isArray(items))return null;
+  let product:Product|null=null;
+  for(const item of items){
+    const name=String(item?.name||"").trim();
+    if(item?.digital || item?.shippingRequired===false || (item?.qty!=null && Number(item.qty)<=0) ||
+       (item?.total!=null && Number(item.total)<=0) || /^подарък(?!\p{L})|(?:\bpdf\b|дигитален формат)/iu.test(name))continue;
+    const next=itemProduct(name);
+    if(!next || (product && next!==product))return null;
+    product=next;
+  }
+  return product;
+}
+
 // Keep the tracking number intact and shorten the wording before dropping
 // the order number. Omit COD unless it belongs to this exact active waybill.
 export function bgShippingText(o:any, style="standard"){
@@ -86,6 +143,14 @@ export function bgShippingText(o:any, style="standard"){
   const courier=o.courier==="speedy"?"Спиди":o.courier==="econt"?"Еконт":"";
   if(!store||!courier||!/^\d{6,24}$/.test(waybill)||!/^(?=.*\d)[a-zA-Z0-9][a-zA-Z0-9-]{0,39}$/.test(number))return "";
   const transit=courier==="Спиди"?"със Спиди":"с Еконт";
+  const product=style==="product"?shippingProduct(o.items):null;
+  if(product){
+    const [phrase,compact]=products[product];
+    const suffix=" "+courier+" №"+waybill+".";
+    const full="Поръчката Ви "+phrase+" е на път.";
+    if(full.length+suffix.length<=70)return full+suffix;
+    if(compact.length+suffix.length<=70)return compact+suffix;
+  }
   const amount=Number(o.waybill?.cod ?? o.waybill_cod);
   const hasCod=!o.paid && o.tracking_source==="own" && (o.currency||"EUR")==="EUR" &&
     String(o.waybill?.number ?? o.waybill_no)===waybill && Number.isFinite(amount) && amount>0 && amount<=5000;

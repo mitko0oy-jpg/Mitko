@@ -88,6 +88,7 @@
             <label class="small">Текст на SMS-а
               <select id="dispatchStyle">
                 <option value="standard">Поръчка, куриер и товарителница</option>
+                <option value="product">С име на продукта</option>
                 <option value="brief">Кратък текст</option>
                 <option value="cod">С наложен платеж, когато е известен</option>
               </select>
@@ -96,7 +97,7 @@
           </div>
           <div class="small"><b>Примерни текстове</b></div>
           <div id="dispatchPreviews" class="small" style="display:grid;gap:6px;overflow-wrap:anywhere"></div>
-          <div class="small muted">Магазинът и номерата се попълват от поръчката. При дълги данни текстът се съкращава до една SMS част.</div>
+          <div class="small muted">Данните се попълват от поръчката. При различни или неразпознати продукти посочваме магазина. Текстът се побира в един SMS с целия номер на товарителницата.</div>
           <a class="small" href="/kol-centar/#sms">Преглед на изпратените SMS</a>
         </div>
         <div id="serviceAccount" class="note" role="status" hidden></div>

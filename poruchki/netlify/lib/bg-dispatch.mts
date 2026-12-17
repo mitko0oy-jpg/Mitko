@@ -46,7 +46,7 @@ export async function runBgDispatch(deadline:number, clock=()=>new Date()) {
     if(!serviceHours("BG",now))break;
     // Re-read the order, contact, courier and dispatch after each previous send.
     const o=await one<any>(`SELECT o.id,o.ordered_at,o.shop,o.order_no,o.currency,o.stage,o.phone,o.country,o.courier,o.tracking_no,
-       o.parcel_events,o.parcel_status,o.paid,o.total,o.tracking_source,o.waybill->>'cod' AS waybill_cod,o.waybill->>'number' AS waybill_no,
+       o.items,o.parcel_events,o.parcel_status,o.paid,o.total,o.tracking_source,o.waybill->>'cod' AS waybill_cod,o.waybill->>'number' AS waybill_no,
        s.label AS shop_label,s.domain AS shop_domain,s.region AS shop_region,s.active AS shop_active`+pool+" AND o.id=$4 AND o.tracking_no=$5",
        [companyId(),cfg.since,now,row.id,row.tracking_no]);
     if(!o || !isDispatch(o,cfg.since,now)){sent.skipped++;continue}

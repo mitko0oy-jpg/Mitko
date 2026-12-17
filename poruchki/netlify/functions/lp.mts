@@ -3,6 +3,7 @@
 //  GET /m/<ключ> – снимките и клиповете за страниците (от базата; клипът – на части, както го иска Safari).
 import type { Config } from "@netlify/functions";
 import { mediaPart, publicConfig } from "../lib/landing.mts";
+import { dispatchNotice } from "../lib/service-sms.mts";
 
 const CORS = { "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin" };
 
@@ -10,7 +11,7 @@ async function pageConfig(url: URL) {
   const host = String(url.searchParams.get("h") || "").slice(0, 120);
   const path = String(url.searchParams.get("p") || "/").slice(0, 300);
   const preview = String(url.searchParams.get("v") || "").slice(0, 40);
-  const out = await publicConfig(host, path, preview);
+  const [out,notice] = await Promise.all([publicConfig(host, path, preview),dispatchNotice(host).catch(()=>null)]);
   if (out === null) return new Response("{}", { status: 404, headers: { ...CORS, "content-type": "application/json", "cache-control": "public, max-age=300" } });
   const headers: Record<string, string> = { ...CORS, "content-type": "application/json; charset=utf-8" };
   if (preview) headers["cache-control"] = "no-store";
@@ -18,7 +19,7 @@ async function pageConfig(url: URL) {
     headers["cache-control"] = "public, max-age=30";
     headers["netlify-cdn-cache-control"] = "public, s-maxage=60, stale-while-revalidate=120";
   }
-  return new Response(JSON.stringify(out), { headers });
+  return new Response(JSON.stringify(notice ? {...out,dispatch:notice} : out), { headers });
 }
 
 const PART = 4 * 1024 * 1024;

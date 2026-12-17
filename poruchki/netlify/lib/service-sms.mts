@@ -46,18 +46,32 @@ async function remote(input:Record<string,unknown>) {
   throw new HttpError(code==="unknown"||code==="unavailable"?503:400,code,why[code]);
 }
 
-const styles=["standard","brief","cod"];
-export async function dispatchConfig(){
-  const cfg=companyId()===ENV_COMPANY ? await getSetting(pref()) : null;
+const styles=["standard","product","brief","cod"];
+function readConfig(cfg:any){
   const shippedBG=cfg?.enabled===true && cfg.shippedBG===true && Number.isFinite(Date.parse(cfg.since));
   return {enabled:cfg?.enabled===true,style:styles.includes(cfg?.style)?cfg.style:"standard",shippedBG,since:shippedBG?String(cfg.since):null};
+}
+export async function dispatchConfig(){
+  return readConfig(companyId()===ENV_COMPANY ? await getSetting(pref()) : null);
+}
+
+// Only the wording needed by the storefront. No sender, order or account data.
+export async function dispatchNotice(host:string){
+  const domain=host.toLowerCase().replace(/^www\./,"");
+  if(!["beevenombg.eu","zdravets.eu","edubel.bg","edubel.site"].includes(domain))return null;
+  const row=await one<{value:unknown}>(`SELECT value FROM settings WHERE key=$1 AND EXISTS
+    (SELECT 1 FROM shops WHERE company_id=$2 AND active AND region='bg'
+     AND lower(trim(both '/' from domain)) IN ($3,$4))`,["service_sms@"+ENV_COMPANY,ENV_COMPANY,domain,"www."+domain]);
+  const cfg=readConfig(row?.value);
+  return cfg.shippedBG ? (cfg.style==="product" ? "product" : "tracking") : null;
 }
 
 export async function serviceSettings(user:Actor) {
   if(companyId()!==ENV_COMPANY)return null;
   return {...await dispatchConfig(),canManage:owner(user),markets:routes.map(cc=>MARKETS[cc].name),
     examples:Object.fromEntries(styles.map(style=>[style,["speedy","econt"].map(courier=>bgShippingText({
-      shop_label:"BeeVenom BG",order_no:"1234",tracking_no:"12345678901",courier,tracking_source:"own",waybill_no:"12345678901",waybill_cod:24.80
+      shop_label:"BeeVenom BG",order_no:"1234",tracking_no:"12345678901",courier,tracking_source:"own",waybill_no:"12345678901",waybill_cod:24.80,
+      items:[{name:courier==="speedy"?"BeeVenom Гел за стави с пчелна отрова":"Лепенки с берберин за апетит и метаболизъм (30 бр.)",qty:1,total:19.90}]
     },style))]))};
 }
 async function account(){

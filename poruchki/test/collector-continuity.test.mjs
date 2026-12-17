@@ -16,6 +16,59 @@ const storage = () => {
   return {getItem: k => values.get(k), setItem: (k,v) => values.set(k,v), values};
 };
 
+// Run the actual shop script, including the public landing configuration.
+async function thankPage(host,path,mode="product",kind="zdravets",late=false) {
+  const notes=[], callbacks=[], listeners=[];
+  let loaded=!late;
+  const spot={textContent:kind==="edu"?"Изпращане до 1–2 работни дни.":"Пратката тръгва с Еконт или Спиди.",
+    appendChild(n){notes.push(n)}};
+  const heading={textContent:"Благодарим Ви за поръчката!",getBoundingClientRect:()=>({width:320,height:40}),
+    parentNode:{insertBefore(n){notes.push(n)}}};
+  const document={
+    currentScript:{src:"https://desk.test/c.js"},readyState:"loading",referrer:"",visibilityState:"visible",
+    body:{textContent:""},cookie:"",getElementsByName:()=>[],
+    addEventListener(key,fn){if(key==="DOMContentLoaded") listeners.push(fn)},
+    querySelector(s){
+      if(!loaded)return null;
+      if(s==="[data-od-dispatch]")return notes[0];
+      if(kind==="zdravets" && s==='#znl[data-page="thanks"] .steps .step:nth-child(2) p')return spot;
+      if(kind==="edu" && s===".ty-main .ty-lead")return {textContent:"Картите тръгват до 1–2 работни дни."};
+      if(kind==="edu" && s===".ty-main .ty-next li:nth-child(2) span")return spot;
+      return null;
+    },
+    querySelectorAll:s=>loaded && kind==="bee" && s.includes("h1")?[heading]:[],
+    createElement:()=>({setAttribute(){},style:{}}),
+  };
+  class Observer {constructor(fn){callbacks.push(fn)}observe(){}disconnect(){}}
+  const fetch=async()=>({ok:true,json:async()=>({dispatch:mode})});
+  runInNewContext(script,{
+    window:{JSON,fetch,MutationObserver:Observer,addEventListener(){}},MutationObserver:Observer,
+    document,location:new URL(path,"https://"+host),screen:{width:1024,height:768},navigator:{globalPrivacyControl:true},
+    sessionStorage:storage(),localStorage:storage(),URL,URLSearchParams,fetch,setTimeout(){},setInterval(){},clearTimeout(){}
+  });
+  await new Promise(resolve=>setImmediate(resolve));
+  listeners.forEach(fn=>fn());
+  loaded=true;
+  callbacks.forEach(fn=>{fn();fn()});
+  return notes.map(n=>n.textContent);
+}
+
+test("dispatch note appears once on physical confirmations only and follows the selected template",async()=>{
+  for(const [host,path,kind] of [["zdravets.eu","/kasa/blagodarim","zdravets"],["www.edubel.bg","/dzi-literatura/blagodarim","edu"],["beevenombg.eu","/thank-you","bee"]]){
+    for(const late of [false,true]){
+      const notes=await thankPage(host,path,"product",kind,late);
+      assert.equal(notes.length,1,host);
+      assert.match(notes[0],/SMS с името на продукта или магазина, куриера и номера на товарителницата/);
+    }
+    assert.deepEqual(await thankPage(host,path,null,kind),[]);
+    assert.match((await thankPage(host,path,"tracking",kind))[0],/SMS с името на куриера/);
+  }
+  assert.deepEqual(await thankPage("edubel.bg","/digitalni/blagodarim","product","edu"),[]);
+  assert.deepEqual(await thankPage("zdravets.eu","/kasa","product","checkout"),[]);
+  assert.deepEqual(await thankPage("beevenombg.eu.other","/thanks","product","bee"),[]);
+  assert.deepEqual(await thankPage("vcelijed.eu","/thanks","product","bee"),[]);
+});
+
 // One browser tab, a fresh execution of the actual storefront script on each page.
 function tab({noTrack = false, localStorage = storage()} = {}) {
   const sessionStorage = storage();
