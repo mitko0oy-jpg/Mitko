@@ -24,6 +24,7 @@ import { runMonthlyMail } from "./accmail.mts";
 import { runNekChecks } from "./nekorekten.mts";
 import { upsertOrders } from "./orders.mts";
 import { runAds } from "./ads.mts";
+import { refreshManagerInboxes } from "./manager-inbox.mts";
 import { runDailyAi } from "./ads-ai.mts";
 import { runAutopilot } from "./ads-auto.mts";
 import { runLanding } from "./landing.mts";
@@ -196,6 +197,12 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
       // Лаборатория: the live tests – the spend from Meta, the pre-orders, the early stop and the verdict.
       lab: Date.now() < deadline - 2500 ? await runLabTests(deadline - 1500).catch((e) => ({ error: e.message })) : { skipped: "time" },
     }));
+  }
+
+  // Warm the dashboard only after the regular jobs for every company.
+  for (const id of Object.keys(ads)) {
+    if (Date.now() + 6000 >= deadline) break;
+    await withCompany(Number(id), () => refreshManagerInboxes(deadline - 2000)).catch(() => {});
   }
 
   const info = { ...c, shops: shops.length, errors, duplicates, mw, products, nekorekten, abandoned, sources, reminders, office, shopPush, accountant, ads };

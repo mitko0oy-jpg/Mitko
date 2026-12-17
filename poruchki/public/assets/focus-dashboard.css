@@ -1,0 +1,108 @@
+/* Compact manager navigation. Detailed reports keep their own layout. */
+.ads-desk #acc { max-width:min(100%,390px);min-height:39px;text-overflow:ellipsis }
+.ads-desk .fd-chat { color:var(--accent);border-radius:20px;padding-inline:14px }
+.fd-nav,.fd-trail,.fd-home { width:100%;margin-inline:auto;max-width:1024px }
+.ads-desk #app:is([data-focus=tablo],[data-focus=analizi],[data-focus=nastroiki]) .pagehead { max-width:1024px;margin-inline:auto }
+.ads-desk #app:not(:is([data-focus=tablo],[data-focus=analizi],[data-focus=nastroiki])) :is(.fd-nav,.fd-trail) {max-width:none}
+.fd-nav {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;background:color-mix(in srgb,var(--line) 78%,transparent);border-radius:14px}
+.fd-nav a {text-align:center;line-height:20px;padding:10px 0;border-radius:11px;font-size:15px;font-weight:550;color:var(--text-2);text-decoration:none}
+.fd-nav a[aria-current] {background:var(--surface);color:var(--text);font-weight:680;box-shadow:0 1px 5px #1c12361a}
+.fd-trail {display:flex;align-items:center;gap:14px;min-height:36px;font-size:16px}
+.fd-trail a {color:var(--accent);font-weight:600;white-space:nowrap}
+.fd-trail strong {border-left:1px solid var(--line);padding-left:14px}
+[data-focus=panel] #view>.pd-nav,[data-focus=panel] #view>.pd-control { display:none }
+[data-focus=panel] #auditAds {scroll-margin-top:115px}
+.fd-home {display:grid;gap:16px;grid-template-columns:minmax(0,1fr);padding-block:3px 24px;line-height:1.45;overflow-wrap:anywhere;--pad:clamp(16px,2.4vw,26px)}
+.fd-home a {text-decoration:none;color:var(--accent)}
+.fd-home h2,.fd-home h3,.fd-home p,.fd-home dd,.fd-home dl {margin:0}
+.fd-home h2 {font-size:19px;letter-spacing:-.025em;font-weight:670;line-height:1.25}
+.fd-home h3 {font-size:16px;line-height:1.36;letter-spacing:-.015em;font-weight:650}
+.fd-home p {color:var(--text-2);font-size:14px;margin-top:4px;max-width:78ch}
+.fd-home svg {flex:none;width:19px;height:19px}
+.fd-sheet {background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);overflow:hidden}
+.fd-main {border-color:color-mix(in srgb,var(--accent) 15%,var(--line))}
+.fd-bar,.fd-main footer,.fd-line {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fd-bar,.fd-main footer {padding:17px var(--pad) 0;flex-wrap:wrap}
+.fd-bar h2 span:not(.fd-number) {color:var(--muted);font-size:14px;font-weight:500;letter-spacing:0;margin-inline-start:5px}
+.fd-number {display:inline-flex;font-size:14px;font-weight:650;color:var(--accent);background:var(--accent-soft);padding:3px 8px;vertical-align:2px;border-radius:20px}
+.fd-main footer {font-size:13px;color:var(--muted);background:var(--surface-2);padding-block:10px;min-height:45px}
+.fd-home .fd-mode,.fd-link,.fd-profiles button,.fd-shortcuts a {display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.fd-home .fd-mode,.fd-link,.fd-profiles button {background:none;border:none;padding:0;cursor:pointer;font-size:14px;font-weight:580;color:var(--accent);min-height:30px}
+.fd-home .fd-mode {font-weight:530;font-size:13px;color:var(--text-2)}
+.fd-home .fd-link svg,.fd-mode svg,.fd-profiles svg {width:14px;height:14px}
+.fd-line {margin-inline:var(--pad);padding:18px 0;gap:15px}
+.fd-line+.fd-line,.fd-more {border-top:1px solid var(--line)}
+.fd-line>div {flex:1;min-width:0}
+.fd-name {color:var(--text-2);font-size:14px;margin-top:4px;font-weight:560}
+.fd-icon {display:grid;place-items:center;flex:none;width:41px;height:41px;color:var(--accent);background:var(--accent-soft);border-radius:13px;align-self:flex-start}
+.fd-icon svg {width:22px;height:22px}
+.fd-icon.done {color:var(--good);background:color-mix(in srgb,var(--good) 10%,var(--surface))}
+.fd-icon.caution {color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,var(--surface))}
+.fd-line .btn {padding:10px 17px;border-radius:12px;font-size:14px;font-weight:610;min-height:42px;text-align:center;flex-shrink:0}
+.fd-line .btn:not(.primary) {color:var(--accent)}
+.fd-more>summary {font-size:14px;color:var(--accent);cursor:pointer;padding:13px var(--pad);font-weight:580}
+.fd-stats dl {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:20px var(--pad);gap:14px}
+.fd-stats dl>div {display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+.fd-stats dl>div+div {border-inline-start:1px solid var(--line);padding-inline-start:clamp(12px,2.2vw,24px)}
+.fd-stats dt {color:var(--text-2);font-size:14px;line-height:1.28;text-wrap:balance}
+.fd-stats dd {font-size:clamp(20px,2.4vw,27px);line-height:1.15;letter-spacing:-.035em;font-weight:640;font-variant-numeric:tabular-nums}
+.fd-home .fd-note {font-size:13px;margin:0 var(--pad) 15px;color:var(--warn)}
+.fd-profiles {display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;padding-inline:4px;color:var(--text-2)}
+.fd-profiles button {padding:6px 12px;border-radius:12px;background:var(--accent-soft)}
+.fd-shortcuts {display:flex;flex-wrap:wrap;gap:10px}
+.fd-shortcuts a {flex:1 0 145px;gap:9px;min-height:51px;border-radius:15px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-weight:570;font-size:15px}
+.fd-shortcuts svg,.fd-directory svg {color:var(--accent)}
+.fd-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 18px}
+.fd-grid>.fd-link {justify-self:start}
+.fd-directory {display:flex;flex-direction:column;gap:11px}
+.fd-directory h2 {padding-left:5px;font-size:17px}
+.fd-directory .fd-sheet {display:flex;flex-direction:column;flex:1}
+.fd-directory .fd-sheet>* {display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;flex:1;gap:14px;background:none;border:0;color:var(--text);cursor:pointer;padding:16px 21px;font-size:15px}
+.fd-directory .fd-sheet>*+* {border-top:1px solid var(--line)}
+.fd-directory strong {font-weight:620}
+.fd-directory small {display:block;font-size:14px;color:var(--text-2);line-height:1.36;margin-top:4px}
+.fd-directory button[aria-pressed=true] {background:var(--accent-soft);color:var(--accent)}
+.focus-decision .mb {overflow-wrap:anywhere;line-height:1.5;display:grid;gap:14px}
+.focus-decision .fd-effect {padding:15px;background:var(--accent-soft);color:var(--accent);font-size:17px;font-weight:610;border-radius:14px}
+.focus-decision .fd-target b {font-weight:640}
+.focus-decision .mf {flex-wrap:wrap}
+.fd-nav a:focus-visible,.fd-home :is(a,button,summary):focus-visible {outline:3px solid var(--accent);outline-offset:-3px}
+@media (hover:hover) {
+  .fd-nav a:not([aria-current]):hover,.fd-directory .fd-sheet>:hover,.fd-shortcuts a:hover {background:var(--accent-soft);color:var(--accent)}
+  .fd-link:hover,.fd-mode:hover,.fd-more>summary:hover {text-decoration:underline}
+}
+@media(max-width:740px) {
+  .fd-grid {grid-template-columns:minmax(0,1fr);gap:18px}
+  .fd-stats dl {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:19px;padding-block:16px}
+  .fd-stats dl>div:nth-child(odd) {border:0;padding:0}
+  .fd-stats dt {font-size:13px}
+  .fd-shortcuts {display:grid;grid-template-columns:1fr 1fr}
+  .ads-desk .pagehead h1 {font-size:21px}
+  .ads-desk .pagehead>.row {flex:1 1 100%;gap:8px}
+  .ads-desk .fd-chat {margin-left:auto}
+  .ads-desk .head-tools {flex:1 1 100%}
+  .ads-desk #acc {max-width:100%;width:100%;min-height:43px}
+  .fd-line {display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:start;padding-block:16px}
+  .fd-line>:last-child:not(div) {grid-column:2;min-height:44px}
+  .fd-icon {width:34px;height:34px;border-radius:11px}
+  .fd-icon svg {width:19px;height:19px}
+  .fd-home h2 {font-size:17px}
+  .fd-home h3 {font-size:15px}
+  .fd-main footer {gap:4px;padding-block:10px}
+  .fd-main footer button {min-height:38px}
+  .fd-shortcuts a {font-size:14px;gap:6px}
+  .fd-nav {padding:3px;gap:1px}
+  .fd-nav a {font-size:clamp(12px,3.55vw,14px);padding:12px 0;letter-spacing:-.02em}
+  .fd-home {gap:12px}
+  .fd-bar {gap:5px;padding-top:13px}
+  .fd-sheet {border-radius:17px}
+  .fd-trail {font-size:14px;gap:10px}
+  .fd-home .fd-link {font-size:13px}
+}
+@media(max-width:375px) {
+  .fd-line {grid-template-columns:minmax(0,1fr)}
+  .fd-line .fd-icon {display:none}
+  .fd-line>:last-child:not(div) {grid-column:1}
+  .fd-bar h2 span:not(.fd-number) {display:block;margin-left:0}
+  .fd-shortcuts a {font-size:13px}
+}

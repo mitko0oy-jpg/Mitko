@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="/assets/market-budgets.css">
   <link rel="stylesheet" href="/assets/visual-memory.css">
   <link rel="stylesheet" href="/assets/order-trace.css">
+  <link rel="stylesheet" href="/assets/focus-dashboard.css">
   <script src="/assets/theme.js"></script>
 </head>
 <body class="ads-desk">
@@ -42,7 +43,8 @@
         <button class="btn sm" id="syncBtn" type="button" hidden>↻ Обнови от Meta</button>
       </div>
     </div>
-    <div class="tabs" id="tabs" role="tablist"></div>
+    <nav id="tabs" class="fd-nav" aria-label="Рекламен мениджър"></nav>
+    <div id="focusTrail" class="fd-trail" hidden></div>
     <div id="view" class="stack"><div class="loading muted">Зареждам…</div></div>
   </main>
   <script type="module" src="/assets/menidzhar.js"></script>

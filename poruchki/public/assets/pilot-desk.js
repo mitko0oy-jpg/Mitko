@@ -231,6 +231,7 @@ export function bindDesk(ov,E,reload){
     for(const b of root.querySelectorAll(".pd-nav button"))b.setAttribute("aria-pressed",String(b.dataset.panel===key));
   };
   for(const b of root.querySelectorAll("[data-panel]"))b.onclick=()=>{
+    if(E.openPanel)return E.openPanel(b.dataset.panel);
     show(b.dataset.panel);
     if(!b.closest(".pd-nav"))root.querySelector(".pd-nav").scrollIntoView({block:"start"});
   };
@@ -246,4 +247,17 @@ export function bindDesk(ov,E,reload){
     }
   });
   bindCalendar(ov,root);bindAudit(ov);bindRoles(ov,E);show(E.st.pilotPanel||"home");
+  const focus=E.st.auditFocus;
+  if(E.st.pilotPanel==="audit" && focus?.account===account){
+    E.st.auditFocus=null;
+    const search=root.querySelector("#auditSearch");
+    if(search && ov.diagnostics?.items.some(a=>a.id===focus.id)){
+      root.querySelector("#auditFilter").value="";
+      search.value=focus.id;
+      search.oninput();
+      const rows=root.querySelectorAll("#auditRows details");
+      if(rows.length===1)rows[0].open=true;
+      root.querySelector("#auditAds").scrollIntoView({block:"start"});
+    }
+  }
 }

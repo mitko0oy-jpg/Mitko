@@ -1,3 +1,4 @@
+import {parseRoute, navMarkup, cancelFocus, viewFocus} from "./focus-dashboard.js";
 import {financePanel} from "./ad-finance.js";
 import {rolePill,controlDialog,roles} from "./pilot-desk.js";
 // Рекламен мениджър: Meta рекламите в OrderDesk – табло с решенията, реклами (банерите като галерия), автопилот
@@ -13,19 +14,6 @@ const $ = (id) => document.getElementById(id);
 const me = await shell("menidzhar");
 const admin = me.role === "admin";
 
-const TABS = [
-  ["tablo", "Табло"],
-  ["pechalba", "Печалба"],
-  ["reklami", "Реклами"],
-  ["avtopilot", "Автопилот"],
-  ["lendingi", "Лендинги"],
-  ["nova", "Нова реклама"],
-  ["celi", "Цели и правила"],
-  ["signal", "Сигнал"],
-  ["dnevnik", "Дневник"],
-  ["analiz", "AI анализ"],
-  ["vruzka", "Връзка с Meta"],
-];
 const PERIODS = [
   [1, "Днес"],
   [3, "3 дни"],
@@ -40,7 +28,7 @@ const MODE = {
 };
 const KIND = { pause: "Спри", activate: "Пусни", budget: "Бюджет", launch_draft: "Нова реклама", swap: "Смяна на уморена", need_creatives: "Нужни криейтиви", copy: "Копие", rename: "Ново име", replace: "Нов банер" };
 // Tabs that show the numbers of the report (the period buttons are shown for them).
-const WITH_REPORT = ["tablo", "reklami"];
+const WITH_REPORT = ["otchet", "reklami"];
 const CTA = [
   ["ORDER_NOW", "Поръчай сега"],
   ["SHOP_NOW", "Пазарувай"],
@@ -62,7 +50,7 @@ const LANGS = [
 ];
 
 const st = {
-  tab: TABS.some(([k]) => k === location.hash.slice(1)) ? location.hash.slice(1) : "tablo",
+  ...parseRoute(location.hash,admin),
   acc: qs().get("a") || localStorage.getItem("am-acc") || "",
   days: Number(qs().get("d")) || 3,
   onlyOn: localStorage.getItem("am-all") !== "1",
@@ -120,32 +108,24 @@ function dialog(html) {
 // ---------- head ----------
 
 function renderTabs() {
-  const n = (k) =>
-    k === "tablo" && st.rep?.proposals?.length
-      ? ` <span class="n">${st.rep.proposals.length}</span>`
-      : k === "reklami" && st.rep?.account?.id === st.acc
-        ? ` <span class="n" title="работещи реклами">${num(allAds().filter((x) => x.a.on).length)}</span>`
-        : "";
-  $("tabs").innerHTML = TABS.map(([k, t]) => `<button type="button" role="tab" data-t="${k}" class="${st.tab === k ? "on" : ""}" aria-selected="${st.tab === k}">${t}${n(k)}</button>`).join("");
-  const bar=$("tabs"),selected=bar.querySelector(".on");
-  if(selected && bar.scrollWidth>bar.clientWidth){
-    const x=selected.getBoundingClientRect().left-bar.getBoundingClientRect().left;
-    if(x<0||x+selected.offsetWidth>bar.clientWidth)bar.scrollLeft+=x-(bar.clientWidth-selected.offsetWidth)/2;
-  }
+  const {nav,trail} = navMarkup(st);
+  $("tabs").innerHTML = nav;
+  $("focusTrail").hidden = !trail;
+  $("focusTrail").innerHTML = trail;
+  $("app").dataset.focus = st.tab === "avtopilot" && st.pilotPanel !== "home" ? "panel" : st.tab;
 }
-$("tabs").onclick = (e) => {
-  const b = e.target.closest("button[data-t]");
-  if (!b) return;
-  st.tab = b.dataset.t;
-  history.replaceState(null, "", `${location.pathname}${location.search}#${st.tab}`);
-  render();
-};
 window.addEventListener("hashchange", () => {
-  const t = location.hash.slice(1);
-  if (TABS.some(([k]) => k === t) && t !== st.tab) {
-    st.tab = t;
-    render();
+  const route = parseRoute(location.hash,admin);
+  if (route.tab !== "avtopilot" || route.pilotPanel !== "audit") st.auditFocus = null;
+  if (route.tab === st.tab && route.pilotPanel === st.pilotPanel) return;
+  if (route.tab === "otchet" && st.tab === "tablo" && st.inboxDays) {
+    st.days = st.inboxDays;
+    setQs({d:st.days});
   }
+  if (WITH_REPORT.includes(route.tab)) st.rep = null;
+  Object.assign(st,route);
+  render();
+  window.scrollTo(0,0);
 });
 
 function renderHead() {
@@ -160,23 +140,29 @@ function renderHead() {
     .join("");
   $("period").hidden = !accs.length || !WITH_REPORT.includes(st.tab);
   $("period").innerHTML = PERIODS.map(([d, t]) => `<button type="button" data-d="${d}" class="${st.days === d ? "on" : ""}">${t}</button>`).join("");
-  $("syncBtn").hidden = !accs.length || !admin;
+  $("syncBtn").hidden = !accs.length || !admin || ["tablo","analizi"].includes(st.tab);
   const acc = accs.find((a) => a.id === st.acc);
-  $("modeTag").hidden = !acc;
+  $("modeTag").hidden = !acc || ["tablo","analizi","nastroiki"].includes(st.tab);
   if (acc) {
     $("modeTag").className = `am-mode ${acc.mode}`;
     $("modeTag").textContent = MODE[acc.mode].t;
   }
 }
-$("acc").onchange = () => {
-  st.acc = $("acc").value;
+$("acc").onchange = () => selectAccount($("acc").value);
+function selectAccount(id) {
+  if (id === st.acc || !st.ov.accounts.some(a=>a.id===id)) return;
+  st.acc = id;
+  st.inboxDays = null;
+  st.auditFocus = null;
+  st.nova = null;
+  st.novaAi = null;
+  st.newAdset = "";
   st.rk.sel.clear(); st.rk.camp="";
   localStorage.setItem("am-acc", st.acc);
   setQs({ a: st.acc });
   st.rep = null;
-  renderHead();
   render();
-};
+}
 $("period").onclick = (e) => {
   const b = e.target.closest("button[data-d]");
   if (!b) return;
@@ -185,16 +171,20 @@ $("period").onclick = (e) => {
   renderHead();
   loadReport();
 };
-$("syncBtn").onclick = (e) =>
-  busy(e.currentTarget, async () => {
+$("syncBtn").onclick = (e) => busy(e.currentTarget, sync);
+async function sync() {
+    if (!admin) return;
     const selected=st.acc;
     const r = await api("/api/ads/sync", { method: "POST", body: { account: selected } });
     const x = r[selected];
     if (!x || x.error || r.error) toast(x?.error||r.error||"Няма потвърдено обновяване. Провери връзката с Meta.", true);
     else toast(`Обновено от Meta: ${num(x?.ads || 0)} реклами, ${num(x?.stats || 0)} реда с числа.`);
+    if (selected !== st.acc) return;
+    st.freshInbox = true;
+    st.rep = null;
     await loadOverview();
     await loadReport();
-  });
+}
 
 // ---------- data ----------
 
@@ -236,21 +226,20 @@ async function loadReport(quiet = false) {
 }
 
 function render() {
+  cancelFocus();
   renderTabs();
   renderHead();
   const ov = st.ov;
   if (!ov) return;
-  if (!ov.connected && st.tab !== "vruzka") {
-    $("view").innerHTML = `<section class="card stack"><h2>Свържи OrderDesk с Meta</h2>
-      <p style="margin:0">За да виждаш и управляваш рекламите оттук, постави токена от Business Manager веднъж.</p>
-      <div><a class="btn primary" href="#vruzka">Към „Връзка с Meta“</a></div></section>`;
+  if ((!ov.connected || !ov.accounts.length) && (st.tab !== "vruzka" || !admin)) {
+    $("view").innerHTML = `<section class="card stack"><h2>${ov.connected ? "Няма достъпни рекламни профили" : "Свържи OrderDesk с Meta"}</h2>
+      <p>${!admin ? "Помоли администратора да свърже рекламен профил." : ov.connected ? "Дай достъп до профила в Business Manager и обнови връзката." : "Свържи профила си, за да виждаш предложения и резултати тук."}</p>
+      ${admin ? '<div><a class="btn primary" href="#vruzka">Връзка с Meta</a></div>' : ""}</section>`;
     return;
   }
-  if (ov.connected && !ov.accounts.length && st.tab !== "vruzka") {
-    $("view").innerHTML = `<section class="card">Токенът не вижда нито един рекламен профил. Провери в Business Manager → System users → Assign assets.</section>`;
-    return;
-  }
-  ({ tablo: viewTablo, pechalba: viewPf, reklami: viewReklami, avtopilot: viewAuto, lendingi: viewLp, nova: viewNova, celi: viewCeli, signal: viewSg, dnevnik: viewLog, analiz: viewAi, vruzka: viewConnect })[st.tab]();
+  if (["tablo","analizi","nastroiki"].includes(st.tab))
+    return viewFocus({st,admin,acc,dialog,toast,busy,money,render,selectAccount,sync,setMode,refreshControl});
+  ({ otchet: viewTablo, pechalba: viewPf, reklami: viewReklami, avtopilot: viewAuto, lendingi: viewLp, nova: viewNova, celi: viewCeli, signal: viewSg, dnevnik: viewLog, analiz: viewAi, vruzka: viewConnect })[st.tab]();
 }
 
 // ---------- Автопилот (avtopilot.js) ----------
@@ -262,7 +251,7 @@ async function refreshControl(){
 }
 
 function viewAuto() {
-  return viewAvtopilot({ st, admin, refreshControl, toast, busy, dialog, money, f2, pctTxt, acc, lightbox });
+  return viewAvtopilot({ st, admin, openPanel:key=>{location.hash="avtopilot/"+key}, refreshControl, toast, busy, dialog, money, f2, pctTxt, acc, lightbox });
 }
 
 // ---------- Печалба (pechalba.js) ----------
@@ -314,7 +303,7 @@ function viewTablo() {
   v.innerHTML = `
     ${notManaged ? `<div class="note">Този профил още не се управлява – данните се теглят само при „Обнови от Meta“. ${admin ? `<button class="btn sm" id="manageOn" type="button">Управлявай го</button>` : ""}</div>` : ""}
     ${dataWarning(r)}
-    ${r.attribution30?.review?`<div class="note">${num(r.attribution30.review)} активни реклами са за проверка. <a id="goRoles" href="#avtopilot">Виж ролите и проследяването</a></div>`:""}
+    ${r.attribution30?.review?`<div class="note">${num(r.attribution30.review)} активни реклами са за проверка. <a id="goRoles" href="#avtopilot/flow">Виж ролите и проследяването</a></div>`:""}
     <section class="card am-modebar">
       <div class="am-modes" role="radiogroup" aria-label="Режим">${Object.entries(MODE)
         .map(([k, m]) => `<button type="button" role="radio" aria-checked="${r.mode === k}" data-mode="${k}" class="${r.mode === k ? "on " + k : ""}"${admin ? "" : " disabled"}><b>${m.t}</b></button>`)
@@ -338,7 +327,9 @@ function viewTablo() {
     ${financePanel(r,admin)}
     ${r.cycle?`<section class="card stack"><strong>Преглед на 72 часа · ${esc(r.from)} – ${esc(r.to)}</strong><div>Три завършени дни по София. Пазим новите и входящите реклами и техните бюджети. При несигурно проследяване първо провери данните. Увеличение се предлага само при достатъчно приключили поръчки и положителен резултат при повече връщания.</div><div class="muted small">Промените изискват одобрение. Числата се обновяват отделно.</div></section>`:""}
     ${chart(r.daily)}
-    <section class="card stack" id="todo"></section>
+    ${r.blocked?.length ? `<details class="card"><summary>Задържани от правилата · ${num(r.blocked.length)}</summary>
+      ${r.blocked.map(x=>`<p><b>${esc(x.name)}</b> · ${esc(x.reason)}</p>`).join("")}</details>` : ""}
+    <details class="card"><summary>Подробни предложения и действия</summary><div id="todo" class="stack"></div></details>
     <section class="card stack">
       <div class="row spread"><h2>Кампании › ад сетове › реклами</h2>
         <label class="am-chk small"><input type="checkbox" id="onlyOn"${st.onlyOn ? " checked" : ""}> само работещите</label></div>
@@ -347,7 +338,6 @@ function viewTablo() {
     </section>`;
   renderTodo();
   renderTree();
-  if ($("goRoles")) $("goRoles").onclick=()=>{st.pilotPanel="flow"};
   v.querySelectorAll("[data-mode]").forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
   $("onlyOn").onchange = () => {
     st.onlyOn = $("onlyOn").checked;
@@ -384,6 +374,10 @@ function chart(daily) {
 function renderTodo() {
   const r = st.rep;
   const box = $("todo");
+  if (!admin || dataWarning(r)) {
+    box.innerHTML = '<a class="btn" href="#tablo">Виж таблото</a>';
+    return;
+  }
   const props = r.proposals || [];
   const acts = r.actions || [];
   let html = "";
@@ -395,7 +389,7 @@ function renderTodo() {
     const extra = acts.filter((a) => a.kind === "need_creatives");
     if (extra.length) html += `<div class="am-acts">${extra.map((a) => actRow(a, `<a class="btn sm" href="#nova" data-newin="${esc(a.id)}">Нова реклама</a>`)).join("")}</div>`;
   } else {
-    html += `<div class="row spread"><h2>${r.mode === "auto" ? "Какво ще направи автоматичният" : "Какво да се направи"} <span class="muted">${acts.length || ""}</span></h2>
+    html += `<div class="row spread"><h2>${r.mode === "auto" ? "Възможни автоматични промени" : "Какво да се направи"} <span class="muted">${acts.length || ""}</span></h2>
       ${r.mode === "auto" ? `<span class="muted small">на всеки ${f2(r.goals.checkEveryHours)} ч, ${r.goals.hoursFrom}–${r.goals.hoursTo} ч</span>` : ""}</div>`;
     html += acts.length
       ? `<div class="am-acts">${acts
@@ -404,8 +398,8 @@ function renderTodo() {
               a,
               a.kind === "need_creatives"
                 ? `<a class="btn sm" href="#nova" data-newin="${esc(a.id)}">Нова реклама</a>`
-                : admin
-                  ? `<button class="btn sm${r.mode === "manual" ? " primary" : ""}" data-do="${i}" type="button">Направи</button>`
+                : admin && r.mode === "manual"
+                  ? `<button class="btn sm primary" data-do="${i}" type="button">Направи</button>`
                   : "",
             ),
           )
@@ -1102,7 +1096,7 @@ async function setMode(mode){
   const id=st.acc;
   await busy(null,async()=>{
     const ov=await api("/api/ads/auto?account="+encodeURIComponent(id));
-    if(st.acc===id && st.tab==="tablo")controlDialog(ov,{admin,st,acc,dialog,toast},mode,refreshControl);
+    if(st.acc===id && ["otchet","nastroiki"].includes(st.tab))controlDialog(ov,{admin,st,acc,dialog,toast},mode,refreshControl);
   });
 }
 
@@ -1119,7 +1113,10 @@ async function viewNova() {
   if (!st.acc) return;
   if (!st.rep || st.rep.account.id !== st.acc) {
     v.innerHTML = `<div class="loading muted">Зареждам…</div>`;
-    st.rep = await api(`/api/ads/report?account=${encodeURIComponent(st.acc)}&days=${st.days}`).catch(() => null);
+    const selected = st.acc;
+    const report = await api(`/api/ads/report?account=${encodeURIComponent(selected)}&days=${st.days}`).catch(() => null);
+    if (st.tab !== "nova" || selected !== st.acc) return;
+    st.rep = report;
     if (!st.rep) return (v.innerHTML = `<div class="card err">Не мога да заредя профила.</div>`);
   }
   const sets = [];
@@ -1571,7 +1568,7 @@ function viewCeli() {
         <label class="am-f am-chk"><input type="checkbox" id="cManaged"${a.managed ? " checked" : ""}${dis}> Управлявай този профил (тегли числата на 30 мин)</label>
         <label class="am-f">Магазин<select id="cShop"${dis}><option value="">– по поръчките –</option>${st.ov.shops.map((x) => `<option value="${esc(x.id)}"${a.shop === x.id ? " selected" : ""}>${esc(x.label)}</option>`).join("")}</select></label>
         <label class="am-f">Език на рекламите<select id="cLang"${dis}>${LANGS.map(([k, t]) => `<option value="${k}"${a.lang === k ? " selected" : ""}>${t}</option>`).join("")}</select></label>
-        <div class="am-f">Режим на профила<a href="#avtopilot">${MODE[a.mode].t} · Управление</a></div>
+        <div class="am-f">Режим на профила<a href="#nastroiki">${MODE[a.mode].t} · Управление</a></div>
       </div>
     </section>
     ${FIELDS.map(
@@ -1648,7 +1645,9 @@ function viewCeli() {
 async function viewLog() {
   const v = $("view");
   v.innerHTML = `<div class="loading muted">Зареждам…</div>`;
+  const selected = st.acc;
   const { log } = await api(`/api/ads/log?account=${encodeURIComponent(st.acc)}`);
+  if (selected !== st.acc || st.tab !== "dnevnik") return;
   const BY = (b) => (b === "auto" ? "🤖 Автоматичен" : b.startsWith("user:") ? "Ръчно" : "Одобрено");
   const ST = { done: ["направено", "delivered"], failed: ["неуспешно", "returned"], rejected: ["отказано", "canceled"], expired: ["остаряло", "canceled"], undone: ["върнато", "at_office"], noted: ["бележка", ""] };
   const ch = (x) =>
@@ -1672,7 +1671,9 @@ async function viewLog() {
 async function viewAi() {
   const v = $("view");
   v.innerHTML = `<div class="loading muted">Зареждам…</div>`;
+  const selected = st.acc;
   const { notes } = await api(`/api/ads/notes?account=${encodeURIComponent(st.acc)}`);
+  if (selected !== st.acc || st.tab !== "analiz") return;
   v.innerHTML = `<section class="card stack"><div class="row spread"><h2>AI анализ и план</h2>${admin ? `<button class="btn primary" id="aiGo" type="button">✨ Направи анализ сега</button>` : ""}</div>
     <p class="muted small" style="margin:0">Claude чете 3 дни при преглед на 72 часа и 7 дни при останалите настройки на профила: разход от Meta, реалните поръчки и взетите пари от OrderDesk, лендингите (Clarity) и пътя на клиента, и пише какво става и какво да се направи днес. Около минута.</p>
     ${notes.length ? notes.map((n, i) => `<details class="am-note"${i === 0 ? " open" : ""}><summary><b>${esc(when(n.created_at))}</b></summary><div class="am-pre">${esc(n.text)}</div></details>`).join("") : `<div class="muted">Още няма анализ.</div>`}</section>`;
@@ -1757,12 +1758,28 @@ function viewConnect() {
   v.querySelectorAll("[data-shop]").forEach((s) => (s.onchange = () => busy(null, async () => (st.ov = await api("/api/ads/settings", { method: "POST", body: { accounts: { [s.dataset.shop]: { shop: s.value } } } })))));
 }
 
-await loadOverview();
-if (WITH_REPORT.includes(st.tab)) loadReport();
-else render();
+async function startManager() {
+  try {
+    await loadOverview();
+    render();
+  } catch (e) {
+    $("view").innerHTML = `<section class="card stack"><strong>Не успях да заредя профилите.</strong><div>${esc(e.message)}</div><button class="btn" type="button" id="amRetry">Опитай отново</button></section>`;
+    $("amRetry").onclick = startManager;
+  }
+}
+await startManager();
 
 import { managerChat } from "./manager-chat.js";
 managerChat({user:me,api,scope:()=>({
-  label:($("acc").selectedOptions[0]?.textContent || "Без профил")+" · "+(PERIODS.find(([d])=>d===st.days)?.[1] || ""),
-  valid:!!st.acc,params:{area:"ads",account:st.acc,days:st.days}
+  label:($("acc").selectedOptions[0]?.textContent || "Без профил")+" · "+(st.tab==="tablo" && st.inboxDays ? st.inboxDays+" дни" : PERIODS.find(([d])=>d===st.days)?.[1] || ""),
+  valid:!!st.acc,params:{area:"ads",account:st.acc,days:st.tab==="tablo" && st.inboxDays || st.days}
 })});
+
+const chatButton = document.querySelector(".pagehead h1").parentElement.querySelector("button");
+if (chatButton) {
+  chatButton.removeAttribute("style");
+  chatButton.setAttribute("aria-label",chatButton.textContent);
+  chatButton.title = chatButton.textContent;
+  chatButton.textContent = "Чат";
+  chatButton.classList.add("fd-chat");
+}
