@@ -14,7 +14,7 @@ const fields={
 };
 const options={
   pause:[true,false],orders:["off","test","live"],voice:["off",...ALEKSANDRA_VOICES.map(v=>v.key)],
-  pickup:[false,5,6,7],feedback:[false,true]
+  pickup:[false,5,6,7],pickupDay:[5,6,7],feedback:[false,true]
 };
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status,desk:true})};
 const conflict=()=>fail("Настройките се промениха. Обнови таблото и провери отново.",409);
@@ -38,6 +38,11 @@ async function change(deps,b,now) {
     if((s.mode||config.mode)!==v){s.mode=v;s.modeSince=now.toISOString()}
   } else if(k==="voice"){
     s.aleksandraVoiceId=ALEKSANDRA_VOICES.find(x=>x.key===v)?.id||null;
+  } else if(k==="pickupDay"){
+    // Edit the existing paused schedule, never enable a queue in this action.
+    if(!s.paused||!s.pickupOn)conflict();
+    s.pickupDay=v;
+    s.pickupRefreshedAt=null;
   } else if(k==="pickup"){
     if(v!==false && (s.paused||!config.ready||!platform?.enabled||config.callRoute!=="zadarma"))
       fail("Провери връзката с куриера, телефонната линия и общата пауза.",409);
