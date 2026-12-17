@@ -105,7 +105,7 @@ function pickupDemo(panel){
     try{
       const data=await send({action:"demoPreview",day,confirm:false});
       if(seq!==id||!panel.isConnected)return;
-      info.innerHTML=`<p>„${esc(data.first)}“</p><p class="co-muted">След потвърждение от получателя</p><p>„${esc(data.reminder)}“</p>`;
+      info.innerHTML=`<p>„${esc(data.first)}“</p><p class="co-muted">${data.followUp === "cards" ? "Ако клиентът ще вземе картите" : "След потвърждение от получателя"}</p><p>„${esc(data.reminder)}“</p>`;
       if(!data.canDial||!data.permit||!/^\d{4}$/.test(data.phoneLast4)){
         const note=document.createElement("div");note.className="co-note";note.textContent=data.reason||"Линията не е готова.";info.append(note);return;
       }

@@ -302,7 +302,7 @@ function showPilot(o) {
       const data=await request({action,confirm:false,...spec});
       if(!dialog.open || version!==n)return;
       if(!data?.first || !data?.reminder)throw Error("Прегледът не се зареди. Опитай отново.");
-      script.innerHTML=`<h3>Начало</h3><p>„${esc(data.first)}“</p><h3>След потвърждение от получателя</h3><p>„${esc(data.reminder)}“</p>`;
+      script.innerHTML=`<h3>Начало</h3><p>„${esc(data.first)}“</p><h3>${data.followUp === "cards" ? "Ако клиентът ще вземе картите" : "След потвърждение от получателя"}</h3><p>„${esc(data.reminder)}“</p>`;
       if(!data.canDial || !data.permit || !/^\d{4}$/.test(data.phoneLast4)){
         info.textContent=data.reason||"Тестовият номер не е достъпен.";return;
       }

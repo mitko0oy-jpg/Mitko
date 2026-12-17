@@ -57,5 +57,5 @@ export async function pilot(input:any, admin:{role:string,id:number}, send=fetch
   if(![data.first,data.reminder].every(x=>typeof x==="string"&&x.trim()&&x.length<=600))throw problem();
   const phoneLast4=typeof data.phoneLast4==="string"&&/^\d{4}$/.test(data.phoneLast4)?data.phoneLast4:null;
   const canDial=data.canDial===true&&!!phoneLast4;
-  return {first:data.first,reminder:data.reminder,phoneLast4,canDial,reason,...(canDial?{permit,expires}:{})};
+  return {first:data.first,reminder:data.reminder,...(data.followUp==="cards"?{followUp:"cards"}:{}),phoneLast4,canDial,reason,...(canDial?{permit,expires}:{})};
 }
