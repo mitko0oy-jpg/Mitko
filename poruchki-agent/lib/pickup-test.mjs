@@ -2,7 +2,7 @@
 // result or retry. A timeout after handing the call off counts as a dial.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { sofiaDay } from "./coach.mjs";
-import { PICKUP_SCRIPT } from "./scripts.generated.mjs";
+import { pickupScriptFor } from "./callback.mjs";
 import { pickupVariables } from "./pickup-calls.mjs";
 import { BG_HOURS, inCallingHours, normalizePhoneBG } from "./format.mjs";
 import { alreadyCalled } from "./feedback-callbacks.mjs";
@@ -75,8 +75,9 @@ export async function runPickupTest(deps,input,clock=()=>new Date(),telegramOrde
     variables.tracking_text="това е учебен пример без товарителница";
   }
   if (!variables.customer_name || Object.values(variables).some(v=>/[\r\n{}<>]/u.test(String(v)))) return failed(unavailable);
-  const first=render(PICKUP_SCRIPT.firstMessage,variables);
-  const reminder=render(PICKUP_SCRIPT.prompt.match(/Чак тогава кажи „([^“]+)“/u)?.[1],variables);
+  const script=pickupScriptFor(variables);
+  const first=render(script.firstMessage,variables);
+  const reminder=render(script.followUp || script.prompt.match(/Чак тогава кажи „([^“]+)“/u)?.[1],variables);
   const to=phone(config.testPhone);
   // No contact, address, phone, prompt or raw order identifier in these locks.
   const key=demo ? "pickup-test/v1/demo/"+sofiaDay(clock()) : "pickup-test/v1/stays/"+hash([id,since]);
@@ -94,7 +95,7 @@ export async function runPickupTest(deps,input,clock=()=>new Date(),telegramOrde
       const result=await store.setJSON(key,{digest,until:clock().getTime()+ttl},prior?{onlyIfMatch:prior.etag}:{onlyIfNew:true});
       if (!result.modified) return failed("Прегледът се промени. Обнови го.");
     }
-    return {ok:true,first,reminder,phoneLast4:to?.slice(-4)||null,canDial:!reason,reason};
+    return {ok:true,first,reminder,...(script.followUp?{followUp:"cards"}:{}),phoneLast4:to?.slice(-4)||null,canDial:!reason,reason};
   }
   if (!["dial","demoDial"].includes(action) || reason) return failed(reason||unavailable);
   const now=clock().getTime();

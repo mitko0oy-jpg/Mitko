@@ -21,7 +21,11 @@ import { renderPriceList } from "./inbound.mjs";
 import inboundPriceList from "../agent/pricelist-zdravets.json" with { type: "json" };
 
 // Scripts that live in git (scripts/build-scripts.mjs) instead of an ElevenLabs agent.
-const BUNDLED = { feedback: FEEDBACK_SCRIPT, pickup: PICKUP_SCRIPT };
+const BUNDLED = { feedback: FEEDBACK_SCRIPT };
+export function pickupScriptFor(vars) {
+  return vars?.pickup_goods==="edu_cards" && vars.shop_name==="Еду БЕЛ"
+    ? PICKUP_SCRIPT.cards : PICKUP_SCRIPT;
+}
 
 // A callback that has not reached the agent in this time is no longer ours.
 export const PENDING_TTL_MIN = 15;
@@ -125,7 +129,8 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
   const edu=education(pending.variables||{});
   const confirmEdu=edu&&!pending.script&&!pending.agentId;
   const single=pending.script==="feedback"&&pending.variables?.desk_offer==="gel3";
-  const bundled = confirmEdu?eduConfirmation:BUNDLED[pending.script] || null;
+  const bundled = pending.script==="pickup" ? pickupScriptFor(pending.variables) :
+    confirmEdu?eduConfirmation:BUNDLED[pending.script] || null;
   let script = bundled
     ? { prompt: bundled.prompt, firstMessage: bundled.firstMessage, language: bundled.language }
     : await outboundScript(pending.agentId || undefined).catch((err) => {

@@ -23,7 +23,15 @@ export async function buildScripts() {
   );
   const feedback = { prompt, firstMessage: spec.first_message, language: spec.language || "bg", dataCollection };
   const pk = await loadSpec(join(root, "agent/pickup-bg.json"));
+  // The card opening already asks the pickup question. Replace the generic
+  // identity/reminder step entirely, keeping the other conversation branches.
+  const cards = pk.spec.cards;
+  const intro = /^1\. Изчакай човекът [^\n]+\n2\. Ще я вземе:[^\n]+$/mu;
+  if (!intro.test(pk.prompt)) throw Error("Missing pickup opening steps");
+  const cardPrompt = pk.prompt.replace(intro, () =>
+    cards.instructions + "\n2. Само ако ще вземе картите и не е уточнил кога, попитай „"+cards.follow_up+"“. Ако вече е казал кога, не питай повторно. Запиши отговора. Благодари и приключи.");
   const pickup = {
+    cards: { firstMessage: cards.first_message, prompt: cardPrompt, followUp: cards.follow_up, language: pk.spec.language || "bg" },
     prompt: pk.prompt,
     firstMessage: pk.spec.first_message,
     language: pk.spec.language || "bg",

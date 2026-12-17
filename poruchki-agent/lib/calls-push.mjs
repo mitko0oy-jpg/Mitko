@@ -72,7 +72,7 @@ export function callRecord(payload, ctx = {}, now = new Date()) {
   const start = Number(meta.start_time_unix_secs) ? new Date(Number(meta.start_time_unix_secs) * 1000) : new Date(now.getTime() - (secs || 0) * 1000);
   const order = ctx.order || {};
   let outcome = String(ctx.outcome ?? "").toLowerCase();
-  const f = kind === "feedback" ? feedbackFields(call.fields) : kind === "pickup" ? pickupFields(call.fields) : call.fields || {};
+  const f = kind === "feedback" ? feedbackFields(call.fields) : kind === "pickup" ? pickupFields(call.fields,call) : call.fields || {};
   if (!outcome) {
     if (kind === "feedback") outcome = String(f.outcome || "").toLowerCase() || "no_conversation";
     else if (kind === "pickup") outcome = String(f.outcome || "").toLowerCase() || (lines.some((l) => l.r === "c") ? "unknown" : "no_conversation");

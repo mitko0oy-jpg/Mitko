@@ -68,6 +68,9 @@ export function pickupVariables(o, { test = false } = {}) {
     : /bee[ ._-]*venom|бий[ ._-]*венъм|пчелна отрова/iu.test(shop) ? "Бий Венъм"
     : /book[ ._-]*peek/iu.test(shop) ? "Бук Пийк"
     : "онлайн магазина, от който поръчахте";
+  const cards = shopName==="Еду БЕЛ" && (o.items||[]).some(i=>i && !i.digital &&
+    /(?:^|[^\p{L}])(?:карти(?:те)?|тесте(?:та)?)(?!\p{L})/iu.test(String(i.name||"")) &&
+    !/(?:подаръчн|банков|кредитн|дигиталн|виртуалн)/iu.test(String(i.name||"")));
   const items = (o.items || []).map((i) => `${Number(i.qty) > 1 ? `${i.qty} броя ` : ""}${String(i.name || "").replace(/\s*[-–]\s*\d.*$/, "").trim()}`).filter(Boolean);
   const amount = String(o.currency || "EUR") === "EUR" ? moneyBG(o.total) : `${o.total} ${o.currency}`;
   return {
@@ -75,7 +78,7 @@ export function pickupVariables(o, { test = false } = {}) {
     order_key: test ? "test" : recKey(o),
     persona: "elena",
     test: test ? "yes" : "no",
-    // The opening uses "С … ли разговарям?", not a direct address.
+    ...(cards ? {pickup_goods:"edu_cards"} : {}),
     customer_name: addressBG(o.name).replace(/^госпожо /iu,"госпожа "),
     shop_name: shopName,
     order_number: String(o.orderNo || ""),
@@ -90,9 +93,16 @@ export function pickupVariables(o, { test = false } = {}) {
 }
 
 /** The pickup call's fields (the incoming agent collects them with a "pk_" prefix). */
-export function pickupFields(fields = {}) {
+export function pickupFields(fields = {}, call = null) {
   const out = {};
   for (const [k, v] of Object.entries(fields || {})) if (k.startsWith("pk_") && v !== "" && v != null) out[k.slice(3)] = v;
+  // A bare yes/no to a two-part question does not establish a refusal.
+  if (call?.variables?.pickup_goods==="edu_cards" && String(out.outcome).toLowerCase()==="refuse") {
+    const replies=String(call.transcript||"").split("\n").filter(t=>t.startsWith("Клиент:"))
+      .map(t=>t.slice(7).toLowerCase().replace(/[^\p{L}]+/gu," ").trim());
+    if(replies.every(t=>/^(?:(?:ало|здравейте|кажете|слушам|да|не|не мога днес|днес не мога|не знам|не съм решил[а]?|може би|благодаря) *)*$/u.test(t)))
+      out.outcome="needs_human";
+  }
   return out;
 }
 
@@ -246,7 +256,7 @@ export async function runPickupQueue(deps, now = new Date()) {
 /** The result of a pickup call (ElevenLabs webhook): OrderDesk, the queue and Telegram. */
 export async function handlePickupCall(deps, call, now = new Date()) {
   const v = call.variables || {};
-  const f = pickupFields(call.fields);
+  const f = pickupFields(call.fields,call);
   const spoke = /^Клиент:/m.test(call.transcript || "");
   let outcome = String(f.outcome || "").toLowerCase();
   // No pk_ result although the customer spoke (e.g. /callback_setup not run yet): a person must look.
