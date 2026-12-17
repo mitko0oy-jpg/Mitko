@@ -1,8 +1,9 @@
 // Кол център (/kol-centar/): the AI agents' calls and the SMS to customers. See lib/calls.mts.
+import { callControl } from "../lib/call-control.mts";
 import type { Config } from "@netlify/functions";
 import { requireUser } from "../lib/auth.mts";
 import { training, callAudio, callDetail, callStats, listCalls, pullHistory, setHandled, smsList, supervisorReport } from "../lib/calls.mts";
-import { bad, body, handle, json, notFound, sub } from "../lib/http.mts";
+import { bad, body, forbidden, handle, json, notFound, sub } from "../lib/http.mts";
 
 const idOf = (v: unknown) => {
   const n = Number(v);
@@ -15,6 +16,11 @@ export default handle(async (req) => {
   const [what, action] = sub(req, "/api/calls/");
   const u = new URL(req.url).searchParams;
 
+  if (what === "control" && !action) {
+    if(req.method!=="POST")throw notFound();
+    if(req.headers.get("sec-fetch-site")==="cross-site" || user.role!=="admin")throw forbidden();
+    return json(await callControl(user,await body(req,2048)));
+  }
   if (what === "training" && !action) {
     if(user.role!=="admin") throw bad("admin","Само собственикът може да провежда тестове.");
     if(req.method==="GET") return json(await training());

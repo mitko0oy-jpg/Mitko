@@ -1,0 +1,78 @@
+/* Keep the operational controls independent of report date and store filters. */
+.co-simple .head-tools,.co-simple #range,#coOffice[hidden],#view[hidden],#coTab[hidden],
+.co-office [hidden],.co-compact:not(.co-report) :is([data-tab=upsel],[data-tab=povtorni],[data-tab=kachestvo]){display:none!important}
+.co-compact{display:flex;flex-wrap:wrap;align-items:center}
+.co-compact [data-tab=rabota]{order:-5}
+.co-compact [data-tab=obazhdaniya]{order:-4}
+.co-compact [data-tab=namesa]{order:-3}
+.co-compact [data-tab=sms]{order:-2}
+.co-compact [data-tab=supervisor]{order:-1}
+.co-compact.co-report :is([data-tab=upsel],[data-tab=povtorni],[data-tab=kachestvo]){font-size:13px}
+.co-office,.co-office *{min-width:0;box-sizing:border-box}
+.co-office{--co-gap:clamp(12px,1.4vw,20px);overflow-wrap:anywhere;line-height:1.5}
+.co-office h2,.co-office h3,.co-office p{margin:0}
+.co-office h2{font-size:clamp(21px,2vw,27px);letter-spacing:-.03em}
+.co-office h3{font-size:17px;font-weight:650;letter-spacing:-.02em}
+.co-office p+p,.co-office p+button,.co-office h3+p,.co-office [data-sample],.co-office p+.co-row,.co-office .co-panel summary+*{margin-top:12px}
+.co-row,.co-crumb,.co-head,.co-actions,.co-split{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.co-row,.co-split,.co-head{justify-content:space-between}
+.co-row>label,.co-actions>label,.co-office details label{display:grid;gap:4px;max-width:100%;font-size:13px;color:var(--text-2)}
+.co-row:has(label),.co-actions:has(label){align-items:flex-end;justify-content:flex-start}
+.co-office .co-row:has(label)>label{flex:1 1 145px}
+.co-office :is(select,input){max-width:100%;font-size:14px;color:var(--text)}
+.co-office .btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1.3;text-decoration:none;font-size:14px;font-weight:550;min-height:38px;max-width:100%;white-space:normal}
+.co-office .btn:not(.primary){color:var(--accent)}
+.co-office .btn.sm{min-height:33px;font-size:13px}
+.co-office [data-cmd=pause],.co-office [data-cmd^=stop]{color:var(--bad)!important;border-color:color-mix(in srgb,var(--bad) 32%,var(--line))}
+.co-head{padding:10px 0 3px}
+.co-kicker,.co-muted,.co-msg small,.co-tile small{font-size:13px;color:var(--text-2)}
+.co-kicker{display:flex;align-items:center;gap:7px;font-weight:550;margin-bottom:3px}
+.co-ind{width:9px;height:9px;border-radius:50%;background:var(--good)}
+.co-ind.idle{background:var(--warn)}
+.co-note,.co-error,.co-flash:not(:empty){border-radius:11px;padding:12px 16px;font-size:14px}
+.co-flash:empty,.co-flash:empty+.co-body{margin:0}
+.co-note{color:var(--warn);background:color-mix(in srgb,var(--warn) 7%,var(--surface))}
+.co-error{color:var(--bad);background:color-mix(in srgb,var(--bad) 7%,var(--surface))}
+.co-flash:not(:empty){background:var(--accent-soft);color:var(--accent)}
+.co-tiles,.co-cols,.co-grid{display:grid;gap:var(--co-gap);grid-template-columns:repeat(4,minmax(0,1fr))}
+.co-cols,.co-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.co-panel,.co-tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(15px,1.5vw,24px);box-shadow:var(--shadow)}
+.co-tile{display:flex;flex-direction:column;align-items:flex-start;color:var(--text);text-decoration:none;font-weight:550;line-height:1.3}
+.co-tile:hover{border-color:var(--accent);text-decoration:none}
+.co-tile b{font-size:clamp(28px,2.4vw,39px);line-height:1.2;font-weight:600;letter-spacing:-.04em;margin:10px 0 5px}
+.co-tile small{flex:1;font-weight:400}
+.co-tile strong{display:flex;align-items:center;gap:8px;margin-top:16px;font-size:14px;color:var(--accent);font-weight:550}
+.co-tile.co-attn b{color:var(--bad)}
+.co-panel summary{cursor:pointer;font-weight:600}
+.co-count{font-size:12px;font-variant-numeric:tabular-nums;padding:3px 7px;border-radius:18px;color:var(--accent);background:var(--accent-soft)}
+.co-split,.co-msg,.co-item{padding:15px 0;border-bottom:1px solid var(--line)}
+.co-split:last-child,.co-msg:last-child,.co-item:last-child{padding-bottom:0;border-bottom:none}
+.co-split>div:first-child{flex:1 1 185px}
+.co-office strong,.co-office .co-split b{font-weight:600;font-size:14px}
+.co-office .co-split .co-actions{font-size:14px}
+.co-office .co-panel :is(.co-row,.co-actions)+.co-muted{margin-top:10px}
+.co-office [data-jobs] form>*+*{margin-top:14px}
+.co-office .co-item .co-actions{margin-top:12px}
+.co-office [data-demo] .co-muted{margin-bottom:10px}
+.co-office [data-demo] .co-item p{margin:8px 0}
+.co-dialog .mb{line-height:1.55}
+@media(max-width:1000px){
+  .co-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .co-cols{grid-template-columns:1fr}
+}
+@media(max-width:620px){
+  .co-compact{flex-wrap:nowrap;overflow-x:auto;max-width:100%}
+  .co-compact button{flex:none}
+  .co-office .co-grid{grid-template-columns:1fr}
+  .co-office .btn{min-height:41px;padding:9px 11px}
+  .co-office .co-tile{font-size:14px;padding:13px}
+  .co-office .co-tile small{font-size:12px}
+  .co-office .co-tile strong{font-size:13px}
+  .co-office .co-row:has(label)>label{flex-basis:100%}
+  .co-office :is(select,input){font-size:16px}
+  .co-office .co-crumb h2{font-size:18px}
+  .co-office .co-split>.co-actions:has(select){width:100%}
+  .co-office .co-split>.co-actions select{flex:auto}
+  .co-office .co-split>.co-actions:has(select+button+button) select{width:100%}
+  .co-note{padding:12px;font-size:13px}
+}

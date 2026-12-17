@@ -1,5 +1,6 @@
 // Кол център: the AI agents' calls (outgoing and incoming), what came of them, the SMS to customers,
 // upsell, repeat orders and the quality of the conversations. Data: /api/calls/* (lib/calls.mts).
+import {officeController,officeTabs} from "./call-office.js";
 import { mountTraining } from "./call-training.js";
 import { supervisorView } from "./call-supervisor.js";
 import { api, dayLabel, esc, eur, num, ONE, periods, qs, rangeLabel, setQs, shell, when } from "./app.js";
@@ -7,7 +8,7 @@ import { api, dayLabel, esc, eur, num, ONE, periods, qs, rangeLabel, setQs, shel
 const $ = (id) => document.getElementById(id);
 const user = await shell("kolcentar");
 const P = periods();
-const TABS = ["pregled", "supervisor", "obazhdaniya", "sms", "upsel", "povtorni", "kachestvo", "namesa"];
+const TABS = [...officeTabs, "pregled", "supervisor", "obazhdaniya", "sms", "upsel", "povtorni", "kachestvo", "namesa"];
 const st = {
   tab: TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "pregled",
   from: qs().get("from") || P.d30.from,
@@ -26,8 +27,23 @@ const st = {
   smsPage: 0,
 };
 let stats = null;
-let attention = 0; // calls that wait for a person, last 30 days (the bell and the tab)
+let attention = null; // calls that wait for a person, last 30 days (the bell and the tab)
 const shopLabel = {};
+const office=officeController($("coOffice"),{go,attention:()=>attention,refreshAttention});
+let canOperate=false,initialTab=!location.hash&&!qs().get("kind")&&!qs().get("from")&&!qs().get("shop");
+function layout(){
+  const active=canOperate && officeTabs.includes(st.tab);
+  $("coTab").hidden=!canOperate;
+  $("view").hidden=active;
+  document.querySelector(".pagehead").classList.toggle("co-simple",active);
+  const tabs=$("tabs");
+  tabs.classList.toggle("co-compact",canOperate);
+  tabs.classList.toggle("co-report",["pregled","upsel","povtorni","kachestvo"].includes(st.tab));
+  tabs.querySelector('[data-tab="pregled"]').textContent=canOperate?"Отчети":"Преглед";
+  for(const b of tabs.querySelectorAll("button")) b.classList.toggle("on",b.dataset.tab===st.tab||(active&&b.dataset.tab==="rabota"));
+  if(!active)office.hide();
+  return active;
+}
 
 // ---------- words ----------
 const KIND = { confirm: "Потвърждение", inbound: "Входящо", feedback: "Обратна връзка", pickup: "Невзета пратка", test: "Тест", other: "Друго" };
@@ -106,8 +122,10 @@ $("tabs").onclick = (e) => {
 addEventListener("hashchange", () => {
   const t = location.hash.slice(1);
   if (TABS.includes(t) && t !== st.tab) go(t);
+  if(!t&&canOperate&&st.tab!=="rabota")go("rabota");
 });
 function go(tab) {
+  initialTab=false;
   st.tab = tab;
   if (location.hash.slice(1) !== tab) history.replaceState(null, "", `${location.pathname}${location.search}#${tab}`);
   for (const b of $("tabs").querySelectorAll("button")) b.classList.toggle("on", b.dataset.tab === tab);
@@ -149,6 +167,10 @@ async function loadAll() {
     const result = await api(`/api/calls/stats?${params()}`);
     if (requestId !== loadingSequence) return;
     stats = result;
+    canOperate=user.role==="admin"&&stats.agent===true;
+    if(canOperate&&initialTab)st.tab="rabota";
+    if(!canOperate&&officeTabs.includes(st.tab))st.tab="pregled";
+    initialTab=false;
     const listed = stats.total.calls + (stats.tests || 0);
     $("nCalls").textContent = listed ? num(listed) : "";
     // Calls that need a person (last 30 days, whatever the period): the same number as the bell.
@@ -170,7 +192,8 @@ async function loadAll() {
 }
 
 function render() {
-  if (!stats) return;
+  if (layout())return office.show(st.tab);
+  if (!stats || officeTabs.includes(st.tab)) return;
   const r = { pregled: renderOverview, supervisor: renderSupervisor, obazhdaniya: renderCalls, sms: renderSms, upsel: renderUpsell, povtorni: renderRepeat, kachestvo: renderQuality, namesa: renderAttention }[st.tab];
   const tab = st.tab, seq = loadingSequence;
   r().catch((e) => {
@@ -479,7 +502,7 @@ function bindRows(box) {
 }
 async function refreshAttention() {
   const a = await api("/api/stats/alerts").catch(() => null);
-  attention = a?.calls || 0;
+  attention = a?.calls ?? null;
   $("nAttention").hidden = !attention;
   $("nAttention").textContent = attention ? num(attention) : "";
 }

@@ -7,6 +7,9 @@ const taskKey=(user:number)=>cKey("supervisor-work:"+user);
 const phoneHash=(n:string)=>createHash("sha256").update(companyId()+":"+n).digest("hex");
 export const today=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Sofia"}).format(new Date());
 function validate(p:any){
+  if(p.labels!==undefined && (!Array.isArray(p.labels)||!p.labels.length||p.labels.length!==p.count||
+    p.labels.some((x:any)=>typeof x!=="string"||!/^\d{1,12}$/.test(x))||new Set(p.labels).size!==p.labels.length))
+    throw bad("labels","Въведи до 20 различни номера на поръчки.");
   const valid=(v:string)=>typeof v==="string"&&/^20\d\d-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
   if(!valid(p.from)||!valid(p.to)||p.from>p.to||Date.parse(p.to)-Date.parse(p.from)>366*86400000||
     !Number.isInteger(p.count)||p.count<1||p.count>20||typeof p.shop!=="string"||p.shop.length>40)
@@ -70,10 +73,19 @@ async function remember(user:number,job:any){
     await db("UPDATE settings SET value=$2,updated_at=now() WHERE key=$1",[key,JSON.stringify(jobs)]);
   });
 }
+export function selectFeedback(rows:any[],labels?:string[]){
+  if(!labels)return eligible(rows);
+  // A number shared by two shops is ambiguous. Never substitute another order.
+  const selected=labels.flatMap(label=>{
+    const candidates=rows.filter(r=>r.label===label);
+    return candidates.length===1 ? candidates : [];
+  });
+  return eligible(selected);
+}
 export async function planFeedback(user:number,p:any){
   const rows=await candidates(p);
   if(rows.length>10000)throw bad("volume","Над 10 000 поръчки. Избери по-кратък период.");
-  const pool=eligible(rows),id=randomUUID(),selected=[];
+  const pool=selectFeedback(rows,p.labels),id=randomUUID(),selected=[];
   let verified=true;
   for(let i=0;i<Math.min(pool.length,60)&&selected.length<p.count;i+=20){
     const group=pool.slice(i,i+20);
@@ -88,7 +100,7 @@ export async function planFeedback(user:number,p:any){
     }
     if(!verified)break;
   }
-  const task={id,at:new Date().toISOString(),from:p.from,to:p.to,count:p.count,shop:p.shop,rows:selected,verified,
+  const task={id,...(p.labels?{labels:p.labels}:{}),at:new Date().toISOString(),from:p.from,to:p.to,count:p.count,shop:p.shop,rows:selected,verified,
     examined:rows.length,delivered:rows.filter(r=>r.stage==="delivered").length,eligible:pool.length};
   await remember(user,task);
   return {task:expose(task),answer:"Подбрах "+selected.length+" от поисканите "+p.count+" клиенти за обратна връзка за гела. Период по дата на поръчката "+p.from+" – "+p.to+". Проверих "+rows.length+" поръчки, от които "+task.delivered+" доставени. "+
@@ -98,17 +110,17 @@ export async function planFeedback(user:number,p:any){
 export async function work(user:number,b:any){
   const list:any[]=await getSetting(taskKey(user))||[];
   if(b.action==="jobs")return {jobs:list.map(expose)};
-  if(b.action==="prepare")return planFeedback(user,{from:b.from,to:b.to,shop:b.shop,count:b.count});
+  if(b.action==="prepare")return planFeedback(user,{from:b.from,to:b.to,shop:b.shop,count:b.count,labels:b.labels});
   const t=list.find(t=>t.id===b.batch);
   if(!t||!t.rows.length)throw bad("job","Липсва списък.");
   const op=b.action;
   if(!["launch","stop","status"].includes(op))throw bad("job","Невалидна задача.");
   if(op==="launch"&&(b.approved!==true||!t.verified||Date.now()-Date.parse(t.at)>86400000||t.sent))throw bad("approve","Подготви актуален списък преди старт.");
-  const records=await candidates(t);
+  const records=op==="launch"?await candidates(t):[];
   const pilot=op==="launch"&&b.pilot===true;
   if(pilot&&b.offer!=="gel3")throw bad("offer","Избери само 3 гела за 15,90 €.");
-  const pool=op==="launch"?eligible(records):records;
-  const rows=(pilot?t.rows.slice(0,1):t.rows).map((r:any)=>pool.find((o:any)=>"o"+o.id===r.ref&&o.label===r.label&&phoneHash(o.phone)===r.hash));
+  const pool=op==="launch"?selectFeedback(records,t.labels):[];
+  const rows=op!=="launch"?t.rows.map(({label}:any)=>({label})):(pilot?t.rows.slice(0,1):t.rows).map((r:any)=>pool.find((o:any)=>"o"+o.id===r.ref&&o.label===r.label&&phoneHash(o.phone)===r.hash));
   if(rows.some((r:any)=>!r))throw bad("changed","Данните са променени. Подготви нов списък.");
   if(op==="launch"&&b.offer==="gel3"){
     const check=await remote("check",t.id,rows,"gel3",pilot);
@@ -117,6 +129,7 @@ export async function work(user:number,b:any){
     if((pilot&&!check.pilotReady)||!check.singleReady||check.results.some((r:any)=>r.status!=="clear"))throw bad("offer","Няма потвърждение за единичната оферта или списъкът се е променил. Няма нов старт.");
     t.offer="gel3";
   }
+  if(op==="launch"&&t.labels&&t.rows.some((r:any)=>!t.labels.includes(r.label)))throw bad("job","Обнови избора на поръчки.");
   const result=await remote(op,t.id,rows,t.offer,pilot);
   if(pilot)t.pilot=true;
   t.pilotReady=!!result.pilotReady;
