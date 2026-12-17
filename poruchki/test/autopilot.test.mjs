@@ -293,6 +293,13 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   assert.equal(ov.results.all.contribution, null, "missing unit costs");
   assert.equal(ov.results.formats[0].kind, "Банер");
   assert.equal(ov.controls.goalSource, "manual");
+  assert.ok(ov.reviewPlan.items.length>0);
+  assert.equal(ov.reviewPlan.timezone,"Europe/Sofia");
+  assert.equal(ov.reviewDates.length,30);
+  assert.equal(new Set(ov.reviewDates.map(x=>x.day)).size,30);
+  assert.equal(ov.reviewDates.find(x=>x.count)?.first,ov.controls.review.next);
+  assert.equal(ov.reviewPlan.budget.eligible,false);
+  assert.ok(ov.reviewPlan.items.every(i=>!i.key&&!i.approve));
   assert.equal(ov.controls.stale, false);
   assert.ok(Number.isFinite(Date.parse(ov.controls.review.next)));
 
@@ -422,6 +429,8 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   assert.match(again.messages.at(-1).content, /creative_plan/);
   const data = call.messages[0].content;
   assert.match(data, /Повече за сутринта/);
+  assert.match(data,/strategy_review/);
+  assert.match(data,/advice_only/);
   const sent = JSON.parse(data.split("Данни (JSON):\n")[1]);
   assert.equal(sent.ai_memory.owner[0].text,rule.text);
   assert.equal(sent.ai_memory.owner[0].adset_id,"2001");
@@ -612,6 +621,7 @@ test("„Нова реклама“ → banners with AI: built on what worked, i
   assert.match(call.system, /СЕГА собственикът прави нова реклама в ад сет 2001 \(„Коляно“\) с линк https:\/\/shop\.test\/gel/);
   assert.match(call.system, /Опирай се на това, което е вървяло/);
   assert.match(call.messages[0].content, /Коледа – подарък/);
+  assert.doesNotMatch(call.messages[0].content,/strategy_review/);
   assert.match(call.messages[0].content, /Winner/, "the ads with their numbers");
   const made = kie.slice(kieBefore);
   assert.ok(made.length >= 4, "3 banners + a second try for the bad one");

@@ -1,3 +1,5 @@
+import {calendarPanel,bindCalendar} from "./strategy-calendar.js";
+import {strategyPanel} from "./strategy-panel.js";
 import {auditPanel,auditSummary,bindAudit,reviewSummary} from "./ad-diagnostics.js";
 import {api,esc,num,ago} from "./app.js";
 import {editRule} from "./business-memory.js";
@@ -11,6 +13,8 @@ export const roles={
 };
 export const rolePill=(r)=>`<span class="pd-pill" data-role="${roles[r?.role]?r.role:"unknown"}">${roles[r?.role]?.[0]||roles.unknown[0]}</span>`;
 const glyphs={
+  calendar:"M4 5h16v16H4z M8 3v4 M16 3v4 M4 10h16 M8 14h2 M14 14h2 M8 17h2",
+  strategy:"M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20 M16 8l-3 5-5 3 3-5z",
   flow:"M3 5h4v4H3z M17 15h4v4h-4z M7 7h7a5 5 0 0 1 5 5v3 M15 12l4 3 3-3",
   home:"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   ideas:"M8 16c0-3-3-3-3-8a7 7 0 1 1 14 0c0 5-3 5-3 8z M9 20h6 M11 23h2",
@@ -33,7 +37,7 @@ const modes={
   semi:["С одобрение","Системата подготвя предложения. Промените по рекламите и бюджетите изискват одобрение."],
   auto:["Автономен","Системата изпълнява разрешените действия по график и в рамките на лимитите."]
 };
-const tabs={home:"Обзор",audit:"Диагностика",flow:"Роли на рекламите",ideas:"План и идеи",book:"AI памет",market:"Конкуренти",gear:"Настройки"};
+const tabs={home:"Обзор",audit:"Диагностика",strategy:"Стратегия",calendar:"Календар",flow:"Роли на рекламите",ideas:"План и идеи",book:"AI памет",market:"Конкуренти",gear:"Настройки"};
 const money=v=>v==null?"—":Number(v).toLocaleString("bg-BG",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
 const modeButtons=(ov,admin)=>Object.entries(modes).map(([m,[name]])=>`<button type="button" aria-pressed="${ov.mode===m}" data-control="${m}" ${admin?"":"disabled"}>${icon(m)}${name}</button>`).join("");
 const heading=(label,small="")=>`<div class="pd-heading"><h2>${label}</h2><span>${small}</span></div>`;
@@ -121,7 +125,9 @@ export function deskHeader(ov,E){
   </section>
   <div class="pd-nav" role="group" aria-label="Автопилот">${Object.entries(tabs).filter(([key])=>key!=="gear"||E.admin).map(([key,title])=>`<button type="button" data-panel="${key}">${icon(key==="audit"?"chart":key)}${title}${key==="home"&&ov.mode==="semi"&&ov.controls.pending.length?`<b>${num(ov.controls.pending.length)}</b>`:""}</button>`).join("")}</div>
   <div class="stack" id="pd-home">${overview(ov,E)}</div>
-  <div id="pd-audit" data-pane="audit" class="stack" hidden>${auditPanel(ov)}</div>`;
+  <div id="pd-audit" data-pane="audit" class="stack" hidden>${auditPanel(ov)}</div>
+  <div id="pd-strategy" data-pane="strategy" class="stack" hidden>${strategyPanel(ov)}</div>
+  <div id="pd-calendar" data-pane="calendar" class="stack" hidden>${calendarPanel(ov)}</div>`;
 }
 
 
@@ -232,5 +238,5 @@ export function bindDesk(ov,E,reload){
       if(E.st.acc===account&&E.st.tab==="avtopilot"){E.st.rep=null;await reload()}
     }
   });
-  bindAudit(ov);bindRoles(ov,E);show(E.st.pilotPanel||"home");
+  bindCalendar(ov,root);bindAudit(ov);bindRoles(ov,E);show(E.st.pilotPanel||"home");
 }

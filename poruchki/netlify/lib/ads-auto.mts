@@ -23,6 +23,9 @@ import { accountResults } from "./creative-results.mts";
 import { inHours } from "./ads-engine.mts";
 import { staleAds, creativeDecisions, PATTERNS, patternOf, learnPatterns } from "./creative-strategy.mts";
 import { bannerMemory, distinctIdeas, planEvidence, relevantBanners, type Banner } from "./banner-memory.mts";
+import {strategyDates} from "./strategy-dates.mts";
+import {adTrends} from "./ad-trends.mts";
+import {buildReview,reviewBrief} from "./strategy-review.mts";
 import {trackingAudit,reviewTime} from "./ad-diagnostics.mts";
 import { getState, accountReport, adsSettings, adsetDefaults, goalsOf, guessLang, launchDraft, modeOf, saveDraft, sofiaDay, addDay } from "./ads.mts";
 import { ADS_MODEL, toolAnswer } from "./ads-ai.mts";
@@ -278,7 +281,7 @@ async function pastIdeas(account: string, rep: any) {
 }
 
 /** Everything the plan reads, in one object (and the reference pictures it may choose). */
-export async function planContext(account: string, opts: { adsetId?: string; link?: string; focus?: string } = {}) {
+export async function planContext(account: string, opts: { adsetId?: string; link?: string; focus?: string; nova?: boolean } = {}) {
   const { acc, s, conf, lang, mode } = await accountInfo(account);
   const auto = await autoSettings();
   const aconf = auto.accounts[account] || {};
@@ -292,7 +295,7 @@ export async function planContext(account: string, opts: { adsetId?: string; lin
     .filter((a: any) => a.on || a.spend > 0)
     .sort((a: any, b: any) => Number(b.on) - Number(a.on) || b.spend - a.spend)
     .slice(0, 45);
-  const [products, facts, journey, market, past, need, memory, book] = await Promise.all([
+  const [products, facts, journey, market, past, need, memory, book, trends] = await Promise.all([
     topProducts(shops),
     shopFacts(shops),
     journeyReport(addDay(today, -29), today, shops.length === 1 ? shops[0] : "").catch(() => null),
@@ -300,6 +303,7 @@ export async function planContext(account: string, opts: { adsetId?: string; lin
     pastIdeas(account, rep),
     needOf(account, rep, auto),
     bannerMemory(account, acc.currency, lang, g.targetCpa, rep.offerLimits), readBook(account),
+    opts.nova ? null : adTrends(account).catch(()=>null),
   ]);
   const banners = relevantBanners(memory.rows, opts.adsetId, opts.link);
   if (opts.focus) {
@@ -322,6 +326,7 @@ export async function planContext(account: string, opts: { adsetId?: string; lin
   const restricted=!!(rep.stale||!rep.finance||rep.finance.partial||rep.profit?.incompleteOrders);
   const data = {
     financial_status: restricted?"insufficient":"model_only",
+    ...(!opts.nova?{strategy_review:reviewBrief(buildReview(rep,trends),opts.adsetId)}:{}),
     ai_memory: {owner:ownerData(rulesForPlan), lessons:lessons(banners).slice(0,12), from:memory.from, to:memory.to, tracking_30d:rep.attribution30},
     account: { name: acc.name, currency: acc.currency, language: LANG_BG[lang] || lang, country: aconf.country || LANG_COUNTRY[lang] || "BG", mode },
     goals: { target_cpa_eur: g.targetCpa, max_cpa_eur: g.maxCpa, target_roas: g.targetRoas || null, daily_cap_eur: g.dailyCap, target_orders_day: g.targetOrdersDay || null },
@@ -473,6 +478,7 @@ export async function makePlan(
 
 ${adRules}
 Изведи в анализа какъв предишен резултат или бележка ползваш и какво точно ще измериш. За state=tracking първо изясни проследяването. За wait не обявявай победител. Една и съща поръчка може да участва в няколко наблюдения, не ги събирай.
+Ако присъства strategy_review, използвай сравненията само за посочените реклами. Покупките в Meta са отделни от поръчките в магазина. При tracking, landing и returns започни с конкретната проверка. За protected, learning и wait запази текущата реклама. При fatigue посочи възможна умора и подготви резервен вариант само с one_variable. Не предлагай спиране или автоматична промяна на бюджета по тези сигнали.
 При financial_status=insufficient не изчислявай печалба, загуба или рентабилна цена и не предлагай увеличение на бюджета. Обясни какво липсва. При model_only сумите след реклама са прогнозни. Броят поръчки в ads и ad_sets и цената за поръчка са моделирани. Само exact_orders дава броя по точен номер.
 Как мислиш:
 - Реалните поръчки от OrderDesk и взетите пари са истината; покупките в Meta са само ориентир. Цена на поръчка спрямо целта, честота (умора), CTR (кука), лендинг (Clarity: скрол, активно време, rage клик) – кое къде губи.
@@ -1314,7 +1320,7 @@ export async function autoOverview(account: string) {
     const a: any = i.ad_id ? byAd.get(i.ad_id) : null;
     return a ? { ...i, result: { on: a.on, spend: a.spend, conv: a.conv, cpa: a.cpa, ctr: a.ctr, verdict: a.verdict } } : i;
   });
-  const [kc, lib, st, plans, jobs, market, made, memory, output, book, state] = await Promise.all([
+  const [kc, lib, st, plans, jobs, market, made, memory, output, book, state, trends] = await Promise.all([
     kieConf(),
     libConf(),
     autoState(),
@@ -1324,14 +1330,16 @@ export async function autoOverview(account: string) {
     madeToday(account),
     rep ? bannerMemory(account, rep.account.currency, lang, rep.goals.targetCpa, rep.offerLimits).catch(() => null) : null,
     rep ? accountResults(account, rep.account.currency, rep.goals.profitKeep, lang, !staleAds(rep), rep.attribution30).catch(() => null) : null, readBook(account), getState(),
+    rep ? adTrends(account).catch(()=>null) : null,
   ]);
   const envKey = !kc?.sealed && Boolean(await kieKey());
   const need = rep ? (await needOf(account, rep, auto)).sets : [];
   const recent = rep && rep.goals.lookbackDays !== 14 ? await accountReport(account, rep.goals.lookbackDays).catch(() => null) : rep;
   const audit = output && rep ? trackingAudit(flatAds(rep), output) : null;
   const results=output ? {...output,diagnosticAds:undefined} : null;
+  const reviewedAt = Date.now();
   const review = recent && mode!=="manual" && conf.managed
-    ? reviewTime(state.lastEval?.[account],recent.goals) : null;
+    ? reviewTime(state.lastEval?.[account],recent.goals,reviewedAt) : null;
   const partial=!!(!results || results.all.partial || !rep?.finance || rep.finance.partial || rep?.stale || rep?.profit?.incompleteOrders);
   const strategy = recent && memory ? {
     days: recent.days, orders: recent.totals.orders, exact:recent.finance?.orders, targetOrdersDay: recent.goals.targetOrdersDay,
@@ -1340,7 +1348,8 @@ export async function autoOverview(account: string) {
     patterns: PATTERNS, decisions: creativeDecisions(recent, (await needOf(account, recent, auto)).sets, memory.rows),
   } : null;
   return {
-    diagnostics:audit,
+    reviewDates:strategyDates(recent?.goals||rep?.goals,review,reviewedAt),
+    diagnostics:audit, reviewPlan:rep ? buildReview(rep,trends) : null,
     controls:{review,metaError:recent?.metaError,shopsPending:recent?.shopsPending,stale:!!recent?.stale, from:recent?.from, to:recent?.to, partial,
       goalSource:recent?.profit?.on?"cost":recent?.goals.profitGoals?"fallback":"manual",
       goalReason: recent?.goalReason, blockers:recent?.blocked||[], create:creativeEnabled(auto,account),pending:recent?.proposals||[],actions:recent?.actions||[],goals:recent?.goals,ready:!!recent,sync:recent?.account.synced_at},
