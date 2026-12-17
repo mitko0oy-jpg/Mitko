@@ -36,6 +36,8 @@ const PAGES = [
   { src: "koja", out: "koja", url: "/krem-pchelna-otrova-koja" },
   // поръчката на крема за кожа (фунията „Поръчка – крем за кожа“): този блок над формата, „dolu“ под нея
   { src: "koja-kasa", out: "koja-kasa", url: "/poruchka-krem (над формата за поръчка)" },
+  // тестово копие на страницата на спрея (17.12.2026): новата версия за преглед, преди да смени /sprey-za-stavi (блок „produkt“)
+  { src: "sprey-test", out: "sprey-test", url: "/sprey-test (тестово копие – не е в менюто)" },
 ];
 // the old file names in the sources → the pages on the live site
 const LINKS = {

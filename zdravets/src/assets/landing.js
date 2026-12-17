@@ -189,8 +189,9 @@ function packQty(p, k) {
 }
 
 /* ---------- „Защо да избереш“: голяма снимка + карти с линейни иконки (бенто) ---------- */
-function bento(p, bens) {
-  const life = typeof LIFE === 'object' && LIFE[p.id] && LIFE[p.id][0] ? znM(LIFE[p.id][0]) : productLook(p).big;
+function bento(p, bens, img) {
+  // img: своя снимка за голямата карта (bens.img в LANDING); иначе кадърът „в употреба“
+  const life = img || (typeof LIFE === 'object' && LIFE[p.id] && LIFE[p.id][0] ? znM(LIFE[p.id][0]) : productLook(p).big);
   const ok = t => `<span>${lineIcon('check', 'bv-li bv-li--s')}${esc(t)}</span>`;
   return `<div class="bv-bento bv-bento--n${bens.length}">
         <figure class="bv-bento__hero bv-rv">
@@ -833,7 +834,7 @@ function renderLanding(p) {
         <span class="bv-eyebrow">Какво получаваш</span>
         <h2>${bensD ? hTxt(bensD.h2) : `Защо да избереш <em class="bv-accent">${esc(p.wellness ? p.shortName.replace(/^Лепенки/, 'лепенките') : p.shortName)}</em>`}</h2>
       </div>
-      ${!bens.some(b => b[3]) ? bento(p, bens) : `<div class="bv-bens">${bens.map(([ic, h, t, m, flip]) => `
+      ${!bens.some(b => b[3]) ? bento(p, bens, bensD && bensD.img) : `<div class="bv-bens">${bens.map(([ic, h, t, m, flip]) => `
         <article class="bv-ben${m ? '' : ' bv-ben--plain'}">
           ${m ? `<div class="bv-ben__media">${bvMedia(m, h, 640, 480)}<span class="bv-ben__ico${flip ? ' bv-cwflip' : ''}" aria-hidden="true">${flip ? '<i>❄️</i><i>🔥</i>' : ic}</span></div>` : `<span class="bv-ben__ico" aria-hidden="true">${ic}</span>`}
           <div class="bv-ben__body"><h3>${esc(h)}</h3>${t ? `<p>${esc(t)}</p>` : ''}</div>
@@ -1022,9 +1023,10 @@ function renderLanding(p) {
   const trustHtml = hero.slice(hero.indexOf('<div class="bv-trust">'));
   const ctxTop = { theme, packs, reviewsOn: !!(shots.length || reviews.length) };
   // гелът: горната част е като чуждите страници на BeeVenom (без отделния заглавен блок над нея)
-  const top = p.id === 'gel' ? pdpTop(p, d, ctxTop) : productTop(p, d, ctxTop);
+  const pdp = p.id === 'gel' || !!d.pdp; // pdp: true в LANDING – и други продукти (спреят) са с горната част на гела
+  const top = pdp ? pdpTop(p, d, ctxTop) : productTop(p, d, ctxTop);
   const cmpHtml = typeof PATCH_COMPARE === 'object' && PATCH_COMPARE.some(x => x.id === p.id) ? `<div class="bv-wrap">${patchCompareHtml(p.id)}</div>` : '';
-  root.innerHTML = GRAD + top + (p.id === 'gel' ? '' : trustHtml) + sitsHtml + eta + formula + why + cmpHtml + offers(offersId, packs ? `Избери своя комплект <em class="bv-accent">на изгодна цена</em>` : wellN ? `Колко месеца <em class="bv-accent">искаш да опиташ?</em>` : `${esc(p.shortName)} <em class="bv-accent">с доставка до 2 дни</em>`)
+  root.innerHTML = GRAD + top + (pdp ? '' : trustHtml) + sitsHtml + eta + formula + why + cmpHtml + offers(offersId, packs ? `Избери своя комплект <em class="bv-accent">на изгодна цена</em>` : wellN ? `Колко месеца <em class="bv-accent">искаш да опиташ?</em>` : `${esc(p.shortName)} <em class="bv-accent">с доставка до 2 дни</em>`)
     + ingsHtml + (d.ingBanner ? `<section class="bv-situ"><div class="bv-wrap"><figure class="bv-banner"><img src="${d.ingBanner}" alt="Активните съставки" loading="lazy" decoding="async"></figure></div></section>` : '') + usesHtml + layersHtml + vs + howHtml + tlHtml + revHtml
     + (packs ? offers('bv-offers-2', `Вземи своя комплект <em class="bv-accent">още днес</em>`) : '')
     + faq + final;
@@ -1859,7 +1861,7 @@ function pdpTop(p, d, ctx) {
         ${bumpsHtml}
         ${addonSelect(p, { only: !!bumps.length })}
         ${bfOn() || giftOn() ? `<div class="bv-giftbox" data-gift-yes hidden><span class="bv-giftbox__img"><img src="${GIFT_IMG}" alt="" width="52" height="52" loading="lazy"></span><span class="bv-giftbox__t"><b data-gift-what>+ 12 пластира за стави и мускули подарък</b><span>към тази поръчка<span data-gift-was>${giftWas()}</span></span></span></div>
-        <div class="bv-giftbox bv-giftbox--no" data-gift-no hidden><span class="bv-giftbox__img"><img src="${GIFT_IMG}" alt="" width="52" height="52" loading="lazy"></span><span class="bv-giftbox__t"><b>Подарък: 12 пластира за стави</b><span>към 3 и 4 гела, а към 5 и 7 гела – 24 пластира</span></span></div>` : ''}
+        <div class="bv-giftbox bv-giftbox--no" data-gift-no hidden><span class="bv-giftbox__img"><img src="${GIFT_IMG}" alt="" width="52" height="52" loading="lazy"></span><span class="bv-giftbox__t"><b>Подарък: 12 пластира за стави</b><span>${p.id === 'gel' ? 'към 3 и 4 гела, а към 5 и 7 гела – 24 пластира' : giftPacksOf(p).map((k, i) => `${i ? 'а ' : ''}към ${esc(k.label)}${giftPacksFor(k.store) > 1 ? ` – ${12 * giftPacksFor(k.store)} пластира` : ''}`).join(', ')}</span></span></div>` : ''}
         <div class="bv-total" data-bv-total>
           <p class="bv-total__row"><span>Общо до офис</span><b data-bv-sum></b></p>
           <p class="bv-total__det" data-bv-sum-det></p>

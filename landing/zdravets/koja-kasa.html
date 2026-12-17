@@ -156,15 +156,15 @@ const PRODUCTS = [
     name: 'BeeVenom Спрей за стави с пчелна отрова',
     shortName: 'Спрей за стави BeeVenom',
     use: 'За гръб и рамене · напръскваш без разтриване',
-    size: 'Спрей',
+    size: '100 ml',
     price: 19.90,
     img: zImg('ChatGPT_Image_Jul_15_2026_10_08_12_AM-4099320.png'),
-    short: 'Пчелна отрова, арника, ментол, магнезий и алантоин — освежаващо усещане и комфорт без да цапаш ръцете.',
+    short: 'Спрей 100 ml с пчелна отрова за кръста, раменете, врата и ставите. Напръскваш от около 10 см, без да цапаш ръцете – до 3 пъти на ден.',
     bullets: [
-      'Нанася се без допир — удобно за гръб и рамене',
-      'Освежаващо усещане веднага след нанасяне',
-      'Лека формула без мазни следи',
-      'Удобен за чантата и за път'
+      'Стигаш сам гърба и плешките – без чужда помощ',
+      'Освежаващо усещане веднага след напръскване',
+      'Лека формула без мазни следи по кожата и дрехите',
+      'Флакон 100 ml – за вкъщи, за колата и за път'
     ],
     ingredients: [
       ['Пчелна отрова', 'Основната активна съставка на серията BeeVenom'],
@@ -2147,7 +2147,15 @@ function renderProducts() {
 
 function renderProduct() {
   const q = new URLSearchParams(location.search);
-  const p = P(PID_ALIAS[q.get('p')] || q.get('p')) || productFromPath() || P('gel');
+  // тестово копие на страница на продукт (на свой адрес, преди да смени живата): <div id="product" data-p="spray">.
+  // Не се индексира от търсачките и сочи към истинската страница на продукта.
+  const testId = ($('#product') || {}).dataset ? $('#product').dataset.p : '';
+  const p = P(PID_ALIAS[q.get('p')] || q.get('p')) || productFromPath() || P(testId) || P('gel');
+  if (testId && !productFromPath()) {
+    const robots = document.createElement('meta'); robots.name = 'robots'; robots.content = 'noindex, nofollow'; document.head.appendChild(robots);
+    const canon = document.querySelector('link[rel="canonical"]') || document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'canonical' }));
+    canon.href = location.origin + productUrl(p.id);
+  }
   document.title = `${p.name} | Здравец Натура`;
   // дългата страница в стила на beeevenom.eu (landing.js)
   if (renderLanding) {

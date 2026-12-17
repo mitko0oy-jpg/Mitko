@@ -1485,7 +1485,7 @@
 .bvp .bv-tagline{margin:0 0 12px;font:italic 600 calc(var(--fs) * 1.1667)/1.3 Lora,Georgia,serif;color:#4A3A28}
 .bvp .bv-tagline em{font-style:italic;font-weight:700;color:#C96F00}
 .bvp .bv-rating{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 14px;text-decoration:none}
-.bvp .bv-rating .bv-stars{font-size:calc(var(--fs) * 1.1111);letter-spacing:2px}
+.bvp .bv-rating .bv-stars{font-size:calc(var(--fs) * 1.1111);letter-spacing:2px;color:#F5A623}
 .bvp .bv-rating b,.bvp .bv-rating strong{font-size:calc(var(--fs) * 0.8611);font-weight:800;color:#24180C}
 .bvp .bv-pricebox{margin:0 0 14px}
 .bvp .bv-pricebox__row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}

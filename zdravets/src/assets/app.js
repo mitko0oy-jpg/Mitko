@@ -718,7 +718,15 @@ function renderProducts() {
 
 function renderProduct() {
   const q = new URLSearchParams(location.search);
-  const p = P(PID_ALIAS[q.get('p')] || q.get('p')) || productFromPath() || P('gel');
+  // тестово копие на страница на продукт (на свой адрес, преди да смени живата): <div id="product" data-p="spray">.
+  // Не се индексира от търсачките и сочи към истинската страница на продукта.
+  const testId = ($('#product') || {}).dataset ? $('#product').dataset.p : '';
+  const p = P(PID_ALIAS[q.get('p')] || q.get('p')) || productFromPath() || P(testId) || P('gel');
+  if (testId && !productFromPath()) {
+    const robots = document.createElement('meta'); robots.name = 'robots'; robots.content = 'noindex, nofollow'; document.head.appendChild(robots);
+    const canon = document.querySelector('link[rel="canonical"]') || document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'canonical' }));
+    canon.href = location.origin + productUrl(p.id);
+  }
   document.title = `${p.name} | Здравец Натура`;
   // дългата страница в стила на beeevenom.eu (landing.js)
   if (renderLanding) {
