@@ -1,0 +1,8 @@
+/* Разликите от българската страница (идват след koja.css, за да надделяват). */
+/* без бутона за телефон: един бутон на ред и една колона в долната лента */
+.kj .kj-btns.kj-btns--one{grid-template-columns:1fr;max-width:420px}
+.kj-bar.kj-bar--one{grid-template-columns:1fr}
+.kj-call b{font-size:inherit}
+/* главни букви с ударения и чавки (Ú, Č, Ž, Ő): повече място отгоре в редовете, които режат излишното */
+.kj-promise span{padding-top:.17em;margin-top:-.17em}
+.kj-hero__list>span{padding-top:.14em;margin-top:-.14em}

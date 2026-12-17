@@ -1,0 +1,27 @@
+{
+  "common": {
+    "email": "zdravecnatura@gmail.com",
+    "hero_poster": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@89e5afb47772002b2d971a4f87e62e1bf242f9a6/landing/zdravets/media/hero-pchela-papilomi.webp",
+    "hero_mp4": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@89e5afb47772002b2d971a4f87e62e1bf242f9a6/landing/zdravets/media/hero-pchela-papilomi.mp4",
+    "img_p11": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@0935f6dc28293973c1ca94b2d34d3199597a14cd/landing/zdravets/media/xmas-skin-2.webp",
+    "img_p21": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@0935f6dc28293973c1ca94b2d34d3199597a14cd/landing/zdravets/media/xmas-skin-3-gift.webp",
+    "img_p31": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@0935f6dc28293973c1ca94b2d34d3199597a14cd/landing/zdravets/media/xmas-skin-4-gift.webp",
+    "url_p11": "/koza-objednavka-11",
+    "url_p21": "/koza-objednavka-21",
+    "url_p31": "/koza-objednavka-31"
+  },
+  "pages": {
+    "sk": {
+      "site": "vcelijed.eu",
+      "page": "/krem-na-pokozku",
+      "title": "Krém s včelím jedom na problematickú pokožku | BeeVenom",
+      "values": {
+        "p11": "19,90 €", "p21": "27,90 €", "p31": "39,90 €",
+        "u11": "9,95 €", "u21": "9,30 €", "u31": "9,98 €",
+        "ship_office": "3,90 €", "ship_addr": "4,50 €", "free_from": "39,90 €",
+        "img_gift": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@7245727a66235c25db49d1e06e655e6f1323e0d8/landing/beevenom-sk/media/addons/podarak-12-sk.jpg"
+      },
+      "js": { "days": [[1, "deň"], [4, "dni"], [0, "dní"]], "still": "Zastaviť pohyb", "play": "Spustiť pohyb", "end": [2026, 11, 31, 22, 59, 59] }
+    }
+  }
+}
