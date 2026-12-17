@@ -327,6 +327,8 @@ export async function draftFor(orderId: number) {
   const sale = splitOrder({ ...o, delivered_day: taxDate }, acc, shop);
   // A sale to another EU state from the start of the small-enterprise scheme: no VAT, the EX number on the invoice.
   const smeOn = smeCovers(acc, sale.country, taxDate);
+  // The shop's own rates (as without the scheme) – for when the scheme is switched off in the editor.
+  const own = smeOn ? splitOrder({ ...o, delivered_day: taxDate }, { ...acc, sme: { no: "", from: "" } }, shop) : sale;
 
   // The customer: the invoice data they had last time (same phone), else from the order form, else the order.
   const p9 = phone9(o.phone);
@@ -369,7 +371,7 @@ export async function draftFor(orderId: number) {
     buyer,
     buyerFrom: prev?.buyer ? "previous" : form.eik || form.name ? "form" : "order",
     // `usual` – the rate from Счетоводство, for when the scheme is switched off in the editor
-    lines: sale.lines.map((l) => ({ name: l.name, qty: l.qty, unit: "бр.", gross: l.gross, rate: registered && !smeOn ? l.rate : 0, usual: registered ? l.rate : 0 })),
+    lines: sale.lines.map((l, i) => ({ name: l.name, qty: l.qty, unit: "бр.", gross: l.gross, rate: registered && !smeOn ? l.rate : 0, usual: registered ? own.lines[i]?.rate ?? l.rate : 0 })),
     issueDate: today,
     taxDate,
     dueDate: addDays(today, set.proformaDays),

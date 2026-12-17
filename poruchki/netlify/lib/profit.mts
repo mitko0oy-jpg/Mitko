@@ -11,7 +11,7 @@
 // Поръчка = както я брои двигателят: без отказаните преди изпращане, дублираните, изоставените и архивираните.
 import { getSetting, q, setSetting } from "./db.mts";
 import { cKey, companyId } from "./tenant.mts";
-import { accSettings, companyShops, shopAcc, type ShopRow } from "./sales.mts";
+import { accSettings, companyShops, shopAcc, smeCovers, type ShopRow } from "./sales.mts";
 
 export type CountryCost = {
   ship: number | null; // доставка на пратка, когато куриерът не я дава (чужбина през фулфилмънт); null = познава се
@@ -232,7 +232,8 @@ export async function econOrders(opts: { shops?: string[]; days?: number; set?: 
       stage: r.stage,
       day: r.day,
       gross,
-      net: registered ? gross / (1 + sc.vat / 100) : gross,
+      // the EU small-enterprise scheme (Счетоводство → Настройки): no VAT abroad from its start
+      net: registered && !smeCovers(acc, sc.country, r.day) ? gross / (1 + sc.vat / 100) : gross,
       cogs: Number(r.cogs) || 0,
       courier,
       courierGuess: physical && !(r.courier != null && r.courier > 0),

@@ -83,8 +83,8 @@ export async function accSettings(): Promise<AccSettings> {
 export const EU = new Set(["AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK"]);
 
 /** The EU small-enterprise scheme covers a sale to `country` on `day`: the EX number is set, the day is from its start and the country is another EU state. */
-export const smeCovers = (set: Pick<AccSettings, "sme">, country: string, day: string) =>
-  Boolean(set.sme.no) && country !== "BG" && EU.has(country) && (!set.sme.from || day >= set.sme.from);
+export const smeCovers = (set: Partial<Pick<AccSettings, "sme">>, country: string, day: string) =>
+  Boolean(set.sme?.no) && country !== "BG" && EU.has(country) && (!set.sme?.from || day >= set.sme.from);
 
 /** The EX number as written by hand („bg 208651506 ex“) → BG208651506-EX; null when it is not one. */
 export function smeNumber(v: unknown): string | null {
@@ -172,6 +172,7 @@ export type SaleOrder = {
   discount: number; // с ДДС
   fixed: string | null; // сумите на поръчката не се връзваха – какво е поправено
   vatMissing: boolean;
+  sme: boolean; // продажба в друга държава от ЕС по режима за малки предприятия – без ДДС
 };
 
 /** Courier of an order (its own field, the office it goes to, or the words of the shipping name). */
@@ -200,7 +201,14 @@ export const NOT_COD_SQL = `(lower(o.payment_method) ~ '(card|stripe|карт|pa
 export function splitOrder(o: any, set: AccSettings, shop: ShopRow): SaleOrder {
   const acc = shopAcc(set, shop);
   const fx = Number(o.fx) > 0 ? Number(o.fx) : 1;
+  const deliv = o.delivered_day || o.day;
+  const delivered = deliv instanceof Date ? deliv.toISOString().slice(0, 10) : String(deliv).slice(0, 10);
+  const country = countryCode(o.country) || acc.country || "";
+  // From the start of the EU small-enterprise scheme (Счетоводство → Настройки) a sale to another EU state has no VAT –
+  // by the day of delivery (the tax event), every line, whatever the shop's own rates.
+  const sme = smeCovers(set, country, delivered);
   const prodRate = (name: string, digital: boolean) => {
+    if (sme) return 0;
     const own = set.vat.products[String(name || "").trim().toLowerCase()];
     if (own !== undefined && rate(own) !== null) return rate(own) as number;
     return (digital ? acc.digital : acc.physical) ?? 0;
@@ -210,7 +218,7 @@ export function splitOrder(o: any, set: AccSettings, shop: ShopRow): SaleOrder {
     return { name: String(it.name || "Продукт").slice(0, 200), qty: Number(it.qty) > 0 ? Number(it.qty) : 1, gross: Number(it.total) / fx || 0, kind: (digital ? "digital" : "physical") as Kind, rate: prodRate(it.name, digital) };
   });
   const ship = Number(o.shipping) / fx || 0;
-  if (ship > 0.004) raw.push({ name: "Доставка", qty: 1, gross: ship, kind: "shipping", rate: acc.shipping ?? 0 });
+  if (ship > 0.004) raw.push({ name: "Доставка", qty: 1, gross: ship, kind: "shipping", rate: sme ? 0 : acc.shipping ?? 0 });
 
   let discount = Math.max(0, Number(o.discount) / fx || 0);
   const target = r2(Number(o.total_eur) || Number(o.total) / fx || 0);
@@ -219,7 +227,7 @@ export function splitOrder(o: any, set: AccSettings, shop: ShopRow): SaleOrder {
   const diff = r2(target - (before - discount));
   if (Math.abs(diff) >= 0.01) {
     if (diff > 0) {
-      raw.push({ name: "Други", qty: 1, gross: diff, kind: "physical", rate: acc.physical ?? 0 });
+      raw.push({ name: "Други", qty: 1, gross: diff, kind: "physical", rate: sme ? 0 : acc.physical ?? 0 });
       fixed = `добавен ред „Други“ ${diff.toFixed(2)} €`;
     } else {
       discount = r2(discount - diff);
@@ -251,15 +259,14 @@ export function splitOrder(o: any, set: AccSettings, shop: ShopRow): SaleOrder {
     big.vat = r2(big.gross - big.gross / f);
     big.net = r2(big.gross - big.vat);
   }
-  const deliv = o.delivered_day || o.day;
   return {
     id: Number(o.id),
     shop: o.shop,
     order_no: String(o.order_no),
     ordered: o.day instanceof Date ? o.day.toISOString().slice(0, 10) : String(o.day).slice(0, 10),
-    delivered: deliv instanceof Date ? deliv.toISOString().slice(0, 10) : String(deliv).slice(0, 10),
+    delivered,
     dateGuess: !o.delivered_at,
-    country: countryCode(o.country) || acc.country || "",
+    country,
     payKind: payKind(o),
     courier: courierOf(o),
     lines,
@@ -268,7 +275,8 @@ export function splitOrder(o: any, set: AccSettings, shop: ShopRow): SaleOrder {
     net: r2(lines.reduce((a, l) => a + l.net, 0)),
     discount: r2(discount),
     fixed,
-    vatMissing: !acc.vatSet,
+    vatMissing: !acc.vatSet && !sme,
+    sme,
   };
 }
 
@@ -353,8 +361,13 @@ export async function monthSales(month: string) {
       add(p, l.gross, l.vat, l.net);
     }
   }
-  const noVat = shops.filter((s) => perShop.has(s.id) && !shopAcc(set, s).vatSet);
+  const noVat = shops.filter((s) => orders.some((o) => o.shop === s.id && o.vatMissing));
   if (noVat.length) warnings.push(`За ${noVat.map((s) => s.label).join(", ")} още няма зададена ставка на ДДС – сумите там са без отделено ДДС.`);
+  const smeN = orders.filter((o) => o.sme).length;
+  if (smeN)
+    warnings.push(
+      `${smeN} поръчки в други държави от ЕС са по режима за малки предприятия (№ ${set.sme.no}${set.sme.from ? `, от ${set.sme.from.split("-").reverse().join(".")}` : ""}) – без ДДС (0%).`,
+    );
   const guess = orders.filter((o) => o.dateGuess).length;
   if (guess) warnings.push(`${guess} поръчки нямат дата на доставка от куриера – взета е датата на поръчката или на последния статус.`);
   const fixed = orders.filter((o) => o.fixed).length;

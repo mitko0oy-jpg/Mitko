@@ -6,7 +6,7 @@ import { isDay } from "./dates.mts";
 import { cKey, companyId } from "./tenant.mts";
 import { validEmail } from "./email.mts";
 import {
-  accSettings, AccSettings, companyShops, deliveredBetween, DELIVERED_AT, monthRange, PAY_KINDS, r2, shopAcc, smeNumber,
+  accSettings, type AccSettings, companyShops, deliveredBetween, DELIVERED_AT, monthRange, PAY_KINDS, r2, shopAcc, smeNumber,
 } from "./sales.mts";
 
 // ---- categories ----
@@ -654,7 +654,8 @@ export async function report(fromMonth: string, toMonth: string) {
       courier: sum("courier"), expenses, expensesTotal: sum("expensesTotal"), otherIncome: sum("otherIncome"), profit: sum("profit"),
       goodsBought: sum("goodsBought"), adsMeta: sum("adsMeta"), otherSales: sum("otherSales"), otherOrders: sum("otherOrders"), ownerOut: sum("ownerOut"), ownerIn: sum("ownerIn"),
     },
-    vatMissing: shops.filter((x) => !shopAcc(set, x).vatSet).map((x) => x.label),
+    // shops whose sales in the period have no VAT rate (a sale abroad under the small-enterprise scheme needs none)
+    vatMissing: shops.filter((x) => orders.some((o) => o.shop === x.id && o.vatMissing)).map((x) => x.label),
     categories: { ...EXPENSE_CATS, ...AUTO_CATS },
     vatFrom: set0.vatFrom,
     ordersFrom: set0.ordersFrom,
