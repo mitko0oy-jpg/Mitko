@@ -23,6 +23,8 @@ import { accountResults } from "./creative-results.mts";
 import { inHours } from "./ads-engine.mts";
 import { staleAds, creativeDecisions, PATTERNS, patternOf, learnPatterns } from "./creative-strategy.mts";
 import { bannerMemory, distinctIdeas, planEvidence, relevantBanners, type Banner } from "./banner-memory.mts";
+import {visualBrief} from "./visual-memory.mts";
+import {budgetPaths} from "./budget-paths.mts";
 import {strategyDates} from "./strategy-dates.mts";
 import {adTrends} from "./ad-trends.mts";
 import {buildReview,reviewBrief} from "./strategy-review.mts";
@@ -325,6 +327,7 @@ export async function planContext(account: string, opts: { adsetId?: string; lin
   const rulesForPlan=applicable(book,today,opts.adsetId?[opts.adsetId]:activeSets(rep).map((a:any)=>a.id));
   const restricted=!!(rep.stale||!rep.finance||rep.finance.partial||rep.profit?.incompleteOrders);
   const data = {
+    creative_observations:visualBrief(memory.visual,opts.adsetId,opts.link),
     financial_status: restricted?"insufficient":"model_only",
     ...(!opts.nova?{strategy_review:reviewBrief(buildReview(rep,trends),opts.adsetId)}:{}),
     ai_memory: {owner:ownerData(rulesForPlan), lessons:lessons(banners).slice(0,12), from:memory.from, to:memory.to, tracking_30d:rep.attribution30},
@@ -478,6 +481,7 @@ export async function makePlan(
 
 ${adRules}
 Изведи в анализа какъв предишен резултат или бележка ползваш и какво точно ще измериш. За state=tracking първо изясни проследяването. За wait не обявявай победител. Една и съща поръчка може да участва в няколко наблюдения, не ги събирай.
+В creative_observations ползвай повторенията в текста и снимките, за да избегнеш дублиране. Данните за композиция и цветове са от заданието. Не ги представяй като наблюдение на снимка или видео.
 Ако присъства strategy_review, използвай сравненията само за посочените реклами. Покупките в Meta са отделни от поръчките в магазина. При tracking, landing и returns започни с конкретната проверка. За protected, learning и wait запази текущата реклама. При fatigue посочи възможна умора и подготви резервен вариант само с one_variable. Не предлагай спиране или автоматична промяна на бюджета по тези сигнали.
 При financial_status=insufficient не изчислявай печалба, загуба или рентабилна цена и не предлагай увеличение на бюджета. Обясни какво липсва. При model_only сумите след реклама са прогнозни. Броят поръчки в ads и ad_sets и цената за поръчка са моделирани. Само exact_orders дава броя по точен номер.
 Как мислиш:
@@ -1338,6 +1342,7 @@ export async function autoOverview(account: string) {
   const audit = output && rep ? trackingAudit(flatAds(rep), output) : null;
   const results=output ? {...output,diagnosticAds:undefined} : null;
   const reviewedAt = Date.now();
+  const budgetCheck = rep ? budgetPaths(rep,reviewedAt) : null;
   const review = recent && mode!=="manual" && conf.managed
     ? reviewTime(state.lastEval?.[account],recent.goals,reviewedAt) : null;
   const partial=!!(!results || results.all.partial || !rep?.finance || rep.finance.partial || rep?.stale || rep?.profit?.incompleteOrders);
@@ -1348,6 +1353,7 @@ export async function autoOverview(account: string) {
     patterns: PATTERNS, decisions: creativeDecisions(recent, (await needOf(account, recent, auto)).sets, memory.rows),
   } : null;
   return {
+    budgetCheck:budgetCheck?{active:budgetCheck.active,dormant:budgetCheck.dormant,unknown:budgetCheck.unknown,issues:budgetCheck.issues}:null,
     reviewDates:strategyDates(recent?.goals||rep?.goals,review,reviewedAt),
     diagnostics:audit, reviewPlan:rep ? buildReview(rep,trends) : null,
     controls:{review,metaError:recent?.metaError,shopsPending:recent?.shopsPending,stale:!!recent?.stale, from:recent?.from, to:recent?.to, partial,

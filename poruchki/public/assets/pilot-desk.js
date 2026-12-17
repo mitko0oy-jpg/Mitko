@@ -1,3 +1,4 @@
+import {marketBudgetPanel,bindMarketBudgets} from "./market-budgets.js";
 import {calendarPanel,bindCalendar} from "./strategy-calendar.js";
 import {strategyPanel} from "./strategy-panel.js";
 import {auditPanel,auditSummary,bindAudit,reviewSummary} from "./ad-diagnostics.js";
@@ -37,7 +38,7 @@ const modes={
   semi:["С одобрение","Системата подготвя предложения. Промените по рекламите и бюджетите изискват одобрение."],
   auto:["Автономен","Системата изпълнява разрешените действия по график и в рамките на лимитите."]
 };
-const tabs={home:"Обзор",audit:"Диагностика",strategy:"Стратегия",calendar:"Календар",flow:"Роли на рекламите",ideas:"План и идеи",book:"AI памет",market:"Конкуренти",gear:"Настройки"};
+const tabs={home:"Обзор",audit:"Диагностика",strategy:"Стратегия",calendar:"Календар",budgets:"Бюджети",flow:"Роли на рекламите",ideas:"План и идеи",book:"AI памет",market:"Конкуренти",gear:"Настройки"};
 const money=v=>v==null?"—":Number(v).toLocaleString("bg-BG",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
 const modeButtons=(ov,admin)=>Object.entries(modes).map(([m,[name]])=>`<button type="button" aria-pressed="${ov.mode===m}" data-control="${m}" ${admin?"":"disabled"}>${icon(m)}${name}</button>`).join("");
 const heading=(label,small="")=>`<div class="pd-heading"><h2>${label}</h2><span>${small}</span></div>`;
@@ -123,11 +124,12 @@ export function deskHeader(ov,E){
     <span>AI банери <b>${ov.controls.create&&ov.mode!=="manual"&&E.acc().managed&&ov.kie.connected&&ov.settings.perDay?"по график":"ръчно"}</b></span>
     ${ov.mode!=="manual"?`<span>През ${num(g.checkEveryHours)} ч · ${g.hoursFrom}–${g.hoursTo} ч</span>`:""}<a href="#celi">Цели и лимити</a></div>
   </section>
-  <div class="pd-nav" role="group" aria-label="Автопилот">${Object.entries(tabs).filter(([key])=>key!=="gear"||E.admin).map(([key,title])=>`<button type="button" data-panel="${key}">${icon(key==="audit"?"chart":key)}${title}${key==="home"&&ov.mode==="semi"&&ov.controls.pending.length?`<b>${num(ov.controls.pending.length)}</b>`:""}</button>`).join("")}</div>
+  <div class="pd-nav" role="group" aria-label="Автопилот">${Object.entries(tabs).filter(([key])=>key!=="gear"||E.admin).map(([key,title])=>`<button type="button" data-panel="${key}">${icon(key==="audit"?"chart":key==="budgets"?"coin":key)}${title}${key==="home"&&ov.mode==="semi"&&ov.controls.pending.length?`<b>${num(ov.controls.pending.length)}</b>`:""}</button>`).join("")}</div>
   <div class="stack" id="pd-home">${overview(ov,E)}</div>
   <div id="pd-audit" data-pane="audit" class="stack" hidden>${auditPanel(ov)}</div>
   <div id="pd-strategy" data-pane="strategy" class="stack" hidden>${strategyPanel(ov)}</div>
-  <div id="pd-calendar" data-pane="calendar" class="stack" hidden>${calendarPanel(ov)}</div>`;
+  <div id="pd-calendar" data-pane="calendar" class="stack" hidden>${calendarPanel(ov)}</div>
+  <div id="pd-budgets" data-pane="budgets" class="stack" hidden>${marketBudgetPanel()}</div>`;
 }
 
 
@@ -216,9 +218,11 @@ function bindRoles(ov,E){
 export function bindDesk(ov,E,reload){
   const root=document.getElementById("view");
   const account=E.st.acc;
+  const loadBudgets=bindMarketBudgets(root,E);
   const show=key=>{
     if(!tabs[key]||!document.getElementById("pd-"+key))key="home";
     E.st.pilotPanel=key;
+    if(key==="budgets")loadBudgets();
     for(const p of root.querySelectorAll("[data-pane]"))p.hidden=p.dataset.pane!==key;
     document.getElementById("pd-home").hidden=key!=="home";
     for(const b of root.querySelectorAll(".pd-nav button"))b.setAttribute("aria-pressed",String(b.dataset.panel===key));

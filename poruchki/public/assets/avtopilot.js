@@ -1,3 +1,4 @@
+import {visualMemoryPanel,bindVisualMemory} from "./visual-memory.js";
 import {bindDesk,deskHeader,roleView} from "./pilot-desk.js";
 import { knowledgeCard,bindKnowledge,editRule } from "./business-memory.js";
 // Рекламен мениджър → таб „Автопилот“: идеите и банерите (kie.ai), планът на Claude (анализ, ъгли, защо), ъглите с
@@ -53,7 +54,7 @@ function draw() {
   v.innerHTML = `${deskHeader(ov,E)}
     <div id="pd-flow" data-pane="flow" class="stack" hidden>${roleView(ov)}</div>
     <div id="pd-ideas" data-pane="ideas" class="stack" hidden>${headCard()}<section class="card stack" id="apIdeas"></section>${dailyCard(ov.strategy,ov.memory)}${planCard()}${anglesCard()}</div>
-    <div id="pd-book" data-pane="book" class="stack" hidden>${knowledgeCard(ov,E.admin)}${memoryCard(ov.memory)}</div>
+    <div id="pd-book" data-pane="book" class="stack" hidden>${knowledgeCard(ov,E.admin)}${visualMemoryPanel(ov.memory?.visual)}${memoryCard(ov.memory)}</div>
     <div id="pd-market" data-pane="market" class="stack" hidden>${marketCard()}</div>
     ${E.admin?`<div id="pd-gear" data-pane="gear" class="stack" hidden>${settingsCard()}</div>`:""}`;
   $("pd-home").insertAdjacentHTML("beforeend",`<details class="card pd-faq"><summary>Подробен отчет за печалбата и доставките</summary>${resultsCard(ov.results,ov.offerLimits,ov.memory?.target)}</details>`);
@@ -62,6 +63,7 @@ function draw() {
   bindHead();
   bindMemory(ov, E, planDialog);
   bindKnowledge(ov,E);
+  bindVisualMemory(ov.memory?.visual);
   bindMarket();
   if (E.admin) bindSettings();
   schedule();

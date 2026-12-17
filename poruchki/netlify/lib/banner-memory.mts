@@ -1,5 +1,6 @@
 // Memory is rebuilt from the stored daily spend and the latest parcel outcomes.
 // No external requests or permanent "winner" flag: a return must change the verdict.
+import { visualMemory } from "./visual-memory.mts";
 import { q } from "./db.mts";
 import { companyId } from "./tenant.mts";
 import { addDays, sofiaDay } from "./dates.mts";
@@ -84,7 +85,7 @@ export async function bannerMemory(account: string, currency: string, lang: stri
        FROM ads_actions WHERE company_id = $1 AND account_id = $2 AND kind = 'replace'
          AND after->>'mode' = 'same' AND status = 'done' GROUP BY object_id
      ), labels AS (
-       SELECT DISTINCT ON (ad_id) ad_id, texts->>'pattern' AS pattern
+       SELECT DISTINCT ON (ad_id) ad_id, texts->>'pattern' AS pattern, texts, visual, prompt, overlay, image_hash
        FROM ads_ideas WHERE company_id = $1 AND account_id = $2 AND status = 'launched' AND ad_id IS NOT NULL
        ORDER BY ad_id, id DESC
      ), spend AS (
@@ -120,6 +121,10 @@ export async function bannerMemory(account: string, currency: string, lang: stri
      SELECT a.id, a.name, a.adset_id AS adset, t.name AS set_name, c.name AS campaign, a.info,
             CASE WHEN w.changed IS NULL AND NOT (a.info ? 'banner_changed_on') THEN g.angle END AS angle,
             CASE WHEN w.changed IS NULL AND NOT (a.info ? 'banner_changed_on') THEN labels.pattern END AS pattern,
+            t.info->'geo' AS geo, t.info->'geoMixed' AS geo_mixed, t.info->>'geoChanged' AS geo_changed,
+            CASE WHEN w.changed IS NULL AND NOT (a.info ? 'banner_changed_on') AND nullif(a.info->>'image_hash','') = labels.image_hash
+              THEN jsonb_build_object('texts',labels.texts,'visual',labels.visual,'prompt',labels.prompt,
+                   'overlay',labels.overlay,'image_hash',labels.image_hash) END AS brief,
             s.first_day::text, s.last_day::text, s.spend, s.purchases, coalesce(l.orders,0) AS orders,
             coalesce(l.delivered,0) AS delivered, coalesce(l.returned,0) AS returned
        FROM spend s JOIN meta_objects a ON a.company_id = $1 AND a.account_id = $2 AND a.id = s.ad_id
@@ -132,7 +137,7 @@ export async function bannerMemory(account: string, currency: string, lang: stri
     [companyId(), account, from, to],
   );
   const ranked = rankBanners(rows, lang, rateFor(currency, await getRates()), target, limits);
-  return { from, to, target, days: MEMORY_DAYS, rows: ranked, messages: repeatedMessages(ranked).slice(0, 30) };
+  return { from, to, target, days: MEMORY_DAYS, visual:visualMemory(rows,lang), rows: ranked, messages: repeatedMessages(ranked).slice(0, 30) };
 }
 
 export function relevantBanners(rows: Banner[], set?: string, link?: string) {

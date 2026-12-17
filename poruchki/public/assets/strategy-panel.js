@@ -20,20 +20,22 @@ function period(p){
 const codeOf=x=>Object.hasOwn(labels,x.code)?x.code:"wait";
 const chip=code=>`<span class="sp-chip ${priority.includes(code)?"sp-alert":""}">${labels[code]}</span>`;
 
-function budgetCard(plan,stale){
+function budgetCard(plan,stale,reconciliation){
   const b=plan.budget;
   if(!b)return "";
   const available=!stale && b.eligible===true;
   const stats=[
-    ["Дневен бюджет",money(b.daily)],["Дневен таван",money(b.cap)],
+    ["Зададени на ден",money(b.daily)],["Дневен таван",money(b.cap)],
     [b.room<0?"Над тавана":"До тавана",money(Number.isFinite(b.room)?Math.abs(b.room):null)],
     ["Цел за поръчки на ден",b.targetOrders>0?n(b.targetOrders):"—"],
   ];
+  if(reconciliation)stats.push(["С активни реклами",money(reconciliation.active)],["Без активни реклами",money(reconciliation.dormant)],["За изясняване",money(reconciliation.unknown)]);
   if(!stale && Number.isFinite(b.exactDaily))stats.push(["Точно свързани на ден",n(b.exactDaily)]);
   if(!stale && Number.isFinite(b.cpa))stats.push(["Цена на свързана поръчка",money(b.cpa)]);
   return `<section class="card sp-card">
     <div class="pd-heading"><h2>Бюджет и поръчки</h2><span>${available?"За преглед":"Без увеличение"}</span></div>
     <dl class="sp-budget">${stats.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+    ${reconciliation?'<p class="pd-detail">Дневните бюджети са зададените суми в Meta. За действителния разход и разбивката по кампании отвори <button class="pd-link" type="button" data-panel="budgets">Бюджети →</button></p>':""}
     <p class="pd-detail">${stale?"Изчакай актуални данни за бюджета и поръчките.":esc(b.reason||"Разликата до тавана показва свободния бюджет по настройките.")}</p>
   </section>`;
 }
@@ -97,7 +99,7 @@ export function strategyPanel(ov){
       stale?"":`<p class="pd-detail">${items.length?"Няма спешни проверки. Виж наблюденията по реклами.":"Няма реклами за анализ в този профил."}</p>`}
     ${diagnostic}
   </section>
-  ${budgetCard(plan,stale)}
+  ${budgetCard(plan,stale,ov.budgetCheck)}
   <section class="card sp-card"><div class="pd-heading"><h2>По реклами · ${n(items.length)}</h2><span>Разход в евро и точни поръчки</span></div>
     <p class="pd-detail">Разходът и поръчките по точен номер са за 14 дни${shop?" · "+shop:""}. Отвори реклама за подробности.</p>
     <p class="pd-detail">Meta сравнява последните 3 пълни дни с предходните 3${before&&after?` · ${before} и ${after}`:""}${plan.timezone?" · "+esc(plan.timezone):""}. Покупките в Meta се отчитат отделно от поръчките в магазина.</p>

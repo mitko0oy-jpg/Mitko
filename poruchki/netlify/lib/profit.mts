@@ -12,7 +12,7 @@
 import { incompleteCosts } from "./ad-reliability.mts";
 import { getSetting, q, setSetting } from "./db.mts";
 import { cKey, companyId } from "./tenant.mts";
-import { accSettings, companyShops, shopAcc, splitOrder, DELIVERED_AT, type ShopRow, type AccSettings } from "./sales.mts";
+import { accSettings, companyShops, shopAcc, splitOrder, countryCode, DELIVERED_AT, type ShopRow, type AccSettings } from "./sales.mts";
 
 export type CountryCost = {
   ship: number | null; // доставка на пратка, когато куриерът не я дава (чужбина през фулфилмънт); null = познава се
@@ -64,6 +64,7 @@ export type EconOrder = {
   id: number;
   shop: string;
   country: string;
+  destination?: string;
   stage: string;
   day: string;
   gross: number; // сумата на поръчката (с ДДС)
@@ -249,6 +250,7 @@ export async function econOrders(opts: { shops?: string[]; days?: number; set?: 
       id: Number(r.id),
       shop: r.shop,
       country: sc.country,
+      destination: r.country ? (countryCode(r.country)||"??") : undefined,
       stage: r.stage,
       day: r.day,
       ...value,
