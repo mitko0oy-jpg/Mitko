@@ -19,7 +19,7 @@ function tile(title,count,text,href,action,urgent=false){
   return `<a class="co-tile${urgent?" co-attn":""}" href="${href}"><span>${title}</span><b>${num(count)}</b><small>${esc(text)}</small><strong>${action} <span aria-hidden="true">→</span></strong></a>`;
 }
 function state(s){
-  if(s.paused)return "Обща пауза";
+  if(s.paused)return "Пауза за клиенти";
   if(!s.ready||!s.linked)return "Провери връзката";
   if(!s.open)return "Извън работно време";
   if([s.orders,s.pickup,s.feedback].some(v=>v.calling))return "Има текущо обаждане";
@@ -29,9 +29,9 @@ function status(s){
   return `<section class="co-head">
     <div><div class="co-kicker"><span class="co-ind ${s.paused||!s.open||!s.ready||!s.linked?"idle":""}"></span>${state(s)} · ${esc(s.hours.replace("-","–"))} ч.</div>
     <h2>Работа за днес</h2><div class="co-muted">Всички магазини на линията · обновено в ${date(s.asOf,true)} ч.</div></div>
-    <div class="co-actions">${button("refresh","Обнови")}${button(s.paused?"resume":"pause",s.paused?"Възобнови":"Пауза за всички")}</div>
+    <div class="co-actions">${button("refresh","Обнови")}${button(s.paused?"resume":"pause",s.paused?"Възобнови за клиенти":"Пауза за клиенти")}</div>
     </section>
-    ${s.orderPaused?'<div class="co-note">Потвържденията по телефон и тестовите разговори са спрени от Netlify. Невзетите пратки и обратната връзка имат отделни настройки.</div>':""}
+    ${s.orderPaused?'<div class="co-note">Netlify спира потвържденията по телефон. От „Тествай“ можеш да пуснеш учебен разговор само към записания тестов номер.</div>':""}
     ${s.partial?'<div class="co-note">Част от списъка не се зареди. Неизвестните стойности са отбелязани с тире.</div>':""}`;
 }
 function home(s,inbox,attention){
@@ -59,7 +59,7 @@ function home(s,inbox,attention){
 function settings(s){
   const pp=s.pickup,fb=s.feedback;
   return `<section class="co-panel"><h3>Изходящи обаждания</h3>
-    ${row("Обща пауза",s.paused?"Спрени са новите обаждания.":"Спира новите обаждания. Текущият разговор продължава.",button(s.paused?"resume":"pause",s.paused?"Възобнови":"Пауза за всички"))}
+    ${row("Пауза за клиенти",s.paused?"Спрени са новите обаждания към клиенти.":"Спира новите обаждания към клиенти. Текущият разговор продължава.",button(s.paused?"resume":"pause",s.paused?"Възобнови за клиенти":"Пауза за клиенти"))}
     ${row("Потвърждения на нови поръчки",s.orderPaused?"Спрени от Netlify. Запазен режим · "+labels[s.mode]:"Ръчните заявки от поръчка са към клиента и при изключен автоматичен режим.",
       `<select aria-label="Режим на потвърждение" data-orders>${["off","test","live"].map(v=>option(v,labels[v],s.mode===v,v!=="off"&&(s.paused||s.orderPaused||!s.ready||(v==="test"&&!s.testLast4)))).join("")}</select>`+button("orders","Запази"))}
     ${row("Глас за потвърждения","При избор на Александра тя поема половината нови потвърждения.",
@@ -68,7 +68,7 @@ function settings(s){
       `<select data-day aria-label="Ден в офис">${[5,6,7].map(d=>option(d,d===5?"Само ден 5":d===6?"Дни 6–8":"Дни 7–9",d===(pp.on?pp.day:5))).join("")}</select>`+
       (s.paused&&pp.on?button("pickupDay","Запази деня"):s.paused||!s.ready?"":button("pickup",pp.on?"Промени":"Включи"))+(pp.on?button("stopPickup","Спри"):""))}
     ${row("Обратна връзка и уговорени разговори",fb.paused?"Спрени. При пускане остават същите списъци.":(s.paused?"Обща пауза. ":"")+"Чакащи · "+num(fb.waiting)+". Подготвените списъци се одобряват отделно.",link("#kampanii","Списъци")+(fb.paused?(s.paused?"":button("startFb","Възобнови")):button("stopFb","Спри")))}
-    </section><div class="co-note">${s.orderPaused?"Потвържденията и телефонните тестове остават блокирани от Netlify. ":""}Общата пауза не спира входящите разговори. Телефонните услуги се предоставят от Zadarma и ElevenLabs.</div>`;
+    </section><div class="co-note">${s.orderPaused?"Потвържденията по телефон остават спрени от Netlify. ":""}По време на пауза линията приема входящи разговори. Можеш ръчно да пуснеш учебен разговор с примерни данни само към записания тестов номер. Телефонните услуги се предоставят от Zadarma и ElevenLabs.</div>`;
 }
 function queue(s) {
   return `<section class="co-panel"><h3>Уговорени разговори</h3>${s.promises.map(p=>row("Поръчка № "+(p.label||"—"),date(p.when),esc(labels[p.status]))).join("")||'<p class="co-muted">Няма уговорени разговори.</p>'}</section>
@@ -94,7 +94,7 @@ function ask(text,confirmLabel="Потвърди"){
 function pickupDemo(panel){
   panel.innerHTML=`<section class="co-panel"><div class="co-row"><h3>Невзета пратка · Елена</h3>
    <select aria-label="Ден на престой">${[5,6,7].map(d=>option(d,"Ден "+d,d===5)).join("")}</select></div>
-   <p class="co-muted">Учебна поръчка на EDU BEL в офис на Спиди. Един тестов разговор на ден.</p>
+   <p class="co-muted">Учебна поръчка на EDU BEL в офис на Спиди. Един тест на ден, само към твоя тестов номер. Паузата за клиенти остава без промяна.</p>
    <div data-sample aria-live="polite"></div></section>`;
   const select=panel.querySelector("select"),info=panel.querySelector("[data-sample]");
   const send=body=>api("/api/pickup-watch",{method:"POST",body});
@@ -127,7 +127,7 @@ function command(s,k,panel){
   const c=(control,value,text)=>({control,value,text});
   const v=code=>panel.querySelector("[data-"+code+"]").value;
   switch(k){
-    case "pause":return c("pause",true,"Спри всички нови изходящи обаждания. Текущият разговор ще завърши.");
+    case "pause":return c("pause",true,"Спри новите обаждания към клиенти. Текущият разговор ще завърши. Учебните тестове към твоя номер остават достъпни.");
     case "resume":{
       const details=[
         s.orderPaused?"Потвържденията остават спрени от Netlify.":"Потвърждения · "+labels[s.mode]+". Ръчни заявки · "+num(s.orders.manual)+".",
