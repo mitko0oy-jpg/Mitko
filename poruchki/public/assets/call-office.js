@@ -10,7 +10,7 @@ const date=(v,time=false)=>v?new Date(v).toLocaleString("bg-BG",{timeZone:"Europ
 const link=(href,text,extra="")=>`<a class="btn ${extra}" href="${href}">${esc(text)}</a>`;
 const num=n=>n==null?"—":String(n);
 const labels={confirm:"Потвърждение",pickup:"Невзета пратка",feedback:"Обратна връзка",due:"Днес или по-рано",scheduled:"Уговорено",paused:"На пауза",blocked:"Блокирано",calling:"В разговор или набира",waiting:"Чака",ready:"Подготвено",off:"Изключени",live:"Към клиенти",test:"Към тестов номер"};
-const day=d=>d===5?"само на ден 5":`от ден ${esc(d)}`;
+const day=d=>d===5?"само на ден 5":`от ден ${esc(d)} до ден ${Number(d)+2}`;
 const option=(v,label,selected,disabled=false)=>`<option value="${esc(v)}" ${selected?"selected":""} ${disabled?"disabled":""}>${esc(label)}</option>`;
 const button=(id,label,p=false)=>`<button type="button" class="btn ${p?"primary":""}" data-cmd="${id}">${label}</button>`;
 const err=e=>`<div role="alert" class="co-error">${esc(e.message||"Неуспешна връзка.")}</div>`;
@@ -37,6 +37,7 @@ function status(s){
 function home(s,inbox,attention){
   const confirm=s.orderPaused?"Спрени от Netlify":s.paused?"На пауза":labels[s.mode];
   const pp=s.pickup,fb=s.feedback;
+  const blocked=s.promises.filter(p=>p.status==="blocked").length;
   return status(s)+`<div class="co-tiles">
     ${tile("Нужна намеса",attention,"Неприключени сигнали за 30 дни","#namesa","Прегледай",attention>0)}
     ${tile("Потвърждения",s.orders.waiting,"Чакат на линията · "+confirm,"/poruchki/?tab=active&stage=new&confirmed=waiting","Към поръчките")}
@@ -44,8 +45,8 @@ function home(s,inbox,attention){
     ${tile("Обратна връзка",fb.waiting,fb.paused||s.paused?"На пауза":fb.on?"Чакат обаждане":"Няма активна кампания","#kampanii","Подбери клиенти")}
   </div>
   <div class="co-cols"><section class="co-panel"><h3>Бързи действия</h3>
-    ${row("Чакащи обаждания",`Уговорени за по-късно · ${s.promises.length}${s.more?"+":""}`,link("#opashka","Опашка"))}
-    ${row("Невзети пратки",pp.on?"Елена звъни "+day(pp.day):"Избери от кой ден да звъни Елена",link("#nastroyki","Настрой"))}
+    ${row("Чакащи обаждания",`Уговорени · ${s.promises.length-blocked}${s.more?"+":""}${blocked?" · Блокирани · "+blocked:""}`,link("#opashka","Опашка"))}
+    ${row("Невзети пратки",pp.on?(s.paused?"На пауза · ":"Елена звъни ")+day(pp.day):"Избери от кой ден да звъни Елена",link("#nastroyki","Настрой"))}
     ${row("Пробен разговор",s.testLast4?"Само към •••• "+s.testLast4:"Няма тестов номер",link("#proba","Тествай"))}
     ${row("Гласове и режими","Пауза, автоматични обаждания и избор на глас",link("#nastroyki","Настройки"))}
     </section>
@@ -63,10 +64,10 @@ function settings(s){
       `<select aria-label="Режим на потвърждение" data-orders>${["off","test","live"].map(v=>option(v,labels[v],s.mode===v,v!=="off"&&(s.paused||s.orderPaused||!s.ready||(v==="test"&&!s.testLast4)))).join("")}</select>`+button("orders","Запази"))}
     ${row("Глас за потвърждения","При избор на Александра тя поема половината нови потвърждения.",
       `<select aria-label="Глас за поръчки" data-voice>${option("off","Само Елена",s.voice==="off")}${s.voices.map(v=>option(v.id,"Елена + "+v.label,s.voice===v.id)).join("")}</select>`+button("voice","Запази"))}
-    ${row("Невзети пратки",pp.on?"Включени · "+day(pp.day)+". Елена прави до два опита.":"Изключени. Денят на пристигане се брои за първи.",
+    ${row("Невзети пратки",pp.on?(s.paused?"На пауза · ":"Включени · ")+day(pp.day)+". Елена прави до два опита.":"Изключени. Денят на пристигане се брои за първи.",
       `<select data-day aria-label="Ден в офис">${[5,6,7].map(d=>option(d,d===5?"Само ден 5":d===6?"Дни 6–8":"Дни 7–9",d===(pp.on?pp.day:5))).join("")}</select>`+
-      (s.paused||!s.ready?"":button("pickup",pp.on?"Промени":"Включи"))+(pp.on?button("stopPickup","Спри"):""))}
-    ${row("Обратна връзка и уговорени разговори",fb.paused?"Спрени. При пускане остават същите списъци.":"Чакащи · "+num(fb.waiting)+". Подготвените списъци се одобряват отделно.",link("#kampanii","Списъци")+(fb.paused?(s.paused?"":button("startFb","Възобнови")):button("stopFb","Спри")))}
+      (s.paused&&pp.on?button("pickupDay","Запази деня"):s.paused||!s.ready?"":button("pickup",pp.on?"Промени":"Включи"))+(pp.on?button("stopPickup","Спри"):""))}
+    ${row("Обратна връзка и уговорени разговори",fb.paused?"Спрени. При пускане остават същите списъци.":(s.paused?"Обща пауза. ":"")+"Чакащи · "+num(fb.waiting)+". Подготвените списъци се одобряват отделно.",link("#kampanii","Списъци")+(fb.paused?(s.paused?"":button("startFb","Възобнови")):button("stopFb","Спри")))}
     </section><div class="co-note">${s.orderPaused?"Потвържденията и телефонните тестове остават блокирани от Netlify. ":""}Общата пауза не спира входящите разговори. Телефонните услуги се предоставят от Zadarma и ElevenLabs.</div>`;
 }
 function queue(s) {
@@ -127,9 +128,18 @@ function command(s,k,panel){
   const v=code=>panel.querySelector("[data-"+code+"]").value;
   switch(k){
     case "pause":return c("pause",true,"Спри всички нови изходящи обаждания. Текущият разговор ще завърши.");
-    case "resume":return c("pause",false,"Разреши отново включените опашки, ръчните заявки и уговорените разговори. Клиентите може да получат обаждане още при следващата проверка."+ (s.orderPaused?" Паузата за потвърждения в Netlify остава в сила.":""));
+    case "resume":{
+      const details=[
+        s.orderPaused?"Потвържденията остават спрени от Netlify.":"Потвърждения · "+labels[s.mode]+". Ръчни заявки · "+num(s.orders.manual)+".",
+        s.pickup.on?"Невзети пратки "+day(s.pickup.day)+" · "+num(s.pickup.waiting)+" чакат.":"Невзетите пратки са изключени.",
+        s.feedback.paused?"Обратната връзка остава на пауза.":"Обратна връзка · "+num(s.feedback.waiting)+" чакат. Уговорени · "+s.promises.filter(p=>p.status!=="blocked").length+".",
+        s.partial||s.more?"Списъкът е непълен.":""
+      ];
+      return c("pause",false,"След възобновяване може да има реални обаждания още при следващата проверка. "+details.join(" "));
+    }
     case "orders":return c("orders",v("orders"),({off:"Спри автоматичните обаждания за нови поръчки. Ръчните заявки остават отделни.",test:"При всяка нова поръчка ще има обаждане на •••• "+s.testLast4+" с данните на поръчката.",live:"Включи реални автоматични обаждания към клиентите за новите поръчки."})[v("orders")]);
     case "voice":return c("voice",v("voice"),"Промени гласа за бъдещите потвърждения. Промяната не стартира обаждане.");
+    case "pickupDay":return c("pickupDay",Number(v("day")),"Запази графика за невзети пратки "+day(Number(v("day")))+". Общата пауза остава включена. Няма да има обаждане.");
     case "pickup":return c("pickup",Number(v("day")),"Елена ще звъни на реални получатели на невзети пратки "+(v("day")==="5"?"само на петия ден":"в дните от "+v("day")+" до "+(Number(v("day"))+2))+" между 10 и 19 ч. Може да има втори опит при липса на отговор.");
     case "stopPickup":return c("pickup",false,"Спри обажданията за невзети пратки.");
     case "startFb":return c("feedback",true,"Възобнови вече одобрените обаждания за обратна връзка и уговорените разговори. Потвърди, че клиентите са дали съгласие. Новите списъци остават за преглед.");
