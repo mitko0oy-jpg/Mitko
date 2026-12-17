@@ -74,7 +74,9 @@ function datedPool(rows:any[]){
     if(r.shop!=="bg")return false;
     const items=JSON.parse(r.products);
     return Array.isArray(items) && items.some(i=>i && !i.digital &&
-      /(?:гел|gel)/iu.test(i.name) && /(?:bee.?venom|пчелна отрова|стави)/iu.test(i.name) &&
+      // ConvertBuilder calls the five-tube gel (gel-3p2) by its package title.
+      (/^Пчелна отрова Пакет 3\s*\+\s*2 бр\.?$/iu.test(String(i.name||"").trim()) ||
+        (/(?:гел|gel)/iu.test(i.name) && /(?:bee.?venom|пчелна отрова|стави)/iu.test(i.name))) &&
       !/(?:за вени|веноз|vein|spray|cream|patch|пластир|лепенк|подарък)/iu.test(i.name));
   }));
 }
