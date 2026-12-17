@@ -4,7 +4,8 @@ import { requireUser } from "../lib/auth.mts";
 import { companyId } from "../lib/tenant.mts";
 import { hit, one } from "../lib/db.mts";
 import { addEvent } from "../lib/edit.mts";
-import { bad, body, handle, json, notFound, str, sub } from "../lib/http.mts";
+import { mobicaAdmin } from "../lib/mobica.mts";
+import { bad, body, handle, json, notFound, str, sub, getCookie, forbidden } from "../lib/http.mts";
 import { fillTemplate, PRICE_PER_PART, saveSmsSettings, sendSms, smsParts, smsProfile, smsSettings, toLatin } from "../lib/sms.mts";
 
 async function order(id: unknown) {
@@ -22,6 +23,14 @@ export default handle(async (req) => {
   const user = await requireUser(req);
   const [what] = sub(req, "/api/sms/");
   const u = new URL(req.url).searchParams;
+
+  if (what?.startsWith("mobica-")) {
+    // Credentials and live tests require the owner's interactive session.
+    if (!getCookie(req, "pr_s") || user.role !== "admin" || !user.owner) throw forbidden();
+    if (what === "mobica-status" && req.method === "GET") return json(await mobicaAdmin(user, what, {}));
+    if (req.method !== "POST" || !["mobica-connect","mobica-test","mobica-disconnect","mobica-check"].includes(what)) throw notFound();
+    return json(await mobicaAdmin(user, what, await body(req, 4096)));
+  }
 
   if (req.method === "GET") {
     if (what === "service-status") return json(await serviceAdmin(user, what, {}));

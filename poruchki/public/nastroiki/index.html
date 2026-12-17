@@ -73,6 +73,46 @@
 
     <section class="card stack" id="smsCard">
       <h2 id="sms">SMS</h2>
+      <div id="mobica" class="note stack" aria-labelledby="mobicaTitle" hidden>
+        <div class="row spread">
+          <div><b id="mobicaTitle">Mobica · България</b> · <span id="mobicaStatus" role="status"></span></div>
+          <button type="button" class="btn sm" id="mobicaCheck" hidden>Провери статуса и баланса</button>
+        </div>
+        <div class="small">Тук можеш да изпратиш един тестов SMS до своя номер. Известията до клиенти остават без промяна.</div>
+        <form id="mobicaForm" method="post" class="form" autocomplete="off" hidden>
+          <label>Потребителско име в Mobica
+            <input id="mobicaUsername" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+          </label>
+          <label>Парола за Mobica
+            <input id="mobicaPassword" type="password" autocomplete="new-password" spellcheck="false" required>
+          </label>
+          <label>Моят номер за тест
+            <input id="mobicaPhone" type="tel" autocomplete="off" placeholder="359XXXXXXXXX" pattern="[+]?359[0-9]{9}" title="Въведи 359 и девет цифри без интервали." required>
+          </label>
+          <div class="row"><button id="mobicaConnect" type="submit" class="btn primary">Свържи Mobica</button>
+            <span class="muted small">Свързването не изпраща SMS.</span>
+          </div>
+        </form>
+        <div class="small" id="mobicaAccount" style="overflow-wrap:anywhere" hidden></div>
+        <div id="mobicaPreview" hidden>
+          <div class="small"><b>Текст на тестовия SMS</b></div>
+          <div id="mobicaText" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>
+          <div class="small muted">Около 0,049 € без ДДС за една SMS част в България.</div>
+        </div>
+        <div id="mobicaReceipt" class="small" role="status" style="overflow-wrap:anywhere" hidden></div>
+        <div class="row" id="mobicaActions" hidden>
+          <button type="button" id="mobicaTest" class="btn primary" hidden>Изпрати 1 тестов SMS през Mobica</button>
+          <button type="button" id="mobicaDisconnect" class="btn sm">Прекъсни връзката</button>
+        </div>
+        <div id="mobicaConfirm" hidden>
+          <p style="margin:0 0 8px">Да прекъсна ли връзката с Mobica? Историята на теста ще се запази.</p>
+          <div class="row">
+            <button type="button" class="btn danger" id="mobicaDisconnectYes">Потвърди прекъсването</button>
+            <button type="button" class="btn" id="mobicaCancel">Отказ</button>
+          </div>
+        </div>
+        <div id="mobicaResult" class="small" role="status" hidden></div>
+      </div>
       <div id="serviceSms" class="stack" hidden>
         <div class="row spread">
           <div><b>Zadarma</b> · <span id="serviceMode" role="status"></span></div>

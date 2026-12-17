@@ -79,6 +79,131 @@ try {
 
 
 // ---- SMS ----
+function setupMobica(service) {
+  const panel = $("mobica");
+  if (!panel || !isAdmin || !me.owner || service?.canManage !== true) return;
+  const form = $("mobicaForm"), password = $("mobicaPassword"), check = $("mobicaCheck");
+  const send = $("mobicaTest"), confirm = $("mobicaConfirm"), result = $("mobicaResult");
+  const receipt = $("mobicaReceipt"), account = $("mobicaAccount");
+  const labels = {
+    sending: "Тестът е заявен. Изчакваме отговор от Mobica.",
+    accepted: "Mobica прие SMS-а. Чакаме потвърждение за доставка.",
+    delivered: "Тестовият SMS е доставен.",
+    undelivered: "Тестовият SMS не е доставен.",
+    unknown: "Няма потвърждение от Mobica. Провери статуса без повторно изпращане.",
+    rejected: "Mobica отхвърли заявката за SMS."
+  };
+  let state = null, pending = false, attempted = false;
+  const status = () => api("/api/sms/mobica-status");
+  const post = (action, body) => api("/api/sms/mobica-" + action, { method: "POST", body });
+  // The server owns the receipt. Keep a second guard for a lost response and stale tabs.
+  const testKey = () => "orderdesk:mobica:test:" + state.id;
+  function locked() {
+    if (attempted || state?.receipt) return true;
+    try { return !!state?.id && localStorage.getItem(testKey()) === "1"; }
+    catch { return false; }
+  }
+  function canSend() {
+    return state?.configured && state.id && /^\d{4}$/.test(state.last4) &&
+      state.text?.trim() && state.receipt === null && !locked() && state.balance > 0 &&
+      (state.currency !== "EUR" || state.balance >= 0.049);
+  }
+  function showResult(message, failed = false) {
+    result.textContent = message;
+    result.hidden = !message;
+    result.className = failed ? "small err" : "small muted";
+  }
+  function draw() {
+    const connected = state?.configured === true, r = state?.receipt;
+    $("mobicaStatus").textContent = !state ? "Няма данни" : connected ? "Свързано" : "Няма връзка";
+    $("mobicaStatus").className = connected ? "ok" : "muted";
+    form.hidden = !state || connected;
+    if (connected) form.reset();
+    check.hidden = !!state && !connected;
+    check.textContent = state ? "Провери статуса и баланса" : "Опресни статуса";
+    account.hidden = !connected;
+    const balance = Number.isFinite(state?.balance)
+      ? "Баланс " + state.balance.toLocaleString("bg-BG", { minimumFractionDigits: 2, maximumFractionDigits: 5 }) + " " + (state.currency || "EUR")
+      : "Няма данни за баланса";
+    account.textContent = connected ? [state.username, "Тестов номер •••• " + state.last4, balance].filter(Boolean).join(" · ") : "";
+    $("mobicaPreview").hidden = !connected;
+    $("mobicaText").textContent = state?.text || "";
+    $("mobicaActions").hidden = !connected;
+    send.hidden = !canSend();
+    receipt.hidden = !r && !locked();
+    receipt.className = r?.status === "delivered" ? "small ok" :
+      ["undelivered", "rejected"].includes(r?.status) ? "small err" : "small";
+    const when = r?.at && new Date(r.at);
+    receipt.textContent = [
+      labels[r?.status] || labels.unknown,
+      when && Number.isFinite(+when) && when.toLocaleString("bg-BG", { timeZone: "Europe/Sofia" }),
+      r?.reference && "Реф. " + r.reference,
+      r?.code && "Код " + r.code
+    ].filter(Boolean).join(" · ");
+    for (const el of panel.querySelectorAll("button,input")) el.disabled = pending;
+    send.disabled = pending || send.hidden;
+    panel.setAttribute("aria-busy", String(pending));
+  }
+  function update(data) {
+    if (typeof data?.configured !== "boolean") throw Error("Няма отговор от OrderDesk.");
+    state = data;
+    if (data.receipt) attempted = true;
+    draw();
+  }
+  async function run(action, body, progress) {
+    if (pending) return;
+    pending = true;
+    confirm.hidden = true;
+    showResult(progress);
+    draw();
+    try {
+      update(await (action === "status" ? status() : post(action, body)));
+      showResult("");
+      if (action === "test") {
+        for (const ms of [3000, 6000]) {
+          if (!["sending", "accepted", "unknown"].includes(state.receipt?.status)) break;
+          await new Promise(resolve => setTimeout(resolve, ms));
+          update(await post("check", {}));
+        }
+      }
+    } catch (e) {
+      // Refresh only the saved status. A failed request may already have reached Mobica.
+      if (action !== "status") {
+        try { update(await status()); } catch { /* keep the last known state */ }
+      }
+      if (action === "test") showResult("Провери статуса. Няма да изпращаме втори SMS.", true);
+      else if (action === "connect") showResult(state?.configured ? "" :
+        (e.message || "Не успяхме да потвърдим връзката. Провери данните за Mobica и достъпа до API."), true);
+      else showResult(e.message || "Неуспешна проверка на връзката.", true);
+    } finally {
+      pending = false;
+      draw();
+    }
+  }
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    if (pending || !state || state.configured) return;
+    const body = { username: $("mobicaUsername").value.trim(), password: password.value,
+      phone: $("mobicaPhone").value.trim().replace(/^\+/, "") };
+    password.value = "";
+    return run("connect", body, "Проверявам връзката с Mobica…");
+  };
+  check.onclick = () => run(state ? "check" : "status", {}, "Проверявам без изпращане…");
+  send.onclick = () => {
+    if (pending || !canSend()) return;
+    attempted = true;
+    try { localStorage.setItem(testKey(), "1"); } catch { /* server receipt still applies */ }
+    return run("test", { confirm: true, last4: state.last4, id: state.id }, "Изпращам един SMS…");
+  };
+  $("mobicaDisconnect").onclick = () => { if (!pending) confirm.hidden = false; };
+  $("mobicaCancel").onclick = () => { confirm.hidden = true; };
+  $("mobicaDisconnectYes").onclick = () => {
+    if (!confirm.hidden && state?.configured) return run("disconnect", { confirm: true }, "Прекъсвам връзката…");
+  };
+  panel.hidden = false;
+  return run("status", {}, "Проверявам настройките на Mobica…");
+}
+
 function setupServiceSms(service) {
   if (!service || !Array.isArray(service.markets) || !$("serviceSms")) return;
   $("serviceSms").hidden = false;
@@ -291,6 +416,7 @@ $("smsTest").onclick = () =>
 api("/api/sms/settings?check=1").then((d) => {
   renderSms(d);
   setupServiceSms(d.service);
+  setupMobica(d.service);
 }).catch((e) => say(e.message, false));
 
 // ---- nekorekten.com ----
