@@ -59,7 +59,10 @@ export function platform({ env, fetchImpl = fetch }) {
     async pickupOrders(day = 6) {
       return (await call(`pickup?day=${encodeURIComponent(day)}`)).orders || [];
     },
-    /** What the customer said about the waiting parcel (OrderDesk writes it in the order and a note when someone must act). */
+    /** Fresh single-parcel check in OrderDesk and with the courier, before each attempt. */
+    pickupEligible: (id,since,day,attempt) =>
+      call(`orders/${encodeURIComponent(id)}/pickup-eligible?${new URLSearchParams({since,day,attempt})}`),
+    /** Record the outcome and the exact waybill for this stay. */
     pickupResult: (id, body) => call(`orders/${id}/pickup`, body),
     /** Кол център: finished calls (lib/calls-push.mjs), up to 100 at once; the same call again updates it. */
     pushCalls: (calls) => call("calls", { calls }, 8000),
