@@ -110,13 +110,13 @@ for (const [lang, page] of Object.entries(cfg.pages)) {
      Направен от scripts/build-bvkoja.mjs – промените се правят в bvkoja/ и после се генерира наново. -->
 <style>${css}</style>
 <link rel="stylesheet" href="${FONTS}">
-<div id="bvk" lang="${lang}" data-page="koja">
+<div id="bvk" lang="${lang}" data-page="koja"${page.promise_scale ? ` style="--kj-ps:${page.promise_scale}"` : ""}>
 ${body.trim()}
 </div>
 <script>${js}</script>
 `;
   await writeFile(path.join(OUT, `koja-${lang}.html`), out);
-  list.push({ lang, site: page.site, page: page.page, title: page.title, block: `koja-${lang}` });
+  list.push({ lang, site: page.site, page: page.page, title: page.title, desc: page.desc || "", block: `koja-${lang}` });
   console.log(`landing/bvkoja/koja-${lang}.html  ${(Buffer.byteLength(out) / 1024).toFixed(0)} KB`);
 }
 await writeFile(path.join(OUT, "pages.json"), JSON.stringify(list, null, 2) + "\n");

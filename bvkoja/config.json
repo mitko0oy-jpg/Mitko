@@ -5,10 +5,7 @@
     "hero_mp4": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@89e5afb47772002b2d971a4f87e62e1bf242f9a6/landing/zdravets/media/hero-pchela-papilomi.mp4",
     "img_p11": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@0935f6dc28293973c1ca94b2d34d3199597a14cd/landing/zdravets/media/xmas-skin-2.webp",
     "img_p21": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@0935f6dc28293973c1ca94b2d34d3199597a14cd/landing/zdravets/media/xmas-skin-3-gift.webp",
-    "img_p31": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@0935f6dc28293973c1ca94b2d34d3199597a14cd/landing/zdravets/media/xmas-skin-4-gift.webp",
-    "url_p11": "/koza-objednavka-11",
-    "url_p21": "/koza-objednavka-21",
-    "url_p31": "/koza-objednavka-31"
+    "img_p31": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@0935f6dc28293973c1ca94b2d34d3199597a14cd/landing/zdravets/media/xmas-skin-4-gift.webp"
   },
   "pages": {
     "sk": {
@@ -16,12 +13,222 @@
       "page": "/krem-na-pokozku",
       "title": "Krém s včelím jedom na problematickú pokožku | BeeVenom",
       "values": {
-        "p11": "19,90 €", "p21": "27,90 €", "p31": "39,90 €",
-        "u11": "9,95 €", "u21": "9,30 €", "u31": "9,98 €",
-        "ship_office": "3,90 €", "ship_addr": "4,50 €", "free_from": "39,90 €",
-        "img_gift": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@7245727a66235c25db49d1e06e655e6f1323e0d8/landing/beevenom-sk/media/addons/podarak-12-sk.jpg"
+        "p11": "19,90 €",
+        "p21": "27,90 €",
+        "p31": "39,90 €",
+        "u11": "9,95 €",
+        "u21": "9,30 €",
+        "u31": "9,98 €",
+        "ship_office": "3,90 €",
+        "ship_addr": "4,50 €",
+        "free_from": "39,90 €",
+        "img_gift": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@7245727a66235c25db49d1e06e655e6f1323e0d8/landing/beevenom-sk/media/addons/podarak-12-sk.jpg",
+        "url_p11": "/koza-objednavka-11",
+        "url_p21": "/koza-objednavka-21",
+        "url_p31": "/koza-objednavka-31"
       },
-      "js": { "days": [[1, "deň"], [4, "dni"], [0, "dní"]], "still": "Zastaviť pohyb", "play": "Spustiť pohyb", "end": [2026, 11, 31, 22, 59, 59] }
+      "js": {
+        "days": [
+          [
+            1,
+            "deň"
+          ],
+          [
+            4,
+            "dni"
+          ],
+          [
+            0,
+            "dní"
+          ]
+        ],
+        "still": "Zastaviť pohyb",
+        "play": "Spustiť pohyb",
+        "end": [
+          2026,
+          11,
+          31,
+          22,
+          59,
+          59
+        ]
+      },
+      "desc": "BeeVenom krém s včelím jedom, olejom z čajovníka, arnikou a biotou orientalis – každodenná starostlivosť doma. Platba pri prevzatí, 30 dní na vyskúšanie."
+    },
+    "sl": {
+      "site": "beevenom-sl.convertbuilder.com",
+      "page": "/krema-za-kozo",
+      "title": "Krema s čebeljim strupom za problematično kožo | BeeVenom",
+      "desc": "BeeVenom krema s čebeljim strupom, oljem čajevca, arniko in bioto orientalis – vsakodnevna nega doma. Plačilo ob prevzemu, 30 dni za preizkus.",
+      "values": {
+        "p11": "19,90 €",
+        "p21": "27,90 €",
+        "p31": "39,90 €",
+        "u11": "9,95 €",
+        "u21": "9,30 €",
+        "u31": "9,98 €",
+        "free_from": "39,90 €",
+        "ship_office": "3,90 €",
+        "ship_addr": "4,50 €",
+        "img_gift": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@7245727a66235c25db49d1e06e655e6f1323e0d8/landing/beevenom-sl/media/addons/podarak-12-sl.jpg",
+        "url_p11": "/koza-narocilo-11",
+        "url_p21": "/koza-narocilo-21",
+        "url_p31": "/koza-narocilo-31"
+      },
+      "js": {
+        "days": [
+          [
+            1,
+            "dan"
+          ],
+          [
+            2,
+            "dneva"
+          ],
+          [
+            0,
+            "dni"
+          ]
+        ],
+        "still": "Ustavi gibanje",
+        "play": "Vklopi gibanje",
+        "end": [
+          2026,
+          11,
+          31,
+          22,
+          59,
+          59
+        ]
+      }
+    },
+    "hr": {
+      "site": "beevenom-hr.convertbuilder.com",
+      "page": "/krema-za-kozu",
+      "title": "Krema s pčelinjim otrovom za problematičnu kožu | BeeVenom",
+      "desc": "BeeVenom krema s pčelinjim otrovom, uljem čajevca, arnikom i biotom orientalis – svakodnevna njega kod kuće. Plaćanje pri preuzimanju, 30 dana za isprobavanje.",
+      "values": {
+        "p11": "19,90 €",
+        "p21": "27,90 €",
+        "p31": "39,90 €",
+        "u11": "9,95 €",
+        "u21": "9,30 €",
+        "u31": "9,98 €",
+        "free_from": "39,90 €",
+        "ship_addr": "4,50 €",
+        "img_gift": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@7245727a66235c25db49d1e06e655e6f1323e0d8/landing/beevenom-hr/media/addons/podarak-12-hr.jpg",
+        "url_p11": "/koza-narudzba-11",
+        "url_p21": "/koza-narudzba-21",
+        "url_p31": "/koza-narudzba-31"
+      },
+      "js": {
+        "days": [
+          [
+            1,
+            "dan"
+          ],
+          [
+            0,
+            "dana"
+          ]
+        ],
+        "still": "Zaustavi kretanje",
+        "play": "Pokreni kretanje",
+        "end": [
+          2026,
+          11,
+          31,
+          22,
+          59,
+          59
+        ]
+      }
+    },
+    "cs": {
+      "site": "beevenom-cz.convertbuilder.com",
+      "page": "/krem-na-pokozku",
+      "title": "Krém s včelím jedem na problematickou pokožku | BeeVenom",
+      "desc": "BeeVenom krém s včelím jedem, olejem z čajovníku, arnikou a biotou orientalis – každodenní péče doma. Platba při převzetí, 30 dní na vyzkoušení.",
+      "values": {
+        "p11": "499 Kč",
+        "p21": "699 Kč",
+        "p31": "999 Kč",
+        "u11": "250 Kč",
+        "u21": "233 Kč",
+        "u31": "250 Kč",
+        "free_from": "999 Kč",
+        "ship_addr": "119 Kč",
+        "img_gift": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@7245727a66235c25db49d1e06e655e6f1323e0d8/landing/beevenom-cs/media/addons/podarak-12-cs.jpg",
+        "url_p11": "/koza-objednavka-11",
+        "url_p21": "/koza-objednavka-21",
+        "url_p31": "/koza-objednavka-31"
+      },
+      "js": {
+        "days": [
+          [
+            1,
+            "den"
+          ],
+          [
+            4,
+            "dny"
+          ],
+          [
+            0,
+            "dní"
+          ]
+        ],
+        "still": "Zastavit pohyb",
+        "play": "Spustit pohyb",
+        "end": [
+          2026,
+          11,
+          31,
+          22,
+          59,
+          59
+        ]
+      }
+    },
+    "hu": {
+      "site": "beevenom-hu.convertbuilder.com",
+      "page": "/krem-problemas-borre",
+      "title": "Méhmérges krém problémás bőrre | BeeVenom",
+      "promise_scale": 0.8,
+      "desc": "BeeVenom krém méhméreggel, teafaolajjal, árnikával és biota orientalisszal – mindennapi ápolás otthon. Fizetés átvételkor, 30 napos kipróbálási idő.",
+      "values": {
+        "p11": "7 290 Ft",
+        "p21": "9 990 Ft",
+        "p31": "14 490 Ft",
+        "u11": "3 645 Ft",
+        "u21": "3 330 Ft",
+        "u31": "3 623 Ft",
+        "free_from": "14 490 Ft",
+        "ship_office": "1 590 Ft",
+        "ship_addr": "1 890 Ft",
+        "img_gift": "https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@7245727a66235c25db49d1e06e655e6f1323e0d8/landing/beevenom-hu/media/addons/podarak-12-hu.jpg",
+        "url_p11": "/bor-rendeles-11",
+        "url_p21": "/bor-rendeles-21",
+        "url_p31": "/bor-rendeles-31"
+      },
+      "js": {
+        "days": [
+          [
+            0,
+            "nap"
+          ]
+        ],
+        "still": "Mozgás leállítása",
+        "play": "Mozgás indítása",
+        "end": [
+          2026,
+          11,
+          31,
+          22,
+          59,
+          59
+        ]
+      }
     }
   }
 }
