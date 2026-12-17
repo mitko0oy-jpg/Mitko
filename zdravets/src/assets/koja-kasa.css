@@ -35,9 +35,14 @@
 .kjk-status{margin:8px 0 0;min-height:1.4em;font-weight:700;color:#FFEBCB;font-size:calc(var(--f)*.9)}
 .kjk-sheet{background:var(--milk);color:var(--ink);border-radius:30px 30px 0 0;padding:26px 18px 4px}
 .kjk-sheet h2{color:var(--ink);margin:0 auto;max-width:724px}
+/* телефон: цената стои на реда на името, описанието минава и под нея – картите са по-ниски */
 @media(max-width:440px){
-  .kjk-opt{grid-template-columns:26px 58px 1fr auto;gap:10px;padding:12px}
-  .kjk-opt img{width:58px;height:58px}
-  .kjk-price{font-size:calc(var(--f)*1.26)}
-  .kjk-txt b{font-size:calc(var(--f)*1.14)}
+  .kjk-opt{grid-template-columns:26px 50px minmax(0,1fr) auto;grid-template-areas:"dot img name price" "dot img sub sub" "dot img tag tag";column-gap:9px;row-gap:1px;padding:12px}
+  .kjk-dot{grid-area:dot}
+  .kjk-opt img{grid-area:img;width:50px;height:50px;border-radius:11px}
+  .kjk-txt{display:contents}
+  .kjk-txt b{grid-area:name;font-size:calc(var(--f)*1.12);white-space:nowrap;align-self:center}
+  .kjk-txt small{grid-area:sub;margin-top:0}
+  .kjk-tag{grid-area:tag;justify-self:start;margin-top:6px}
+  .kjk-price{grid-area:price;font-size:calc(var(--f)*1.22);align-self:center}
 }
