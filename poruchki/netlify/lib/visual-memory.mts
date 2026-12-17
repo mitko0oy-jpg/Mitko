@@ -1,4 +1,4 @@
-// Evidence only. No fetching assets, pixel analysis, delivery inference or joining on names.
+// Evidence only. No fetching assets, delivery inference or joining on names.
 // bannerMemory supplies one account's spent ads, with briefs matched by ad ID + image hash.
 import {shopCountry} from "./countries.mts";
 
@@ -34,6 +34,16 @@ const layouts:[RegExp,string][]=[
   [/in (?:her |his |a |the )?hand\b|в ръка|държи в/u,"Продукт в ръка"],
   [/collage|колаж/u,"Колаж"],
 ];
+// Never pass model text to the planner. Read only a fixed vocabulary from the
+// observed fields, excluding suggestions and keeping the brief separate.
+export function observedLabels(value:any,video:boolean){
+  if(value?.kind!==(video?"frames":"image")||value.frames!==(video?3:1)||
+     !Number.isFinite(Date.parse(value.at))||!Array.isArray(value.colors)||typeof value.layout!=="string")return;
+  const colors=dict(value.colors.slice(0,5).map((v:unknown)=>clean(v,32)).join(" ").toLowerCase(),palettes);
+  const parts=clean(value.layout,320).toLowerCase().split(/[.;\n]/).filter(t=>!/(?:\b(?:no|without|avoid|not)\b|без |няма |не е )/.test(t));
+  const layout=dict(parts.join(" "),layouts);
+  return {source:video?"opening_3_frames":"image",colors,layout};
+}
 const emotions:[RegExp,string][]=[
   [/уверено|увереност|confiden(?:t|ce)|sebavedom/u,"Увереност"],
   [/спокойств|спокоен|спокойна|peace of mind|reassur|pokoj/u,"Спокойствие"],
@@ -111,7 +121,7 @@ function describe(s:Sample) {
     // Never use ad copy or thumbnails as a video transcript.
     firstSeconds:a.video?clean(a.first_3s,140):"",
     brief:!!brief, mixed:!!a.cards||a.variants>1, imagePeers:0,textPeers:0,themePeers:0,
-    exampleImage:"",exampleText:"",exampleTheme:"",
+    exampleImage:"",exampleText:"",exampleTheme:"",observed:undefined as ReturnType<typeof observedLabels>,
   };
   return {item,hash,parts:fingerprint(body),theme:norm(angle)};
 }
@@ -149,11 +159,13 @@ export function visualBrief(memory:Memory|null|undefined,adsetId?:string,link?:s
   if(!memory||link&&!page)return [];
   const selected=memory.items.filter(x=>x.market&&x.page&&(!adsetId||x.adset===adsetId)&&(!page||x.page===page));
   const ids=new Set(selected.map(x=>x.id));
-  return selected.filter(x=>x.brief||x.audience.length||x.emotion.length||x.problem.length||
-    ids.has(x.exampleImage)||ids.has(x.exampleText)||ids.has(x.exampleTheme)).slice(0,8).map(x=>({
+  const hasEvidence=(x:Memory["items"][number])=>!!(x.observed?.colors.length||x.observed?.layout.length);
+  return selected.filter(x=>hasEvidence(x)||x.brief||x.audience.length||x.emotion.length||x.problem.length||
+    ids.has(x.exampleImage)||ids.has(x.exampleText)||ids.has(x.exampleTheme))
+    .sort((a,b)=>Number(hasEvidence(b))-Number(hasEvidence(a))).slice(0,8).map(x=>({
     ad_id:x.id,market:x.market,inferred_market:x.inferred,format:x.format,copy_topics:x.problem,copy_audience:x.audience,
     language_cues:x.emotion,brief_layout:x.layout,brief_colors:x.colors,brief_mood:x.mood,
-    brief_pattern:x.pattern||undefined,
+    brief_pattern:x.pattern||undefined,observed:hasEvidence(x)?x.observed:undefined,
     same_image_as:ids.has(x.exampleImage)?x.exampleImage:undefined,
     similar_copy_to:ids.has(x.exampleText)?x.exampleText:undefined,
     same_angle_as:ids.has(x.exampleTheme)?x.exampleTheme:undefined,

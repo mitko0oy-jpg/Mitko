@@ -4,6 +4,7 @@ import {trackingAudit,reviewTime,goalBlock} from '../netlify/lib/ad-diagnostics.
 import {reviewActions} from '../netlify/lib/review-window.mts';
 import {newAdTags} from '../netlify/lib/meta.mts';
 import {adTag} from '../netlify/lib/ad-source.mts';
+import {entryRoles} from '../netlify/lib/entry-ads.mts';
 
 const goals={hoursFrom:8,hoursTo:21,checkEveryHours:72,targetCpa:5.5,dailyCap:40,lookbackDays:3};
 const ads=[{id:"100",on:true,name:'<img onerror=alert()>',entry:{tag:"",visits:2,checkout:1,filling:1,forms:0,review:true}},
@@ -25,6 +26,19 @@ test('page exposure is counted once, current activity and historical orders are 
   assert.equal(d.totals.protected,1);
   assert.deepEqual(d.items.map(a=>[a.id,a.issue]),[["200","orders"],["100","form"],["400","history"],["300","wait"],["500","tag"]]);
   assert.equal(trackingAudit([], {pages:[],all:{spend:0},diagnosticAds:[]}).unlinked.pct,null);
+});
+test('a verified ID stays visible during Meta review without adding activity or attributing sales',()=>{
+  const edited={id:"400",name:"Edited",account_id:"one",active:false,changed:"2026-12-17",
+    tags:"utm_content={{ad.name}}&od_ad={{ad.id}}"};
+  const roles=entryRoles([edited,{...edited,id:"401",account_id:"two"},
+    {...edited,id:"402",link:"https://shop.test/?od_ad=401"}],"one",[],[]);
+  assert.deepEqual([...roles.keys()],["400"]);
+  const entry=roles.get("400");
+  assert.equal(entry.paths,0);
+  const d=trackingAudit([...ads,{...edited,on:false,entry}],results);
+  assert.deepEqual(d.totals,trackingAudit(ads,results).totals);
+  const item=d.items.find(x=>x.id==="400");
+  assert.deepEqual([item.active,item.tag,item.orders,item.review,item.protected],[false,"od_ad",0,false,false]);
 });
 test('review does not trigger early, respects Sofia hours and DST',()=>{
   const now=Date.parse('2026-03-26T20:01:00Z');

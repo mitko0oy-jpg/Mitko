@@ -21,7 +21,15 @@
 .vm-body {background:var(--surface-2);font-size:14px;padding:14px 16px;margin:0 0 15px;border-radius:12px}
 .vm-body dl {grid-template-columns:repeat(2,minmax(0,1fr));margin:6px 0}
 .vm-body h3 {font-size:15px;margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.vm-body h3:first-child {margin:0 0 6px;border:0;padding:0}
 .vm-body dd {margin:3px 0}
+.vm-review {background:var(--surface);border-left:3px solid var(--accent);border-radius:8px;padding:12px 14px}
+.vm-proof,.vm-review [aria-busy="true"] {font-size:13px;color:var(--text-2)}
+.vm-review dl {margin-top:12px}
+.vm-review .btn {max-width:100%;height:auto;white-space:normal}
+.vm-review p:last-child {margin-bottom:0}
+.vm-test {border-top:1px solid var(--line);padding-top:9px;margin-top:9px}
+.vm-test b {display:block;color:var(--accent)}
 .vm-pairs {border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:12px}
 .vm-panel .pd-link {text-align:left;overflow-wrap:anywhere;white-space:normal}
 @media(max-width:740px){

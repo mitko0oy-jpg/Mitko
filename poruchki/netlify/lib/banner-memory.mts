@@ -1,6 +1,7 @@
 // Memory is rebuilt from the stored daily spend and the latest parcel outcomes.
 // No external requests or permanent "winner" flag: a return must change the verdict.
-import { visualMemory } from "./visual-memory.mts";
+import { observedLabels, visualMemory } from "./visual-memory.mts";
+import { visualKey } from "./visual-identity.mts";
 import { q } from "./db.mts";
 import { companyId } from "./tenant.mts";
 import { addDays, sofiaDay } from "./dates.mts";
@@ -137,7 +138,23 @@ export async function bannerMemory(account: string, currency: string, lang: stri
     [companyId(), account, from, to],
   );
   const ranked = rankBanners(rows, lang, rateFor(currency, await getRates()), target, limits);
-  return { from, to, target, days: MEMORY_DAYS, visual:visualMemory(rows,lang), rows: ranked, messages: repeatedMessages(ranked).slice(0, 30) };
+  const visual = visualMemory(rows,lang);
+  // One bounded local read. Never request media, AI or older versions here.
+  const infoById = new Map(rows.map(row=>[row.id,row.info]));
+  const matches = new Map<string,typeof visual.items[number]>();
+  for(const item of visual.items){
+    const info=infoById.get(item.id);
+    if(info && !item.mixed && /^\d{3,30}$/.test(info.creative_id||""))
+      matches.set(visualKey(account,item.id,info),item);
+  }
+  if(matches.size){
+    const cached=await q<{key:string,value:unknown}>("SELECT key,value FROM settings WHERE key=ANY($1::text[])",[[...matches.keys()]]);
+    for(const entry of cached){
+      const item=matches.get(entry.key);
+      if(item)item.observed=observedLabels(entry.value,item.format==="Видео");
+    }
+  }
+  return { from, to, target, days: MEMORY_DAYS, visual, rows: ranked, messages: repeatedMessages(ranked).slice(0, 30) };
 }
 
 export function relevantBanners(rows: Banner[], set?: string, link?: string) {

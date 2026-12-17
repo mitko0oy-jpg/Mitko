@@ -112,7 +112,9 @@ export function entryRoles(ads:Ad[],account:string,orders:any[],locks:string[],v
   for(const ad of own.values()){
     const tag=adTag(ad.id,ad.link,ad.tags,known);
     const check=!tag||(!["utm_id","ad_id","od_ad"].includes(tag)&&!roles.get(ad.id)?.captured);
-    if(roles.has(ad.id) || ad.active){
+    // Meta can move an edited ad out of ACTIVE during review. Keep a verified
+    // ID parameter visible on its historical row even with no new visits.
+    if(roles.has(ad.id) || ad.active || !check){
       const r=row(ad.id);
       r.tag=tag;
       r.review=check;

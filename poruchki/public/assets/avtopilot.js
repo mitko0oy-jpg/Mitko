@@ -63,7 +63,7 @@ function draw() {
   bindHead();
   bindMemory(ov, E, planDialog);
   bindKnowledge(ov,E);
-  bindVisualMemory(ov.memory?.visual);
+  bindVisualMemory(ov.memory?.visual,E);
   bindMarket();
   if (E.admin) bindSettings();
   schedule();

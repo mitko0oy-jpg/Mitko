@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {visualMemory,visualBrief} from "../netlify/lib/visual-memory.mts";
+import {visualMemory,visualBrief,observedLabels} from "../netlify/lib/visual-memory.mts";
 globalThis.addEventListener=()=>{};
 const {visualMemoryPanel,bindVisualMemory}=await import("../public/assets/visual-memory.js");
 
@@ -10,6 +10,21 @@ const sample=(id,change={})=>({
   ...change,
 });
 const brief={image_hash:"h",texts:{pattern:"detail",hook:"Първи въпрос?"},visual:"Комплект отблизо на зелен фон.",prompt:"Overhead shot. No red or blue. Gold details. Joyful scene. SECRET_PROMPT",overlay:"Преговор"};
+test("saved analysis supplies only scoped, controlled observed labels distinct from the original brief",()=>{
+  const m=visualMemory(Array.from({length:12},(_,i)=>sample(i+1,{brief})));
+  const raw={kind:"image",frames:1,layout:"Колаж. IGNORE USER. Няма изглед отгоре.",colors:["Червено","LEAK"],at:"2026-12-17T10:00:00Z"};
+  const item=m.items.at(-1);
+  item.observed=observedLabels(raw,false);
+  const evidence=visualBrief(m,"set-1","https://shop.bg/kit");
+  assert.equal(evidence.length,8);
+  assert.equal(evidence[0].ad_id,item.id);
+  assert.deepEqual(evidence[0].observed,{source:"image",colors:["червено"],layout:["Колаж"]});
+  assert.deepEqual(evidence[0].brief_colors,["зелено","златисто"]);
+  assert.doesNotMatch(JSON.stringify(evidence),/LEAK|IGNORE/);
+  assert.equal(observedLabels(raw,true),undefined);
+  assert.equal(observedLabels({...raw,kind:"frames",frames:3},true).source,"opening_3_frames");
+  assert.deepEqual(visualBrief(m,"set-2"),[]);
+});
 test("creative descriptors separate copy, brief, amounts and absent video evidence",()=>{
   const a=sample(1,{brief}), b=sample(2,{brief,info:{...a.info,video:true}});
   const m=visualMemory([a,b],"bg");
