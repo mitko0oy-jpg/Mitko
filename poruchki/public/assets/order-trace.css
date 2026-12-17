@@ -1,0 +1,24 @@
+.ot-panel{padding:20px 22px;min-width:0;border-top:3px solid var(--accent);line-height:1.45;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ot-panel .pd-heading,.ot-title,.ot-toolbar,.ot-copy{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.ot-panel .pd-heading,.ot-title{justify-content:space-between}
+.ot-panel p{margin:8px 0;font-size:14px}
+.ot-panel .pd-detail,.ot-panel small{color:var(--text-2);font-size:13px}
+.ot-panel .ot-title{margin:16px 0 2px;font-size:17px}
+.ot-title span{color:var(--accent);font-weight:650}
+.ot-panel progress{width:100%;height:8px;display:block;margin:9px 0 14px;accent-color:var(--accent);appearance:none;border:0;border-radius:8px;overflow:hidden;background:var(--surface-2)}
+.ot-panel progress::-webkit-progress-bar{background:var(--surface-2)}
+.ot-panel progress::-webkit-progress-value{background:var(--accent);border-radius:8px}
+.ot-panel summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:14px;padding-block:12px}
+.ot-section{border-top:1px solid var(--line);margin-top:8px;min-width:0}
+.ot-panel .ot-toolbar{margin-block:6px}
+.ot-toolbar input{flex:1 1 190px}
+.ot-panel :is(input,select){max-width:100%;min-width:0;font-size:14px}
+.ot-panel .scroll{overflow-x:auto}
+.ot-panel table{width:100%;min-width:625px}
+.ot-panel th,.ot-panel td{white-space:normal;vertical-align:top;text-align:left;max-width:330px}
+.ot-panel small{display:block;font-weight:400}
+.ot-panel .ot-fix{display:grid;grid-template-columns:1fr 1fr;gap:10px 24px;font-size:14px;padding-block:14px;border-top:1px solid var(--line)}
+.ot-copy{margin-top:6px}
+.ot-copy code{font-size:13px;background:var(--surface-2);border-radius:6px;padding:4px 6px;user-select:all}
+.ot-panel :is(button,input,select,summary,.scroll,a):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:700px){.ot-panel{padding:15px}.ot-panel .ot-fix{grid-template-columns:1fr}.ot-panel .pd-heading{align-items:flex-start}}

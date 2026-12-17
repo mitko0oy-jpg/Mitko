@@ -83,21 +83,34 @@
       ["id", "aid", "c", "n", "t"].forEach(function (k) { delete incoming[k]; });
     }
     var tagged = Object.keys(incoming).length > 0;
-    // A second tagged click can open in the very same tab. This includes
-    // switching to a different campaign that has only names or a click key.
-    // Plain internal pages (checkout, thank you) retain the original session.
-    if (tagged && utm && typeof utm === "object") {
-      var internal = false;
-      try { internal = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (e) {}
-      var newClick = utm.later || Object.keys(incoming).some(function (k) {
-        if (internal && !ck && (k === "m" || (k === "s" && !utm.s))) return false;
+    // A checkout link on this origin often forwards only some of the tags.
+    // Never use persisted click keys or a remembered visit to prove continuity.
+    var refOrigin = "";
+    try { if (document.referrer) refOrigin = new URL(document.referrer).origin; } catch (e) {}
+    var internal = refOrigin === location.origin;
+    if ((tagged || (refOrigin && !internal)) && utm && typeof utm === "object") {
+      var metaSource = /^(?:facebook|fb|instagram|ig|meta)(?:$|[ _/-])/i;
+      var wasMeta = (!utm.ck || utm.ck === "fbclid") && metaSource.test(utm.s || store("session", "pr_src"));
+      var continuing = internal && wasMeta && !utm.later && !utm.conflict && !incoming.conflict &&
+        (!ck || ck === utm.ck) && (!incoming.s || metaSource.test(incoming.s));
+      var changedAd = numeric.test(ad) && utm.aid && ad !== utm.aid;
+      var newClick = utm.later || changedAd || Object.keys(incoming).some(function (k) {
+        if (internal && !ck && k === "m") return false;
+        if (continuing && (k === "m" || k === "s" || !utm[k])) return false;
+        // ad_id alone maps to id, even when the offer used utm_id for
+        // the campaign and carried this same ad separately in aid.
+        if (continuing && k === "id" && !uq.get("utm_id") && incoming.id === utm.aid) return false;
         return incoming[k] !== utm[k];
       });
-      // An organic click in the same tab may also contain fbclid. Never let
-      // the previous paid click take credit because the click-key type matches.
-      if (!internal && ck && ["id", "aid", "c", "n", "t", "m"].some(function (k) {
-        return utm[k] && !incoming[k];
-      })) newClick = true;
+      // An external post may carry only utm_source, even without fbclid.
+      // Missing parameters on this new visit cannot inherit the last ad.
+      if (!internal && Object.keys(utm).some(function (k) { return !incoming[k]; })) newClick = true;
+      if (!newClick && continuing) {
+        Object.keys(incoming).forEach(function (k) {
+          if (!utm[k]) utm[k] = incoming[k];
+        });
+        store("session", "pr_utm", JSON.stringify(utm));
+      }
       if (newClick) {
         store("session", "pr_sid", (sid = newId()));
         store("session", "pr_src", "");

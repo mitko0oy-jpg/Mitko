@@ -1,3 +1,4 @@
+import {orderTracePanel,bindOrderTrace} from "./order-trace.js";
 import {marketBudgetPanel,bindMarketBudgets} from "./market-budgets.js";
 import {calendarPanel,bindCalendar} from "./strategy-calendar.js";
 import {strategyPanel} from "./strategy-panel.js";
@@ -126,7 +127,7 @@ export function deskHeader(ov,E){
   </section>
   <div class="pd-nav" role="group" aria-label="Автопилот">${Object.entries(tabs).filter(([key])=>key!=="gear"||E.admin).map(([key,title])=>`<button type="button" data-panel="${key}">${icon(key==="audit"?"chart":key==="budgets"?"coin":key)}${title}${key==="home"&&ov.mode==="semi"&&ov.controls.pending.length?`<b>${num(ov.controls.pending.length)}</b>`:""}</button>`).join("")}</div>
   <div class="stack" id="pd-home">${overview(ov,E)}</div>
-  <div id="pd-audit" data-pane="audit" class="stack" hidden>${auditPanel(ov)}</div>
+  <div id="pd-audit" data-pane="audit" class="stack" hidden>${orderTracePanel()}${auditPanel(ov)}</div>
   <div id="pd-strategy" data-pane="strategy" class="stack" hidden>${strategyPanel(ov)}</div>
   <div id="pd-calendar" data-pane="calendar" class="stack" hidden>${calendarPanel(ov)}</div>
   <div id="pd-budgets" data-pane="budgets" class="stack" hidden>${marketBudgetPanel()}</div>`;
@@ -219,10 +220,12 @@ export function bindDesk(ov,E,reload){
   const root=document.getElementById("view");
   const account=E.st.acc;
   const loadBudgets=bindMarketBudgets(root,E);
+  const loadTrace=bindOrderTrace(root,E);
   const show=key=>{
     if(!tabs[key]||!document.getElementById("pd-"+key))key="home";
     E.st.pilotPanel=key;
     if(key==="budgets")loadBudgets();
+    if(key==="audit")loadTrace();
     for(const p of root.querySelectorAll("[data-pane]"))p.hidden=p.dataset.pane!==key;
     document.getElementById("pd-home").hidden=key!=="home";
     for(const b of root.querySelectorAll(".pd-nav button"))b.setAttribute("aria-pressed",String(b.dataset.panel===key));

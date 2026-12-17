@@ -47,9 +47,16 @@ export function srcOf(lead: any, orderedAt?: string | Date): Record<string, unkn
   // Same shop and session only. A partial checkout payload can omit a tag
   // received on the landing page. Never combine contradictory visits.
   const a = lead.vutm, b = lead.utm;
-  const conflict = a?.conflict || b?.conflict || (a && b &&
-    ["id", "aid", "s", "c", "t", "n", "ck"].some(key => a[key] && b[key] && a[key] !== b[key]));
-  const utm = a && b && !a.later && !b.later && !conflict ? { ...a, ...b } : b || a || null;
+  const mismatch = a?.conflict || b?.conflict || (a && b && (
+    !!a.later !== !!b.later ||
+    ["id", "aid", "s", "m", "c", "t", "n", "ck"].some(key => a[key] && b[key] && a[key] !== b[key])));
+  const utm = a && b && !a.later && !b.later && !mismatch ? { ...a, ...b } : b || a || null;
+  // A Meta referrer with a non-Meta click key or an explicit competing source
+  // is not proof of a Meta ad. Neither field may override the other.
+  const channels = [lead.vsource && channelOf(lead.vsource),utm?.s && channelOf(utm.s),
+    utm?.ck && channelFrom("",{ck:utm.ck})].filter(Boolean);
+  const conflict = mismatch || (channels.includes("meta") &&
+    channels.some(c=>["google_ads","search","tiktok","email","sms","viber"].includes(c)));
   const src: Record<string, unknown> = { channel: channelFrom(lead.vsource || "", utm), fine: fineChannel(lead.vsource || "", utm) };
   if (lead.vsource) src.source = lead.vsource;
   if (conflict) src.ad_conflict = true;

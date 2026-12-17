@@ -165,8 +165,8 @@ export async function entryReport(account:string,today:string){
        ) END AS legacy
        FROM orders o JOIN shops sh ON sh.id=o.shop WHERE sh.company_id=$1
        AND o.archived_at IS NULL AND o.stage NOT IN ('canceled','abandoned','duplicate','archived')
-       AND o.ordered_at >= ($2::date AT TIME ZONE 'Europe/Sofia')
-       AND o.ordered_at < (($3::date + 1) AT TIME ZONE 'Europe/Sofia')
+       AND o.ordered_at >= ($2::date::timestamp AT TIME ZONE 'Europe/Sofia')
+       AND o.ordered_at < (($3::date + 1)::timestamp AT TIME ZONE 'Europe/Sofia')
        AND (o.src->'first'->>'fine'='meta_ads' OR o.src->>'channel'='meta' OR o.src ? 'ad_path')`,[co,addDays(today,-29),today]),
     q<Visit>(`SELECT v.utm AS u, l.utm AS lead, count(*)::int AS visits, max(v.first_at) AS at,
        count(*) FILTER (WHERE v.reached IN ('checkout','filling','ordered'))::int AS checkout,

@@ -108,14 +108,14 @@ export async function bannerMemory(account: string, currency: string, lang: stri
          AND coalesce(o.src->>'later','false')<>'true'
          AND candidate.id ~ '^[0-9]{3,30}$'
          AND o.stage NOT IN ('canceled','abandoned','duplicate','archived')
-         AND o.ordered_at >= ($3::date AT TIME ZONE 'Europe/Sofia')
-         AND o.ordered_at < (($4::date + 1) AT TIME ZONE 'Europe/Sofia')
+         AND o.ordered_at >= ($3::date::timestamp AT TIME ZONE 'Europe/Sofia')
+         AND o.ordered_at < (($4::date + 1)::timestamp AT TIME ZONE 'Europe/Sofia')
        GROUP BY o.id,o.stage,o.ordered_at HAVING min(a.id)=max(a.id)
      ), linked AS (
        SELECT s.ad_id, count(*)::int AS orders, count(*) FILTER (WHERE o.stage = 'delivered')::int AS delivered,
               count(*) FILTER (WHERE o.stage = 'returned')::int AS returned
        FROM resolved o JOIN spend s ON s.ad_id=o.ad_id
-       WHERE o.ordered_at >= (s.first_day AT TIME ZONE 'Europe/Sofia')
+       WHERE o.ordered_at >= (s.first_day::timestamp AT TIME ZONE 'Europe/Sofia')
        GROUP BY s.ad_id
      )
      SELECT a.id, a.name, a.adset_id AS adset, t.name AS set_name, c.name AS campaign, a.info,

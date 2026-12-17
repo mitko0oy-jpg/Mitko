@@ -4,7 +4,7 @@
 import { allSites } from "./cb.mts";
 import { one, q } from "./db.mts";
 import { inCompany } from "./tenant.mts";
-import { cleanPath, cleanTrail, cleanUtm, type Touch, type Utm } from "./visits.mts";
+import { cleanPath, cleanTrail, cleanUtm, sessionUtmSql, type Touch, type Utm } from "./visits.mts";
 
 const clean = (v: unknown, max: number) =>
   typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f<>]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
@@ -98,7 +98,7 @@ export async function saveLead(shop: string, l: Lead, client?: { ip?: string; ua
      VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12::jsonb, $13::jsonb, $14::jsonb, $15::jsonb, $16)
      ON CONFLICT (shop, sid) DO UPDATE SET
        mk = CASE WHEN excluded.mk IS NULL THEN leads.mk ELSE coalesce(leads.mk, '{}'::jsonb) || excluded.mk END,
-       utm = coalesce(leads.utm, excluded.utm),
+       utm = ${sessionUtmSql("leads")},
        trail = coalesce(excluded.trail, leads.trail),
        path = coalesce(excluded.path, leads.path),
        postal = CASE WHEN excluded.postal <> '' THEN excluded.postal WHEN excluded.address<>'' AND excluded.address<>leads.address THEN '' ELSE leads.postal END,

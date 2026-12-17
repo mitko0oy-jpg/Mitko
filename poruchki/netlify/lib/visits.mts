@@ -10,6 +10,30 @@ const clean = (v: unknown, max: number) =>
 export type Utm = { s?: string; m?: string; c?: string; t?: string; n?: string; id?: string; aid?:string; ck?: string; later?: boolean; conflict?: boolean };
 export type Ping = { sid: string; vid: string; page: string; stage: Stage; device: string; source: string; cart: number; value: string; gone: boolean; utm: Utm | null; lpx: string };
 
+// Merge partial beacons atomically inside ON CONFLICT (shop, sid). A missing
+// JSON key compares as SQL NULL, so only two populated, different values clash.
+// The first payload may have arrived before checkout acquired the ad number.
+export function sessionUtmSql(table: "visits" | "leads") {
+  const prev = table === "visits" ? "visits.utm" : "leads.utm";
+  const sourceChanged = table === "visits" ?
+    "nullif(visits.source,'') <> nullif(excluded.source,'')" : "false";
+  const disagree = ["s", "m", "c", "t", "n", "id", "aid", "ck"]
+    .map(k => `(${prev}->>'${k}') <> (excluded.utm->>'${k}')`).join(" OR ");
+  // Keep the original channel context on conflict. Never let a later retry
+  // restore an ID, campaign, or label to a disputed or remembered click.
+  const reject = `((coalesce(excluded.utm,'{}'::jsonb) || coalesce(${prev},'{}'::jsonb))
+    - ARRAY['id','aid','c','t','n']) || '{"conflict":true}'::jsonb`;
+  return `CASE
+    WHEN ${sourceChanged} THEN ${reject}
+    WHEN ${prev} IS NULL THEN excluded.utm
+    WHEN excluded.utm IS NULL OR ${prev} = excluded.utm THEN ${prev}
+    WHEN ${prev} ? 'conflict' OR excluded.utm ? 'conflict'
+      OR (${prev} ? 'later') <> (excluded.utm ? 'later')
+      OR ${disagree} THEN ${reject}
+    WHEN ${prev} ? 'later' THEN ${prev}
+    ELSE ${prev} || excluded.utm END`;
+}
+
 /** The ad a visit came from: utm_source/medium/campaign/term/content, an ad id and which click id (fbclid, gclid, ttclid). */
 export function cleanUtm(input: any): Utm | null {
   if (!input || typeof input !== "object") return null;
@@ -25,9 +49,8 @@ export function cleanUtm(input: any): Utm | null {
     u.conflict = true;
     for (const key of ["id", "aid", "c", "n", "t"] as const) delete u[key];
   }
-  if (!Object.keys(u).length) return null;
   if (input.later === true) u.later = true; // from an earlier visit in the last 7 days, not this one
-  return u;
+  return Object.keys(u).length ? u : null;
 }
 
 /** One earlier visit of the same browser (c.js `pr_trail`): when (unix s), from where, the first page, the ad. */
@@ -101,7 +124,7 @@ export async function savePing(shop: string, p: Ping, geo: { country?: string; c
        last_at = now(),
        left_at = CASE WHEN $12 THEN now() ELSE NULL END,
        landing = CASE WHEN visits.landing = '' THEN excluded.landing ELSE visits.landing END,
-       utm = coalesce(visits.utm, excluded.utm),
+       utm = ${sessionUtmSql("visits")},
        lpx = coalesce(visits.lpx, excluded.lpx)
      RETURNING reached, country, city, source, device)
      SELECT (SELECT reached FROM old) AS was, up.* FROM up`,
