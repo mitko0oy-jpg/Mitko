@@ -1,7 +1,8 @@
 import {profitIfTaken,lossIfReturned,type EconOrder} from "./profit.mts";
+import {incompleteCosts,partialTracking,type Tracking} from "./ad-reliability.mts";
 import {exactAd} from "./ad-source.mts";
 
-type Ad={id:string;name:string;video:boolean;spend:number;orders:number;on:boolean;
+type Ad={id:string;name:string;video:boolean;spend:number;orders:number;on:boolean;purchases?:number;
   entry?:{hold:boolean;review:boolean};fate?:{take:number}|null};
 const round=(n:number)=>Math.round(n*100)/100;
 type Row={order:EconOrder;rate:number};
@@ -13,7 +14,7 @@ function summary(rows:Row[],spend:number,keep:number){
   const missing=new Set<string>();
   for(const {order:o,rate} of rows){
     if(o.courierGuess)estimated++;
-    if(o.stage!=="returned"&&o.physical&&(o.missing.length||!o.cogs||o.product==="Без артикули")){
+    if(incompleteCosts(o)){
       unknown++;
       for(const m of o.missing.length?o.missing:[o.product])missing.add(m);
     }
@@ -34,11 +35,11 @@ function summary(rows:Row[],spend:number,keep:number){
     stress:usable?round(closed+downside-spend):null,be:usable?round(be):null,
     target:usable?round(Math.max(0,be)*(1-keep/100)):null};
 }
-export function adFinance(list:EconOrder[],ads:Ad[],known:Set<string>,from:string,to:string,keep:number,spend:number,rate:number){
+export function adFinance(list:EconOrder[],ads:Ad[],known:Set<string>,from:string,to:string,keep:number,spend:number,rate:number,tracking?:Tracking){
   const own=new Map(ads.map(a=>[a.id,a]));
   const byAd=new Map<string,Row[]>(),offers=new Map<string,Row[]>(),all:Row[]=[];
   for(const order of list){
-    if(order.src?.channel!=="meta"||order.stage==="canceled"||order.day<from||order.day>to)continue;
+    if(order.src?.channel!=="meta"||order.src?.later||["canceled","archived","duplicate","abandoned"].includes(order.stage)||order.day<from||order.day>to)continue;
     const id=exactAd(order.src,known),a=own.get(id);
     if(!a)continue;
     const row={order,rate:(a.fate?.take??rate)/100};
@@ -49,22 +50,30 @@ export function adFinance(list:EconOrder[],ads:Ad[],known:Set<string>,from:strin
       map.get(k)!.push(row);
     }
   }
-  const details=ads.filter(a=>a.spend||byAd.has(a.id)||a.on).map(a=>{
+  // A weak ad cannot be offset by an excess of orders attributed to another.
+  const safe=(f:ReturnType<typeof summary>,partial:boolean)=>({
+    ...f,partial,...(partial?{forecast:null,stress:null,cpa:null}:{}),
+  });
+  const details=ads.filter(a=>a.spend||a.purchases||byAd.has(a.id)||a.on).map(a=>{
     const f=summary(byAd.get(a.id)||[],a.spend,keep);
-    const reason=a.entry?.hold||a.entry?.review?"Пази входящата роля и провери пътя до покупката":
-      f.unknown?"Попълни себестойността":
-      !f.orders||a.orders!==f.orders?"Провери проследяването":
+    const partial=!!tracking?.stale || !!a.entry?.review || a.orders!==f.orders || partialTracking(undefined,f.orders,a.purchases||0);
+    const reason=tracking?.stale?"Изчакай актуални данни от Meta и магазините":
+      a.entry?.hold?"Пази входящата роля и провери пътя до покупката":
+      f.unknown?"Провери разходите, сумата и данните за продукта":
+      partial||!f.orders?"Провери проследяването":
       f.taken+f.returned<20?"Изчакай още приключили поръчки":
       f.forecast!<=0?"Провери разходите и отказите":
       f.stress!<=0?"Риск при повече връщания":
       f.cpa!>f.target!?"Подобри офертата или цената за поръчка":
       a.on?"Тествай нов вариант с една промяна":"Проучи за нов тест";
-    return {id:a.id,name:a.name,video:a.video,reason,...f};
+    return {id:a.id,name:a.name,video:a.video,reason,...safe(f,partial)};
   }).sort((a,b)=>b.spend-a.spend);
   const groups=[...offers.values()].map(rows=>{
     const {country,shop,product}=rows[0].order;
     const {orders,taken,returned,open,unknown,be,target}=summary(rows,0,keep);
     return {country,shop,product,orders,taken,returned,open,unknown,be,target};
   }).sort((a,b)=>b.orders-a.orders);
-  return {...summary(all,spend,keep),details,groups};
+  const partial=partialTracking(tracking,all.length,ads.reduce((n,a)=>n+(a.purchases||0),0)) ||
+    details.some(x=>x.partial);
+  return {...safe(summary(all,spend,keep),partial),details,groups};
 }

@@ -102,7 +102,10 @@ export async function bannerMemory(account: string, currency: string, lang: stri
                                       trim(o.src->>'adset'), trim(o.src->>'campaign')]) AS candidate(id)
        JOIN meta_objects a ON a.id=candidate.id AND a.company_id=$1 AND a.level='ad'
        WHERE sh.company_id=$1 AND o.src->>'channel'='meta' AND o.archived_at IS NULL
-         AND candidate.id ~ '^[0-9]{3,}$'
+         AND coalesce(o.src->>'fine','meta_ads')='meta_ads'
+         AND coalesce(o.src->>'ad_conflict','false')<>'true'
+         AND coalesce(o.src->>'later','false')<>'true'
+         AND candidate.id ~ '^[0-9]{3,30}$'
          AND o.stage NOT IN ('canceled','abandoned','duplicate','archived')
          AND o.ordered_at >= ($3::date AT TIME ZONE 'Europe/Sofia')
          AND o.ordered_at < (($4::date + 1) AT TIME ZONE 'Europe/Sofia')

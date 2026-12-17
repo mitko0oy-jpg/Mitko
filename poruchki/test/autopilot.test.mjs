@@ -253,6 +253,7 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   const pg = (await import("pg")).default;
   const db = new pg.Client({ connectionString: dbUrl });
   await db.connect();
+  await db.query("UPDATE shops SET synced_at = now() WHERE id = 'bg'");
   for (let i = 1; i <= 6; i++)
     await db.query(
       `INSERT INTO orders (shop, cb_id, order_no, ordered_at, day, cb_status, total, total_eur, src, items) VALUES ('bg', $1, $2, now() - interval '3 hours', (now() AT TIME ZONE 'Europe/Sofia')::date, 'pending', 39, 39, $3, $4)`,
@@ -287,9 +288,38 @@ test("the autopilot: kie.ai, competitors, the plan, a checked banner, the queue,
   assert.equal(ov.results.all.orders, 6);
   assert.equal(ov.results.tracking.other, 1);
   assert.equal(ov.results.all.delivered, 3);
+  assert.equal(ov.results.all.partial, false);
   assert.equal(ov.results.all.costDelivered, 4.33);
   assert.equal(ov.results.all.contribution, null, "missing unit costs");
   assert.equal(ov.results.formats[0].kind, "Банер");
+  assert.equal(ov.controls.goalSource, "manual");
+  assert.equal(ov.controls.stale, false);
+  assert.ok(Number.isFinite(Date.parse(ov.controls.review.next)));
+
+  // An extra purchase reported only by Meta must hide blended prices but
+  // preserve the evidence needed to find the affected ad and checkout.
+  await db.query("UPDATE meta_stats SET purchases = 1 WHERE account_id = 'act_111' AND ad_id = '3002' AND day = $1", [TODAY]);
+  await db.query(`INSERT INTO visits (shop, sid, source, reached, utm, first_at) VALUES
+    ('bg','complete','facebook','ordered','{"id":"3001"}',now()),
+    ('bg','different','facebook','filling','{"id":"3001"}',now()),
+    ('bg','outside','facebook','ordered','{"id":"3002"}',now() - interval '25 hours')`);
+  await db.query(`INSERT INTO leads (shop, sid, utm) VALUES
+    ('bg','complete','{"id":"3001"}'), ('bg','different','{"id":"3002"}')`);
+  const gap = (await api("/api/ads/auto?account=act_111")).data;
+  assert.equal(gap.controls.partial, true);
+  assert.equal(gap.results.diagnosticAds, undefined);
+  for (const row of [gap.results.all, gap.results.pages[0], gap.results.formats[0]]) {
+    assert.deepEqual([row.partial, row.spend, row.meta, row.orders, row.delivered], [true, 13, 7, 6, 3]);
+    assert.deepEqual([row.cpa, row.costDelivered, row.contribution], [null, null, null]);
+  }
+  const winner = gap.diagnostics.items.find(a => a.id === "3001");
+  const tired = gap.diagnostics.items.find(a => a.id === "3002");
+  assert.equal(winner.page, gap.results.pages[0].name);
+  assert.deepEqual([winner.spend, winner.orders, winner.visits, winner.checkout, winner.filling, winner.forms], [10, 6, 2, 2, 2, 1]);
+  assert.deepEqual([tired.spend, tired.meta, tired.orders, tired.visits, tired.issue], [3, 1, 0, 0, "orders"]);
+  assert.equal(gap.diagnostics.totals.seen, 1);
+  await db.query("UPDATE meta_stats SET purchases = 0 WHERE account_id = 'act_111' AND ad_id = '3002' AND day = $1", [TODAY]);
+
   assert.equal(ov.strategy.decisions[0].action, "refresh");
   assert.equal(ov.strategy.decisions[0].source, "3001");
   assert.equal(ov.strategy.decisions[0].test.length, 3);

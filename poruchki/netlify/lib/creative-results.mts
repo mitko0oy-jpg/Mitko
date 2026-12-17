@@ -1,3 +1,4 @@
+import { incompleteCosts, partialTracking, type Tracking } from "./ad-reliability.mts";
 import { exactAd } from "./ad-source.mts";
 import { reviewHistory } from "./decision-review.mts";
 import { offerGoals } from "./offer-goals.mts";
@@ -15,8 +16,8 @@ export function performance(ads: Ad[], orders: EconOrder[], rate: number, keep: 
   const ids = new Set(ads.map(a => a.id));
   const map = new Map<string,EconOrder[]>();
   for (const o of orders) {
-    if (o.src?.channel !== "meta" || ["archived","duplicate","abandoned","canceled"].includes(o.stage)) continue;
-    const id = String(o.src?.ad_id || "").trim() || String(o.src?.ad || "").trim();
+    if (o.src?.channel !== "meta" || o.src?.later || ["archived","duplicate","abandoned","canceled"].includes(o.stage)) continue;
+    const id = exactAd(o.src,ids);
     if (!ids.has(id)) continue;
     if (!map.has(id)) map.set(id,[]);
     map.get(id)!.push(o);
@@ -27,11 +28,12 @@ export function performance(ads: Ad[], orders: EconOrder[], rate: number, keep: 
     const delivered = linked.filter(o => o.stage === "delivered");
     const returned = linked.filter(o => o.stage === "returned");
     const done = delivered.length + returned.length;
-    const costMissing = linked.some(o => o.missing.length > 0 || !o.product || o.product === "Без артикули");
+    const costMissing = linked.some(incompleteCosts);
     const before = delivered.reduce((v,o) => v + profitIfTaken(o),0) - returned.reduce((v,o) => v + lossIfReturned(o),0);
     const valid = !costMissing && done > 0 && spend > 0;
     const clicks = rows.reduce((v,a) => v + a.clicks,0), impressions = rows.reduce((v,a) => v + a.impressions,0);
     return {
+      partial: rows.some(a => (map.get(a.id)?.length || 0) < a.meta),
       ads: rows.length, spend: r(spend), meta: r(rows.reduce((v,a) => v + a.meta,0)), orders: linked.length,
       delivered: delivered.length, returned: returned.length, open: linked.length - done, costMissing,
       courierEstimated: linked.filter(o => o.courierGuess).length, ctr: impressions ? r(100 * clicks / impressions) : null,
@@ -41,7 +43,7 @@ export function performance(ads: Ad[], orders: EconOrder[], rate: number, keep: 
       target: valid && before > 0 ? r(before / done * (1 - keep / 100)) : null,
     };
   }
-  const visible = ads.filter(a => a.spend > 0 || map.has(a.id));
+  const visible = ads.filter(a => a.spend > 0 || a.meta > 0 || map.has(a.id));
   const formats = [...new Set(visible.map(a => a.kind))].map(kind => ({ kind, ...metrics(visible.filter(a => a.kind === kind)) }));
   const videos = visible.filter(a => a.kind === "Видео").map(a => ({ name:a.name, id:a.id, ...metrics([a]) }))
     .sort((a,b) => b.delivered - a.delivered || b.spend - a.spend);
@@ -54,12 +56,27 @@ export function performance(ads: Ad[], orders: EconOrder[], rate: number, keep: 
     byPage.get(label)!.push(a);
   }
   const pages = [...byPage].map(([name,group]) => ({ name, ...metrics(group) })).sort((a,b) => b.spend - a.spend);
-  return { all: metrics(visible), formats, videos, pages };
+  const diagnosticAds = [...byPage].flatMap(([page, group]) => group.map(a => {
+    const { spend, meta, orders, delivered, returned, open } = metrics([a]);
+    return { id:a.id, name:a.name, page, spend, meta, orders, clicks:a.clicks, delivered, returned, open };
+  }));
+  return { all: metrics(visible), formats, videos, pages, diagnosticAds };
+}
+
+// Only this projection leaves the server. Keep raw arithmetic separate for
+// reconciliation, but never let a report or AI use it on incomplete tracking.
+export function reportedPerformance(result: ReturnType<typeof performance>, tracking?: Tracking) {
+  const {all, formats, videos, pages} = result;
+  const partial = all.partial || partialTracking(tracking, all.orders, all.meta);
+  const protect = <T extends typeof all>(x: T) => partial || x.partial
+    ? {...x, partial:true, contribution:null, cpa:null, costDelivered:null}
+    : x;
+  return {diagnosticAds:result.diagnosticAds,all:protect(all),formats:formats.map(protect),videos:videos.map(protect),pages:pages.map(protect)};
 }
 
 // Compare ALL ad spend with traceable delivered and returned orders, never a prorated Meta purchase.
 // Current order status is applied to the order-date cohort, so pending parcels stay visible.
-export async function accountResults(account: string, currency: string, keep: number, lang: string, reviewFresh?:boolean) {
+export async function accountResults(account: string, currency: string, keep: number, lang: string, reviewFresh?:boolean, tracking?:Tracking) {
   const to = sofiaDay(Date.now()), from = addDays(to,-29);
   const [ads, economics, fx, objects] = await Promise.all([
     q<Ad>(`WITH m AS (
@@ -84,10 +101,11 @@ export async function accountResults(account: string, currency: string, keep: nu
   ]);
   const known = new Set([...objects, ...ads].map(a=>a.id));
   const linked = economics.list.flatMap(o => {
-    if(o.src?.channel !== "meta") return [];
+    if(o.src?.channel !== "meta" || o.src?.later) return [];
     const id = exactAd(o.src,known);
     return id ? [{...o,src:{...o.src,ad_id:id}}] : [];
   });
   const reviews=reviewFresh===undefined ? undefined : await reviewHistory(account,to,linked,rateFor(currency,fx),reviewFresh).catch(()=>null);
-  return { from, to, keep, reviews, offers: offerGoals(ads,linked,to,keep,lang), ...performance(ads, linked.filter(o => o.day >= from && o.day <= to), rateFor(currency,fx), keep, lang) };
+  const metrics = performance(ads, linked.filter(o => o.day >= from && o.day <= to), rateFor(currency,fx), keep, lang);
+  return { from, to, keep, reviews, offers: offerGoals(ads,linked,to,keep,lang), ...reportedPerformance(metrics, tracking) };
 }

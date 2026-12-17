@@ -14,7 +14,7 @@ const P9 = (col: string) => `right(regexp_replace(${col}, '\\D', '', 'g'), 9)`;
 /** The channel from what is known: the visit's source, else the utm_source / click id of the ad. */
 export function channelFrom(source: string, utm: any): string {
   if (source) return channelOf(source);
-  if (!utm) return "unknown";
+  if (!utm || utm.later) return "unknown";
   if (utm.ck === "fbclid") return "meta";
   if (utm.ck === "gclid") return "google_ads";
   if (utm.ck === "ttclid") return "tiktok";
@@ -38,26 +38,34 @@ export function fineOfSrc(src: any): string {
   if (!src) return "before";
   if (src.fine) return src.fine;
   const ch = src.channel || "unknown";
-  if (ch === "meta") return src.campaign || src.ad || src.ad_id || /paid|cpc|ppc/i.test(src.medium || "") ? "meta_ads" : "meta_org";
+  if (ch === "meta") return !src.later && (src.campaign || src.ad || src.ad_id || src.extra_id || /paid|cpc|ppc/i.test(src.medium || "")) ? "meta_ads" : "meta_org";
   if (ch === "tiktok") return src.campaign || src.ad ? "tiktok_ads" : "tiktok_org";
   return ch;
 }
 
 export function srcOf(lead: any, orderedAt?: string | Date): Record<string, unknown> {
-  const utm = lead.utm || lead.vutm || null;
+  // Same shop and session only. A partial checkout payload can omit a tag
+  // received on the landing page. Never combine contradictory visits.
+  const a = lead.vutm, b = lead.utm;
+  const conflict = a?.conflict || b?.conflict || (a && b &&
+    ["id", "aid", "s", "c", "t", "n", "ck"].some(key => a[key] && b[key] && a[key] !== b[key]));
+  const utm = a && b && !a.later && !b.later && !conflict ? { ...a, ...b } : b || a || null;
   const src: Record<string, unknown> = { channel: channelFrom(lead.vsource || "", utm), fine: fineChannel(lead.vsource || "", utm) };
   if (lead.vsource) src.source = lead.vsource;
-  if (utm) {
+  if (conflict) src.ad_conflict = true;
+  if (utm && !conflict && !utm.later) {
     if (utm.c) src.campaign = utm.c;
     if (utm.t) src.adset = utm.t;
     if (utm.n) src.ad = utm.n;
     if (utm.id) src.ad_id = utm.id;
     if (utm.aid) src.extra_id=utm.aid;
+  }
+  if (utm) {
     if (utm.m) src.medium = utm.m;
     if (utm.s) src.utm_source = utm.s;
     if (utm.later) src.later = true;
   }
-  const page = lead.landing || lead.page;
+  const page = lead.landing || lead.path?.[0] || lead.page;
   if (page) src.page = String(page).slice(0, 200);
   // Път на клиента: the browser's visits up to the order (c.js pr_trail) and the pages of the last one.
   const trail = Array.isArray(lead.trail) ? lead.trail : [];
@@ -108,11 +116,13 @@ export async function attributeOrders(deadline: number) {
       const [lead] = await q<any>(
         `SELECT l.page, l.utm, l.trail, l.path, l.mk, v.source AS vsource, v.utm AS vutm, v.landing
            FROM leads l LEFT JOIN visits v ON v.shop = l.shop AND v.sid = l.sid
-          WHERE ${inCompany("l.shop")}
-            AND ((l.phone <> '' AND $1 <> '' AND ${P9("l.phone")} = ${P9("$1")}) OR (l.email <> '' AND lower($2) = l.email))
+          WHERE ${inCompany("l.shop")} AND l.shop = $4 AND NOT l.known
+            AND ((l.phone <> '' AND $1 <> '' AND ${P9("l.phone")} = ${P9("$1")})
+              OR ((l.phone = '' OR $1 = '') AND l.email <> '' AND lower($2) = l.email))
+            AND l.last_at <= $3::timestamptz + interval '10 minutes'
             AND l.first_at BETWEEN $3::timestamptz - interval '1 day' AND $3::timestamptz + interval '10 minutes'
-          ORDER BY l.last_at DESC LIMIT 1`,
-        [o.phone || "", o.email || "", o.ordered_at],
+          ORDER BY (l.phone <> '' AND $1 <> '') DESC, l.last_at DESC, l.id DESC LIMIT 1`,
+        [o.phone || "", o.email || "", o.ordered_at, o.shop],
       );
       if (lead) {
         src = srcOf(lead, o.ordered_at);
@@ -127,8 +137,8 @@ export async function attributeOrders(deadline: number) {
       // An abandoned cart confirmed into an order: its own cart knows where it came from.
       const [lead] = await q<any>(
         `SELECT l.page, l.utm, l.trail, l.path, l.mk, v.source AS vsource, v.utm AS vutm, v.landing
-           FROM leads l LEFT JOIN visits v ON v.shop = l.shop AND v.sid = l.sid WHERE l.id = $1 AND ${inCompany("l.shop")}`,
-        [o.lead_id],
+           FROM leads l LEFT JOIN visits v ON v.shop = l.shop AND v.sid = l.sid WHERE l.id = $1 AND l.shop = $2 AND ${inCompany("l.shop")}`,
+        [o.lead_id, o.shop],
       );
       src = lead ? { ...srcOf(lead, o.ordered_at), recovered: true } : { channel: "unknown", recovered: true };
       mk = lead?.mk || null;
@@ -215,8 +225,10 @@ export async function report(from: string, to: string, shop = "") {
     q<any>(`SELECT ${CH} AS channel, ${m} ${base} GROUP BY 1 ORDER BY orders DESC`, params),
     q<any>(
       `SELECT ${CH} AS channel, coalesce(o.src->>'campaign', '') AS campaign, coalesce(o.src->>'adset', '') AS adset,
-              coalesce(o.src->>'ad', '') AS ad, max(o.src->>'ad_id') AS ad_id, ${m}
-         ${base} AND (o.src ? 'campaign' OR o.src ? 'ad') GROUP BY 1, 2, 3, 4 ORDER BY orders DESC LIMIT 300`,
+              coalesce(o.src->>'ad', '') AS ad, coalesce(o.src->>'extra_id', o.src->>'ad_id') AS ad_id, ${m}
+         ${base} AND NOT (o.src ? 'later' OR o.src ? 'ad_conflict')
+           AND (o.src ? 'campaign' OR o.src ? 'ad' OR o.src ? 'ad_id' OR o.src ? 'extra_id')
+         GROUP BY 1, 2, 3, 4, 5 ORDER BY orders DESC LIMIT 300`,
       params,
     ),
     q<any>(`SELECT o.shop, coalesce(o.src->>'page', '') AS page, ${m} ${base} AND o.src ? 'page' GROUP BY 1, 2 ORDER BY orders DESC LIMIT 200`, params),

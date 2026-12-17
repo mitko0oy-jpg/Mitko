@@ -55,50 +55,63 @@
     try {
       utm = JSON.parse(store("session", "pr_utm") || "null");
     } catch (e) {}
+    // Keep every ID as text. Meta IDs can be larger than a safe JS integer.
     var uq = new URLSearchParams(location.search);
-    // A second tagged click can open in the very same tab. Keep the previous
-    // visit in the trail but do not reuse its lead, landing or source.
-    if (utm && typeof utm === "object") {
-      var incoming = {id:uq.get("utm_id")||uq.get("ad_id"),n:uq.get("utm_content"),t:uq.get("utm_term"),c:uq.get("utm_campaign"),aid:uq.get("od_ad")||(uq.get("utm_id")&&uq.get("ad_id"))};
-      var newClick = Object.keys(incoming).some(function(k){
-        return /^\d{3,30}$/.test(incoming[k]||"") && (utm.later || incoming[k] !== utm[k]);
+    var numeric = /^\d{3,30}$/;
+    var incoming = {};
+    var field = function (key) {
+      var values = uq.getAll(key).map(function (v) { return v.trim(); });
+      if (values.some(function (v) { return v !== values[0]; })) incoming.conflict = true;
+      return values[0] || "";
+    };
+    var pick = { s: "utm_source", m: "utm_medium", c: "utm_campaign", t: "utm_term", n: "utm_content", id: "utm_id" };
+    for (var pk in pick) {
+      var pv = field(pick[pk]);
+      if (pv) incoming[pk] = pv.slice(0, pk === "id" ? 40 : 120);
+    }
+    var od = field("od_ad"), ad = field("ad_id");
+    if (numeric.test(od) && numeric.test(ad) && od !== ad) incoming.conflict = true;
+    if (numeric.test(od)) incoming.aid = od;
+    else if (incoming.id && numeric.test(ad)) incoming.aid = ad;
+    if (!incoming.id && ad) incoming.id = ad.slice(0, 40);
+    var ck = uq.get("fbclid") ? "fbclid" : uq.get("gclid") ? "gclid" : uq.get("ttclid") ? "ttclid" : "";
+    if (ck) incoming.ck = ck;
+    // od_ad is our Meta parameter. A fast checkout can arrive with no visit ping.
+    if (numeric.test(od) && !incoming.s && (!ck || ck === "fbclid")) incoming.s = "facebook";
+    if (incoming.conflict) {
+      // Neither a guessed ID nor a fallback by creative name is safe here.
+      ["id", "aid", "c", "n", "t"].forEach(function (k) { delete incoming[k]; });
+    }
+    var tagged = Object.keys(incoming).length > 0;
+    // A second tagged click can open in the very same tab. This includes
+    // switching to a different campaign that has only names or a click key.
+    // Plain internal pages (checkout, thank you) retain the original session.
+    if (tagged && utm && typeof utm === "object") {
+      var internal = false;
+      try { internal = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (e) {}
+      var newClick = utm.later || Object.keys(incoming).some(function (k) {
+        if (internal && !ck && (k === "m" || (k === "s" && !utm.s))) return false;
+        return incoming[k] !== utm[k];
       });
-      if(newClick){
-        store("session","pr_sid",(sid=newId()));
-        store("session","pr_src","");
-        store("session","pr_path","[]");
-        if(noTrack)vid=sid;
-        utm=null;
+      // An organic click in the same tab may also contain fbclid. Never let
+      // the previous paid click take credit because the click-key type matches.
+      if (!internal && ck && ["id", "aid", "c", "n", "t", "m"].some(function (k) {
+        return utm[k] && !incoming[k];
+      })) newClick = true;
+      if (newClick) {
+        store("session", "pr_sid", (sid = newId()));
+        store("session", "pr_src", "");
+        store("session", "pr_path", "[]");
+        if (noTrack) vid = sid;
+        utm = null;
       }
     }
     if (!utm || typeof utm !== "object") {
-      var pick = { s: "utm_source", m: "utm_medium", c: "utm_campaign", t: "utm_term", n: "utm_content", id: "utm_id" };
-      var u = {};
-      var any = false;
-      for (var pk in pick) {
-        var pv = uq.get(pick[pk]);
-        if (pv) {
-          u[pk] = String(pv).slice(0, 120);
-          any = true;
-        }
-      }
-      var aid=uq.get("od_ad")||(u.id && uq.get("ad_id"));
-      if (/^\d{3,30}$/.test(aid||"")) { u.aid=aid; any=true; }
-      if (!u.id && uq.get("ad_id")) {
-        u.id = String(uq.get("ad_id")).slice(0, 40);
-        any = true;
-      }
-      var ck = uq.get("fbclid") ? "fbclid" : uq.get("gclid") ? "gclid" : uq.get("ttclid") ? "ttclid" : "";
-      // Meta's click id, kept as Meta keeps it (fb.1.<time>.<fbclid>) for when the pixel's own _fbc cookie is missing.
+      // Meta's click id is only kept as a fallback for the pixel's own _fbc.
       if (uq.get("fbclid") && !noTrack) store("local", "pr_fbc", "fb.1." + Date.now() + "." + String(uq.get("fbclid")).slice(0, 500));
-      if (ck) {
-        u.ck = ck;
-        any = true;
-      }
-      utm = {};
-      if (any) {
-        utm = u;
-        if (!noTrack) store("local", "pr_utm7", JSON.stringify({ at: Date.now(), u: u }));
+      utm = incoming;
+      if (tagged) {
+        if (!noTrack) store("local", "pr_utm7", JSON.stringify({ at: Date.now(), u: utm }));
       } else if (!noTrack) {
         try {
           var last = JSON.parse(store("local", "pr_utm7") || "null");
@@ -284,7 +297,7 @@
       } catch (e) {}
       if (ref === location.hostname.replace(/^www\./, "")) ref = "";
       source =
-        qs.get("fbclid") || /^\d{3,30}$/.test(qs.get("od_ad")||"") || /facebook|instagram|fb\.com|fb\.me/.test(ref) || /^(fb|facebook|ig|instagram)/i.test(qs.get("utm_source") || "")
+        qs.get("fbclid") || /^(fb|facebook|ig|instagram|meta)/i.test(incoming.s || "") || (!ck && !incoming.s && /facebook|instagram|fb\.com|fb\.me/.test(ref))
           ? "Facebook / Instagram"
           : qs.get("gclid") || qs.get("gbraid") || qs.get("wbraid")
             ? "Google реклама"
@@ -737,6 +750,12 @@
 
     document.addEventListener("input", later, true);
     document.addEventListener("change", later, true);
+    // Flush before the shop clears the form (AJAX checkouts may never fire
+    // pagehide). sendLead itself deduplicates unchanged form data.
+    document.addEventListener("submit", function (event) {
+      var phone = phoneField();
+      if (phone && phone.form === event.target) sendLead();
+    }, true);
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "hidden") {
         if (seenFrom) {

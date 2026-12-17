@@ -23,7 +23,8 @@ import { accountResults } from "./creative-results.mts";
 import { inHours } from "./ads-engine.mts";
 import { staleAds, creativeDecisions, PATTERNS, patternOf, learnPatterns } from "./creative-strategy.mts";
 import { bannerMemory, distinctIdeas, planEvidence, relevantBanners, type Banner } from "./banner-memory.mts";
-import { accountReport, adsSettings, adsetDefaults, goalsOf, guessLang, launchDraft, modeOf, saveDraft, sofiaDay, addDay } from "./ads.mts";
+import {trackingAudit,reviewTime} from "./ad-diagnostics.mts";
+import { getState, accountReport, adsSettings, adsetDefaults, goalsOf, guessLang, launchDraft, modeOf, saveDraft, sofiaDay, addDay } from "./ads.mts";
 import { ADS_MODEL, toolAnswer } from "./ads-ai.mts";
 import { journeyReport } from "./journey.mts";
 import { metaToken, uploadImage, MetaError } from "./meta.mts";
@@ -318,12 +319,14 @@ export async function planContext(account: string, opts: { adsetId?: string; lin
     for (const x of c.adsets || []) setLang.set(x.id, adsetLang(lang, { link: (x.ads || []).find((a: any) => a.link)?.link, name: x.name, campaign: c.name }));
   const langOfSet = (id: string) => LANG_BG[setLang.get(id) || lang] || setLang.get(id) || lang;
   const rulesForPlan=applicable(book,today,opts.adsetId?[opts.adsetId]:activeSets(rep).map((a:any)=>a.id));
+  const restricted=!!(rep.stale||!rep.finance||rep.finance.partial||rep.profit?.incompleteOrders);
   const data = {
+    financial_status: restricted?"insufficient":"model_only",
     ai_memory: {owner:ownerData(rulesForPlan), lessons:lessons(banners).slice(0,12), from:memory.from, to:memory.to, tracking_30d:rep.attribution30},
     account: { name: acc.name, currency: acc.currency, language: LANG_BG[lang] || lang, country: aconf.country || LANG_COUNTRY[lang] || "BG", mode },
     goals: { target_cpa_eur: g.targetCpa, max_cpa_eur: g.maxCpa, target_roas: g.targetRoas || null, daily_cap_eur: g.dailyCap, target_orders_day: g.targetOrdersDay || null },
     // What an order really leaves (without VAT, goods, courier, returns): the ad may cost at most `break_even_cpa_eur`.
-    profit: rep.profit?.be != null
+    profit: !restricted && rep.profit?.be != null
       ? {
           break_even_cpa_eur: rep.profit.be,
           taken_pct: rep.profit.takePct,
@@ -334,7 +337,7 @@ export async function planContext(account: string, opts: { adsetId?: string; lin
         }
       : undefined,
     period: `${rep.from} – ${rep.to} (14 дни)`,
-    totals: { spend: rep.totals.spend, orders: rep.totals.conv, cpa: rep.totals.cpa, ctr: rep.totals.ctr, cpm: rep.totals.cpm, roas: rep.totals.roas },
+    totals: { spend: rep.totals.spend, orders_modelled: rep.totals.conv, exact_orders: rep.finance?.orders, cpa: rep.totals.cpa, ctr: rep.totals.ctr, cpm: rep.totals.cpm, roas: rep.totals.roas },
     collect_rate_pct: rep.collect,
     avg_order_eur: rep.avgOrder,
     by_day: rep.daily,
@@ -358,7 +361,7 @@ export async function planContext(account: string, opts: { adsetId?: string; lin
       returned: a.returned || undefined,
       refused_pct_30d: a.fate?.refusal ?? undefined,
       parcels_done_30d: a.fate ? a.fate.taken + a.fate.returned || undefined : undefined,
-      profit_after_ad_eur: a.profit ?? undefined,
+      profit_after_ad_eur: restricted ? undefined : a.profit ?? undefined,
       entry_30d:a.entry,
       verdict: a.verdict?.label,
       why: a.verdict?.why,
@@ -470,6 +473,7 @@ export async function makePlan(
 
 ${adRules}
 Изведи в анализа какъв предишен резултат или бележка ползваш и какво точно ще измериш. За state=tracking първо изясни проследяването. За wait не обявявай победител. Една и съща поръчка може да участва в няколко наблюдения, не ги събирай.
+При financial_status=insufficient не изчислявай печалба, загуба или рентабилна цена и не предлагай увеличение на бюджета. Обясни какво липсва. При model_only сумите след реклама са прогнозни. Броят поръчки в ads и ad_sets и цената за поръчка са моделирани. Само exact_orders дава броя по точен номер.
 Как мислиш:
 - Реалните поръчки от OrderDesk и взетите пари са истината; покупките в Meta са само ориентир. Цена на поръчка спрямо целта, честота (умора), CTR (кука), лендинг (Clarity: скрол, активно време, rage клик) – кое къде губи.
 - Целта е печалба, не евтина поръчка: „profit“ казва колко най-много може да струва поръчка (break_even_cpa_eur – с ДДС, стоката, куриера и върнатите пратки). Реклама с евтини поръчки, но много върнати пратки (refused_pct_30d), е по-лоша от по-скъпа с малко откази – гледай profit_after_ad_eur. Развивай ъглите, които носят поръчки, които се вземат; не копирай тези, които носят откази.
@@ -1266,14 +1270,17 @@ export async function autoLight(account: string) {
 /** Each angle: how many ads, money, orders, price of an order, CTR – what the plans learn from. */
 function angleStats(rep: any, angleOf: Map<string, string>) {
   const m = new Map<string, any>();
+  const direct=new Map<string,any>((rep.finance?.details||[]).map((a:any)=>[a.id,a]));
   for (const a of flatAds(rep)) {
     if (!a.on && !a.spend) continue;
     const k = angleOf.get(a.id) || "";
-    const x = m.get(k) || { angle: k, ads: 0, on: 0, spend: 0, conv: 0, clicks: 0, impressions: 0, best: null as any, taken: 0, returned: 0, profit: null as number | null };
+    const x = m.get(k) || { angle: k, ads: 0, on: 0, spend: 0, conv: 0, exact: rep.finance?0:null, meta:0, clicks: 0, impressions: 0, best: null as any, taken: 0, returned: 0, profit: null as number | null };
     x.ads++;
     if (a.on) x.on++;
     x.spend += a.spend;
     x.conv += a.conv;
+    if(rep.finance)x.exact+=direct.get(a.id)?.orders||0;
+    x.meta+=a.purchases||0;
     x.taken += a.fate?.taken || 0;
     x.returned += a.fate?.returned || 0;
     if (a.profit != null) x.profit = (x.profit || 0) + a.profit;
@@ -1286,7 +1293,7 @@ function angleStats(rep: any, angleOf: Map<string, string>) {
     .map((x) => ({
       ...x,
       spend: r2(x.spend),
-      conv: r2(x.conv),
+      conv: r2(x.conv), meta:r2(x.meta),
       cpa: x.conv >= 0.5 ? r2(x.spend / x.conv) : null,
       ctr: x.impressions ? r2((x.clicks / x.impressions) * 100) : null,
       refusal: x.taken + x.returned ? r2((x.returned / (x.taken + x.returned)) * 100) : null,
@@ -1296,7 +1303,7 @@ function angleStats(rep: any, angleOf: Map<string, string>) {
 }
 
 export async function autoOverview(account: string) {
-  const { lang, mode } = await accountInfo(account);
+  const { lang, mode, conf } = await accountInfo(account);
   const co = companyId();
   const auto = await autoSettings();
   const rep: any = await accountReport(account, 14).catch(() => null);
@@ -1307,7 +1314,7 @@ export async function autoOverview(account: string) {
     const a: any = i.ad_id ? byAd.get(i.ad_id) : null;
     return a ? { ...i, result: { on: a.on, spend: a.spend, conv: a.conv, cpa: a.cpa, ctr: a.ctr, verdict: a.verdict } } : i;
   });
-  const [kc, lib, st, plans, jobs, market, made, memory, results, book] = await Promise.all([
+  const [kc, lib, st, plans, jobs, market, made, memory, output, book, state] = await Promise.all([
     kieConf(),
     libConf(),
     autoState(),
@@ -1316,19 +1323,27 @@ export async function autoOverview(account: string) {
     marketView(account),
     madeToday(account),
     rep ? bannerMemory(account, rep.account.currency, lang, rep.goals.targetCpa, rep.offerLimits).catch(() => null) : null,
-    rep ? accountResults(account, rep.account.currency, rep.goals.profitKeep, lang, !staleAds(rep)).catch(() => null) : null, readBook(account),
+    rep ? accountResults(account, rep.account.currency, rep.goals.profitKeep, lang, !staleAds(rep), rep.attribution30).catch(() => null) : null, readBook(account), getState(),
   ]);
   const envKey = !kc?.sealed && Boolean(await kieKey());
   const need = rep ? (await needOf(account, rep, auto)).sets : [];
   const recent = rep && rep.goals.lookbackDays !== 14 ? await accountReport(account, rep.goals.lookbackDays).catch(() => null) : rep;
+  const audit = output && rep ? trackingAudit(flatAds(rep), output) : null;
+  const results=output ? {...output,diagnosticAds:undefined} : null;
+  const review = recent && mode!=="manual" && conf.managed
+    ? reviewTime(state.lastEval?.[account],recent.goals) : null;
+  const partial=!!(!results || results.all.partial || !rep?.finance || rep.finance.partial || rep?.stale || rep?.profit?.incompleteOrders);
   const strategy = recent && memory ? {
-    days: recent.days, orders: recent.totals.orders, targetOrdersDay: recent.goals.targetOrdersDay,
+    days: recent.days, orders: recent.totals.orders, exact:recent.finance?.orders, targetOrdersDay: recent.goals.targetOrdersDay,
     dailyCap: recent.goals.dailyCap, synced: recent.account.synced_at,
     profitGoals: recent.goals.profitGoals, profitKeep: recent.goals.profitKeep, breakEven: recent.profit?.be ?? null,
     patterns: PATTERNS, decisions: creativeDecisions(recent, (await needOf(account, recent, auto)).sets, memory.rows),
   } : null;
   return {
-    controls:{create:creativeEnabled(auto,account),pending:recent?.proposals||[],actions:recent?.actions||[],goals:recent?.goals,ready:!!recent,sync:recent?.account.synced_at},
+    diagnostics:audit,
+    controls:{review,metaError:recent?.metaError,shopsPending:recent?.shopsPending,stale:!!recent?.stale, from:recent?.from, to:recent?.to, partial,
+      goalSource:recent?.profit?.on?"cost":recent?.goals.profitGoals?"fallback":"manual",
+      goalReason: recent?.goalReason, blockers:recent?.blocked||[], create:creativeEnabled(auto,account),pending:recent?.proposals||[],actions:recent?.actions||[],goals:recent?.goals,ready:!!recent,sync:recent?.account.synced_at},
     settings: { ...auto, accounts: undefined, account: auto.accounts[account] || {} },
     kie: { connected: Boolean(kc?.sealed) || envKey, fromEnv: envKey, last4: kc?.last4 || "", credits: kc?.credits ?? null, lastOk: kc?.last_ok || null, lastError: kc?.last_error || null },
     lib: { own: Boolean(lib?.sealed), last4: lib?.last4 || "" },
@@ -1338,7 +1353,7 @@ export async function autoOverview(account: string) {
     lang,
     country: auto.accounts[account]?.country || LANG_COUNTRY[lang] || "BG",
     ideas,
-    angles: rep ? angleStats(rep, angleOf) : [],
+    angles: rep ? angleStats(rep, angleOf).map(a=>partial?{...a,profit:null}:a) : [],
     memory,
     knowledge:{ book, kinds, method, today:sofiaDay(), tagged:rep?.attribution30,
       entryAds:rep?flatAds(rep).map((a:any)=>({id:a.id,name:a.name,group:a.adset_name,on:a.on,entry:a.entry,video:a.video,kind:a.cards?"Карусел":a.variants>1?"Варианти":"",thumb:a.on||a.entry?.paths?a.thumb:""})):null, lessons:memory?lessons(memory.rows):[] },

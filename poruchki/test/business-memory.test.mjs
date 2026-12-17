@@ -105,7 +105,8 @@ test("alternate tags and missing first touch require review before pausing or sw
   assert.equal(adTag("309","","utm_id={{campaign.id}}&utm_content={{ad.id}}"),"utm_content");
   assert.equal(adTag("309","https://shop.test/?utm_term=%7B%7Bad.id%7D%7D"),"utm_term");
   assert.equal(adTag("309","","utm_content={{ad.name}}&utm_term={{adset.id}}"),"");
-  assert.equal(adTag("309","","utm_id=405&ad_id=309"),"");
+  assert.equal(adTag("309","","utm_id=405&ad_id=309"),"ad_id");
+  assert.equal(adTag("309","","utm_id=405&ad_id=309",new Set(["309","405"])),"");
   assert.equal(adTag("309","","utm_id=309&utm_id=444"),"");
   const ads=[{id:"309",account_id:"a",active:true,name:"ad",tags:"utm_content={{ad.id}}"}];
   const order={id:1,ordered_at:"2026-03-06T12:00:00Z",stage:"delivered",src:{fine:"meta_ads",ad:"309",first:{at:"2026-03-06T11:00:00Z",fine:"meta_ads"},touches:1}};

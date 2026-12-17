@@ -40,7 +40,7 @@ export function resultsCard(r, enabled, cap) {
   if (!r) return '<div class="note">Отчетът за доставките не е достъпен в момента.</div>';
   const a = r.all, t = r.tracking;
   // Do not display whole-account spend / a partial sample of deliveries as a unit cost.
-  const partial=!!(t?.review||t?.conflicts||t?.group||t?.label||t?.active>t?.tagged+(t?.alternate||0)||a.orders<a.meta);
+  const partial=!!(a.partial||t?.later||t?.review||t?.conflicts||t?.group||t?.label||t?.active>t?.tagged+(t?.alternate||0)||a.orders<a.meta);
   const amount=(x,value)=>partial||x.orders<x.meta?"—":money(value);
   const table = (rows, label) => `<div class="scroll"><table class="tbl"><thead><tr><th>${label}</th>
       ${["Разход","Покупки в Meta","Поръчки по ID","Взети","Върнати","Цена за взета","Остатък"].map(x=>`<th class="r">${x}</th>`).join("")}
@@ -49,12 +49,12 @@ export function resultsCard(r, enabled, cap) {
     </tr>`).join("")}</tbody></table></div>`;
   return `<section class="card stack"><div class="row spread"><h2>Какво остава след реклама</h2><span class="muted small">30 дни · ${esc(r.from)} – ${esc(r.to)}</span></div>
     ${partial?'<div class="note">Проследяването е непълно или броят покупки се разминава. Скрихме остатъка и цените на поръчка и взета пратка, защото целият разход се сравнява само с разпознатите поръчки.</div>':""}
-    <div class="ap-stats">${metric("Остатък",amount(a,a.contribution))}${metric("Реклама",money(a.spend))}${metric("Цена за взета",amount(a,a.costDelivered))}${metric("Взети от приключилите",pct(a.deliveryPct))}${metric("Чакащи",num(a.open))}${metric("Цена на поръчка",amount(a,a.cpa))}</div>
+    <div class="ap-stats">${metric("Остатък",amount(a,a.contribution))}${metric("Реклама",money(a.spend))}${metric("Цена за взета",amount(a,a.costDelivered))}${metric("Взети от приключилите по ID",pct(a.deliveryPct))}${metric("Чакащи",num(a.open))}${metric("Цена на поръчка",amount(a,a.cpa))}</div>
     <div class="small">По номер на реклама са свързани <b>${num(a.orders)}</b> поръчки. Взети <b>${num(a.delivered)}</b> · върнати <b>${num(a.returned)}</b> · покупки в Meta <b>${num(a.meta)}</b>.</div>
-    ${t ? `<div class="note">Проследяване · ${num(t.tagged)} от ${num(t.active)} активни реклами имат точен номер в utm_id или ad_id. В други полета са настроени ${num(t.alternate||0)}. За 30 дни са разпознати ${num(t.other)} поръчки по уникален номер на реклама в друго поле. Извън сметката остават съвпаденията по име или етикет (${num(t.label)}), само по група или кампания (${num(t.group)}) и противоречивите номера (${num(t.conflicts)}).${!a.orders ? " Провери дали utm_id={{ad.id}} стига до поръчката. Без точна връзка не може да се оцени печалбата на банера." : ""}</div>` : ""}
-    ${a.costMissing ? '<div class="note">Липсва себестойност или продукт. Попълни данните в „Печалба“, за да видиш остатъка.</div>' : ""}
+    ${t ? `<div class="note">Проследяване · ${num(t.tagged)} от ${num(t.active)} активни реклами имат точен номер в utm_id, ad_id или od_ad. В други полета са настроени ${num(t.alternate||0)}. За 30 дни са разпознати ${num(t.other)} поръчки по уникален номер на реклама в друго поле. Извън сметката остават съвпаденията по име или етикет (${num(t.label)}), само по група или кампания (${num(t.group)}), противоречивите номера (${num(t.conflicts)}) и старите или неплатени посещения (${num(t.later)}).${!a.orders ? " Провери дали utm_id={{ad.id}} стига до поръчката. Без точна връзка не може да се оцени печалбата на банера." : ""}</div>` : ""}
+    ${a.costMissing ? '<div class="note">Провери продуктите, сумите, валутните курсове и себестойността в „Печалба“, за да видиш остатъка.</div>' : ""}
     ${a.courierEstimated ? `<div class="small muted">За ${num(a.courierEstimated)} поръчки доставката е изчислена приблизително.</div>` : ""}
-    ${a.breakEven != null ? `<div class="small">При завършените поръчки остават средно <b>${money(a.breakEven)}</b> за реклама на поръчка преди достигане на нулев резултат. ${a.target != null ? `При резерв ${pct(r.keep)} ориентирът е <b>${money(a.target)}</b>.` : "Провери разходите и офертата."}</div>` : ""}
+    ${a.breakEven != null ? `<div class="small">За ${num(a.delivered+a.returned)} приключили поръчки с точен номер остават средно <b>${money(a.breakEven)}</b> за реклама на поръчка преди достигане на нулев резултат. ${a.target != null ? `При резерв ${pct(r.keep)} ориентирът е <b>${money(a.target)}</b>.` : "Провери разходите и офертата."}</div>` : ""}
     ${offerCard(r.offers,enabled,cap)}
     ${reviewCard(r.reviews)}
     ${r.pages?.length ? `<details class="am-note"><summary>По пазар и продуктова страница</summary><p class="small muted">Пазарът е ориентировъчен според страницата, рекламната група, кампанията или езика на профила. При сменена реклама през периода разходът остава отделно.</p>${table(r.pages,"Пазар и страница")}</details>` : ""}
@@ -76,7 +76,7 @@ export function dailyCard(s, memory) {
   });
   return `<section class="card stack"><div class="row spread"><h2>План за днес</h2><span class="small muted">Последни данни от Meta · ${esc(when(s.synced))}</span></div>
     <div class="small">Цел за поръчка <b>${money(memory.target)}</b> · таван за деня <b>${money(s.dailyCap)}</b>
-    · ${num(s.orders)} поръчки за ${num(s.days)} дни${s.targetOrdersDay ? ` · цел ${num(s.targetOrdersDay)} на ден` : ""}.
+    · ${num(s.orders)} свързани поръчки за ${num(s.days)} дни${s.exact==null?"":" · "+num(s.exact)+" с точен номер"}${s.targetOrdersDay ? ` · цел ${num(s.targetOrdersDay)} на ден` : ""}.
     ${s.profitGoals ? `Зададен резерв ${pct(s.profitKeep)} при изчисляване на целите.` : 'Цената за поръчка е зададена ръчно. За изчисляване по разходите отвори „Цели“.'}</div>
     ${decisions.slice(0,2).join("") || '<div class="muted small">Няма активни рекламни групи. Провери връзката с Meta и избрания профил.</div>'}
     ${decisions.length > 2 ? `<details class="am-note"><summary>Още ${num(decisions.length-2)} групи</summary>${decisions.slice(2).join("")}</details>` : ""}

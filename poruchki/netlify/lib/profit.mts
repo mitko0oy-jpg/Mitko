@@ -9,9 +9,10 @@
 //
 // Над рентабилната цена всяка поръчка от реклама е на загуба. Целевата оставя `profitKeep`% за фирмата (целите).
 // Поръчка = както я брои двигателят: без отказаните преди изпращане, дублираните, изоставените и архивираните.
+import { incompleteCosts } from "./ad-reliability.mts";
 import { getSetting, q, setSetting } from "./db.mts";
 import { cKey, companyId } from "./tenant.mts";
-import { accSettings, companyShops, shopAcc, smeCovers, type ShopRow } from "./sales.mts";
+import { accSettings, companyShops, shopAcc, splitOrder, DELIVERED_AT, type ShopRow, type AccSettings } from "./sales.mts";
 
 export type CountryCost = {
   ship: number | null; // доставка на пратка, когато куриерът не я дава (чужбина през фулфилмънт); null = познава се
@@ -76,6 +77,7 @@ export type EconOrder = {
   physical: boolean; // има какво да се изпрати
   product: string; // най-скъпият ред – „офертата“
   missing: string[]; // продукти без себестойност в склада
+  invalidValue?: boolean; // непълни данни за сумата, валутата или ставката
   src?: any;
 };
 
@@ -111,6 +113,8 @@ export type Econ = {
   roasBe: number | null; // взети пари / разход, при който е на нула
   courierGuess: number; // поръчки с позната цена на куриера
   missing: string[];
+  incompleteOrders: number; // непълни данни за разходите или приходите
+  invalidValues: number; // липсващи суми, курсове или ставки
   few: boolean; // под 20 приключили поръчки – числата са ориентир
 };
 
@@ -157,6 +161,9 @@ export function summarize(list: EconOrder[], opts: { prior?: number; keep?: numb
     roasBe: be > 0 ? r2((gross * take) / be) : null,
     courierGuess: real.filter((o) => o.courierGuess).length,
     missing: [...missing].slice(0, 30),
+    // Account targets project both possible outcomes, even on historical returns.
+    incompleteOrders: real.filter(o=>incompleteCosts({...o,stage:"pending"})).length,
+    invalidValues: real.filter(o=>o.invalidValue).length,
     few: c.t + c.r < 20,
   };
 }
@@ -171,6 +178,17 @@ const sofiaDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone
 
 // ---------- loading ----------
 
+// Match the accounting breakdown for mixed baskets, product-specific rates,
+// shipping and discounts. Keep the existing VAT registration cutoff.
+export function orderValue(row: any, shop: ShopRow | undefined, acc: AccSettings, registered: boolean) {
+  const gross = Number(row.total_eur) || 0;
+  const valid = row.total_eur != null && Number.isFinite(Number(row.total_eur)) &&
+    (row.currency === "EUR" || Number(row.fx) > 0);
+  const items = Array.isArray(row.items) ? row.items.filter(Boolean) : [];
+  const sale = registered && shop ? splitOrder({...row,items}, acc, shop) : null;
+  return {gross, net:sale?.net ?? gross, invalidValue:!valid || (registered && (!sale || sale.vatMissing))};
+}
+
 /** Поръчките от последните `days` дни с всичко за сметката (само тези магазини, ако са дадени). */
 export async function econOrders(opts: { shops?: string[]; days?: number; set?: ProfitSettings } = {}) {
   const co = companyId();
@@ -181,14 +199,16 @@ export async function econOrders(opts: { shops?: string[]; days?: number; set?: 
   const params: unknown[] = [co, days];
   if (opts.shops) params.push(opts.shops);
   const rows = await q<any>(
-    `WITH c AS (SELECT lower(btrim(l.product)) AS p, sum(l.units * i.unit_cost)::float AS cost
+    `WITH c AS (SELECT lower(btrim(l.product)) AS p, CASE WHEN bool_and(coalesce(i.unit_cost,0)>0) THEN sum(l.units * i.unit_cost)::float END AS cost
                   FROM stock_links l JOIN stock_items i ON i.id = l.item_id WHERE i.company_id = $1 GROUP BY 1)
-     SELECT o.id, o.shop, o.stage, (o.ordered_at AT TIME ZONE 'Europe/Sofia')::date::text AS day, coalesce(o.total_eur, 0)::float AS gross,
+     SELECT o.id, o.shop, o.stage, (o.ordered_at AT TIME ZONE 'Europe/Sofia')::date::text AS day, o.total_eur::float AS total_eur,
+            o.currency, o.fx, o.total, o.items, o.discount, o.shipping, o.country, o.delivered_at,
+            to_char(${DELIVERED_AT} AT TIME ZONE 'Europe/Sofia', 'YYYY-MM-DD') AS delivered_day,
             o.courier_cost::float AS courier, o.src, x.cogs, x.missing, x.product, coalesce(x.physical, false) AS physical
        FROM orders o JOIN shops s ON s.id = o.shop
       CROSS JOIN LATERAL (
-        SELECT coalesce(sum(it.qty * c.cost), 0)::float AS cogs,
-               array_remove(array_agg(DISTINCT CASE WHEN c.cost IS NULL AND NOT it.digital THEN it.name END), NULL) AS missing,
+        SELECT coalesce(sum(it.qty * c.cost) FILTER (WHERE NOT it.digital), 0)::float AS cogs,
+               array_remove(array_agg(DISTINCT CASE WHEN c.cost IS NULL AND NOT it.digital THEN coalesce(nullif(it.name, ''), 'Без име') END), NULL) AS missing,
                (array_agg(it.name ORDER BY it.digital, it.total DESC))[1] AS product,
                bool_or(NOT it.digital) AS physical
           FROM (SELECT btrim(coalesce(e->>'name', '')) AS name, coalesce(e->>'digital', '') = 'true' AS digital,
@@ -220,7 +240,7 @@ export async function econOrders(opts: { shops?: string[]; days?: number; set?: 
     const sc = countryOf.get(r.shop) || { country: "??", vat: 0 };
     const cost = set.countries[sc.country] || cleanCost({});
     const registered = vatFrom ? r.day.slice(0, 7) >= vatFrom : false;
-    const gross = Number(r.gross) || 0;
+    const value = orderValue(r, shopOf.get(r.shop), acc, registered);
     // Без редове (стари поръчки) – приема се, че е изпратено нещо; само с дигитални продукти – нищо за пращане.
     const physical = r.product ? r.physical === true : true;
     const guess = cost.ship ?? median(known.get(sc.country) || []) ?? allKnown ?? 5;
@@ -231,9 +251,7 @@ export async function econOrders(opts: { shops?: string[]; days?: number; set?: 
       country: sc.country,
       stage: r.stage,
       day: r.day,
-      gross,
-      // the EU small-enterprise scheme (Счетоводство → Настройки): no VAT abroad from its start
-      net: registered && !smeCovers(acc, sc.country, r.day) ? gross / (1 + sc.vat / 100) : gross,
+      ...value,
       cogs: Number(r.cogs) || 0,
       courier,
       courierGuess: physical && !(r.courier != null && r.courier > 0),

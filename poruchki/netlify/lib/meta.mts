@@ -325,10 +325,17 @@ export function newAdTags(link:string,template:string){
   const parts=(template||"").replace(/^[?&]/,"").split("&").filter(x=>x && !qs.has(x.split("=")[0]));
   const params=new URLSearchParams(parts.join("&"));
   const has=(k:string)=>params.has(k)||qs.has(k);
+  // Do not publish a new ad with an old ad's identifier, including
+  // a fixed one in the link when the template also carries a macro.
+  for(const key of ["od_ad","ad_id","utm_id","utm_source","utm_medium","utm_content","utm_term","utm_campaign"]){
+    const values=[...qs.getAll(key),...params.getAll(key)].map(v=>v.trim());
+    if(new Set(values).size>1)throw new MetaError("Различни стойности за "+key+". Провери адреса на рекламата.");
+    if((key==="od_ad"||key==="ad_id")&&values.length&&values[0]!=="{{ad.id}}")
+      throw new MetaError("Адресът съдържа фиксиран "+key+". Използвай чист адрес за новата реклама.");
+  }
   if(!has("utm_source"))parts.push("utm_source=facebook");
   if(!has("utm_medium")&&!has("utm_id"))parts.push("utm_medium=paid");
-  if(!["od_ad","utm_id","utm_term","utm_content","utm_campaign"].some(k=>(qs.get(k)||params.get(k))==="{{ad.id}}")){
-    if(has("od_ad")) throw new MetaError("Адресът вече съдържа фиксиран od_ad. Използвай чист адрес за новата реклама.");
+  if(!["od_ad","ad_id","utm_id","utm_term","utm_content","utm_campaign"].some(k=>(qs.get(k)||params.get(k))==="{{ad.id}}")){
     parts.push((has("utm_id")?"od_ad":"utm_id")+"={{ad.id}}");
   }
   return parts.join("&");

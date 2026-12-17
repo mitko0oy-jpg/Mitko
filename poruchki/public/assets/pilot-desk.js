@@ -1,3 +1,4 @@
+import {auditPanel,auditSummary,bindAudit,reviewSummary} from "./ad-diagnostics.js";
 import {api,esc,num,ago} from "./app.js";
 import {editRule} from "./business-memory.js";
 
@@ -32,7 +33,7 @@ const modes={
   semi:["С одобрение","Системата подготвя предложения. Промените по рекламите и бюджетите изискват одобрение."],
   auto:["Автономен","Системата изпълнява разрешените действия по график и в рамките на лимитите."]
 };
-const tabs={home:"Обзор",flow:"Роли на рекламите",ideas:"План и идеи",book:"AI памет",market:"Конкуренти",gear:"Настройки"};
+const tabs={home:"Обзор",audit:"Диагностика",flow:"Роли на рекламите",ideas:"План и идеи",book:"AI памет",market:"Конкуренти",gear:"Настройки"};
 const money=v=>v==null?"—":Number(v).toLocaleString("bg-BG",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
 const modeButtons=(ov,admin)=>Object.entries(modes).map(([m,[name]])=>`<button type="button" aria-pressed="${ov.mode===m}" data-control="${m}" ${admin?"":"disabled"}>${icon(m)}${name}</button>`).join("");
 const heading=(label,small="")=>`<div class="pd-heading"><h2>${label}</h2><span>${small}</span></div>`;
@@ -82,8 +83,9 @@ function decisions(ov,E){
       const effect=x.kind==="budget"?money(from)+" → "+money(to)+" на ден":x.kind==="pause"?"Рекламата спира да се показва.":x.kind==="swap"?"Новата реклама заменя сегашната.":x.kind==="launch_draft"?"Пуска се готова реклама в групата.":"Подготви различен вариант.";
       return `<article><div><span class="pd-kicker">${title}</span><b>${esc(x.object_name||x.name)}</b><div class="pd-detail">${esc(x.reason)}</div><strong>${effect}</strong></div>
       ${semi&&E.admin?`<div class="row"><button type="button" class="btn sm" data-decline="${esc(x.id)}">Откажи</button><button type="button" class="btn sm primary" data-approve="${esc(x.id)}">Одобри</button></div>`:""}</article>`;
-    }).join("")||`<p class="pd-detail">${semi?"Няма чакащи предложения.":"В момента няма предложения за промяна."}</p>`}
-    <div class="row spread pd-bottom">${semi&&E.admin?'<button class="btn sm" id="pdPropose" type="button">Провери и предложи</button>':`<span class="pd-detail">${ov.mode==="auto"?"Изпълнението зависи от лимитите и актуалността на данните.":"Изпълнението е ръчно от таблото."}</span>`}<a class="pd-link" href="#tablo">Към таблото ${icon("arrow")}</a></div>
+    }).join("")||`<p class="pd-detail">${semi?"Няма чакащи предложения.":"В момента няма предложения за промяна."} ${c.partial?"Преди промяна на бюджета провери данните в „Диагностика“.":""}</p>`}
+    ${reviewSummary(ov)}
+    <div class="row spread pd-bottom">${semi&&E.admin&&!c.stale?'<button class="btn sm" id="pdPropose" type="button">Провери и предложи</button>':`<span class="pd-detail">${ov.mode==="auto"?"Изпълнението зависи от лимитите и актуалността на данните.":"Изпълнението е ръчно от таблото."}</span>`}<a class="pd-link" href="#tablo">Към таблото ${icon("arrow")}</a></div>
   </section>`;
 }
 
@@ -96,6 +98,7 @@ function overview(ov,E){
   return `<div class="pd-heading"><h2>Резултати</h2><span>Последни 30 дни</span></div>
   <div class="pd-metrics">${metrics.map(([ic,label,v,sub])=>`<div><div>${icon(ic)}${label}</div><b>${v}</b><span>${sub}</span></div>`).join("")}</div>
   ${a&&(a.meta>a.orders||review)?'<div class="pd-attribution">Meta и магазинът отчитат покупките по различен начин. Взетите и върнатите пратки тук са само от поръчките с точен номер на реклама.</div>':""}
+  ${auditSummary(ov)}
   <div class="pd-grid">${decisions(ov,E)}<div class="pd-aside">
     <section class="card">${heading("Проследяване",icon("flow"))}
     <p class="pd-detail">${active.length?`Номерът е получен от сайта за <b>${num(active.filter(x=>x.entry?.visits).length)} от ${num(active.length)}</b> активни реклами през последните 24 часа.`:"Няма данни за активни реклами."}</p>
@@ -116,8 +119,9 @@ export function deskHeader(ov,E){
     <span>AI банери <b>${ov.controls.create&&ov.mode!=="manual"&&E.acc().managed&&ov.kie.connected&&ov.settings.perDay?"по график":"ръчно"}</b></span>
     ${ov.mode!=="manual"?`<span>През ${num(g.checkEveryHours)} ч · ${g.hoursFrom}–${g.hoursTo} ч</span>`:""}<a href="#celi">Цели и лимити</a></div>
   </section>
-  <div class="pd-nav" role="group" aria-label="Автопилот">${Object.entries(tabs).filter(([key])=>key!=="gear"||E.admin).map(([key,title])=>`<button type="button" data-panel="${key}">${icon(key)}${title}${key==="home"&&ov.mode==="semi"&&ov.controls.pending.length?`<b>${num(ov.controls.pending.length)}</b>`:""}</button>`).join("")}</div>
-  <div class="stack" id="pd-home">${overview(ov,E)}</div>`;
+  <div class="pd-nav" role="group" aria-label="Автопилот">${Object.entries(tabs).filter(([key])=>key!=="gear"||E.admin).map(([key,title])=>`<button type="button" data-panel="${key}">${icon(key==="audit"?"chart":key)}${title}${key==="home"&&ov.mode==="semi"&&ov.controls.pending.length?`<b>${num(ov.controls.pending.length)}</b>`:""}</button>`).join("")}</div>
+  <div class="stack" id="pd-home">${overview(ov,E)}</div>
+  <div id="pd-audit" data-pane="audit" class="stack" hidden>${auditPanel(ov)}</div>`;
 }
 
 
@@ -228,5 +232,5 @@ export function bindDesk(ov,E,reload){
       if(E.st.acc===account&&E.st.tab==="avtopilot"){E.st.rep=null;await reload()}
     }
   });
-  bindRoles(ov,E);show(E.st.pilotPanel||"home");
+  bindAudit(ov);bindRoles(ov,E);show(E.st.pilotPanel||"home");
 }

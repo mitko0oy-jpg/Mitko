@@ -375,12 +375,15 @@ async function detail(id: number) {
     `SELECT v.device, v.country, v.city, v.source, v.landing, v.page, v.pages, v.first_at, v.last_at,
             (SELECT count(*) FROM visits b WHERE v.vid <> '' AND b.shop = v.shop AND b.vid = v.vid AND b.first_at <= $3::timestamptz + interval '10 minutes')::int AS browser_visits
        FROM leads l JOIN visits v ON v.shop = l.shop AND v.sid = l.sid
-      WHERE l.shop IN (SELECT id FROM shops WHERE company_id = $4)
+      WHERE l.shop = $6 AND l.shop IN (SELECT id FROM shops WHERE company_id = $4)
         AND (l.id = $5
-             OR ($5::bigint IS NULL AND ((l.phone <> '' AND $1 <> '' AND ${P9("l.phone")} = ${P9("$1")}) OR (l.email <> '' AND lower($2) = l.email))
+             OR ($5::bigint IS NULL AND NOT l.known
+                 AND ((l.phone <> '' AND $1 <> '' AND ${P9("l.phone")} = ${P9("$1")})
+                   OR ((l.phone = '' OR $1 = '') AND l.email <> '' AND lower($2) = l.email))
+                 AND l.last_at <= $3::timestamptz + interval '10 minutes'
                  AND l.first_at BETWEEN $3::timestamptz - interval '1 day' AND $3::timestamptz + interval '10 minutes'))
-      ORDER BY l.last_at DESC LIMIT 1`,
-    [o.phone || "", o.email || "", o.ordered_at, companyId(), o.lead_id ?? null],
+      ORDER BY (l.phone <> '' AND $1 <> '') DESC, l.last_at DESC, l.id DESC LIMIT 1`,
+    [o.phone || "", o.email || "", o.ordered_at, companyId(), o.lead_id ?? null, o.shop],
   ).catch(() => null);
   // Held as a duplicate: the order it repeats.
   const dup = o.dup_of

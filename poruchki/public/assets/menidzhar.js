@@ -324,15 +324,17 @@ function viewTablo() {
     </section>
     <section class="tiles am-tiles">
       ${tile("Разход", money(t.spend), `${r.days === 1 ? "днес" : `${r.days} дни`} · ${money(r.totalBudget)}/ден бюджет · таван ${money(g.dailyCap)}`)}
-      ${tile("Поръчки", f2(t.conv), `${num(t.orders)} вързани в OrderDesk · Meta: ${f2(t.purchases)} · 1 покупка ≈ ${f2(r.ratio)} поръчки`)}
-      ${tile("Цена на поръчка", `<span class="${cpaCls}">${money(t.cpa)}</span>`, `цел ${money(g.targetCpa)} · макс. ${money(g.maxCpa)}${r.profit?.on ? " (по печалба)" : ""}`)}
+      ${tile("Поръчки по модел", f2(t.conv), `${num(t.orders)} вързани в OrderDesk · Meta: ${f2(t.purchases)} · 1 покупка ≈ ${f2(r.ratio)} поръчки`)}
+      ${tile("Цена по модел", `<span class="${cpaCls}">${money(t.cpa)}</span>`, `цел ${money(g.targetCpa)} · макс. ${money(g.maxCpa)}${r.profit?.on ? " (по печалба)" : ""}`)}
       ${tile("Очаквани взети пари", money(t.value), `ROAS ${f2(t.roas)}${g.targetRoas ? ` (цел ${f2(g.targetRoas)})` : ""} · взети пратки ${f2(r.collect)}% · ср. поръчка ${money(r.avgOrder)}`)}
       ${
-        t.profit != null
+        t.profit != null && !r.stale && r.finance && !r.finance.partial
           ? `<a class="tile" href="#pechalba"><div class="lbl">Моделна прогноза след реклама</div><div class="big ${t.profit >= 0 ? "ok" : "err"}">${money(t.profit)}</div><div class="sub">${esc(`поръчка може да струва до ${money(r.profit.be)} · ${f2(r.profit.takePct)}% взети`)}${r.profit.on ? "" : ` · <span class="${r.profit.be < g.maxCpa ? "err" : ""}">целите не са по печалба ›</span>`}</div></a>`
           : ""
       }
     </section>
+    ${r.totals.unassigned?`<div class="note">${money(r.totals.unassigned)} от разхода са извън текущата структура. Сумата е включена в общия разход само веднъж.</div>`:""}
+    ${r.finance?.partial?'<p class="pd-detail">При непълно проследяване скриваме прогнозата след реклама. Поръчките и цената по модел включват оценки от Meta.</p>':""}
     ${financePanel(r,admin)}
     ${r.cycle?`<section class="card stack"><strong>Преглед на 72 часа · ${esc(r.from)} – ${esc(r.to)}</strong><div>Три завършени дни по София. Пазим новите и входящите реклами и техните бюджети. При несигурно проследяване първо провери данните. Увеличение се предлага само при достатъчно приключили поръчки и положителен резултат при повече връщания.</div><div class="muted small">Промените изискват одобрение. Числата се обновяват отделно.</div></section>`:""}
     ${chart(r.daily)}
@@ -490,9 +492,9 @@ function renderTree() {
         ? `<span class="muted small">${money(o.lifetime)} общо</span>`
         : `<span class="muted small">${o.level === "adset" && o.cbo ? "CBO" : "–"}</span>`;
   const ordersCell = (o) =>
-    `${o.estimated ? `<span title="оценка по покупките в Meta">≈</span>` : ""}<b>${f2(o.conv)}</b>${o.orders ? `<div class="muted small">${num(o.orders)} реални${o.returned ? ` · ${num(o.returned)} върн.` : ""}</div>` : o.purchases ? `<div class="muted small">Meta ${f2(o.purchases)}</div>` : ""}`;
+    `${o.estimated ? `<span title="оценка по покупките в Meta">≈</span>` : ""}<b>${f2(o.conv)}</b>${o.orders ? `<div class="muted small">${num(o.orders)} свързани${o.returned ? ` · ${num(o.returned)} върн.` : ""}</div>` : o.purchases ? `<div class="muted small">Meta ${f2(o.purchases)}</div>` : ""}`;
   const profitCell = (o) =>
-    o.profit == null
+    o.profit == null || st.rep.stale || !st.rep.finance || st.rep.finance.partial
       ? `<td class="r">–</td>`
       : `<td class="r ${o.profit >= 0 ? "ok" : "err"}" title="поръчки × какво оставя една поръчка − разходът (таб „Печалба“)">${money(o.profit)}${o.fate?.refusal != null ? `<div class="muted small" title="върнати пратки от поръчките ѝ за 30 дни">${pctTxt(o.fate.refusal)} върн. (${num(o.fate.taken + o.fate.returned)})</div>` : ""}</td>`;
   const cells = (o) => `<td class="r">${money(o.spend)}</td><td class="r">${ordersCell(o)}</td><td class="r ${cpaCls(o)}">${money(o.cpa)}</td>${profitCell(o)}
@@ -525,7 +527,7 @@ function renderTree() {
     }
   }
   $("tree").innerHTML = rows.length
-    ? `<table class="tbl am-tbl"><thead><tr><th>Име</th><th class="r">Бюджет/ден</th><th class="r">Разход</th><th class="r">Поръчки</th><th class="r">Цена/поръчка</th><th class="r">Печалба</th><th class="r">CTR</th><th class="r">CPM</th><th class="r">Честота</th><th class="r">Лендинг</th><th></th><th></th></tr></thead><tbody>${rows.join("")}</tbody></table>`
+    ? `<table class="tbl am-tbl"><thead><tr><th>Име</th><th class="r">Бюджет/ден</th><th class="r">Разход</th><th class="r">Поръчки</th><th class="r">Цена/поръчка</th><th class="r">Прогноза</th><th class="r">CTR</th><th class="r">CPM</th><th class="r">Честота</th><th class="r">Лендинг</th><th></th><th></th></tr></thead><tbody>${rows.join("")}</tbody></table>`
     : `<div class="muted">Няма ${onlyOn ? "работещи " : ""}кампании в този профил${st.rep.account.synced_at ? "" : " – натисни „Обнови от Meta“"}.</div>`;
   const tree = $("tree");
   tree.querySelectorAll("[data-tw]").forEach(

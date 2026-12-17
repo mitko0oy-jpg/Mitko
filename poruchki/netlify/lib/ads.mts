@@ -1,6 +1,7 @@
 import {checkStats,outdated,readPenalty} from "./reliable-read.mts";
 import { applicable, forbiddenCopy, readBook } from "./business-memory.mts";
 import {entryReport,entryReason,checkEntry} from "./entry-ads.mts";
+import { goalBlock } from "./ad-diagnostics.mts";
 import { exactAd } from "./ad-source.mts";
 // Рекламен мениджър: Meta рекламите на фирмата, управлявани от OrderDesk.
 //  - syncMeta(): профилите, кампаниите, ад сетовете, рекламите и числата по дни → meta_* (в синхронизацията на 30 мин).
@@ -20,7 +21,7 @@ import { budgetLimit, keyFor, localLimit } from "./offer-goals.mts";
 import { adsetLang, LANG_COUNTRY, LANG_NAMES } from "./countries.mts";
 import { clarityPages, pathOf } from "./clarity.mts";
 import { notifyTeam } from "./chat.mts";
-import {dueReview,reviewActions} from "./review-window.mts";
+import {dueReview,reviewActions,type BlockedAction} from "./review-window.mts";
 import { adFinance } from "./ad-finance.mts";
 import { accountLedger, breakEven, takeOf, type Econ } from "./profit.mts";
 import {
@@ -428,12 +429,11 @@ export function matcher(objs: Obj[]) {
     byLabel.get(k)!.push(o);
   }
   return (src: any): { ad?: Obj; adset?: Obj; campaign?: Obj } | null => {
-    if (!src) return null;
+    if (!src || src.later || src.ad_conflict || (src.fine && src.fine!=="meta_ads")) return null;
     const ids = [src.extra_id,src.ad_id, src.ad, src.adset, src.campaign].filter(isId);
-    for (const id of ids) {
-      const o = byId.get(String(id).trim());
-      if (o?.level === "ad") return { ad: o };
-    }
+    const direct = new Set(ids.map(v=>String(v).trim()).filter(id=>byId.get(id)?.level==="ad"));
+    if(direct.size>1)return null;
+    if(direct.size===1)return {ad:byId.get([...direct][0])!};
     const camps = find("campaign", [src.campaign, ...ids]);
     const sets = find("adset", [src.adset, ...ids]);
     let ads = find("ad", [src.ad]);
@@ -444,9 +444,9 @@ export function matcher(objs: Obj[]) {
     };
     if (ads.length > 1 && sets.length) narrow((a) => sets.some((s) => s.id === a.adset_id));
     if (ads.length > 1 && camps.length) narrow((a) => camps.some((c) => c.id === a.campaign_id));
-    if (ads.length) return { ad: ads[0] };
-    if (sets.length) return { adset: sets[0] };
-    if (camps.length) return { campaign: camps[0] };
+    if (ads.length===1) return { ad: ads[0] };
+    if (sets.length===1) return { adset: sets[0] };
+    if (camps.length===1) return { campaign: camps[0] };
     return null;
   };
 }
@@ -527,7 +527,7 @@ export async function accountReport(account: string, days: number, now = new Dat
     // Since when orders are tied to their ads at all: the first order with an ad (the utm tracking began 23.11.2026).
     one<any>(
       `SELECT (min(o.ordered_at) AT TIME ZONE 'Europe/Sofia')::date::text AS d FROM orders o JOIN shops sh ON sh.id = o.shop
-        WHERE sh.company_id = $1 AND (o.src ? 'ad_id' OR o.src ? 'ad' OR o.src ? 'campaign')`,
+        WHERE sh.company_id = $1 AND (o.src ? 'extra_id' OR o.src ? 'ad_id' OR o.src ? 'ad' OR o.src ? 'campaign')`,
       [co],
     ),
     entryReport(account,today),
@@ -536,13 +536,14 @@ export async function accountReport(account: string, days: number, now = new Dat
   // Orders → ads.
   const match = matcher(allObjs);
   const knownAds = new Set<string>(allObjs.filter(a=>a.level==="ad").map(a=>a.id));
-  const tracking = { conflicts: 0, exact: 0, other: 0, label: 0, group: 0, active: 0, tagged: 0, alternate:0, byTag:{} as Record<string,number>, review:0 };
+  const ownAds = new Set(allObjs.filter(a=>a.level==="ad" && a.account_id===account).map(a=>a.id));
+  const tracking = { conflicts: 0, later:0, exact: 0, other: 0, label: 0, group: 0, active: 0, tagged: 0, alternate:0, byTag:{} as Record<string,number>, review:0 };
 
   const per = new Map<string, M>(); // object id → orders in the period
   // The correction of Meta's purchases is learnt only where it can be: ads that carry the utm parameters, on the days
   // since orders are tied to ads. Elsewhere a missing order means "not tracked", not "not real".
   const ratioFrom = [addDay(today, -13), track?.d || today].sort()[1];
-  const tracked = new Set(objs.filter((o) => o.level === "ad" && /utm_/i.test(`${o.info?.url_tags || ""} ${o.info?.link || ""}`)).map((o) => o.id));
+  const tracked = new Set(objs.filter((o) => o.level === "ad" && /(?:utm_|(?:^|[?& ])(?:od_ad|ad_id)=)/i.test(`${o.info?.url_tags || ""} ${o.info?.link || ""}`)).map((o) => o.id));
   const per14 = { orders: 0, purchases: stats14.filter((r: any) => r.day >= ratioFrom && tracked.has(r.ad_id)).reduce((a: number, r: any) => a + r.purchases, 0) };
   const shopsSeen = new Map<string, number>();
   const aov: number[] = [];
@@ -550,15 +551,24 @@ export async function accountReport(account: string, days: number, now = new Dat
   let taken30 = 0;
   const fate30 = new Map<string, { t: number; r: number }>(); // ad → taken / returned parcels in 30 days (for its refusals)
   for (const o of orders) {
-    if(cycle&&(o.day>today||o.archived_at))continue;
-    const m = match(o.src);
+    if(o.day>today || o.archived_at)continue;
+    const src=o.src;
+    const ids=new Set([src.extra_id,src.ad_id,src.ad,src.adset,src.campaign]
+      .map(v=>String(v??"").trim()).filter(id=>knownAds.has(id)));
+    if(src.later || src.ad_conflict || ids.size>1 || (src.fine && src.fine!=="meta_ads")){
+      if(o.stage!=="canceled"&&o.day>=from30&&[...ids].some(id=>ownAds.has(id))){
+        if(src.ad_conflict||ids.size>1)tracking.conflicts++;
+        else tracking.later++;
+      }
+      continue;
+    }
+    const m = match(src);
     const obj = m?.ad || m?.adset || m?.campaign;
     if (!obj || obj.account_id !== account) continue;
     shopsSeen.set(o.shop, (shopsSeen.get(o.shop) || 0) + 1);
     const real = o.stage !== "canceled";
     if (real && !o.archived_at && o.day >= from30 && o.day <= today) {
-      const src = o.src;
-      const key = String(src.ad_id || "").trim() || String(src.ad || "").trim();
+      const key = String(src.extra_id || src.ad_id || src.ad || "").trim();
       if (!m?.ad) tracking.group++;
       else if (exactAd(src,knownAds) === m.ad.id) {
         if (key === m.ad.id) tracking.exact++;
@@ -567,7 +577,7 @@ export async function accountReport(account: string, days: number, now = new Dat
       else if ([src.ad_id, src.ad, src.adset, src.campaign].some(v => String(v || "").trim() === m.ad!.id)) tracking.conflicts++;
       else tracking.label++;
     }
-    if (m?.ad && (o.stage === "delivered" || o.stage === "returned")) {
+    if (m?.ad && exactAd(src,knownAds)===m.ad.id && (o.stage === "delivered" || o.stage === "returned")) {
       const f = fate30.get(m.ad.id) || (fate30.set(m.ad.id, { t: 0, r: 0 }), fate30.get(m.ad.id)!);
       if (o.stage === "delivered") f.t++;
       else f.r++;
@@ -597,11 +607,13 @@ export async function accountReport(account: string, days: number, now = new Dat
   // Profit: what an order may cost (the shops of the account – set in the goals, or where its ads' orders went).
   const accShops = s.accounts[account]?.shop ? [s.accounts[account].shop] : [...shopsSeen.keys()];
   const missingSources=shops.filter(sh=>sh.active&&(!accShops.length||accShops.includes(sh.id))&&outdated(sh)).map(sh=>sh.label);
+  const metaError=!!acc.last_error;
   if(missingSources.length)acc.last_error=[acc.last_error,"Непотвърдени поръчки от "+missingSources.join(", ")].filter(Boolean).join(" · ");
   const hold=staleAds({account:acc});
   const ledger = await accountLedger(accShops, g0.profitKeep).catch(() => null);
   const econ: Econ | null = ledger?.econ ?? null;
-  const profitOn = !!(g0.profitGoals && econ && econ.be >= 0.5 && econ.orders >= 10);
+  const goalReason=goalBlock(econ);
+  const profitOn = !!(g0.profitGoals && !goalReason);
   if (profitOn) g = { ...g0, targetCpa: Math.max(0.5, econ!.target), maxCpa: Math.max(0.5, econ!.be) };
   // One ad: its own share of taken parcels (pulled to the account's while it has few) → its break-even price.
   const adBe = (id: string) => {
@@ -703,7 +715,7 @@ export async function accountReport(account: string, days: number, now = new Dat
 
   // A row above the ads: the ads' own profit + the orders tied only to the ad set / campaign at the account's price.
   const profitOf = (m: M, under: any[]) => {
-    if (!econ) return null;
+    if (!econ || econ.incompleteOrders) return null;
     const conv = convOf(m.orders, m.purchases, ratio);
     const adsConv = under.reduce((a, x) => a + (x.conv || 0), 0);
     const adsProfit = under.reduce((a, x) => a + (x.profit || 0) + x.spend, 0);
@@ -717,7 +729,7 @@ export async function accountReport(account: string, days: number, now = new Dat
     tracking.active++;
     const e=entries.get(a.id);
     const tag=e?.tag;
-    if(tag==="utm_id"||tag==="ad_id") tracking.tagged++;
+    if(tag==="utm_id"||tag==="ad_id"||tag==="od_ad") tracking.tagged++;
     else if(tag) tracking.alternate++;
     if(tag)tracking.byTag[tag]=(tracking.byTag[tag]||0)+1;
     if(e?.review&&!e.hold)tracking.review++;
@@ -739,6 +751,7 @@ export async function accountReport(account: string, days: number, now = new Dat
       id: a.id,
       level: "ad",
       offerKey, offerLimit, entry:entries.get(a.id),
+      reserved:/[?& ](?:od_ad|ad_id)=/i.test(" "+(a.info?.url_tags||"")+" "+(a.info?.link||"")),
       name: a.name,
       adset_id: a.adset_id,
       campaign_id: a.campaign_id,
@@ -763,8 +776,8 @@ export async function accountReport(account: string, days: number, now = new Dat
       ...mt,
       // Refused / returned parcels of its orders in 30 days, and money left after the ad (expected, at its rate).
       fate: pb ? { taken: pb.t, returned: pb.r, refusal: pb.t + pb.r ? r2((pb.r / (pb.t + pb.r)) * 100) : null, take: pb.take } : null,
-      be: pb?.be ?? null,
-      profit: pb ? r2(mt.conv * pb.be - mt.spend) : null,
+      be: econ?.incompleteOrders ? null : pb?.be ?? null,
+      profit: pb && !econ?.incompleteOrders ? r2(mt.conv * pb.be - mt.spend) : null,
     };
   });
 
@@ -828,7 +841,16 @@ export async function accountReport(account: string, days: number, now = new Dat
   const totalBudget = r2(boxes.filter((b) => b.active).reduce((a, b) => a + (b.budget || 0), 0));
   const tot = zero();
   for (const c of campRows) add(tot, c.m);
-  const totals = { ...metrics(tot), profit: profitOf(tot, adRows) };
+  // Include billed rows even after an ad or its parent was archived. Never
+  // redistribute these amounts to the surviving ads or their campaigns.
+  const represented=new Set(adRows.filter(a=>campById.has(setById.get(a.adset_id)?.campaign_id)).map(a=>a.id));
+  let unassigned=0;
+  for(const row of stats)if(!represented.has(row.ad_id)){
+    unassigned+=eur(row.spend);
+    add(tot,{spend:eur(row.spend),impressions:row.impressions,clicks:row.clicks,reach:row.reach,purchases:row.purchases,
+      value:eur(row.value),lpv:row.lpv,atc:row.atc,checkouts:row.checkouts});
+  }
+  const totals = { ...metrics(tot), profit: unassigned?null:profitOf(tot, adRows), unassigned:r2(unassigned) };
 
   const result = decide({
     goals: g,
@@ -852,8 +874,9 @@ export async function accountReport(account: string, days: number, now = new Dat
     drafts: drafts.map((d: any) => ({ id: Number(d.id), adsetId: d.adset_id, name: d.name })),
   });
 
-  const finance=ledger ? adFinance(ledger.orders,adRows,knownAds,from,today,g0.profitKeep,totals.spend,ledger.econ.takePct) : null;
-  if(cycle)result.actions=reviewActions(result.actions,adRows,finance,staleAds({account:acc}),g.minOrdersToScale);
+  const finance=ledger ? adFinance(ledger.orders,adRows,knownAds,from,today,g0.profitKeep,totals.spend,ledger.econ.takePct,{...tracking,unassigned,stale:hold}) : null;
+  const blocked:BlockedAction[]=[];
+  if(cycle)result.actions=reviewActions(result.actions,adRows,finance,hold,g.minOrdersToScale,blocked);
   const strip = ({ m, ...rest }: any) => rest;
   const verdict = (id: string) => {
     if(hold)return null;
@@ -882,8 +905,8 @@ export async function accountReport(account: string, days: number, now = new Dat
     days,
     mode,
     goals: g,
-    finance,cycle,
-    attribution30: tracking, offerLimits: limits,
+    finance,cycle, blocked, goalReason, stale:hold, metaError, shopsPending:missingSources,
+    attribution30: {...tracking,stale:hold}, offerLimits: limits,
     manualGoals: profitOn ? { targetCpa: g0.targetCpa, maxCpa: g0.maxCpa } : null,
     profit: econ
       ? { on: profitOn, wanted: g0.profitGoals, keep: g0.profitKeep, shops: accShops, ...econ }

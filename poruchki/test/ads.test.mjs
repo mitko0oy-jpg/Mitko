@@ -305,7 +305,7 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   await order(107, "pending", { channel: "google_ads", ad: "Winner" });
   // The tracking began days ago (an older order tied to an ad).
   await db.query(`INSERT INTO orders (shop, cb_id, order_no, ordered_at, day, cb_status, total, total_eur, src) VALUES ('bg', 99, '99', now() - interval '9 days', (now() - interval '9 days')::date, 'completed', 30, 30, '{"channel":"meta","campaign":"Стара кампания"}')`);
-  await db.end();
+  await db.query("UPDATE shops SET synced_at = now() - interval '4 hours' WHERE id = 'bg'");
 
   // Sync: the structure (two pages of ads), the days, the frequency.
   const sy = await api("/api/ads/sync", { account: "act_111" });
@@ -317,7 +317,19 @@ test("connect, sync, the report with real orders, the three modes, undo, new ads
   assert.equal(insightCalls.length, 1);
   assert.ok(insightCalls[0].until > insightCalls[0].since);
 
+  // A fresh Meta report cannot compensate for a stale order feed.
+  const stale = (await api("/api/ads/report?account=act_111&days=3")).data;
+  assert.equal(stale.stale, true);
+  assert.match(stale.account.last_error, /BeeVenom BG/);
+  assert.deepEqual(stale.actions, []);
+  assert.equal(stale.tree[0].adsets[0].ads[0].verdict, null);
+  await db.query("UPDATE shops SET synced_at = now() WHERE id = 'bg'");
+  await db.end();
+
   let rep = (await api("/api/ads/report?account=act_111&days=3")).data;
+  assert.equal(rep.stale, false);
+  assert.equal(rep.finance.partial, true);
+  assert.equal(rep.finance.cpa, null);
   assert.equal(rep.finance.orders,4);
   assert.equal(rep.finance.details.find(a=>a.id==="3001").orders,4);
   assert.equal(rep.finance.forecast,null,"No cost for orders without items");
@@ -657,8 +669,43 @@ test("profit: what an order may cost, by shop, offer, country and ad; the goals 
   const offerV = pf.data.shops.find((s) => s.id === "bg").offers.find((o) => o.name === "Пакет 3+2");
   assert.equal(offerV.perTaken, 20, "60 / 1,2 = 50 − 25 − 4,50 − 0,50");
 
+  // A shop without product lines must not drive profit-based decisions, even
+  // if other orders already meet the minimum number of closed parcels.
+  const report = async () => (await api("/api/ads/report?account=act_111&days=7")).data;
+  let rep = await report();
+  assert.ok(rep.profit.incompleteOrders > 0);
+  assert.equal(rep.totals.profit, null);
+  assert.equal(rep.tree.flatMap(c => c.adsets.flatMap(s => s.ads)).find(a => a.id === "3002").profit, null);
+
+  // Switched on: the manual prices remain in effect until the ledger is ready.
+  const on = await api("/api/ads/settings", { accounts: { act_111: { goals: { ...rep.goals, profitGoals: true, profitKeep: 20 } } } });
+  assert.equal(on.status, 200);
+  const blocked = async (reason) => {
+    const r = await report();
+    assert.equal(r.profit.wanted, true);
+    assert.equal(r.profit.on, false);
+    assert.deepEqual([r.goals.targetCpa, r.goals.maxCpa], [12, 20]);
+    assert.match(r.goalReason, reason);
+    return r;
+  };
+  await blocked(/себестойност/);
+  await db.query("UPDATE orders SET items = $1, courier_cost = 4 WHERE shop = 'bg' AND cb_id < 5000", [JSON.stringify(gel)]);
+
+  // A non-EUR amount with no usable exchange rate is not a known margin.
+  await db.query("UPDATE orders SET currency = 'HUF', fx = 0 WHERE shop = 'bg' AND cb_id = 5001");
+  assert.equal((await blocked(/курс/)).profit.invalidValues, 1);
+  await db.query("UPDATE orders SET currency = 'EUR', fx = 1 WHERE shop = 'bg' AND cb_id = 5001");
+
+  // 19 closed orders, despite more than 20 placed. Restore the deliveries
+  // to verify that the same configuration becomes eligible without a save.
+  await db.query("UPDATE orders SET cb_status = 'pending' WHERE shop = 'bg' AND cb_id BETWEEN 5001 AND 5013");
+  assert.equal((await blocked(/20/)).profit.finished, 19);
+  await db.query("UPDATE orders SET cb_status = 'completed' WHERE shop = 'bg' AND cb_id BETWEEN 5001 AND 5013");
+
   // The ad whose parcels come back may cost less.
-  let rep = (await api("/api/ads/report?account=act_111&days=7")).data;
+  rep = await report();
+  assert.equal(rep.profit.incompleteOrders, 0);
+  assert.equal(rep.goalReason, "");
   const flat = rep.tree.flatMap((c) => c.adsets.flatMap((x) => x.ads));
   const a2 = flat.find((a) => a.id === "3002");
   assert.equal(a2.fate.returned, 3);
@@ -667,11 +714,7 @@ test("profit: what an order may cost, by shop, offer, country and ad; the goals 
   assert.equal(a2.profit, Math.round((a2.conv * a2.be - a2.spend) * 100) / 100);
   assert.equal(typeof rep.totals.profit, "number");
 
-  // Switched on: the goals come from the profit (the ones in the fields stay as a reserve).
-  // (Meta was disconnected above, so the goals are taken from the report – as the page sends all of them.)
-  const on = await api("/api/ads/settings", { accounts: { act_111: { goals: { ...rep.goals, profitGoals: true, profitKeep: 20 } } } });
-  assert.equal(on.status, 200);
-  rep = (await api("/api/ads/report?account=act_111&days=7")).data;
+  // The goals now come from the profit (the manual ones stay as a reserve).
   assert.equal(rep.profit.on, true);
   assert.equal(rep.goals.maxCpa, rep.profit.be);
   assert.equal(rep.goals.targetCpa, Math.round(rep.profit.be * 0.8 * 100) / 100);
@@ -686,6 +729,21 @@ test("profit: what an order may cost, by shop, offer, country and ad; the goals 
   assert.deepEqual([selected.mode,selected.goals.checkEveryHours,selected.goals.lookbackDays,selected.goals.profitKeep],["semi",72,3,20]);
   const cycle=(await api("/api/ads/report?account=act_111&days=3")).data;
   assert.equal(cycle.to,YDAY);assert.ok(cycle.cycle);
+
+  // The seven-day view still includes today. Losing ad metadata must never
+  // drop its billed spend, nor credit a remembered or conflicting ad ID.
+  await db.query(`INSERT INTO meta_stats (company_id, account_id, ad_id, day, spend, purchases)
+    VALUES (1, 'act_111', '9999', $1, 3.25, 1)`, [TODAY]);
+  await db.query(`UPDATE orders SET src = src || '{"later":true}'::jsonb WHERE shop = 'bg' AND cb_id = 101`);
+  await db.query(`UPDATE orders SET src = src || '{"extra_id":"3002"}'::jsonb WHERE shop = 'bg' AND cb_id = 102`);
+  const gap = await report();
+  assert.equal(gap.totals.unassigned, 3.25);
+  assert.equal(gap.totals.spend, rep.totals.spend + 3.25);
+  assert.equal(gap.totals.purchases, rep.totals.purchases + 1);
+  assert.equal(gap.totals.profit, null);
+  assert.deepEqual([gap.attribution30.later, gap.attribution30.conflicts], [1, 1]);
+  assert.equal(gap.totals.orders, rep.totals.orders - 2);
+  assert.equal(gap.finance.orders, rep.finance.orders - 2);
   await db.end();
 });
 

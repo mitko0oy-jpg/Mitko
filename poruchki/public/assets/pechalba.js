@@ -40,30 +40,34 @@ function accountCard(a) {
   const goalsNow = a.manual || { targetCpa: g.targetCpa, maxCpa: g.maxCpa };
   if (p.be == null)
     return `<section class="card stack"><h2>${esc(a.name)}</h2><div class="note">Още няма поръчки, вързани с този профил${p.shops?.length ? "" : " – избери магазина му в „Цели и правила“"}. Щом има, тук излиза колко най-много може да струва една поръчка.</div></section>`;
-  const lose = p.be < 0.5;
+  const incomplete=!!(p.incompleteOrders||p.invalidValues||p.missing?.length);
+  const lose = !incomplete && p.be <= 0;
   const keepEur = p.be - p.target;
-  const t = a.totals || {};
+  const t = {...a.totals};
+  if(a.partial||incomplete)t.profit=null;
   return `<section class="card stack am-pf">
     <div class="row spread"><h2>Колко може да струва една поръчка – ${esc(a.name)}</h2><span class="muted small">поръчките от последните ${num(pv.days)} дни · ${esc((p.shops || []).join(", "))}</span></div>
+    ${a.goalReason && !p.wanted?`<div class="note">Целта по печалба не се прилага. ${esc(a.goalReason)}</div>`:""}
+    ${a.partial?'<div class="note">Прогнозата е скрита заради непълни или неактуални данни. <a href="#avtopilot">Виж Автопилот</a></div>':""}
     ${lose ? `<div class="note err"><b>Тези поръчки губят пари и без реклама</b> – след ДДС, стоката, куриера и върнатите пратки не остава нищо. Провери цените на офертите и себестойността в Склад.</div>` : ""}
     <div class="tiles am-tiles">
-      <div class="tile" style="cursor:default"><div class="lbl">Рентабилна цена на поръчка</div><div class="big ${lose ? "err" : ""}">${m(p.be)}</div><div class="sub">над нея всяка поръчка от реклама е на загуба</div></div>
-      <div class="tile" style="cursor:default"><div class="lbl">Целева цена</div><div class="big">${m(p.target)}</div><div class="sub">оставя ${E.f2(p.keep)}% (${m(keepEur)}) от всяка поръчка за фирмата</div></div>
+      <div class="tile" style="cursor:default"><div class="lbl">Рентабилна цена на поръчка</div><div class="big ${lose ? "err" : ""}">${incomplete?"—":m(p.be)}</div><div class="sub">среден праг по данни на магазина</div></div>
+      <div class="tile" style="cursor:default"><div class="lbl">Целева цена</div><div class="big">${incomplete?"—":m(p.target)}</div><div class="sub">резерв ${E.f2(p.keep)}% ${incomplete?"":"("+m(keepEur)+")"}</div></div>
       <div class="tile" style="cursor:default"><div class="lbl">Взети пратки</div><div class="big">${E.pctTxt(p.takePct)}</div><div class="sub">${p.takeRaw != null ? `от ${num(p.finished)} приключили: ${E.pctTxt(p.takeRaw)}` : "още няма приключили"}${p.few ? " · малко данни, дърпа се към обичайното" : ""}</div></div>
-      <div class="tile" style="cursor:default"><div class="lbl">Печалба след рекламата</div><div class="big ${cls(t.profit)}">${m(t.profit)}</div><div class="sub">${esc(dm(a.from))}–${esc(dm(a.to))} · разход ${m(t.spend)} · ${E.f2(t.conv)} поръчки по ${m(t.cpa)}</div></div>
+      <div class="tile" style="cursor:default"><div class="lbl">Прогноза след реклама</div><div class="big ${cls(t.profit)}">${m(t.profit)}</div><div class="sub">${esc(dm(a.from))}–${esc(dm(a.to))} · разход ${m(t.spend)} · ${E.f2(t.conv)} поръчки по модел · ${m(t.cpa)}</div></div>
     </div>
-    <div class="am-pf-math small">
+    ${incomplete?"":`<div class="am-pf-math small">
       <div><b>От взета поръчка:</b> средна поръчка ${m(p.gross)}${p.net !== p.gross ? ` → без ДДС ${m(p.net)}` : " (без ДДС – фирмата не е регистрирана за тези месеци)"} − стока ${m(p.cogs)} − куриер ${m(p.courier)}${p.fulfil ? ` − фулфилмънт ${m(p.fulfil)}` : ""} − други ${m(p.other)} = <b>${m(p.perTaken)}</b></div>
       <div><b>Върната пратка струва:</b> ${m(p.perReturned)} (доставка, пътят обратно${p.fulfil ? ", фулфилмънт" : ""} и другите; стоката се връща в склада)</div>
       <div><b>Рентабилна цена:</b> ${E.pctTxt(p.takePct)} × ${m(p.perTaken)} − ${E.pctTxt(Math.round((100 - p.takePct) * 100) / 100)} × ${m(p.perReturned)} = <b>${m(p.be)}</b>${p.roasBe ? ` · ROAS (взети пари / разход) на нула: ${E.f2(p.roasBe)}` : ""}</div>
-    </div>
-    ${p.missing?.length ? `<div class="note small">Без себестойност в Склад (броят се като 0 € и печалбата излиза по-голяма): ${p.missing.slice(0, 8).map(esc).join(", ")}${p.missing.length > 8 ? ` и още ${p.missing.length - 8}` : ""}. <a href="/sklad/">Свържи ги в Склад ›</a></div>` : ""}
+    </div>`}
+    ${p.missing?.length ? `<div class="note small">Липсва себестойност в склада за: ${p.missing.slice(0, 8).map(esc).join(", ")}${p.missing.length > 8 ? ` и още ${p.missing.length - 8}` : ""}. <a href="/sklad/">Свържи ги в Склад ›</a></div>` : ""}
     ${p.courierGuess > p.orders * 0.3 ? `<div class="note small">За ${num(p.courierGuess)} от ${num(p.orders)} поръчки куриерът още не е дал цена – взета е от „Разходи по държави“ долу или средната. Попълни там цената на пратка за чужбина.</div>` : ""}
     <div class="am-pf-use ${p.on ? "on" : ""}">
       ${
         p.on
           ? `<div><b>✓ Рекламният мениджър ползва тези цени</b> – спира реклама над ${m(g.maxCpa)} на поръчка и скалира до ${m(g.targetCpa)}. Реклама с повече върнати пратки получава по-ниска граница. <span class="muted">(В „Цели“ бяха целева ${m(goalsNow.targetCpa)}, макс. ${m(goalsNow.maxCpa)}.)</span></div>`
-          : `<div>${p.wanted ? `<b>Включено, но още не се ползва</b> – ${lose ? "поръчките губят и без реклама" : "трябват поне 10 поръчки"}. ` : ""}Сега рекламният мениджър съди по целите от „Цели“: целева <b>${m(goalsNow.targetCpa)}</b>, макс. <b>${m(goalsNow.maxCpa)}</b>${goalsNow.maxCpa > p.be && !lose ? ` – <span class="err">максимумът е над рентабилната цена с ${m(goalsNow.maxCpa - p.be)}: поръчки между ${m(p.be)} и ${m(goalsNow.maxCpa)} губят пари</span>` : ""}.</div>`
+          : `<div>${p.wanted ? `<b>Включено, но още не се ползва</b> – ${esc(a.goalReason || "изчакват се данни")}. ` : ""}Сега рекламният мениджър съди по целите от „Цели“: целева <b>${m(goalsNow.targetCpa)}</b>, макс. <b>${m(goalsNow.maxCpa)}</b>${goalsNow.maxCpa > p.be && !lose && !incomplete ? ` – <span class="err">максимумът е над рентабилната цена с ${m(goalsNow.maxCpa - p.be)}: поръчки между ${m(p.be)} и ${m(goalsNow.maxCpa)} губят пари</span>` : ""}.</div>`
       }
       ${
         E.admin
@@ -79,7 +83,7 @@ const dm = (d) => (d ? `${d.slice(8)}.${d.slice(5, 7)}` : "");
 
 /** The ads of the account by the money they leave (14 days). */
 function adsCard(a) {
-  if (!a.ads?.length || a.profit?.be == null) return "";
+  if (!a.ads?.length || a.partial || a.profit?.incompleteOrders || a.profit?.be == null) return "";
   const rows = a.ads
     .map((x) => {
       const f = x.fate;
@@ -90,12 +94,12 @@ function adsCard(a) {
         <td class="small">${x.verdict && x.verdict.v !== "off" ? `<span class="am-v ${x.verdict.v}">${esc(x.verdict.label)}</span>` : ""}</td></tr>`;
     })
     .join("");
-  return `<section class="card stack"><h2>Рекламите по печалба <span class="muted small">${esc(dm(a.from))}–${esc(dm(a.to))}, губещите първи</span></h2>
+  return `<section class="card stack"><h2>Прогноза по реклами <span class="muted small">${esc(dm(a.from))}–${esc(dm(a.to))}, от най-ниска към най-висока</span></h2>
     <div class="scroll"><table class="tbl am-tbl"><thead><tr><th>Реклама</th><th class="r">Разход</th><th class="r">Поръчки</th><th class="r">Цена/поръчка</th>
       <th class="r" title="върнати и отказани пратки от поръчките ѝ за 30 дни (от колко приключили)">% върнати</th>
       <th class="r" title="рентабилната цена за тази реклама – по нейния % върнати пратки (докато са малко – по профила)">Може до</th>
-      <th class="r" title="поръчки × какво оставя една поръчка − разходът">Печалба</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="muted small" style="margin:0">„Печалба“ = поръчките × какво оставя една поръчка (с ДДС, стоката, куриера и върнатите пратки) − разходът за рекламата. Реклама с много върнати пратки може да губи, дори поръчката ѝ да е евтина.</p></section>`;
+      <th class="r" title="поръчки × какво оставя една поръчка − разходът">Прогноза</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="muted small" style="margin:0">Прогноза = поръчките × какво оставя една поръчка (с ДДС, стоката, куриера и върнатите пратки) − разходът за рекламата. Реклама с много върнати пратки може да губи, дори поръчката ѝ да е евтина.</p></section>`;
 }
 
 /** Every shop of the company and its offers (the most expensive line of the order). */
@@ -105,8 +109,8 @@ function shopsCard() {
       <td class="r">${num(x.orders)}${x.canceled ? `<div class="muted small">+${num(x.canceled)} отказ.</div>` : ""}</td>
       <td class="r">${E.pctTxt(x.takePct)}${x.finished ? `<div class="muted small">от ${num(x.finished)}</div>` : ""}</td>
       <td class="r">${m(x.gross)}</td><td class="r">${m(x.cogs)}</td><td class="r">${m(x.courier)}</td>
-      <td class="r">${m(x.perTaken)}</td><td class="r">${m(x.perReturned)}</td>
-      <td class="r ${x.be < 0.5 ? "err" : ""}"><b>${m(x.be)}</b></td><td class="r">${m(x.target)}</td></tr>`;
+      ${x.incompleteOrders?`<td colspan="4" class="pd-caution">Провери разходите за ${num(x.incompleteOrders)} поръчки</td>`:`<td class="r">${m(x.perTaken)}</td><td class="r">${m(x.perReturned)}</td>
+      <td class="r ${x.be < 0.5 ? "err" : ""}"><b>${m(x.be)}</b></td><td class="r">${m(x.target)}</td>`}</tr>`;
   const body = pv.shops.map((s) => row(s, true) + (s.offers.length > 1 ? s.offers.map((o) => row(o, false)).join("") : "")).join("");
   return `<section class="card stack"><h2>По магазини и оферти <span class="muted small">последните ${num(pv.days)} дни</span></h2>
     <p class="muted small" style="margin:0">Офертата е най-скъпият ред в поръчката. „Рентабилна“ – колко най-много може да струва една поръчка от реклама за тази оферта; „целева“ оставя ${E.f2(pv.keep)}% за фирмата. Ако една оферта има много по-ниска рентабилна цена, рекламата ѝ трябва отделен ад сет или по-висока цена.</p>
@@ -144,7 +148,7 @@ function bind() {
       E.toast(msg);
       await viewPechalba(E);
     });
-  if ($("pfOn")) $("pfOn").onclick = save(() => ({ profitGoals: true, profitKeep: keep() }), "Рекламният мениджър ползва цените по печалба.");
+  if ($("pfOn")) $("pfOn").onclick = save(() => ({ profitGoals: true, profitKeep: keep() }), "Запазено. Целта се прилага при достатъчно данни.");
   if ($("pfOff")) $("pfOff").onclick = save(() => ({ profitGoals: false, profitKeep: keep() }), "Пак ползва целите от „Цели“.");
   if ($("pfSave")) $("pfSave").onclick = save(() => ({ profitKeep: keep() }), "Запазено.");
   if ($("pfCosts"))

@@ -8,12 +8,12 @@ import {adTag,exactAd} from "./ad-source.mts";
 
 type Ad={id:string;account_id:string;changed?:string;name:string;tags?:string;link?:string;active?:boolean};
 function empty(){
-  return {visits:0,paths:0,taken:0,refused:0,closed:0,both:0,middle:0,role:"unknown",repeated:false,first:0,assists:0,otherAd:0,otherChannel:0,unclear:0,delivered:0,returned:0,
+  return {visits:0,checkout:0,filling:0,forms:0,paths:0,taken:0,refused:0,closed:0,both:0,middle:0,role:"unknown",repeated:false,first:0,assists:0,otherAd:0,otherChannel:0,unclear:0,delivered:0,returned:0,
     manual:false,hold:false,review:false,captured:0,single:0,tag:"",closers:[] as {id:string;name:string;orders:number}[]};
 }
 export type Entry=ReturnType<typeof empty>;
 
-type Visit={u:any;visits:number;at:Date};
+type Visit={u:any;lead?:any;visits:number;at:Date;checkout?:number;filling?:number};
 export function entryRoles(ads:Ad[],account:string,orders:any[],locks:string[],visits:Visit[]=[]){
   const known=new Set(ads.map(a=>a.id));
   const own=new Map(ads.filter(a=>a.account_id===account).map(a=>[a.id,a]));
@@ -27,11 +27,18 @@ export function entryRoles(ads:Ad[],account:string,orders:any[],locks:string[],v
     return !!ad && (!ad.changed || sofiaDay(at)>ad.changed);
   };
   for(const id of locks) if(own.has(id))row(id).manual=true;
+  const visitAd=(u:any)=>!u || u.later || u.conflict ? "" :
+    exactAd({extra_id:u.aid,ad_id:u.id,ad:u.n,adset:u.t,campaign:u.c},known);
   for(const v of visits){
-    const u=v.u;
-    if(!u||u.later)continue;
-    const id=exactAd({extra_id:u.aid,ad_id:u.id,ad:u.n,adset:u.t,campaign:u.c},known);
-    if(id&&eligible(id,new Date(v.at).getTime()))row(id).visits+=Number(v.visits);
+    const id=visitAd(v.u);
+    if(!id||!eligible(id,new Date(v.at).getTime()))continue;
+    const r=row(id);
+    r.visits+=Number(v.visits);
+    r.checkout+=Number(v.checkout||0);
+    r.filling+=Number(v.filling||0);
+    // One lead per (shop,sid). Count an actual match independently of
+    // checkout pings: fast submits can reach the server before the next ping.
+    if(visitAd(v.lead)===id)r.forms+=Number(v.visits);
   }
   const seen=new Set<string>();
   for(const o of orders){
@@ -103,7 +110,7 @@ export function entryRoles(ads:Ad[],account:string,orders:any[],locks:string[],v
     }
   }
   for(const ad of own.values()){
-    const tag=adTag(ad.id,ad.link,ad.tags);
+    const tag=adTag(ad.id,ad.link,ad.tags,known);
     const check=!tag||(!["utm_id","ad_id","od_ad"].includes(tag)&&!roles.get(ad.id)?.captured);
     if(roles.has(ad.id) || ad.active){
       const r=row(ad.id);
@@ -161,11 +168,15 @@ export async function entryReport(account:string,today:string){
        AND o.ordered_at >= ($2::date AT TIME ZONE 'Europe/Sofia')
        AND o.ordered_at < (($3::date + 1) AT TIME ZONE 'Europe/Sofia')
        AND (o.src->'first'->>'fine'='meta_ads' OR o.src->>'channel'='meta' OR o.src ? 'ad_path')`,[co,addDays(today,-29),today]),
-    q<Visit>(`SELECT v.utm AS u,count(*)::int AS visits,max(v.first_at) AS at
-       FROM visits v JOIN shops sh ON sh.id=v.shop WHERE sh.company_id=$1
+    q<Visit>(`SELECT v.utm AS u, l.utm AS lead, count(*)::int AS visits, max(v.first_at) AS at,
+       count(*) FILTER (WHERE v.reached IN ('checkout','filling','ordered'))::int AS checkout,
+       count(*) FILTER (WHERE v.reached IN ('filling','ordered'))::int AS filling
+       FROM visits v JOIN shops sh ON sh.id=v.shop
+       LEFT JOIN leads l ON l.shop=v.shop AND l.sid=v.sid AND NOT l.known
+       WHERE sh.company_id=$1
        AND v.first_at>=now()-interval '24 hours' AND v.utm IS NOT NULL AND NOT (v.utm ? 'later')
-       AND (v.source ~* 'facebook|instagram|^fb|^ig|meta' OR v.utm->>'ck'='fbclid' OR v.utm ? 'aid')
-       GROUP BY v.utm`,[co]),
+       AND (v.source ~* 'facebook|instagram|^fb|^ig|meta' OR v.utm->>'ck'='fbclid' OR v.utm->>'s' ~* 'facebook|instagram|^fb|^ig|meta')
+       GROUP BY v.utm, l.utm, (v.first_at AT TIME ZONE 'Europe/Sofia')::date`,[co]),
   ]);
   const locks=applicable(book,today).filter(e=>e.kind==="entry").map(e=>e.text);
   return entryRoles(ads,account,orders,locks,visits);

@@ -392,18 +392,20 @@ function planCard() {
   if (!plans.length) return "";
   return `<section class="card stack"><h2>Анализ и стратегия</h2>
     <p class="muted small" style="margin:0">Какво казват данните, какво работи и защо, откъде идват клиентите, какво прави конкуренцията – и защо са тези нови реклами.</p>
+    <p class="pd-detail">Запазени планове към посочената дата. Прогнозите в тях използват данните от деня на анализа.</p>
     ${plans.map((n, i) => `<details class="am-note"${i === 0 ? " open" : ""}><summary><b>${esc(when(n.created_at))}</b></summary><div class="am-pre">${esc(n.text)}</div></details>`).join("")}</section>`;
 }
 
 function anglesCard() {
   const rows = (ov.angles || []).filter((a) => a.spend > 0 || a.on);
   if (!rows.length) return "";
-  const g = E.acc()?.goals || {};
+  const g = ov.controls.goals || E.acc()?.goals || {};
   return `<section class="card stack"><h2>Ъгли – кое послание носи поръчки</h2>
-    <p class="muted small" style="margin:0">Всяка реклама има ъгъл (основното послание). Новите от автопилота го носят от идеята; старите ги определя Claude при плана. Последните 14 дни.</p>
-    <div class="scroll"><table class="tbl"><thead><tr><th>Ъгъл</th><th class="r">Реклами</th><th class="r">Разход</th><th class="r">Поръчки</th><th class="r">€/поръчка</th><th class="r" title="върнати и отказани пратки от поръчките на рекламите с този ъгъл, 30 дни">% върнати</th><th class="r" title="очакваната печалба след рекламата (таб „Печалба“)">Печалба</th><th class="r">CTR</th><th>Най-добра</th></tr></thead><tbody>${rows
+    <p class="muted small" style="margin:0">Последните 14 дни. Отделно са показани покупките в Meta, поръчките с точен номер и оценката на модела. Връщанията са за 30 дни. Цената е по модела.
+    ${ov.controls.partial?"Прогнозата в евро е скрита заради непълни данни. Виж „Диагностика“.":"Прогнозата използва средния марж и не включва фиксираните разходи."}</p>
+    <div class="scroll"><table class="tbl"><thead><tr><th>Ъгъл</th><th class="r">Реклами</th><th class="r">Разход</th><th class="r">Meta</th><th class="r">Точни</th><th class="r">По модел</th><th class="r">€/поръчка</th><th class="r" title="върнати и отказани пратки от поръчките на рекламите с този ъгъл, 30 дни">% върнати</th><th class="r" title="очакваната печалба след рекламата (таб „Печалба“)">Прогноза</th><th class="r">CTR</th><th>Най-ниска цена по модел</th></tr></thead><tbody>${rows
       .map(
-        (a) => `<tr><td><b>${a.angle ? esc(a.angle) : `<span class="muted">без ъгъл (още няма план)</span>`}</b></td><td class="r">${num(a.on)}<span class="muted">/${num(a.ads)}</span></td><td class="r">${E.money(a.spend)}</td><td class="r">${E.f2(a.conv)}</td>
+        (a) => `<tr><td><b>${a.angle ? esc(a.angle) : `<span class="muted">без ъгъл (още няма план)</span>`}</b></td><td class="r">${num(a.on)}<span class="muted">/${num(a.ads)}</span></td><td class="r">${E.money(a.spend)}</td><td class="r">${a.meta==null?"—":num(a.meta)}</td><td class="r">${a.exact==null?"—":num(a.exact)}</td><td class="r">${E.f2(a.conv)}</td>
         <td class="r ${a.cpa == null ? "" : a.cpa <= g.targetCpa ? "ok" : a.cpa > g.maxCpa ? "err" : ""}">${E.money(a.cpa)}</td>
         <td class="r">${a.refusal == null ? "–" : `${E.pctTxt(a.refusal)} <span class="muted small">(${num(a.taken + a.returned)})</span>`}</td>
         <td class="r ${a.profit == null ? "" : a.profit >= 0 ? "ok" : "err"}">${a.profit == null ? "–" : E.money(a.profit)}</td><td class="r">${E.pctTxt(a.ctr)}</td><td class="small">${a.best ? `${esc(a.best.name)} <span class="muted">(${E.money(a.best.cpa)})</span>` : "–"}</td></tr>`,

@@ -98,7 +98,7 @@ async function profitTab(acc: string) {
   const view = await profitView(rep.profit.keep);
   return {
     ...view,
-    account: { id: rep.account.id, name: rep.account.name, from: rep.from, to: rep.to, profit: rep.profit, goals: rep.goals, manual: rep.manualGoals, totals: rep.totals, ads },
+    account: { id: rep.account.id, name: rep.account.name, from: rep.from, to: rep.to, profit: rep.profit, goals: rep.goals, manual: rep.manualGoals, goalReason:rep.goalReason, partial:rep.stale||!rep.finance||rep.finance.partial, totals: rep.totals, ads },
   };
 }
 
