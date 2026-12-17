@@ -14,9 +14,6 @@ import "/assets/vid.js";
 import { motion } from "/assets/lp-motion.js";
 // the package made up in the first screen (before the bar at the bottom looks for [data-first])
 import "/assets/bundle.js";
-// the offers list of a deck page: one deck, two, the three, the tick for the book-game (also before the bar:
-// the list in the first screen draws the page's first order button)
-import "/assets/offers.js";
 // the dated offer on top (with its countdown), where a page has one
 import "/assets/promo-bar.js";
 import { CHECKOUT, KASA, LADDER, PRICES, DELIVERY_FROM, FREE_SHIP_FROM } from "/assets/store-config.js";
@@ -124,10 +121,9 @@ const from = addWork(today, 2), to = addWork(today, 3);
 const range = from.getMonth() === to.getMonth()
   ? `${WD[from.getDay()]}, ${from.getDate()} – ${WD[to.getDay()]}, ${to.getDate()} ${MO[to.getMonth()]}`
   : `${day(from)} – ${day(to)}`;
-for (const el of $$("[data-eta]")) {
-  const s = el.querySelector("span");
-  if (s) s.innerHTML = `В наличност. Очаквана доставка: <b>${range}</b>`;
-}
+// The [data-eta] line keeps its own words ("in stock, sent within 1–2 working days"): from 17.12.2026 the
+// expected dates of delivery are not said before the order (a date four or five days away can put a buyer
+// off) – the thank-you page says them (landing/edubel-bg/blagodarim.html).
 for (const plan of $$("[data-plan]")) {
   const put = (k, v) => { const el = $(`[data-d="${k}"]`, plan); if (el) el.textContent = v; };
   put("arrive", range);
