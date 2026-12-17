@@ -106,7 +106,8 @@ function setupServiceSms(service) {
   const account = $("serviceAccount");
   account.hidden = false;
   account.textContent = "Проверявам връзката със Zadarma…";
-  api("/api/sms/service-status").then((s) => {
+  const refreshAccount = () => api("/api/sms/service-status").then((s) => {
+    account.classList.remove("err");
     last4 = /^\d{4}$/.test(s.last4) ? String(s.last4) : "";
     account.textContent = `Връзката със Zadarma работи · Баланс ${amount(s.balance, s.currency)}`;
     const phone = document.createElement("div");
@@ -118,6 +119,8 @@ function setupServiceSms(service) {
     account.classList.add("err");
     account.textContent = e.message;
   });
+
+  refreshAccount();
 
   async function run(label, action) {
     if (pending) return;
@@ -150,7 +153,7 @@ function setupServiceSms(service) {
     const r = await post("routes", {});
     routes.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:8px">${r.routes.map((v) =>
       `<div><b>${esc(v.name)}</b> · <span class="${v.available === true ? "ok" : v.available === false ? "err" : "muted"}">${sender(v.available)}</span></div>`).join("")}</div>
-      <p class="muted">Проверката е по примерни префикси. Няма изпратени SMS-и. Наличният подател не гарантира доставка.</p>`;
+      <p class="muted">Проверката използва примерни префикси и не изпраща SMS-и. Наличният подател не гарантира доставка.</p>`;
     routes.hidden = false;
     return "";
   });
@@ -166,6 +169,7 @@ function setupServiceSms(service) {
     run("Изпращам един тестов SMS…", async () => {
       const r = await post("test", { last4, confirm: true });
       if (r.status !== "accepted") throw Error("Няма потвърждение от Zadarma. Провери историята преди нов опит.");
+      refreshAccount();
       return `Zadarma прие SMS за •••• ${last4} · ${amount(r.cost, r.currency)}. Провери дали го получи.`;
     });
   };

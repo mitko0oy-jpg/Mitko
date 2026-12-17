@@ -52,7 +52,8 @@ export function orderMarket(o: any): string {
   for (const field of [o.shop_country, o.country]) {
     const raw = String(field || "").trim();
     if (!raw) continue;
-    const hint = /^[A-Za-z]{2}$/.test(raw) ? market(raw) : shopCountry({ label: raw });
+    // ConvertBuilder uses EL for Greece on orders from the GR shop.
+    const hint = /^EL$/i.test(raw) ? "GR" : /^[A-Za-z]{2}$/.test(raw) ? market(raw) : shopCountry({ label: raw });
     if (hint) hints.add(hint);
     else if (/^[A-Za-z]{2}$/.test(raw)) return "";
     else needsInternational = true;
@@ -85,7 +86,7 @@ export function serviceTexts(o: any, cc: string): Record<string, string> {
   if (!shop || !/^(?=.*\d)[A-Za-z0-9][A-Za-z0-9-]{0,39}$/.test(id)) return {};
   const ref = "#" + id;
   const lines: Record<string, string[]> = {
-    BG: [`Приехме поръчка ${ref}.`, `Изпратихме поръчка ${ref}.`, `Поръчка ${ref} чака в офис на куриера.`, "Пратка"],
+    BG: [`Приехме поръчка ${ref}.`, `Изпратихме поръчка ${ref}.`, `Поръчка ${ref} е готова за получаване.`, "Пратка"],
     SK: [`Prijali sme objednávku ${ref}.`, `Odoslali sme objednávku ${ref}.`, `Objednávka ${ref} je pripravená na vyzdvihnutie.`, "Zásielka"],
     SI: [`Prejeli smo naročilo ${ref}.`, `Poslali smo naročilo ${ref}.`, `Naročilo ${ref} je pripravljeno za prevzem.`, "Pošiljka"],
     HU: [`Megkaptuk rendelését (${ref}).`, `Feladtuk rendelését (${ref}).`, `Rendelése (${ref}) átvehető.`, "Csomagszám"],

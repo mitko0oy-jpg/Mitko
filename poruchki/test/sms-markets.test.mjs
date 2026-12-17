@@ -95,3 +95,15 @@ test("malformed fields do not introduce a URL or arbitrary text", () => {
   assert.equal(serviceTexts(o, "BG").shipped, "EDU BEL. Изпратихме поръчка #A-123.");
   assert.equal(serviceTexts({ ...o, shop_domain: "edubel.bg", shop_label: "edubel.bg" }, "BG").confirm, "edubel. Приехме поръчка #A-123.");
 });
+
+test("EL and GR identify the same Greek shop, without overriding cross-market checks", () => {
+  const shop = {shop_label:"BeeVenom GR",shop_region:"abroad",currency:"EUR",phone:"+306912345678",order_no:"102"};
+  for(const country of ["EL","el","GR"]){
+    const cc=orderMarket({...shop,country});
+    assert.equal(cc,"GR");
+    assert.equal(smsDestination(shop.phone,cc),"306912345678");
+    assert.match(serviceTexts(shop,cc).confirm,/παραγγελία/);
+    assert.equal(smsDestination("+359888123456",cc),null);
+  }
+  assert.equal(orderMarket({...shop,shop_label:"BeeVenom SK",country:"EL"}),"");
+});
