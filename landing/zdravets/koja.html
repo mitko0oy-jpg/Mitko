@@ -2987,6 +2987,12 @@ function renderKojaKasa() {
   const eur = v => String(v || '').replace(/^\s*€\s*([\d.,]+)\s*$/, (m, n) => n.replace('.', ',') + ' €');
   function totals() {
     fixShipping();
+    // полетата на формата: телефонът отваря цифрова клавиатура, браузърът предлага запазените име и телефон
+    const nm = document.querySelector('.payment-step-wrapper input[name="name"]');
+    if (nm && nm.dataset.kjk !== '1') { nm.dataset.kjk = '1'; nm.setAttribute('autocomplete', 'name'); nm.setAttribute('autocapitalize', 'words'); nm.setAttribute('enterkeyhint', 'next'); }
+    document.querySelectorAll('.payment-step-wrapper input.iti__tel-input').forEach(ph => {
+      if (ph.dataset.kjk !== '1') { ph.dataset.kjk = '1'; ph.setAttribute('inputmode', 'tel'); ph.setAttribute('autocomplete', 'tel-national'); ph.setAttribute('enterkeyhint', 'next'); }
+    });
     // колоните на формата: еднакви отстояния отляво и отдясно (темата ги задава с !important, затова са на самия елемент)
     document.querySelectorAll('.payment-step-wrapper .checkout-info-inner, .payment-step-wrapper .checkout-summary-inner').forEach(i => {
       const col = i.parentElement;
