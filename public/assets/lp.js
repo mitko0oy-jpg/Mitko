@@ -14,6 +14,9 @@ import "/assets/vid.js";
 import { motion } from "/assets/lp-motion.js";
 // the package made up in the first screen (before the bar at the bottom looks for [data-first])
 import "/assets/bundle.js";
+// the offers list of a deck page: one deck, two, the three, the tick for the book-game (also before the bar:
+// the list in the first screen draws the page's first order button)
+import "/assets/offers.js";
 // the dated offer on top (with its countdown), where a page has one
 import "/assets/promo-bar.js";
 import { CHECKOUT, KASA, LADDER, PRICES, DELIVERY_FROM, FREE_SHIP_FROM } from "/assets/store-config.js";

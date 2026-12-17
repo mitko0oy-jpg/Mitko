@@ -76,6 +76,8 @@
 .ln-order-card{box-shadow:inset 0 0 0 1px rgba(255,213,74,.22),0 40px 80px -40px rgba(0,0,0,.7)}
 .ln-opt-best{background:#FFF8DC}
 .ln-opt:has(input:checked){box-shadow:inset 0 0 0 3px #F2A900,0 14px 30px -16px rgba(242,169,0,.8)}
+/* the offers list (offers.css): the picked row and the best row in the colours of the page */
+.of{--of-acc:#F2A900;--of-best:#FFF8DC}
 .ln-faq summary::after{box-shadow:inset 0 0 0 1.5px #0E7C7B}
 .ln-final{background:var(--grid-d),radial-gradient(700px 480px at 50% 20%,#24407A 0%,rgba(36,64,122,0) 62%),linear-gradient(180deg,#101A3A,#0B1228)}
 .ln-foot{background:#0B1228}

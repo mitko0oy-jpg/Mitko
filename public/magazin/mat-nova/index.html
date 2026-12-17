@@ -9,8 +9,8 @@
 <link rel="icon" href="/assets/icon-192.png">
 <link rel="stylesheet" href="/assets/lp.css">
 <link rel="stylesheet" href="/assets/lp-fx.css">
+<link rel="stylesheet" href="/assets/offers.css">
 <link rel="stylesheet" href="/assets/lp-mat.css">
-<link rel="stylesheet" href="/assets/bundle.css">
 <link rel="stylesheet" href="/assets/promo-bar.css">
 <script type="module" src="/assets/lp.js"></script>
 </head>
@@ -86,12 +86,10 @@
 
     <div class="ln-hero-buy">
       <p class="ln-proof"><svg><use href="#i-people"/></svg><span>Над <b>1500 семейства</b> вече учат с картите</span></p>
-      <div class="ln-price-row">
-        <p class="ln-price"><b data-p="mat-1">24,90 €</b><span>50 карти в кутия<br><em>колкото 1 частен урок</em></span></p>
+      <div class="of ln-hero-of" data-offers data-offers-first data-media="/karti-nvo/media/">
+        <a class="ln-btn" href="/karti-po-matematika/poruchka-matematika" data-first>Поръчай – 24,90 €</a>
       </div>
-      <a class="ln-btn" href="#poruchka" data-first><span class="ln-btn-t"><span>Вземи сега</span><small>плащаш при получаване</small></span><svg><use href="#i-arrow"/></svg></a>
       <p class="ln-guar"><svg><use href="#i-shield"/></svg><span><b>Имаш 30 дни гаранция:</b> ако картите не помогнат на детето, връщаш ги и ние ти връщаме цената им.</span></p>
-      <a class="ln-offer-link" href="#poruchka" data-pick-trio><svg><use href="#i-gift"/></svg><span><b>Трите тестета с −33%</b>, безплатна доставка и подарък</span><svg class="ln-go"><use href="#i-arrow"/></svg></a>
     </div>
 
     <div class="ln-hero-more">
@@ -495,7 +493,7 @@
           <li><svg><use href="#i-gift"/></svg><span>Подарък: „100 въпроса и задачи“ по БЕЛ и математика (интерактивен PDF)</span></li>
         </ul>
         <p class="ln-deal-price"><b data-p="trio">49,80 €</b><s data-was="trio">74,70 €</s></p>
-        <a class="ln-btn" href="/karti-po-matematika/poruchka-3-testeta" data-trio><span class="ln-btn-t"><span>Вземи трите – <span data-p="trio">49,80 €</span></span><small>спестяваш <span data-save="trio">24,90 €</span></small></span><svg><use href="#i-arrow"/></svg></a>
+        <a class="ln-btn" href="#poruchka" data-pick-trio><span class="ln-btn-t"><span>Вземи трите – <span data-p="trio">49,80 €</span></span><small>спестяваш <span data-save="trio">24,90 €</span></small></span><svg><use href="#i-arrow"/></svg></a>
       </article>
     </div>
   </div>
@@ -536,7 +534,7 @@
     <div class="ln-order-card">
       <p class="ln-kick ln-left">Поръчка</p>
       <h2 class="ln-h2 ln-left">Започни подготовката <em>още тази седмица.</em></h2>
-      <div class="bx ln-order-bx" data-bundle="mat" data-bundle-btn="ln-btn" data-media="/karti-nvo/media/">
+      <div class="of ln-order-of" data-offers data-media="/karti-nvo/media/">
         <a class="ln-btn" href="/karti-po-matematika/poruchka-matematika">Поръчай – 24,90 €</a>
       </div>
       <p class="ln-eta" data-eta><i class="ln-live" aria-hidden="true"></i><span>Картите са в наличност и ги изпращаме до 1–2 работни дни.</span></p>
@@ -592,8 +590,8 @@
 
 <div class="ln-bar" data-bar>
   <img src="/karti-nvo/media/mat-nova/kutiya.webp" alt="" width="440" height="576" loading="lazy">
-  <p><span>Карти по математика</span><b data-p="mat-1">24,90 €</b></p>
-  <a class="ln-btn" href="/karti-po-matematika/poruchka-matematika" data-buy>Поръчай<svg><use href="#i-arrow"/></svg></a>
+  <p><span data-of-names>Карти по математика</span><b data-of-total>24,90 €</b></p>
+  <a class="ln-btn" href="/karti-po-matematika/poruchka-matematika" data-of-go>Поръчай<svg><use href="#i-arrow"/></svg></a>
 </div>
 
 </body>
