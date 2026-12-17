@@ -17,6 +17,16 @@
     <span class="ty-check" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M13 25l8 8 15-17"/></svg></span>
     <h1 class="ty-title">Благодарим ти! <span class="serif">Поръчката е приета.</span></h1>
     <p class="ty-lead">Картите тръгват до 1–2 работни дни. Плащаш при получаване, след като прегледаш пратката.</p>
+    <p data-ty-eta style="display:none;align-items:center;gap:10px;width:fit-content;max-width:100%;margin:16px auto 0;padding:10px 18px;border-radius:14px;background:rgba(46,125,87,.12);font-size:17px;line-height:1.35;text-align:left"><i aria-hidden="true" style="flex:none;width:10px;height:10px;border-radius:50%;background:#2E9E62;box-shadow:0 0 0 4px rgba(46,158,98,.22)"></i><span>Очаквана доставка: <b></b></span></p>
+    <script>/* the expected delivery: we send within 1–2 working days and the courier brings it the next working day – 2 to 3 working days from the order; weekends and Bulgarian public holidays do not count (the same count the pages used before 17.12.2026) */
+(function(){var H={"2026-12-24":1,"2026-12-25":1,"2026-12-28":1,"2027-01-01":1,"2027-03-03":1,"2027-04-30":1,"2027-05-03":1,"2027-05-04":1,"2027-05-06":1,"2027-05-24":1,"2027-09-06":1,"2027-09-22":1,"2027-12-24":1,"2027-12-27":1,"2027-12-28":1};
+function ymd(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+function work(d){return d.getDay()%6!==0&&!H[ymd(d)]}
+function add(d,n){var x=new Date(d);while(n>0){x.setDate(x.getDate()+1);if(work(x))n--}return x}
+var WD=["нд","пн","вт","ср","чт","пт","сб"],MO=["ян.","февр.","март","апр.","май","юни","юли","авг.","септ.","окт.","ноем.","дек."];
+var a=add(new Date(),2),b=add(new Date(),3);
+var t=a.getMonth()===b.getMonth()?WD[a.getDay()]+", "+a.getDate()+" – "+WD[b.getDay()]+", "+b.getDate()+" "+MO[b.getMonth()]:WD[a.getDay()]+", "+a.getDate()+" "+MO[a.getMonth()]+" – "+WD[b.getDay()]+", "+b.getDate()+" "+MO[b.getMonth()];
+var el=document.querySelector("[data-ty-eta]");if(el){el.querySelector("b").textContent=t;el.style.display="flex"}})();</script>
     <div class="ty-card">
       <span class="ty-boxes" role="img" aria-label="Кутиите с картите по литература и по български език"><img class="lit" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@56664306e9995bb66b8448858e9716fb0feb7f36/public/karti-nvo/media/kutiya-literatura.webp" alt="" fetchpriority="high"><img class="ezik" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@56664306e9995bb66b8448858e9716fb0feb7f36/public/karti-nvo/media/kutiya-ezik.webp" alt="" fetchpriority="high"></span>
       <div>
