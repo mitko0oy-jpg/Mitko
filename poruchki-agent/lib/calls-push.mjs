@@ -16,8 +16,10 @@ const NO_TALK = new Set(["voicemail", "no_conversation", "busy", "no-answer", "n
 const round2 = (x) => Math.round(Number(x) * 100) / 100;
 
 // Dashboard rehearsals stay out of both webhook ingestion and manual imports.
-export const privatePickupTest = v => v?.private_pickup_test==="yes" && v?.campaign==="pickup" &&
-  v?.test==="yes" && v?.order_key==="test";
+export const privatePickupTest = v => v?.test==="yes" && v?.order_key==="test" && (
+  (v.private_pickup_test==="yes" && v.campaign==="pickup") ||
+  (v.private_voice_test==="yes" && (!v.campaign || v.campaign==="feedback"))
+);
 
 /** confirm / feedback / pickup / test / inbound – from the call's variables. */
 export function callKind(v = {}) {

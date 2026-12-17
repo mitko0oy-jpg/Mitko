@@ -14,9 +14,12 @@ export default async function supervisorFeedback(req:Request){
   const token=Buffer.from((req.headers.get("authorization")||"").replace(/^Bearer /i,""));
   if(req.method!=="POST"||key.length<32||key.length!==token.length||!timingSafeEqual(key,token))return new Response(null,{status:404});
   const b=await req.json().catch(()=>null);
+  // Status and cancellation are keyed by both the stored batch and label.
+  // Never need the customer's phone or current eligibility just to stop.
+  const inspect=b?.op==="stop"||b?.op==="status";
   if(!b||!["check","launch","status","stop"].includes(b.op)||!Array.isArray(b.rows)||!b.rows.length||b.rows.length>20||
-    !/^[a-f0-9-]{36}$/.test(b.batch)||b.rows.some((r:any)=>!/^\d{1,12}$/.test(r?.label)||!/^\d{9}$/.test(r?.phone))||
-    new Set(b.rows.map((r:any)=>r.phone)).size!==b.rows.length||new Set(b.rows.map((r:any)=>r.label)).size!==b.rows.length)
+    !/^[a-f0-9-]{36}$/.test(b.batch)||b.rows.some((r:any)=>!/^\d{1,12}$/.test(r?.label)||(!inspect&&!/^\d{9}$/.test(r?.phone)))||
+    (!inspect&&new Set(b.rows.map((r:any)=>r.phone)).size!==b.rows.length)||new Set(b.rows.map((r:any)=>r.label)).size!==b.rows.length)
     return Response.json({error:"input"},{status:400});
   const deps=realDeps(),store=deps.store,site=deps.config.sites[0];
   const launch=b.op==="launch";
