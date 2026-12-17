@@ -284,6 +284,7 @@ function menuGroups(u) {
       items: [
         ["/poruchki/", "Всички поръчки", "poruchki", ICONS.cart, "Списък, статуси, товарителници", "orders"],
         [NEW_ORDER, "Създай поръчка", "nova", ICONS.plus, "По телефона или за стар клиент"],
+        ["/nevzeti/", "Невзети пратки", "nevzeti", ICONS.box, "Ден 5, откази и пренасочване"],
         ["/nezavarsheni/", "Незавършени", "nezavarsheni", ICONS.hourglass, "Колички без завършена поръчка", "leads"],
         ["/pechat/", "Печат на етикети", "pechat", ICONS.print, "Товарителници за печат", "toPrint"],
       ],

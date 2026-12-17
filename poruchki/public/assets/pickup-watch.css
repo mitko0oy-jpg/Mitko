@@ -1,0 +1,52 @@
+.pickup-watch #app {max-width:1080px}
+.pickup-watch h1 {margin:5px 0 0;letter-spacing:-.03em}
+.pickup-watch a {text-decoration:none;color:var(--accent)}
+.pw-guide,#queue,.pw-filters,.pw-row,.pw-end {display:flex;align-items:center;gap:12px}
+.pw-guide {background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px;gap:24px}
+.pw-guide>div {flex:1;font-size:14px;color:var(--text-2)}
+.pw-guide>div+div {border-inline-start:1px solid var(--line);padding-inline-start:24px}
+.pw-guide b {display:block;margin-bottom:4px;color:var(--text);font-size:16px}
+.pw-help {font-size:14px;line-height:1.55;color:var(--text-2)}
+.pw-help summary {color:var(--accent);font-weight:550;cursor:pointer}
+.pw-filters input {flex:1;min-width:0}
+.pw-filters>* {min-height:42px}
+#queue {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;border-radius:15px;background:var(--line);padding:4px}
+#queue button {display:flex;align-items:center;justify-content:center;gap:7px;border-radius:12px;color:var(--text-2);background:none;border:0;padding:13px 4px;cursor:pointer;font-size:14px;font-weight:560}
+#queue button[aria-pressed=true] {background:var(--surface);box-shadow:var(--shadow);color:var(--accent)}
+#queue button b {font-weight:680}
+#list .pw-row {padding:19px;display:grid;grid-template-columns:100px minmax(0,1fr) minmax(0,1.3fr) 172px;gap:20px;border-radius:16px;background:var(--surface);border:1px solid var(--line);font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.pw-row+.pw-row {margin-top:10px}
+.pw-row small,.pw-choice small {display:block;color:var(--muted);font-size:13px;margin-top:3px}
+.pw-row strong {font-size:15px;font-weight:640}
+.pw-row .pw-day {font-size:15px;color:var(--accent);font-weight:650}
+.pw-row[data-group=match] .pw-day,.pw-caution {color:var(--warn)}
+.pw-row .btn {padding:10px 12px;min-height:44px;text-align:center}
+.pw-row .btn.primary {color:white}
+.pw-choice {display:grid;gap:8px;line-height:1.45}
+.pw-choice>* {overflow-wrap:anywhere}
+.pw-choice a {font-weight:600}
+.pw-choice details {padding:13px 0;border-top:1px solid var(--line)}
+.pw-choice summary {font-weight:600;cursor:pointer}
+.pw-choice p {line-height:1.5;margin:6px 0}
+.pw-choice textarea {width:100%;min-height:160px;padding:10px;line-height:1.35;resize:vertical}
+.pw-end {flex-wrap:wrap}
+.pw-help p {max-width:94ch}
+#notice {background:var(--accent-soft);padding:13px 16px;border-radius:13px;overflow-wrap:anywhere}
+@media(max-width:850px) {
+  #queue {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #list .pw-row {grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:13px}
+  .pw-guide {padding:14px;gap:12px}
+  .pw-guide>div+div {padding-inline-start:12px}
+}
+@media(max-width:580px) {
+  #queue {grid-template-columns:1fr 1fr}
+  #queue button:first-child {grid-column:1/-1}
+  #queue button {font-size:13px}
+  .pw-guide {display:grid;gap:8px}
+  .pw-guide>div {display:flex;align-items:center;gap:12px}
+  .pw-guide>div+div {padding:0;border:0}
+  .pw-guide b {font-size:14px;min-width:108px;margin:0}
+  .pw-filters {display:grid;gap:8px}
+  #list .pw-row {padding:15px;grid-template-columns:82px minmax(0,1fr)}
+  .pw-row>:nth-child(3),.pw-row>:last-child {grid-column:1/-1}
+}

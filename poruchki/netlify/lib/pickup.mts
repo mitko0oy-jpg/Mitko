@@ -5,26 +5,53 @@ import { q } from "./db.mts";
 import { addEvent } from "./edit.mts";
 import { AI } from "./agent.mts";
 import { addNote } from "./manage.mts";
-import { inCompany } from "./tenant.mts";
+import { COURIERS, isCourier } from "./couriers.mts";
+import { loadCreds } from "./track.mts";
+import { companyId, inCompany } from "./tenant.mts";
 
-const DAY_SQL = `((now() AT TIME ZONE 'Europe/Sofia')::date - (o.office_since AT TIME ZONE 'Europe/Sofia')::date + 1)`;
+export const pickupOfficeDaySql = `((now() AT TIME ZONE 'Europe/Sofia')::date - (o.office_since AT TIME ZONE 'Europe/Sofia')::date + 1)`;
 const SINCE = `floor(extract(epoch FROM o.office_since))::bigint`;
+const PHONE = `right(regexp_replace(o.phone, '[^0-9]', '', 'g'), 9)`;
 
-/** Parcels waiting at the office since day `day` (the arrival day is day 1), not yet called for this stay. */
-export async function pickupToCall(day = 6, limit = 30) {
-  const d = Math.min(Math.max(Math.trunc(day) || 6, 2), 9);
-  const rows = await q<any>(
-    `SELECT o.id, o.order_no, s.label AS shop_label, o.customer_name, o.phone, o.courier, o.tracking_no, o.total, o.currency,
-            o.delivery, o.parcel_text, o.items, ${DAY_SQL} AS office_day, ${SINCE} AS since
-       FROM orders o JOIN shops s ON s.id = o.shop
-      WHERE ${inCompany("o.shop")} AND o.stage = 'at_office' AND o.parcel_status = 'at_office' AND o.office_since IS NOT NULL
-        AND o.courier IN ('speedy', 'econt') AND coalesce(o.phone, '') <> '' AND o.archived_at IS NULL
-        AND ${DAY_SQL} BETWEEN $1 AND $1 + 2
-        AND NOT EXISTS (SELECT 1 FROM order_events e WHERE e.order_id = o.id AND e.kind = 'call' AND e.info->>'pickup' = ${SINCE}::text AND (e.info->>'done')::boolean)
-      ORDER BY o.office_since LIMIT ${Math.min(Math.max(limit, 1), 100)}`,
-    [d],
-  );
-  return rows.map((o) => ({
+// Shared with the parcel dashboard. A street delivery may now be waiting at a
+// depot. The courier status, rather than the address on the original order,
+// decides whether it is at the office. No contact data from unrelated shops.
+export function pickupEligibilitySql() {
+  return `coalesce((
+    ${inCompany("o.shop")} AND s.company_id=${companyId()} AND s.active AND s.region='bg'
+    AND upper(trim(o.country)) IN ('','BG','BGR','BULGARIA','БЪЛГАРИЯ')
+    AND upper(trim(coalesce(o.delivery->>'country',''))) IN ('','BG','BGR','BULGARIA','БЪЛГАРИЯ')
+    AND o.stage='at_office' AND o.parcel_status='at_office' AND o.office_since IS NOT NULL
+    AND o.office_since <= now() AND o.courier IN ('speedy','econt')
+    AND nullif(trim(o.tracking_no),'') IS NOT NULL
+    AND o.tracked_at BETWEEN now()-interval '3 hours' AND now() AND nullif(trim(o.track_error),'') IS NULL
+    AND o.archived_at IS NULL AND o.canceled_at IS NULL AND o.delivered_at IS NULL AND NOT o.parcel_final
+    AND o.dup_state IS DISTINCT FROM 'held' AND o.cb_status NOT IN ('canceled','abandoned','archived')
+    AND coalesce(o.mw_status,'') NOT IN ('returned','cancelled')
+    AND o.waybill->>'transferPending' IS NULL AND o.waybill->>'pending' IS NULL
+    AND coalesce(o.call->>'state','') NOT IN ('calling','requested')
+    AND regexp_replace(o.phone, '[[:space:]().-]', '', 'g') ~ '^((0|00359|[+]?359)[2-9][0-9]{7,8}|(8[789]|9[89])[0-9]{7})$'
+    AND NOT EXISTS (
+      SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.kind='call' AND e.info->>'pickup'=${SINCE}::text
+      AND (e.info->>'done'='true' OR coalesce(e.info->>'outcome','') NOT IN ('busy','no_conversation','no_answer','voicemail')
+           OR e.info->>'attempt' IS DISTINCT FROM '1' OR e.at > now()-interval '90 minutes'))
+    AND NOT EXISTS (
+      SELECT 1 FROM calls c WHERE c.company_id=s.company_id AND c.kind<>'test' AND
+        ((c.phone_key=${PHONE} AND (c.flags->>'do_not_call'='true' OR c.outcome='do_not_call'))
+         OR (c.kind='pickup' AND c.order_id=o.id AND c.started_at>=o.office_since
+             AND (c.talked OR c.outcome IN ('already_picked','refuse','do_not_call','will_pickup','redirect','someone_else','wrong_person','wrong_number','needs_human','unknown')))))
+    AND NOT EXISTS (
+      SELECT 1 FROM order_events e JOIN orders prev ON prev.id=e.order_id
+      WHERE e.kind='call' AND e.info->>'outcome'='do_not_call' AND ${inCompany("prev.shop")}
+        AND right(regexp_replace(prev.phone,'[^0-9]','','g'),9)=${PHONE})
+  ),false)`;
+}
+
+const dayEnd = (day: number) => day === 5 ? day : day + 2;
+const fields = `o.id, o.order_no, s.label AS shop_label, o.customer_name, o.phone, o.courier, o.tracking_no, o.total, o.currency,
+    o.delivery, o.parcel_text, o.items, ${pickupOfficeDaySql} AS office_day, ${SINCE} AS since`;
+function parcel(o: any) {
+  return {
     id: Number(o.id),
     orderNo: o.order_no,
     shop: o.shop_label,
@@ -39,7 +66,50 @@ export async function pickupToCall(day = 6, limit = 30) {
     since: String(o.since),
     canRedirect: o.courier === "econt",
     items: (Array.isArray(o.items) ? o.items : []).filter((i: any) => i && !i.digital).map((i: any) => ({ name: i.name, qty: i.qty || 1 })),
-  }));
+  };
+}
+
+/** Day five is a single Sofia calendar day. Other custom windows retain their original two-day grace period. */
+export async function pickupToCall(day = 6, limit = 30) {
+  const d = Math.min(Math.max(Math.trunc(day) || 6, 2), 9);
+  const rows = await q<any>(
+    `SELECT ${fields} FROM orders o JOIN shops s ON s.id=o.shop
+     WHERE o.parcel_status='at_office' AND ${pickupOfficeDaySql} BETWEEN $1 AND $2 AND ${pickupEligibilitySql()}
+     ORDER BY o.office_since,o.id LIMIT $3`,
+    [d,dayEnd(d),Math.min(Math.max(Math.trunc(limit) || 30,1),100)],
+  );
+  return rows.map(parcel);
+}
+
+// Read-only preflight for one queued attempt. Never use a cached positive
+// result after a failed courier read. Recheck the local state after the I/O.
+export async function pickupEligible(id: number, since: string, day: number, attempt: number) {
+  const deny = { eligible:false };
+  if (!/^\d{6,12}$/.test(since) || !Number.isInteger(day) || day<2 || day>9 || ![1,2].includes(attempt)) return deny;
+  const read = async () => {
+    const [row] = await q<any>(
+      `SELECT ${fields} FROM orders o JOIN shops s ON s.id=o.shop
+       WHERE o.id=$1 AND ${SINCE}::text=$2 AND ${pickupOfficeDaySql} BETWEEN $3 AND $4
+       AND ${pickupEligibilitySql()}
+       AND (SELECT count(*) FROM order_events e WHERE e.order_id=o.id AND e.kind='call' AND e.info->>'pickup'=$2)=$5`,
+      [id,since,day,dayEnd(day),attempt-1],
+    );
+    return row && parcel(row);
+  };
+  const queued = await read();
+  if (!queued || !isCourier(queued.courier)) return deny;
+  const courier = queued.courier;
+  try {
+    const credentials = (await loadCreds())[courier];
+    if (!credentials) return { ...deny, retry:true };
+    const state = (await COURIERS[courier].track(credentials,[queued.trackingNo])).get(queued.trackingNo);
+    if (!state || "error" in state) return { ...deny, retry:true };
+    if (state.status!=="at_office" || state.final || state.deliveredAt || !state.officeAt ||
+        Math.floor(Date.parse(state.officeAt)/1000)!==Number(since)) return deny;
+  } catch { return { ...deny, retry:true }; }
+  const now = await read();
+  if (!now || now.phone!==queued.phone || now.trackingNo!==queued.trackingNo || now.courier!==courier) return deny;
+  return { eligible:true, order:now };
 }
 
 const OUTCOMES: Record<string, string> = {
@@ -83,7 +153,7 @@ export async function pickupResult(id: number, b: any) {
   ]
     .filter(Boolean)
     .join("; ");
-  await addEvent(id, "call", text, { pickup: since, outcome, done, attempt }, null, AI);
+  await addEvent(id, "call", text, { pickup: since, outcome, done, attempt, ...(b?.trackingNo ? { trackingNo:s(b.trackingNo,50) } : {}) }, null, AI);
   if (ACT.has(outcome)) {
     const what =
       outcome === "redirect"

@@ -98,7 +98,7 @@ export async function speedyTrack(creds: Creds, ids: string[]): Promise<Map<stri
     const parcels: any[] = Array.isArray(data?.parcels) ? data.parcels : [];
     part.forEach((id, i) => {
       const p = parcels.find((x) => String(x.parcelId) === id) || parcels[i];
-      if (!p) return out.set(id, { error: "Спиди не върна данни" });
+      if (!p || (p.parcelId != null && String(p.parcelId) !== id)) return out.set(id, { error: "Спиди не върна данни" });
       if (p.error) return out.set(id, { error: String(p.error.message || "грешка") });
       out.set(id, speedyState(p.operations));
     });
@@ -222,7 +222,7 @@ export async function econtTrack(creds: Creds, numbers: string[]): Promise<Map<s
     const list: any[] = Array.isArray(data?.shipmentStatuses) ? data.shipmentStatuses : [];
     part.forEach((num, i) => {
       const r = list.find((x) => String(x?.status?.shipmentNumber) === num) || list[i];
-      if (!r) return out.set(num, { error: "Еконт не върна данни" });
+      if (!r || (r.status?.shipmentNumber != null && String(r.status.shipmentNumber) !== num)) return out.set(num, { error: "Еконт не върна данни" });
       if (r.error || !r.status) return out.set(num, { error: String(r.error?.message || "грешка") });
       out.set(num, econtState(r.status));
     });

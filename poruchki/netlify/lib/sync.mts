@@ -24,6 +24,7 @@ import { runMonthlyMail } from "./accmail.mts";
 import { runNekChecks } from "./nekorekten.mts";
 import { upsertOrders } from "./orders.mts";
 import { runAds } from "./ads.mts";
+import { refreshPickupDeadlines } from "./pickup-watch.mts";
 import { refreshManagerInboxes } from "./manager-inbox.mts";
 import { runDailyAi } from "./ads-ai.mts";
 import { runAutopilot } from "./ads-auto.mts";
@@ -145,6 +146,10 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
   }
 
   const levels=new Map(await Promise.all(companies.map(async company=>[company,(await planFor(company)).level] as const)));
+  if (!opts.onlyShop && opts.job==="sync") {
+    for (const company of companies) if (levels.get(company)===4 && deadline>Date.now()+15000)
+      await withCompany(company,()=>refreshPickupDeadlines(Math.min(deadline-3000, Date.now()+30000))).catch(()=>{});
+  }
   // 6) Abandoned carts into the orders list, then reminders to unfinished orders (each company that switched them on).
   const reminders: Record<number, unknown> = {};
   const abandoned: Record<number, unknown> = {};

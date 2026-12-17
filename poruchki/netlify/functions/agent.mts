@@ -9,7 +9,7 @@ import { getAutomation } from "../lib/agent.mts";
 import { createFor, matchOffice, searchOffices } from "../lib/waybills.mts";
 import { one } from "../lib/db.mts";
 import { ownOrder } from "../lib/tenant.mts";
-import { pickupResult, pickupToCall } from "../lib/pickup.mts";
+import { pickupEligible, pickupResult, pickupToCall } from "../lib/pickup.mts";
 import { saveCall, saveReview } from "../lib/calls.mts";
 
 const idOf = (v: unknown) => {
@@ -28,6 +28,9 @@ export default handle(async (req) => {
       const shops = String(u.get("shops") || "").split(",").map((x) => x.trim()).filter(Boolean);
       const since = u.get("since") || new Date(Date.now() - 86400000).toISOString();
       return json({ orders: await ordersToCall(shops, since) });
+    }
+    if (what === "orders" && idStr && action === "pickup-eligible") {
+      return json(await pickupEligible(idOf(idStr), u.get("since") || "", Number(u.get("day")), Number(u.get("attempt"))));
     }
     if (what === "orders" && idStr) {
       const o = await orderForAgent(idOf(idStr));

@@ -95,3 +95,94 @@ test("staff can inspect but cannot accept or reject an idea", t=>{
   assert.equal(approve.onclick,undefined);
   assert.equal(reject.onclick,undefined);
 });
+
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const expired="https://scontent.xx.fbcdn.net/old.jpg";
+const fresh="https://scontent.xx.fbcdn.net/new.jpg";
+const idea={...item,image_hash:"first",meta_url:expired};
+const second={...item,id:124,image_hash:"second",meta_url:expired+"?2",image_url:null};
+async function openQueue(t,ideas,images,{admin=true,error=false,account=id}={}) {
+  const calls=[],approve=admin?{}:null;
+  const image=()=>({complete:false,naturalWidth:0});
+  const cards=ideas.map((_,n)=>{
+    const img=image();
+    return {img,isConnected:true,dataset:{idea:String(n)},querySelector:()=>img};
+  });
+  const root={querySelectorAll:()=>cards};
+  const dialog={classList:{add(){}},querySelector:s=>({"a":{},img:dialog.img,"[data-choice=approve]":approve})[s],
+    querySelectorAll:()=>admin?[approve]:[],close(){this.open=false}};
+  const E={admin,acc:()=>profile,st:{tab:"pregled",acc:id},toast:()=>{},
+    dialog:html=>{dialog.open=true;dialog.html=html;dialog.img=image();return dialog}};
+  t.mock.method(globalThis,"fetch",async(url,{method,body})=>{
+    calls.push({url,method,body:body&&JSON.parse(body)});
+    if(url.includes("images=review"))return new Response(JSON.stringify({account,images}),{status:error?502:200});
+    return new Response(JSON.stringify(method==="POST"?{...ideas[0],status:"ready"}:{ideas}));
+  });
+  await viewIdeaReview(root,E,()=>true);
+  return {E,calls,cards,dialog,approve};
+}
+
+test("expired Meta address falls back to original in both gallery and modal with no graph read",async t=>{
+  const {cards,dialog,calls,approve}=await openQueue(t,[idea],{});
+  const [card]=cards;
+  assert.equal(card.img.src,expired);
+  await card.img.onerror();
+  assert.equal(card.img.src,item.image_url);
+  card.onclick();
+  assert.equal(dialog.img.src,item.image_url);
+  assert.equal(approve.disabled,true);
+  dialog.img.naturalWidth=420;dialog.img.onload();
+  assert.equal(approve.disabled,false);
+  assert.deepEqual(calls.map(c=>c.url),["/api/ads/auto/light?account=act_111"]);
+});
+
+test("one lazy image lookup serves concurrent gallery and modal failures and preserves the approval fingerprint",async t=>{
+  const {cards,dialog,calls,approve}=await openQueue(t,[idea,second],{first:fresh,second:fresh+"?2"});
+  const [a,b]=cards;
+  a.onclick();
+  await Promise.all([a.img.onerror(),dialog.img.onerror()]);
+  assert.equal(calls.length,1);
+  assert.equal(dialog.img.src,item.image_url);
+  await Promise.all([a.img.onerror(),b.img.onerror(),dialog.img.onerror()]);
+  assert.equal(a.img.src,fresh);assert.equal(b.img.src,fresh+"?2");assert.equal(dialog.img.src,fresh);
+  assert.equal(approve.disabled,true);
+  assert.deepEqual(calls[1],{url:"/api/manager-inbox?account=act_111&images=review",method:"GET",body:undefined});
+  assert.equal(calls.length,2);
+  dialog.img.naturalWidth=440;dialog.img.onload();
+  await approve.onclick();
+  assert.deepEqual(calls.filter(c=>c.method==="POST"),[{url:"/api/ads/ideas/123/approve",method:"POST",body:{launch:false}}]);
+  assert.equal(idea.meta_url,expired);
+});
+
+test("missing thumbnails stay visible as an explanation, with no repeat fetch or approval",async t=>{
+  for (const fail of ["network","missing","different account","expired again","no hash"]) await t.test(fail,async t=>{
+    const row=fail==="no hash"?{...second,image_hash:null}:second;
+    const {cards,dialog,calls,approve}=await openQueue(t,[row],fail==="missing"?{}:{second:fresh},
+      {error:fail==="network",account:fail==="different account"?other:id});
+    const card=cards[0];
+    await card.img.onerror();
+    if(fail==="expired again"){
+      assert.equal(card.img.src,fresh);
+      await card.img.onerror();
+    }
+    assert.match(card.img.outerHTML,/Банерът не се зарежда/);
+    card.onclick();
+    await tick();
+    assert.match(dialog.img.outerHTML,/Банерът не се зарежда/);
+    assert.ok(approve.disabled);
+    await approve.onclick();
+    assert.equal(calls.length,fail==="no hash"?1:2);
+    assert.ok(calls.every(c=>c.method==="GET"));
+  });
+});
+
+test("staff previews use the same fallback and a profile switch drops late image results",async t=>{
+  const {E,cards,dialog,calls}=await openQueue(t,[second],{second:fresh},{admin:false});
+  cards[0].onclick();
+  const pending=dialog.img.onerror();
+  E.st.acc=other;
+  await pending;
+  assert.equal(dialog.img.src,second.meta_url);
+  assert.doesNotMatch(dialog.html,/data-choice/);
+  assert.equal(calls.length,2);
+});

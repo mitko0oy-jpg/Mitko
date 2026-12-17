@@ -1,14 +1,14 @@
 // Compare every position in a closed parcel, including free gifts.
 export const clean = (x:unknown)=>String(x??"").normalize("NFC").trim().replace(/\s+/g," ").toLowerCase();
 export const phoneKey = (x:unknown)=>String(x??"").replace(/\D/g,"").replace(/^(?:00359|359|0)(?=\d{9}$)/,"");
-const nonCash=(o:any)=>o.paid || /card|stripe|карт|paypal|mypos|borica|epay|bank|банк|превод|transfer|iban/.test(clean(o.payment_method));
-function basket(items:any[]) {
+export const nonCash=(o:any)=>o.paid || /card|stripe|карт|paypal|mypos|borica|epay|bank|банк|превод|transfer|iban/.test(clean(o.payment_method));
+function basket(items:any[], distinguishGifts=false) {
   const keys=new Map<string,number>(), names=new Set<string>(), lines:string[]=[];
   let valid=Array.isArray(items)&&items.length>0;
   for(const item of Array.isArray(items)?items:[]){
     const name=clean(item?.name), qty=Number(item?.qty), sku=clean(item?.sku);
     if(!name||!Number.isSafeInteger(qty)||qty<1||item?.digital)valid=false;
-    const key=JSON.stringify([name,sku,item?.variant??"",item?.options??""]);
+    const key=JSON.stringify([name,sku,item?.variant??"",item?.options??"",distinguishGifts && Number(item?.total)===0]);
     keys.set(key,(keys.get(key)||0)+qty);
     if(name && Number(item?.total??1)>0)names.add(name);
     if(sku && Number(item?.total??1)>0)names.add("#"+sku);
@@ -16,12 +16,13 @@ function basket(items:any[]) {
   }
   return {keys,names,lines,valid};
 }
-export function recipientMatch(source:any, target:any) {
+export const pickupBasket = (items:any[]) => basket(items,true);
+export function recipientMatch(source:any, target:any, courier:"econt"|"speedy"="econt", distinguishGifts=false) {
   if(!target||target.id==source.id||target.stage!=="new"||target.archived_at||target.canceled_at||target.cb_shipped||target.tracking_no||
-    target.parcel_status||target.waybill?.pending||target.waybill?.transferPending||target.region!=="bg"||target.shipVia!=="econt"||
+    target.parcel_status||target.waybill?.pending||target.waybill?.transferPending||target.region!=="bg"||target.shipVia!==courier||
     !phoneKey(target.phone)||phoneKey(target.phone)===phoneKey(source.phone)||
     (clean(source.email)&&clean(source.email)===clean(target.email)))return null;
-  const a=basket(source.items), b=basket(target.items);
+  const a=basket(source.items,distinguishGifts), b=basket(target.items,distinguishGifts);
   if(![...a.names].some(k=>b.names.has(k)))return null;
   const exact=a.valid&&b.valid&&a.keys.size===b.keys.size&&[...a.keys].every(([k,n])=>n===b.keys.get(k));
   const reasons:string[]=[];
