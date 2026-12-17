@@ -1,4 +1,5 @@
 // Only OrderDesk can submit a reviewed batch. Never resume a paused queue or start unrelated ready rows.
+import {dayRequest} from "../../lib/feedback-day.mjs";
 import {timingSafeEqual} from "node:crypto";
 import {env,realDeps} from "../../lib/config.mjs";
 import {alreadyCalled} from "../../lib/feedback-callbacks.mjs";
@@ -14,6 +15,10 @@ export default async function supervisorFeedback(req:Request){
   const token=Buffer.from((req.headers.get("authorization")||"").replace(/^Bearer /i,""));
   if(req.method!=="POST"||key.length<32||key.length!==token.length||!timingSafeEqual(key,token))return new Response(null,{status:404});
   const b=await req.json().catch(()=>null);
+  if(["schedule","dayStatus","dayStop"].includes(b?.op)){
+    try{return Response.json(await dayRequest(realDeps(),b),{headers:{"cache-control":"no-store"}})}
+    catch(e:any){return Response.json({error:"day"},{status:e?.status===409?409:503})}
+  }
   // Status and cancellation are keyed by both the stored batch and label.
   // Never need the customer's phone or current eligibility just to stop.
   const inspect=b?.op==="stop"||b?.op==="status";
@@ -32,7 +37,7 @@ export default async function supervisorFeedback(req:Request){
   const before=await store.getWithMetadata("meta/settings",{type:"json"});
   const paused=async()=>{
     const s=await store.getWithMetadata("meta/settings",{type:"json"});
-    return s?.data?.paused||(!manual&&s?.data?.feedbackPaused)||(manual&&s?.etag!==before?.etag);
+    return s?.data?.datedOnly||s?.data?.paused||(!manual&&s?.data?.feedbackPaused)||(manual&&s?.etag!==before?.etag);
   };
   if(launch&&pilot&&!manual)return Response.json({error:"refresh"},{status:409});
   if(launch&&(await paused()||b.approved!==true||FEEDBACK_OFFER.packs[3].price!==15.9||FEEDBACK_OFFER.extras.patches.price!==4||

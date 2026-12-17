@@ -59,7 +59,15 @@ export function telegramNotify(store) {
 export function realCall(store, clock=()=>new Date()) {
   const dial=makeDialer(store);
   return async args=>{
-    assertOpen(clock());
+    const now=clock();
+    assertOpen(now);
+    const s=await getSettings(store);
+    if(s.datedOnly||args.scheduled){
+      const day=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Sofia"}).format(now);
+      if(!s.datedOnly||s.paused||s.feedbackPaused||args.script!=="feedback"||s.datedOnly.batch!==args.scheduled?.batch||
+         s.datedOnly.day!==day||args.scheduled.day!==day||args.variables?.desk_offer!=="gel3"||args.variables?.desk_pilot!=="yes")
+        throw Object.assign(new Error("Извън разрешената кампания."),{held:true});
+    }
     return dial(args);
   };
 }

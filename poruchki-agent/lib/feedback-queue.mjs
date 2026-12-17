@@ -9,6 +9,7 @@
 //   /obratna_stop, /obratna_status
 // Each order is a record "fb-<number>" – the same key as the call's order_key, so the
 // initiation webhook marks it answered and the result (lib/feedback.mjs) marks it done.
+import {runDay} from "./feedback-day.mjs";
 import { NIKOLAY_VOICE, PERSONAS } from "./persona.mjs";
 import { feedbackVariables } from "./feedback.mjs";
 import { normalizePhoneBG, sofiaNow, BG_HOURS, inCallingHours } from "./format.mjs";
@@ -159,10 +160,12 @@ export async function testFeedback(deps, text, now = new Date()) {
 
 async function records(store) {
   const out = [];
-  for (const { key } of (await store.list({ prefix: "fb-" })).blobs) {
-    if (key.startsWith("fb-called/")) continue;
-    const entry = await store.getWithMetadata(key, { type: "json" });
-    if (entry?.data?.order) out.push({ key, etag: entry.etag, rec: entry.data });
+  const keys=(await store.list({prefix:"fb-"})).blobs.filter(({key})=>!key.includes("/"));
+  for(let i=0;i<keys.length;i+=10){
+    const entries=await Promise.all(keys.slice(i,i+10).map(({key})=>store.getWithMetadata(key,{type:"json"})));
+    entries.forEach((entry,n)=>{
+      if(entry?.data?.order)out.push({key:keys[i+n].key,etag:entry.etag,rec:entry.data});
+    });
   }
   return out.sort((a, b) => String(a.rec.queuedAt).localeCompare(String(b.rec.queuedAt)));
 }
@@ -241,11 +244,11 @@ export async function feedbackStatus(deps) {
 export async function runFeedbackQueue(deps, now = new Date()) {
   const { store } = deps;
   let all = await records(store);
-  if (!all.length) return { feedback: "empty" };
   let settings = await getSettings(store);
+  if (!all.length && !settings.datedOnly) return { feedback: "empty" };
 
   // 0. Calls we promised („след месец“): on that day, in the calling hours, back to the queue.
-  if (!settings.callbacksBackfilled) {
+  if (!settings.datedOnly && !settings.callbacksBackfilled) {
     // Results from before this existed: their date from the customer's words and the day of the call.
     for (const r of all) {
       if (r.rec.deskPilot || r.rec.status !== "done" || r.rec.callbackDue || r.rec.callbackStarted) continue;
@@ -260,7 +263,7 @@ export async function runFeedbackQueue(deps, now = new Date()) {
     await saveSettings(store, settings);
     all = await records(store);
   }
-  if (feedbackHoursOpen(now) && !settings.paused && !settings.feedbackPaused) {
+  if (!settings.datedOnly && feedbackHoursOpen(now) && !settings.paused && !settings.feedbackPaused) {
     const due = all.filter((r) => !r.rec.deskPilot && r.rec.status === "done" && r.rec.callbackDue && !r.rec.callbackStarted && new Date(r.rec.callbackDue) <= now);
     const back = [];
     for (const r of due) {
@@ -311,6 +314,11 @@ export async function runFeedbackQueue(deps, now = new Date()) {
     }
   }
 
+  if(settings.datedOnly) {
+    if(busy)return {feedback:"call in progress"};
+    return runDay(deps,settings,now);
+  }
+
   // 2. Everything finished: one summary for Mitko.
   const fresh = await records(store);
   const open = fresh.filter((r) => ["waiting", "calling"].includes(r.rec.status));
@@ -343,6 +351,8 @@ export async function runFeedbackQueue(deps, now = new Date()) {
     return { feedback: "blocked" };
   }
   const tries = (next.rec.tries || 0) + 1;
+  const currentSettings=await getSettings(store);
+  if(currentSettings.datedOnly||currentSettings.paused||currentSettings.feedbackPaused)return {feedback:"held"};
   // Claim it before calling, so the webhook finds the record when the customer answers.
   if (!(await update(store, next, { status: "calling", tries, startedAt: now.toISOString(), answeredAt: null }))) return { feedback: "busy" };
   const variables = feedbackVariables(next.rec.order, now, next.rec.callback || null,next.rec.deskOffer);

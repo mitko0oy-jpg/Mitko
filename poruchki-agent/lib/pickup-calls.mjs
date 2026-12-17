@@ -212,7 +212,7 @@ export async function runPickupQueue(deps, now = new Date()) {
   }
 
   // 3. The next call, if the line is free.
-  if (settings.paused) return { pickup: "paused", refreshed };
+  if (settings.paused || settings.datedOnly) return { pickup: "paused", refreshed };
   if (!open) return { pickup: "outside hours", refreshed };
   if (busy) return { pickup: "call in progress", refreshed };
   const line = await lineBusy(store, now, "pk-");
@@ -228,7 +228,7 @@ export async function runPickupQueue(deps, now = new Date()) {
     return {pickup:check.retry ? "verification unavailable" : "no longer eligible",refreshed};
   }
   const latest = await getSettings(store);
-  if (!latest.pickupOn || latest.paused || (latest.pickupDay || PICKUP_DAY)!==day)
+  if (!latest.pickupOn || latest.paused || latest.datedOnly || (latest.pickupDay || PICKUP_DAY)!==day)
     return {pickup:"settings changed",refreshed};
   // The confirmation queue has separate records and may still be talking
   // after its short-lived pending callback key was removed.

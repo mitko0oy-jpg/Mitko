@@ -55,6 +55,7 @@ export function platform({ env, fetchImpl = fetch }) {
     /** One call's result; the platform writes the comment, confirms, corrects and makes the waybill. */
     report: (rec, body) => (rec.platformId ? call(`orders/${rec.platformId}/result`, body) : null),
     createPhoneOrder: (body) => call("orders", body),
+    feedbackEligible: row => call("feedback-eligible", row, 6000),
     /** Parcels waiting at the courier's office since day `day` (the arrival day is day 1), not called yet for this stay. */
     async pickupOrders(day = 6, limit) {
       return (await call(`pickup?day=${encodeURIComponent(day)}${limit ? "&limit="+encodeURIComponent(limit) : ""}`)).orders || [];

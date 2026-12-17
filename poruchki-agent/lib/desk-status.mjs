@@ -31,7 +31,7 @@ async function promiseRow(store, rec, now, settings) {
     store.get("feedback/fb-" + label, json),
   ]);
   if (mark?.doNotCall || previous?.doNotCall || previous?.sideEffect) return result;
-  result.status = settings.paused || settings.feedbackPaused ? "paused" : Date.parse(when) <= +now ? "due" : "scheduled";
+  result.status = settings.datedOnly || settings.paused || settings.feedbackPaused ? "paused" : Date.parse(when) <= +now ? "due" : "scheduled";
   return result;
 }
 
@@ -103,6 +103,7 @@ export async function deskStatus({ store, config }, now = new Date()) {
   const phone = /^((0|00359|[+]?359)[2-9]\d{7,8}|(8[789]|9[89])\d{7})$/.test(test) && normalizePhoneBG(test);
   return {
     asOf: now.toISOString(),
+    ...(settings.datedOnly ? {scheduledDay:settings.datedOnly.day,scheduledCount:settings.datedOnly.count} : {}),
     paused: !!settings.paused, orderPaused: !!config.pausedByEnv,
     mode: ["live", "test", "off"].includes(mode) ? mode : "off",
     ready: !!config.ready, open: inCallingHours(BG_HOURS, now), hours: BG_HOURS,

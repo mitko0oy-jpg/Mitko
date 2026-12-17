@@ -88,7 +88,6 @@ export async function deskNotify(store,message,forward,now=new Date()) {
   if (!raw) return false;
   const text = summary(raw);
   const fingerprint = createHash("sha256").update(raw).digest("hex");
-  let saved = false;
   try {
     const result = await change(store,box=>{
       if (box.items.some(item=>item.fingerprint===fingerprint && Math.abs(now-Date.parse(item.at))<60_000))
@@ -97,18 +96,19 @@ export async function deskNotify(store,message,forward,now=new Date()) {
       box.items.length = Math.min(maxItems,box.items.length);
       return {copy:box.copy};
     });
-    saved = true;
-    if (!result.copy) return true;
+    if (result.copy !== true) return true;
   } catch {
-    // An unavailable inbox must not swallow urgent notices.
+    // Never use Telegram as a fallback. Only a committed inbox update can
+    // confirm that this notice is new and the owner explicitly enabled copies.
     console.warn("OrderDesk inbox unavailable");
+    return false;
   }
   try {
-    const delivered = await forward(text);
-    return saved || delivered===true;
+    await forward(text);
   } catch {
-    return saved;
+    // The OrderDesk delivery succeeded. Retrying could duplicate the copy.
   }
+  return true;
 }
 
 export async function deskInbox({store},input) {

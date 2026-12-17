@@ -29,7 +29,11 @@ async function change(deps,b,now) {
   const before=await read(store);
   if (b.revision!==rev(before,config)) conflict();
   const s={...(before?.data||{})};
-  if (k==="pause") {
+  if(s.datedOnly){
+    if(!((k==="pause"&&v===true)||(k==="feedback"&&v===false)))fail("Спри насрочената кампания преди промяна на режима.",409);
+    delete s.datedOnly;
+    s.paused=true;
+  } else if (k==="pause") {
     s.paused=v;
   } else if (k==="orders") {
     if(v!=="off" && (s.paused||config.pausedByEnv||!config.ready||!platform?.enabled))
