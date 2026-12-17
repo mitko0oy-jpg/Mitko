@@ -1000,8 +1000,8 @@ function renderLanding(p) {
   const final = `
   <section class="bv-final"><div class="bv-wrap">
     <div class="bv-final__media${stage.plain ? ' bv-final__media--card' : stage.scene ? ' bv-final__media--scene' : ''}"><img src="${stage.plain ? p.img : (stage.small || stage.img)}" alt="${esc(p.name)}" loading="lazy" decoding="async"></div>
-    <h2>${p.wellness ? 'Малка стъпка всеки ден. ' : 'Грижата започва с първата поръчка. '}<em class="bv-accent">Заслужаваш я.</em></h2>
-    <p class="bv-lead" style="margin-left:auto;margin-right:auto">Поръчай сега – плащаш чак когато пратката е в ръцете ти.</p>
+    <h2>${d.final ? `${esc(d.final.h2[0])}<em class="bv-accent">${esc(d.final.h2[1])}</em>` : `${p.wellness ? 'Малка стъпка всеки ден. ' : 'Грижата започва с първата поръчка. '}<em class="bv-accent">Заслужаваш я.</em>`}</h2>
+    <p class="bv-lead" style="margin-left:auto;margin-right:auto">${esc(d.final && d.final.lead ? d.final.lead : 'Поръчай сега – плащаш чак когато пратката е в ръцете ти.')}</p>
     <div class="bv-cta-row"><a class="bv-btn bv-btn--xl bv-pulse" href="${toOffers}">Виж офертите ${arr}</a><a class="bv-btn-ghost" href="tel:${CONFIG.phoneHref}">📞 ${CONFIG.phone}</a></div>
     <div class="bv-micro" style="justify-content:center"><span>Плащаш при получаване</span><span>Доставка 1–2 дни</span><span>${days} дни гаранция</span></div>
   </div></section>
@@ -1820,9 +1820,18 @@ function pdpTop(p, d, ctx) {
     </div>` : '';
   const ship = CONFIG.shipping.find(m => m.office) || CONFIG.shipping[0];
 
+  // голямото обещание – първото нещо на страницата (promise в LANDING): въпрос, обещание на едри редове, едно изречение
+  const pr = d.promise;
+  const hook = pr ? `<div class="bv-wrap bv-hook">
+      ${pr.kicker ? `<p class="bv-hook__kick">${esc(pr.kicker)}</p>` : ''}
+      <p class="bv-hook__big">${pr.big.map(l => `<span>${esc(l)}</span>`).join(' ')}</p>
+      ${pr.sub ? `<p class="bv-hook__sub">${smB(pr.sub)}</p>` : ''}
+    </div>` : '';
+
   return `
-  <section class="bv-pdp" id="sp-top">
+  <section class="bv-pdp${pr ? ' bv-pdp--hook' : ''}" id="sp-top">
     <canvas class="bv-dust" aria-hidden="true"></canvas>
+    ${hook}
     <div class="bv-wrap bv-pdp__grid">
       <div class="bv-pdp__media">
         <div class="bv-gal">
@@ -1843,7 +1852,7 @@ function pdpTop(p, d, ctx) {
           <div class="bv-pricebox__row"><span class="bv-x" data-sp-prev hidden></span><b data-sp-price></b><s data-sp-was></s><em class="bv-pct" data-sp-off></em></div>
           <p class="bv-pricebox__note"><span data-sp-per></span>плащаш при получаване</p>
         </div>
-        <p class="bv-desc">${esc(p.short)}</p>
+        <p class="bv-desc">${d.desc ? smB(d.desc) : esc(p.short)}</p>
         <ul class="bv-checks">${p.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>
         ${opts.length > 1 ? `<div class="bv-bundles">
           <p class="bv-blockh">Избери комплект</p>
