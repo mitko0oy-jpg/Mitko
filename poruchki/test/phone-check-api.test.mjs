@@ -1,0 +1,92 @@
+import {test,before,beforeEach,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {NetlifyDB} from '@netlify/database-dev';
+import {closeDatabase,q,setSetting} from '../netlify/lib/db.mts';
+import {seal} from '../netlify/lib/secret.mts';
+import {withCompany} from '../netlify/lib/tenant.mts';
+import {phoneChecks,manualCheck,hlrSettings,screenForDial} from '../netlify/lib/phone-check.mts';
+import api from '../netlify/functions/phone-check.mts';
+const db=new NetlifyDB({logger:()=>{}});
+const owner={id:1,owner:true,role:'admin'},staff={id:2,owner:false,role:'staff'};
+const row={id:1,region:'bg',phone:'0888000123'}, company=fn=>withCompany(1,fn);
+const savedFetch=globalThis.fetch;
+let sent=[],code='1004';
+const enable=extra=>hlrSettings(owner,{enabled:true,confirm:true,auto:true,price:0.01,dailyLimit:3,...extra});
+const callback=async(entry,status,reason,number=entry.number)=>{
+  const url=new URL(entry.url);
+  url.search=new URLSearchParams({NUMBER:number,REFERENCE:entry.reference,STATUS:status,REASON:reason,IMSI:'ignored',MSC:'ignored'});
+  return (await api(new Request(url))).status;
+};
+before(async()=>{
+  process.env.NETLIFY_DB_URL=await db.start();
+  assert.equal(new URL(process.env.NETLIFY_DB_URL).hostname,'localhost');
+  process.env.SECRET_KEY=randomBytes(32).toString('hex');
+  process.env.URL="https://mitko-poruchki.netlify.app";
+  globalThis.fetch=async (url,opts)=>{
+    const payload=JSON.parse(opts.body);
+    sent.push({url,payload,method:opts.method});
+    return Response.json({code});
+  };
+  await db.applyMigrations(new URL('../netlify/database/migrations/', import.meta.url).pathname);
+  await q("INSERT INTO shops(id,label,domain,region,company_id) VALUES ('bg','Test','example.invalid','bg',1)");
+  await q("INSERT INTO orders(id,shop,cb_id,order_no,ordered_at,day,cb_status,customer_name,phone,note,items) VALUES(1,'bg',1,'1',now(),current_date,'new','Test',$1,'','[]'::jsonb)",[row.phone]);
+});
+beforeEach(async()=>{
+  await q("TRUNCATE settings, rate_hits");
+  sent=[];code='1004';
+  await setSetting('mobica_link@1',{id:'demo',sealed:seal({username:'test@example.invalid',password:randomBytes(24).toString('hex'),phone:'359888000123',tenant:1})});
+});
+after(async()=>{globalThis.fetch=savedFetch;await closeDatabase();await db.stop()});
+test('enabling HLR needs the owner, explicit confirmation, tariff and daily cap',()=>company(async()=>{
+  for(const x of [{price:null},{price:-1},{dailyLimit:0},{confirm:false}])await assert.rejects(enable(x));
+  await assert.rejects(hlrSettings(staff,{enabled:false,confirm:true}));
+  await assert.rejects(withCompany(2,()=>enable({})));
+  assert.equal((await hlrSettings(owner)).enabled,false);
+  assert.equal(sent.length,0);
+}));
+test('one lookup per number, pending holds, callback verified, red persists until corrected',()=>company(async()=>{
+  await enable({});
+  const duplicate={...row,phone:'+359888000123'};
+  const a=await screenForDial([row,duplicate,{...row,phone:'0888111222',country:'BG',delivery:{country:'GR'}}],true);
+  assert.equal(a[0].status,'pending');assert.ok(a[0].hold&&a[1].hold);
+  assert.equal(sent.length,1);const call=sent[0];
+  assert.equal(call.url,"https://gate.mobica.bg/v2/multi/json/hlr.php");assert.equal(call.method,'POST');
+  assert.deepEqual(Object.keys(call.payload),['hlr']);assert.equal(call.payload.hlr.length,1);
+  const x=call.payload.hlr[0];
+  assert.equal(await callback(x,'1205','9','359888000111'),404);
+  assert.equal(await callback(x,'1205','9'),200);
+  assert.equal(await callback(x,'1000',''),200);
+  const b=await screenForDial([row],true);assert.ok(b[0].hold);assert.equal(b[0].status,'invalid');
+  assert.equal((await phoneChecks([{...row,phone:'0888000999'}]))[0].status,'unchecked');
+  assert.equal(sent.length,1);
+  const data=JSON.stringify(await q("SELECT key,value FROM settings"));
+  for(const value of ['359888000123','IMSI','ignored'])assert.ok(!data.includes(value));
+}));
+test('manual revision, no charge on GET, stale revision, temporary unreachability and daily quota',()=>company(async()=>{
+  await enable({auto:false,dailyLimit:1});
+  await screenForDial([row],true);
+  const [detail]=await phoneChecks([row],owner);
+  assert.equal(sent.length,0);
+  await assert.rejects(manualCheck(owner,{confirm:true,orderId:1,revision:'stale'}));
+  await manualCheck(owner,{confirm:true,orderId:1,revision:detail.revision});
+  const x=sent[0].payload.hlr[0];
+  assert.equal(await callback(x,'1205','1'),200);
+  assert.deepEqual((await screenForDial([row]))[0],{status:'absent',hold:true});
+  await enable({dailyLimit:1});
+  await screenForDial([{...row,phone:'0888000999'}],true);
+  assert.equal(sent.length,1);
+}));
+test('paid status is never inferred from SMS or service errors; valid HLR allows a call',()=>company(async()=>{
+  await enable({});
+  await screenForDial([row],true);
+  assert.equal(await callback(sent[0].payload.hlr[0],'1000',''),200);
+  assert.deepEqual((await screenForDial([row]))[0],{status:'valid',hold:false});
+  code='1117';
+  const [blocked]=await screenForDial([{...row,phone:'0888000111'}],true);
+  assert.equal(blocked.status,'unavailable');
+  assert.equal(sent.length,2);
+  assert.equal((await hlrSettings(owner,{enabled:false,confirm:true})).enabled,false);
+  await screenForDial([{...row,phone:'0888000222'}],true);
+  assert.equal(sent.length,2);
+}));

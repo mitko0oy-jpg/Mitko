@@ -14,6 +14,7 @@ import { runTracking } from "../lib/track.mts";
 import { officeDetails } from "../lib/waybills.mts";
 import { addEvent, editOrder, resetOrder } from "../lib/edit.mts";
 import { releaseDuplicate } from "../lib/duplicates.mts";
+import { phoneChecks, screenForDial } from "../lib/phone-check.mts";
 import { askAgentToCall } from "../lib/agent.mts";
 import { importMwPage, importMwRows, updateMwPage } from "../lib/mw-import.mts";
 import { STALE_SQL } from "../lib/stats.mts";
@@ -145,7 +146,7 @@ async function list(u: URLSearchParams, includeCarts:boolean) {
   const order = SORTS[String(u.get("sort"))] || (u.get("soon") === "1" ? SORTS.office : SORTS.new);
   const [rows, count, facets, products, sent, abandoned, soon, stale] = await Promise.all([
     q<any>(
-      `SELECT o.id, o.shop, s.label AS shop_label, s.domain AS shop_domain, s.region, o.order_no, o.ordered_at, o.customer_name, o.phone, o.city,
+      `SELECT o.id, o.shop, s.label AS shop_label, s.domain AS shop_domain, s.region, o.country, o.order_no, o.ordered_at, o.customer_name, o.phone, o.city,
               o.total, o.sub_total, o.shipping, o.discount, o.raw->>'discountCode' AS discount_code, o.currency, o.total_eur::float AS total_eur, o.paid,
               o.stage, o.cb_status, o.parcel_status, o.parcel_text, o.parcel_at, o.office_since, o.courier, o.tracking_no, o.tracking_source,
               o.canceled_at, o.cancel_reason, o.cb_shipped, o.manual_stage, o.manual_stage_at,
@@ -191,6 +192,7 @@ async function list(u: URLSearchParams, includeCarts:boolean) {
     one<any>(`SELECT count(*)::int AS n FROM orders o JOIN shops s ON s.id = o.shop WHERE ${noSoon.sql} AND ${RETURNING_SOON}`, noSoon.params),
     one<any>(`SELECT count(*)::int AS n FROM orders o JOIN shops s ON s.id = o.shop WHERE ${noStale.sql} AND ${STALE_SQL}`, noStale.params),
   ]);
+  const phoneStates=await phoneChecks(rows);
   const stages: Record<string, number> = {};
   let refused = 0;
   for (const f of facets) {
@@ -204,8 +206,9 @@ async function list(u: URLSearchParams, includeCarts:boolean) {
     valid: count?.valid || 0,
     sum: Math.round((count?.sum || 0) * 100) / 100,
     facets: { stages, refused, products, sentToday: sent?.n || 0, abandoned, soon: soon?.n || 0, soonDay: SOON_DAY, stale: stale?.n || 0 },
-    orders: rows.map((r) => ({
+    orders: rows.map((r,i) => ({
       ...r,
+      phoneCheck:phoneStates[i],
       id: Number(r.id),
       dup_of: r.dup_of == null ? null : Number(r.dup_of),
       total: Number(r.total),
@@ -465,6 +468,7 @@ async function detail(id: number, user: User) {
     discount_code: raw.discountCode || null,
     tags: Array.isArray(raw.tags) ? raw.tags : [],
     nekorekten: nek,
+    phoneCheck:(await phoneChecks([o],user))[0],
     visit,
     dup_of: o.dup_of == null ? null : Number(o.dup_of),
     dup: dup ? { ...dup, id: Number(dup.id), total: Number(dup.total) } : null,
@@ -623,7 +627,16 @@ export default handle(async (req) => {
     // „📞 Обади се“: the phone agent (Александра) calls this order now – or, if it cannot right now,
     // at its next run (every 5 minutes, in calling hours). See askAgentToCall in lib/agent.mts.
     if (action === "ai-call") {
-      const r = await q("UPDATE orders SET call = jsonb_build_object('state', 'requested', 'at', now(), 'by', $2::text) WHERE id = $1 AND confirmed_at IS NULL RETURNING id", [id, by]);
+      const row=await one(`SELECT o.phone,o.country,s.region FROM orders o JOIN shops s ON s.id=o.shop
+        WHERE o.id=$1 AND s.company_id=$2 AND o.confirmed_at IS NULL${shopScopeSql("o.shop")}`,[id,companyId()]);
+      if(!row)throw bad("confirmed","Поръчката вече е потвърдена.");
+      const [check]=await screenForDial([row],true);
+      if(check.hold){
+        const reason:Record<string,string>={pending:"Изчакваме резултат от проверката на номера.",absent:"Телефонът е временно недостъпен.",
+          missing:"Липсва телефонен номер.",invalid:"Мрежата отчита невалиден номер.",invalid_format:"Провери формата на телефонния номер."};
+        throw bad("phone_check",reason[check.status]||"Няма завършена HLR проверка. Провери дневния лимит.");
+      }
+      const r = await q("UPDATE orders SET call = jsonb_build_object('state', 'requested', 'at', now(), 'by', $2::text) WHERE id = $1 AND confirmed_at IS NULL AND phone IS NOT DISTINCT FROM $3 RETURNING id", [id, by,row.phone]);
       if (!r.length) throw bad("confirmed", "Поръчката вече е потвърдена.");
       await addEvent(id, "call", "„Обади се“ – Александра да звънне за потвърждение", {}, user.id);
       const callNow = await askAgentToCall();

@@ -78,7 +78,7 @@
           <div><b id="mobicaTitle">Mobica · България</b> · <span id="mobicaStatus" role="status"></span></div>
           <button type="button" class="btn sm" id="mobicaCheck" hidden>Провери статуса и баланса</button>
         </div>
-        <div class="small">Тук можеш да изпратиш един тестов SMS до своя номер. Известията до клиенти остават без промяна.</div>
+        <div class="small" id="mobicaRouting">Можеш да изпратиш един тестов SMS до своя номер. Тестът не променя известията до клиенти.</div>
         <form id="mobicaForm" method="post" class="form" autocomplete="off" hidden>
           <label>Потребителско име в Mobica
             <input id="mobicaUsername" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required>
@@ -94,10 +94,14 @@
           </div>
         </form>
         <div class="small" id="mobicaAccount" style="overflow-wrap:anywhere" hidden></div>
+        <div id="mobicaCapacity" class="small" role="status" hidden></div>
+        <div id="mobicaChoice" hidden>
+          <p class="small" style="margin:0 0 8px">Ръчните и автоматичните служебни SMS за България ще минават само през Mobica. Обажданията остават през Zadarma, а известията за чужбина през BigArena. Действащите настройки за изпратени пратки се запазват.</p>
+          <button type="button" class="btn primary" id="mobicaActivate">Използвай Mobica за SMS в България</button>
+        </div>
         <div id="mobicaPreview" hidden>
           <div class="small"><b>Текст на тестовия SMS</b></div>
           <div id="mobicaText" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>
-          <div class="small muted">Около 0,049 € без ДДС за една SMS част в България.</div>
         </div>
         <div id="mobicaReceipt" class="small" role="status" style="overflow-wrap:anywhere" hidden></div>
         <div class="row" id="mobicaActions" hidden>
@@ -113,9 +117,42 @@
         </div>
         <div id="mobicaResult" class="small" role="status" hidden></div>
       </div>
+      <details class="note" id="hlrSettings" hidden>
+        <summary style="cursor:pointer"><b>Проверка на телефони · Mobica HLR</b> · <span id="hlrStatus" role="status">Зареждане…</span></summary>
+        <form id="hlrForm" class="form" autocomplete="off" style="margin-top:10px" hidden>
+          <div class="small">Форматът на номера се проверява безплатно в OrderDesk. HLR проверява българските мобилни номера в мрежата на оператора.</div>
+          <div class="row wrap small" style="gap:6px">
+            <span style="color:#991b1b;background:#fee2e2;padding:2px 6px;border-radius:5px">Грешен формат или невалиден номер</span>
+            <span style="color:#854d0e;background:#fef3c7;padding:2px 6px;border-radius:5px">Недостъпен телефон</span>
+            <span style="color:#166534;background:#dcfce7;padding:2px 6px;border-radius:5px">Валиден номер</span>
+            <span style="color:#475569;background:#f1f5f9;padding:2px 6px;border-radius:5px">Няма резултат</span>
+          </div>
+          <label class="small">Кога да се прави HLR проверка
+            <select id="hlrMode">
+              <option value="manual">Само ръчно от поръчката</option>
+              <option value="auto">Автоматично преди обаждане от AI агент</option>
+            </select>
+          </label>
+          <div class="row wrap">
+            <label class="small">Цена за проверка в евро без ДДС
+              <input id="hlrPrice" type="text" inputmode="decimal" required aria-describedby="hlrRateHelp">
+            </label>
+            <label class="small">Максимален брой проверки на ден
+              <input id="hlrLimit" type="number" inputmode="numeric" min="1" max="10000" step="1" required>
+            </label>
+          </div>
+          <div class="small muted" id="hlrRateHelp">Въведи договорената <a href="https://user.mobica.bg/services/hlr/support/price" target="_blank" rel="noopener">тарифа на Mobica</a>. Въведи 0 само ако Mobica е потвърдила безплатни проверки.</div>
+          <div class="small" role="status" id="hlrCost"></div>
+          <div class="row wrap">
+            <button type="submit" class="btn sm primary" id="hlrSave">Включи HLR</button>
+            <button type="button" class="btn sm" id="hlrOff" hidden>Изключи HLR</button>
+          </div>
+        </form>
+        <div class="small" id="hlrResult" role="status" hidden></div>
+      </details>
       <div id="serviceSms" class="stack" hidden>
         <div class="row spread">
-          <div><b>Zadarma</b> · <span id="serviceMode" role="status"></span></div>
+          <div><b id="serviceProvider">Служебни SMS</b> · <span id="serviceMode" role="status"></span></div>
           <button type="button" class="btn" id="serviceSwitch" hidden></button>
         </div>
         <div class="note stack" id="dispatchBox" hidden>
@@ -123,7 +160,7 @@
             <div><b>Изпратена пратка · България</b><div class="small" role="status" id="dispatchStatus"></div></div>
             <button type="button" class="btn sm" id="dispatchSwitch" hidden>Включи автоматичния SMS</button>
           </div>
-          <div class="small">Един SMS след потвърдено приемане от Спиди или Еконт, между 9 и 21 ч. Около 0,15 € на пратка. За чужбина известява BigArena.</div>
+          <div class="small">Един SMS след потвърдено приемане от Спиди или Еконт, между 9 и 21 ч. <span id="dispatchPrice"></span> За чужбина известява BigArena.</div>
           <div class="row wrap">
             <label class="small">Текст на SMS-а
               <select id="dispatchStyle">

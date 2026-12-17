@@ -60,7 +60,8 @@ export default handle(async (req) => {
   if (req.method !== "POST") throw notFound();
   const b = await body(req);
 
-  if (["service-enable","service-routes","service-test","service-shipped","service-style"].includes(what)) return json(await serviceAdmin(user, what, b));
+  if (what === "service-provider" && !getCookie(req, "pr_s")) throw forbidden();
+  if (["service-provider","service-enable","service-routes","service-test","service-shipped","service-style"].includes(what)) return json(await serviceAdmin(user, what, b));
 
   if (what === "service-send") {
     if (!(await hit(`sms:${user.id}`, 40, 600))) throw bad("rate", "Твърде много SMS за кратко време. Изчакай малко.");

@@ -8,6 +8,7 @@ import { addNote } from "./manage.mts";
 import { COURIERS, isCourier } from "./couriers.mts";
 import { loadCreds } from "./track.mts";
 import { companyId, inCompany } from "./tenant.mts";
+import { screenForDial } from "./phone-check.mts";
 
 export const pickupOfficeDaySql = `((now() AT TIME ZONE 'Europe/Sofia')::date - (o.office_since AT TIME ZONE 'Europe/Sofia')::date + 1)`;
 const SINCE = `floor(extract(epoch FROM o.office_since))::bigint`;
@@ -48,7 +49,7 @@ export function pickupEligibilitySql() {
 }
 
 const dayEnd = (day: number) => day === 5 ? day : day + 2;
-const fields = `o.id, o.order_no, s.label AS shop_label, o.customer_name, o.phone, o.courier, o.tracking_no, o.total, o.currency,
+const fields = `o.id, o.shop, o.country, s.region AS shop_region, o.order_no, s.label AS shop_label, o.customer_name, o.phone, o.courier, o.tracking_no, o.total, o.currency,
     o.delivery, o.parcel_text, o.items, ${pickupOfficeDaySql} AS office_day, ${SINCE} AS since`;
 function parcel(o: any) {
   return {
@@ -78,10 +79,12 @@ export async function pickupToCall(day = 6, limit = 30) {
      ORDER BY o.office_since,o.id LIMIT $3`,
     [d,dayEnd(d),Math.min(Math.max(Math.trunc(limit) || 30,1),100)],
   );
-  return rows.map(parcel);
+  // Start any owner-enabled checks before queueing. Pending rows can be picked up on the next poll.
+  const checks = await screenForDial(rows, true);
+  return rows.flatMap((o,i) => checks[i].hold ? [] : [{ ...parcel(o), phoneStatus:checks[i].status }]);
 }
 
-// Read-only preflight for one queued attempt. Never use a cached positive
+// Preflight for one queued attempt. Never use a cached positive
 // result after a failed courier read. Recheck the local state after the I/O.
 export async function pickupEligible(id: number, since: string, day: number, attempt: number) {
   const deny = { eligible:false };
@@ -94,10 +97,11 @@ export async function pickupEligible(id: number, since: string, day: number, att
        AND (SELECT count(*) FROM order_events e WHERE e.order_id=o.id AND e.kind='call' AND e.info->>'pickup'=$2)=$5`,
       [id,since,day,dayEnd(day),attempt-1],
     );
-    return row && parcel(row);
+    return row;
   };
-  const queued = await read();
-  if (!queued || !isCourier(queued.courier)) return deny;
+  const initial = await read();
+  if (!initial || !isCourier(initial.courier)) return deny;
+  const queued = parcel(initial);
   const courier = queued.courier;
   try {
     const credentials = (await loadCreds())[courier];
@@ -107,9 +111,11 @@ export async function pickupEligible(id: number, since: string, day: number, att
     if (state.status!=="at_office" || state.final || state.deliveredAt || !state.officeAt ||
         Math.floor(Date.parse(state.officeAt)/1000)!==Number(since)) return deny;
   } catch { return { ...deny, retry:true }; }
-  const now = await read();
-  if (!now || now.phone!==queued.phone || now.trackingNo!==queued.trackingNo || now.courier!==courier) return deny;
-  return { eligible:true, order:now };
+  const latest = await read();
+  if (!latest || latest.phone!==queued.phone || latest.tracking_no!==queued.trackingNo || latest.courier!==courier) return deny;
+  const [check] = await screenForDial([latest]);
+  if (check.hold) return { ...deny, phoneStatus:check.status, retry:["pending","absent","unavailable","unknown"].includes(check.status) };
+  return { eligible:true, order:{ ...parcel(latest), phoneStatus:check.status } };
 }
 
 const OUTCOMES: Record<string, string> = {

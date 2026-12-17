@@ -1,4 +1,5 @@
 import { api, COURIER, esc, eur, isPartner, money, officeBadge, ONE, orderMoney, qs, shell, when } from "./app.js";
+import { phoneHtml } from "./phone-status.js";
 import { cancelWaybill, openLabels, openRedirect, openWaybill, quickWaybill } from "./waybill.js";
 import { openNotePop } from "./note-pop.js";
 import { mountProducts, renderHistory } from "./order-edit.js";
@@ -124,7 +125,7 @@ function render(o) {
         <div class="row spread"><h2>Клиент и доставка</h2><button class="btn sm" id="contactBtn">Редактирай</button></div>
         <dl class="kv">
           <dt>Име</dt><dd>${esc(o.customer_name || "–")}</dd>
-          <dt>Телефон</dt><dd>${o.phone ? `<a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>` : "–"}</dd>
+          <dt>Телефон</dt><dd>${phoneHtml(o, { detail: true, limited: LIMITED })}</dd>
           ${o.email ? `<dt>Имейл</dt><dd>${esc(o.email)}</dd>` : ""}
           <dt>Доставка</dt><dd>${esc(deliveryText || o.shipping_name || "–")}</dd>
           ${
@@ -203,6 +204,27 @@ function render(o) {
     };
   renderHistory($("historyCard"), o);
   const refreshAll = async () => render(await api(`/api/orders/${id}`));
+  const phoneAction = $("phoneCheck") || $("phoneStatusRefresh");
+  if (phoneAction) phoneAction.onclick = async () => {
+    if (phoneAction.disabled) return;
+    const check = o.phoneCheck;
+    const request = phoneAction.id === "phoneCheck";
+    if (request) {
+      const rate = String(check.price).replace(".", ",");
+      if (!confirm(`Да проверя ли номер ${o.phone} в мобилната мрежа чрез Mobica за ${rate} € без ДДС?`)) return;
+    }
+    phoneAction.disabled = true;
+    try {
+      if (request) await api("/api/phone-check", { method: "POST", body: { orderId: id, confirm: true, revision: check.revision } });
+      await refreshAll();
+    } catch (e) {
+      // A lost response may follow a billable request. Only allow a read until the detail is refreshed.
+      phoneAction.id = "phoneStatusRefresh";
+      phoneAction.textContent = "Обнови резултата";
+      phoneAction.disabled = false;
+      alert(e.message);
+    }
+  };
   if (viewer.plan.level<3) {
     $("invoicesCard").hidden=true;
     $("invBtn").hidden=true;

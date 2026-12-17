@@ -42,7 +42,7 @@ export async function openSms(orderId) {
     d.querySelector("[data-close]").onclick = () => d.close();
     return false;
   }
-  if (data.provider === "zadarma") return serviceWindow(d, orderId, data);
+  if (data.provider === "zadarma" || data.provider === "mobica") return serviceWindow(d, orderId, data);
   return new Promise((resolve) => {
     let sent = false;
     d.onclose = () => resolve(sent);
@@ -106,7 +106,9 @@ export async function openSms(orderId) {
 // The server creates a new preview immediately before submission and rejects
 // stale revisions. Only the order ID and the reviewed revision leave the dialog.
 function serviceWindow(d, orderId, data) {
-  const price = data.prices.map(n => Number(n).toFixed(2).replace(".", ",")).join("–");
+  const mobica = data.provider === "mobica";
+  const provider = mobica ? "Mobica" : "Zadarma";
+  const price = data.prices.map(n => Number(n).toFixed(mobica ? 3 : 2).replace(".", ",")).join("–");
   return new Promise(resolve => {
     let sent = false;
     d.onclose = () => resolve(sent);
@@ -117,8 +119,8 @@ function serviceWindow(d, orderId, data) {
       <div class="mb stack">
         <div><b>${esc(data.name || "Получател")}</b><div>${esc(data.phone)}</div></div>
         <div class="note" style="overflow-wrap:anywhere;line-height:1.55">${esc(data.text)}</div>
-        <div class="small">Zadarma · ${data.parts} SMS · около ${price} €</div>
-        <div class="muted small">Сумата се приспада от баланса на кол центъра. Точната цена се записва в хронологията.</div>
+        <div class="small">${provider} · ${data.parts} SMS · около ${price} €</div>
+        <div class="muted small">${mobica ? "Цената е по тарифата на Mobica без ДДС." : "Сумата се приспада от баланса на кол центъра. Точната цена се записва в хронологията."}</div>
         <div class="err small" role="alert" data-problem>${data.open ? "" : "Можеш да изпратиш SMS между 9 и 21 ч. в България и в страната на получателя."}</div>
       </div>
       <div class="mf"><button class="btn" data-close>Отказ</button>
@@ -134,11 +136,11 @@ function serviceWindow(d, orderId, data) {
       d.oncancel = e=>e.preventDefault();
       try {
         const r = await api("/api/sms/service-send", {method:"POST", body:{orderId, revision:data.revision,confirm:true}});
-        if(r.status !== "accepted") throw Error("Провери дневника на Zadarma преди нов опит.");
+        if(r.status !== "accepted") throw Error("Провери дневника на " + provider + " преди нов опит.");
         sent = true;
-        d.innerHTML = `<div class="mh"><h2>Zadarma прие SMS-а</h2></div>
-          <div class="mb">${esc(data.phone)} · ${esc(String(r.cost).replace(".", ","))} ${esc(r.currency)}
-          <p>Потвърждение за доставка се проверява в дневника на Zadarma.</p></div>
+        d.innerHTML = `<div class="mh"><h2>${provider} прие SMS-а</h2></div>
+          <div class="mb">${esc(data.phone)} · ${mobica ? "около " : ""}${esc(String(r.cost).replace(".", ","))} ${esc(r.currency)}
+          <p>Можеш да провериш доставката в дневника на ${provider}.</p></div>
           <div class="mf"><button class="btn primary" data-close>Затвори</button></div>`;
         wireClose();
       } catch(e) {

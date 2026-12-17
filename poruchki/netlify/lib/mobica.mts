@@ -1,11 +1,11 @@
-// Mobica API v2. A linked account and its single owner test are independent
-// of order dispatch. No shop, campaign or scheduler is routed here.
+// Mobica API v2. The single owner test and BG service notifications have
+// separate guards. A linked account alone never enables notifications.
 import { randomUUID } from "node:crypto";
-import { getSetting, hit, one } from "./db.mts";
+import { getSetting, hit, one, tx } from "./db.mts";
 import { cKey, companyId, ENV_COMPANY } from "./tenant.mts";
 import { bad, forbidden, HttpError, tooMany } from "./http.mts";
 import { seal, unseal } from "./secret.mts";
-import { serviceAdmin } from "./service-sms.mts";
+
 import { smsDestination } from "./sms-markets.mts";
 
 type Actor = { id: number; owner: boolean; role: string };
@@ -20,6 +20,7 @@ const linkKey = () => cKey("mobica_link");
 const receiptKey = () => cKey("mobica_owner_test");
 const endpoint = {
   balance: "user/account_balance.php",
+  hlr: "multi/json/hlr.php",
   sms: "multi/json/sms.php",
   dlr: "multi/json/dlr_reference_id.php",
 };
@@ -121,7 +122,9 @@ export async function mobicaAdmin(user:Actor, action:string, b:any) {
     if (!username || /[\s:]/.test(username) || username.length>254 || !password || password.length>512 || !phone)
       throw bad("mobica_account","Провери данните за вход и българския мобилен номер.");
     // Owner's existing service records expose only the final four digits.
-    const owner=await serviceAdmin(user,"service-status",{}) as {last4?:string};
+    const selected=await getSetting(cKey("service_sms"));
+    const owner=selected?.provider==="mobica" ? {last4:selected.ownerLast4}
+      : await (await import("./service-sms.mts")).serviceAdmin(user,"service-status",{}) as {last4?:string};
     if (owner.last4!==phone.slice(-4)) throw bad("mobica_phone","Номерът не съвпада с тестовия номер на собственика.");
     const account:Account={username,password,phone,tenant:companyId()};
     const sealed=seal(account);
@@ -133,7 +136,13 @@ export async function mobicaAdmin(user:Actor, action:string, b:any) {
     return state();
   }
   if (action==="mobica-disconnect" && b?.confirm===true) {
-    await one("DELETE FROM settings WHERE key=$1 RETURNING key",[linkKey()]);
+    await tx(async query=>{
+      await query("SELECT key FROM settings WHERE key=$1 FOR UPDATE",[linkKey()]);
+      const [service]=await query("SELECT value FROM settings WHERE key=$1 FOR UPDATE",[cKey("service_sms")]);
+      if(service?.value?.enabled && service.value.provider==="mobica")
+        throw bad("in_use","Първо спри служебните SMS през Mobica.");
+      await query("DELETE FROM settings WHERE key=$1",[linkKey()]);
+    });
     return state();
   }
   const link=await getSetting<Link>(linkKey());
@@ -147,4 +156,90 @@ export async function mobicaAdmin(user:Actor, action:string, b:any) {
       WHERE key=$1 AND value->>'id'=$3 RETURNING key`,[linkKey(),JSON.stringify(balance),link.id]);
   } else throw bad("mobica_action","Непознато действие.");
   return state();
+}
+
+// The Bulgarian account is charged per part. Balance and delivery requests
+// are read-only. Only the reserved order event may invoke the sender.
+export const MOBICA_EUR = 0.049;
+export async function mobicaCredit() {
+  if(companyId()!==ENV_COMPANY)throw forbidden();
+  const link=await getSetting<Link>(linkKey());
+  if(!link)throw bad("unavailable","Свържи профила в Mobica.");
+  const account=readAccount(link);
+  const {balance,currency}=await checkBalance(account).catch(()=>{
+    throw bad("unavailable","Неуспешна проверка на баланса в Mobica.");
+  });
+  if(currency!=="EUR")throw bad("unavailable","Провери валутата и тарифата в Mobica.");
+  return {balance,currency,last4:account.phone.slice(-4),id:link.id,available:balance>=MOBICA_EUR,provider:"mobica"};
+}
+
+export async function selectMobica(user:Actor) {
+  if(companyId()!==ENV_COMPANY || user.role!=="admin" || !user.owner)throw forbidden();
+  const status=await mobicaCredit();
+  if(!status.available)throw bad("funds",refusal["1117"]);
+  await tx(async query=>{
+    const [linked]=await query("SELECT value FROM settings WHERE key=$1 FOR UPDATE",[linkKey()]);
+    if(linked?.value?.id!==status.id)throw bad("stale","Връзката е променена. Обнови настройките.");
+    // Keep the existing opt-in, cutoff date and message style, even on a repeated click.
+    const delta=JSON.stringify({provider:"mobica",ownerLast4:status.last4,providerAt:new Date(),by:user.id});
+    await query(`INSERT INTO settings (key,value,updated_at) VALUES ($1,$2::jsonb,now())
+      ON CONFLICT(key) DO UPDATE SET value=settings.value || excluded.value,updated_at=now()`,
+      [cKey("service_sms"),delta]);
+  });
+}
+
+type OrderSMS = {orderId:number; userId:number|null; number:string; message:string; requestId:string;
+  parts:number; template:string; tracking?:string; since?:string; allowed:()=>boolean};
+export async function submitMobicaOrder(m:OrderSMS) {
+  if(companyId()!==ENV_COMPANY || smsDestination(m.number,"BG")!==m.number ||
+      !m.message || !Number.isInteger(m.parts) || m.parts<1 || !/^[a-f0-9]{64}$/.test(m.requestId))throw forbidden();
+  const status=await mobicaCredit();
+  const cost=Math.round(m.parts*MOBICA_EUR*1000)/1000;
+  if(status.balance<cost)throw bad("funds",refusal["1117"]);
+  const reference=randomUUID().replaceAll("-","");
+  const info={provider:"mobica",reference,requestId:m.requestId,cc:"BG",template:m.template,
+    parts:m.parts,tracking:m.tracking,...(m.since?{auto:"shipped"}:{})};
+  const uncertain="Провери статуса в Mobica. Не изпращай повторно.";
+  // Reserve the waybill in a single atomic statement across concurrent workers.
+  // After this short window, the event below still blocks ambiguous or accepted sends.
+  if(!await hit(cKey("mobica_sms:"+m.requestId),1,60))throw bad("duplicate","Вече има заявка за този SMS.");
+  // Lock the selection row only while reserving the request. The transaction
+  // ends before network I/O; no retry on timeout, crash or failed DB update.
+  const {id,account}=await tx(async query=>{
+    const [cfg]=await query("SELECT value FROM settings WHERE key=$1 FOR UPDATE",[cKey("service_sms")]);
+    if(!cfg?.value?.enabled || cfg.value.provider!=="mobica" ||
+        (m.since && (!cfg.value.shippedBG || cfg.value.since!==m.since)))throw bad("off","Изпращането е спряно.");
+    const [link]=await query("SELECT value FROM settings WHERE key=$1",[linkKey()]);
+    if(link?.value?.id!==status.id)throw bad("unavailable","Връзката с Mobica е променена.");
+    const account=readAccount(link.value);
+    const [prior]=await query(`SELECT 1 FROM order_events e JOIN orders o ON o.id=e.order_id JOIN shops s ON s.id=o.shop
+       WHERE s.company_id=$1 AND e.kind='sms' AND e.info->>'requestId'=$2
+       AND e.info->>'status' IN ('accepted','unknown','delivered','undelivered') LIMIT 1`,[companyId(),m.requestId]);
+    if(prior)throw bad("duplicate","Вече има заявка за този SMS.");
+    if(!m.allowed())throw bad("hours","Извън часовете за SMS.");
+    const [event]=await query(`INSERT INTO order_events (order_id,kind,text,info,user_id,who)
+      VALUES ($1,'sms',$2,$3::jsonb,$4,$5) RETURNING id`,[m.orderId,uncertain,
+      JSON.stringify({...info,ok:false,status:"unknown",error:uncertain}),m.userId,m.since?"OrderDesk":null]);
+    return {id:event.id,account};
+  });
+  const result=await request(account,"sms",{sms:[{idd:reference,phone:m.number,message:m.message}]}).catch(()=>null);
+  const code=String(result?.code);
+  const ok=code==="1004";
+  if(!ok && !Object.hasOwn(refusal,code))throw new HttpError(503,"unknown",uncertain);
+  const label=(m.since?"Автоматичен SMS (изпратена пратка) до ":"SMS до ")+"+"+m.number+": "+m.message;
+  const receipt=ok ? {status:"accepted",cost,costEur:cost,currency:"EUR",estimated:true} : {status:"rejected",error:refusal[code]};
+  const written=await one("UPDATE order_events SET text=$2,info=$3::jsonb WHERE id=$1 AND info->>'reference'=$4 RETURNING id",
+    [id,ok?label:"SMS не е изпратен. "+refusal[code],JSON.stringify({...info,ok,code,...receipt}),reference]).catch(()=>null);
+  if(!written)throw new HttpError(503,"unknown",uncertain);
+  if(!ok)throw bad(code==="1117"?"funds":"rejected",refusal[code]);
+  return {status:"accepted",provider:"mobica",reference,parts:m.parts,cost,currency:"EUR",estimated:true};
+}
+
+// The caller supplies only already reserved lookups. No location or identity data is requested.
+export async function mobicaLookup(linkId:string,hlr:{number:string;reference:string;url:string}[]) {
+  if(companyId()!==ENV_COMPANY||!hlr.length||hlr.some(x=>smsDestination(x.number,"BG")!==x.number))throw forbidden();
+  const link=await getSetting<Link>(linkKey());
+  if(!link||link.id!==linkId)throw bad("unavailable","Връзката с Mobica е променена.");
+  const answer=await request(readAccount(link),"hlr",{hlr});
+  return String(answer.code);
 }

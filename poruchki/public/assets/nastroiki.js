@@ -85,6 +85,9 @@ function setupMobica(service) {
   const form = $("mobicaForm"), password = $("mobicaPassword"), check = $("mobicaCheck");
   const send = $("mobicaTest"), confirm = $("mobicaConfirm"), result = $("mobicaResult");
   const receipt = $("mobicaReceipt"), account = $("mobicaAccount");
+  const capacity = $("mobicaCapacity"), activate = $("mobicaActivate");
+  const selected = service.provider === "mobica", inUse = selected && service.enabled;
+  if (selected) $("mobicaRouting").textContent = "За служебните SMS в България е избрана Mobica. При недостатъчен баланс изпращането спира. Обажданията остават през Zadarma, а известията за чужбина през BigArena.";
   const labels = {
     sending: "Тестът е заявен. Изчакваме отговор от Mobica.",
     accepted: "Mobica прие SMS-а. Чакаме потвърждение за доставка.",
@@ -126,10 +129,18 @@ function setupMobica(service) {
       ? "Баланс " + state.balance.toLocaleString("bg-BG", { minimumFractionDigits: 2, maximumFractionDigits: 5 }) + " " + (state.currency || "EUR")
       : "Няма данни за баланса";
     account.textContent = connected ? [state.username, "Тестов номер •••• " + state.last4, balance].filter(Boolean).join(" · ") : "";
+    const eur = connected && state.currency === "EUR" && Number.isFinite(state.balance);
+    const parts = eur ? Math.floor((state.balance + Number.EPSILON) / 0.049) : 0;
+    capacity.hidden = !eur;
+    capacity.className = parts < 10 ? "small err" : "small muted";
+    capacity.textContent = (parts < 10 ? "Нисък баланс. " : "") +
+      `При цена 0,049 € без ДДС за част балансът стига за ${parts.toLocaleString("bg-BG")} SMS от по една част.`;
+    $("mobicaChoice").hidden = !connected || selected;
+    $("mobicaDisconnect").hidden = !!inUse;
     $("mobicaPreview").hidden = !connected;
     $("mobicaText").textContent = state?.text || "";
-    $("mobicaActions").hidden = !connected;
     send.hidden = !canSend();
+    $("mobicaActions").hidden = !connected || (inUse && send.hidden);
     receipt.hidden = !r && !locked();
     receipt.className = r?.status === "delivered" ? "small ok" :
       ["undelivered", "rejected"].includes(r?.status) ? "small err" : "small";
@@ -141,6 +152,7 @@ function setupMobica(service) {
       r?.code && "Код " + r.code
     ].filter(Boolean).join(" · ");
     for (const el of panel.querySelectorAll("button,input")) el.disabled = pending;
+    activate.disabled = pending || selected || parts < 1;
     send.disabled = pending || send.hidden;
     panel.setAttribute("aria-busy", String(pending));
   }
@@ -157,8 +169,14 @@ function setupMobica(service) {
     showResult(progress);
     draw();
     try {
+      if (action === "activate") {
+        await api("/api/sms/service-provider", { method: "POST", body: { provider: "mobica", confirm: true } });
+        location.reload();
+        return;
+      }
       update(await (action === "status" ? status() : post(action, body)));
       showResult("");
+      if (action === "status" && selected && state.configured) update(await post("check", {}));
       if (action === "test") {
         for (const ms of [3000, 6000]) {
           if (!["sending", "accepted", "unknown"].includes(state.receipt?.status)) break;
@@ -189,23 +207,103 @@ function setupMobica(service) {
     return run("connect", body, "Проверявам връзката с Mobica…");
   };
   check.onclick = () => run(state ? "check" : "status", {}, "Проверявам без изпращане…");
+  activate.onclick = () => {
+    if (!activate.disabled && state?.configured && !selected)
+      return run("activate", {}, "Проверявам връзката и записвам Mobica като доставчик…");
+  };
   send.onclick = () => {
     if (pending || !canSend()) return;
     attempted = true;
     try { localStorage.setItem(testKey(), "1"); } catch { /* server receipt still applies */ }
     return run("test", { confirm: true, last4: state.last4, id: state.id }, "Изпращам един SMS…");
   };
-  $("mobicaDisconnect").onclick = () => { if (!pending) confirm.hidden = false; };
+  $("mobicaDisconnect").onclick = () => { if (!pending && !inUse) confirm.hidden = false; };
   $("mobicaCancel").onclick = () => { confirm.hidden = true; };
   $("mobicaDisconnectYes").onclick = () => {
-    if (!confirm.hidden && state?.configured) return run("disconnect", { confirm: true }, "Прекъсвам връзката…");
+    if (!inUse && !confirm.hidden && state?.configured) return run("disconnect", { confirm: true }, "Прекъсвам връзката…");
   };
   panel.hidden = false;
   return run("status", {}, "Проверявам настройките на Mobica…");
 }
 
+async function setupHlr(service) {
+  const panel = $("hlrSettings");
+  if (!panel || !isAdmin || !me.owner || service?.canManage !== true) return;
+  const form = $("hlrForm"), status = $("hlrStatus"), result = $("hlrResult");
+  const mode = $("hlrMode"), price = $("hlrPrice"), count = $("hlrLimit"), cost = $("hlrCost");
+  const save = $("hlrSave"), off = $("hlrOff");
+  const url = "/api/phone-check/settings";
+  const euro = n => n.toLocaleString("bg-BG", { minimumFractionDigits: 2, maximumFractionDigits: 5 }) + " €";
+  let pending = false;
+  function preview() {
+    const raw = price.value.trim().replace(",", ".");
+    const rate = Number(raw), limit = Number(count.value);
+    const validRate = /^\d+(?:\.\d{1,5})?$/.test(raw) && rate >= 0 && rate <= 10;
+    price.setCustomValidity(validRate || !raw ? "" : "Въведи цена от 0 до 10 € с до 5 цифри след запетаята.");
+    if (!validRate || !Number.isInteger(limit) || limit < 1 || limit > 10000) {
+      cost.textContent = "";
+      return null;
+    }
+    const maximum = Math.round(rate * 100000) * limit / 100000;
+    cost.textContent = `До ${limit} проверки дневно за общо до ${euro(maximum)} без ДДС по въведената цена.`;
+    return { enabled: true, auto: mode.value === "auto", price: rate, dailyLimit: limit, confirm: true };
+  }
+  function show(data) {
+    if (typeof data?.enabled !== "boolean") throw Error("Няма потвърден отговор от OrderDesk.");
+    status.className = data.enabled ? "ok" : "muted";
+    status.textContent = data.enabled ? (data.auto ? "Включена преди обаждане" : "Включена само ръчно") : "Само проверка на формата";
+    form.hidden = false;
+    panel.open = data.enabled;
+    mode.value = data.enabled && data.auto ? "auto" : "manual";
+    price.value = data.enabled && Number.isFinite(data.price) ? String(data.price).replace(".", ",") : "";
+    count.value = data.dailyLimit ?? "";
+    off.hidden = !data.enabled;
+    save.textContent = data.enabled ? "Запиши промените" : "Включи HLR";
+    preview();
+  }
+  async function request(body) {
+    if (pending) return;
+    pending = true;
+    form.setAttribute("aria-busy", "true");
+    for (const el of form.elements) el.disabled = true;
+    result.hidden = true;
+    try {
+      show(await api(url, body ? { method: "POST", body } : {}));
+    } catch (e) {
+      panel.open = true;
+      status.className = "err";
+      status.textContent = "Настройките не са потвърдени";
+      result.hidden = false;
+      result.className = "small err";
+      result.textContent = e.message || "Обнови страницата, за да провериш настройките.";
+    } finally {
+      pending = false;
+      for (const el of form.elements) el.disabled = false;
+      form.setAttribute("aria-busy", "false");
+    }
+  }
+  price.oninput = count.oninput = preview;
+  form.onsubmit = e => {
+    e.preventDefault();
+    const settings = preview();
+    if (pending || !settings) return;
+    const how = settings.auto ? "автоматично преди обаждане от AI агент" : "само ръчно от поръчката";
+    if (window.confirm(`Потвърждавам, че имам активна HLR услуга за България при Mobica и съм проверил условията и цената от ${euro(settings.price)} без ДДС за проверка.\n\n${cost.textContent}\n\nOrderDesk ще изпраща телефонните номера на клиентите към Mobica ${how}. Да запиша ли настройките?`))
+      return request(settings);
+  };
+  off.onclick = () => {
+    if (!pending && window.confirm("Да изключа ли HLR проверките? OrderDesk ще продължи да проверява формата на номерата."))
+      return request({ enabled: false, confirm: true });
+  };
+  panel.hidden = false;
+  return request();
+}
+
 function setupServiceSms(service) {
   if (!service || !Array.isArray(service.markets) || !$("serviceSms")) return;
+  const mobica = service.provider === "mobica";
+  $("serviceProvider").textContent = mobica ? "Mobica" : "Zadarma";
+  $("dispatchPrice").textContent = mobica ? "Около 0,049 € без ДДС на пратка." : "Около 0,15 € на пратка.";
   $("serviceSms").hidden = false;
   $("otherSms").open = false;
   $("otherSms").querySelector("summary").hidden = false;
@@ -234,7 +332,7 @@ function setupServiceSms(service) {
     $("serviceMode").className = enabled ? "ok" : "muted";
     toggle.textContent = enabled ? "Изключи служебните SMS" : "Включи служебните SMS";
     toggle.classList.toggle("primary", !enabled);
-    test.hidden = !enabled || !last4;
+    test.hidden = mobica || !enabled || !last4;
     if (ship) {
       ship.hidden = !service.canManage || !enabled;
       ship.disabled = pending;
@@ -251,14 +349,15 @@ function setupServiceSms(service) {
   }
   showMode();
   if (service.canManage !== true) return;
-  toggle.hidden = $("serviceActions").hidden = false;
+  toggle.hidden = false;
+  $("serviceActions").hidden = mobica;
   const post = (action, body) => api(`/api/sms/service-${action}`, { method: "POST", body });
   const amount = (n, currency) => `${Number(n).toLocaleString("bg-BG", { minimumFractionDigits: 2, maximumFractionDigits: 5 })} ${currency}`;
   const sender = (available) => available === true ? "има подател" : available === false ? "няма подател" : "няма данни за подател";
 
   const account = $("serviceAccount");
-  account.hidden = false;
-  account.textContent = "Проверявам връзката със Zadarma…";
+  account.hidden = mobica;
+  if (!mobica) account.textContent = "Проверявам връзката със Zadarma…";
   const refreshAccount = () => api("/api/sms/service-status").then((s) => {
     account.classList.remove("err");
     last4 = /^\d{4}$/.test(s.last4) ? String(s.last4) : "";
@@ -273,7 +372,8 @@ function setupServiceSms(service) {
     account.textContent = e.message;
   });
 
-  refreshAccount();
+  // The Mobica panel already shows balance, availability and the single test receipt.
+  if (!mobica) refreshAccount();
 
   async function run(label, action) {
     if (pending) return;
@@ -302,7 +402,8 @@ function setupServiceSms(service) {
     const r = await post("enable", { enabled: !enabled });
     enabled = r.enabled === true;
     if(!enabled)shipped=false;
-    return enabled ? "Можеш да изпращаш SMS от поръчките." : "Изпращането през Zadarma е спряно.";
+    if (mobica) location.reload();
+    return enabled ? "Можеш да изпращаш SMS от поръчките." : "Служебните SMS са спрени.";
   });
   if(ship)ship.onclick = () => run("Записвам настройката за България…",async()=>{
     const r=await post("shipped",{enabled:!shipped,style:shipped?current:style.value});
@@ -316,6 +417,7 @@ function setupServiceSms(service) {
     shipped=r.shippedBG===true;
     return "Текстът е записан.";
   });
+  if (mobica) return;
   check.onclick = () => run("Проверявам подателите без изпращане…", async () => {
     routes.hidden = true;
     const r = await post("routes", {});
@@ -417,6 +519,7 @@ api("/api/sms/settings?check=1").then((d) => {
   renderSms(d);
   setupServiceSms(d.service);
   setupMobica(d.service);
+  setupHlr(d.service);
 }).catch((e) => say(e.message, false));
 
 // ---- nekorekten.com ----

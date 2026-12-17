@@ -9,6 +9,7 @@ import { env, forbidden } from "./http.mts";
 import { addNote, confirmOrder } from "./manage.mts";
 import { phoneKey } from "./match.mts";
 import { createFor } from "./waybills.mts";
+import { screenForDial } from "./phone-check.mts";
 
 export const AI = "AI агент";
 
@@ -61,7 +62,7 @@ export function forAgent(o: any) {
   };
 }
 
-const SELECT = () => `SELECT o.*, s.label AS shop_label FROM orders o JOIN shops s ON s.id = o.shop WHERE s.company_id = ${companyId()}`;
+const SELECT = () => `SELECT o.*, s.label AS shop_label, s.region AS shop_region FROM orders o JOIN shops s ON s.id = o.shop WHERE s.company_id = ${companyId()}`;
 
 /** New orders of the given shops, and any order someone sent for "AI потвърждение". */
 export async function ordersToCall(shops: string[], since: string) {
@@ -73,7 +74,9 @@ export async function ordersToCall(shops: string[], since: string) {
       ORDER BY o.ordered_at LIMIT 50`,
     [shops, since],
   );
-  return rows.map(forAgent);
+  // Start any owner-enabled checks before queueing. Pending rows can be picked up on the next poll.
+  const checks = await screenForDial(rows, true);
+  return rows.flatMap((o,i) => checks[i].hold ? [] : [{ ...forAgent(o), phoneStatus:checks[i].status }]);
 }
 
 /**
@@ -109,7 +112,12 @@ export async function askAgentToCall(): Promise<{ started: boolean; reason: stri
 
 export async function orderForAgent(id: number) {
   const o = await one<any>(`${SELECT()} AND o.id = $1`, [id]);
-  return o ? forAgent(o) : null;
+  if (!o) return null;
+  const order = forAgent(o);
+  if (!order.stillToCall) return order;
+  // The phone agent repeats this eligibility check before each queued attempt.
+  const [check] = await screenForDial([o]);
+  return { ...order, stillToCall:!check.hold, phoneStatus:check.status };
 }
 
 export async function ordersByPhone(phone: string, days = 45) {

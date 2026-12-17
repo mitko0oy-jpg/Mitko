@@ -136,7 +136,7 @@ function shippingProduct(items:unknown): Product | null {
 
 // Keep the tracking number intact and shorten the wording before dropping
 // the order number. Omit COD unless it belongs to this exact active waybill.
-export function bgShippingText(o:any, style="standard"){
+export function bgShippingText(o:any, style="standard", limit=70){
   const store=storeLabel(o);
   const number=String(o.order_no ?? "").trim().replace(/^#/,"");
   const waybill=String(o.tracking_no ?? "").trim();
@@ -148,8 +148,8 @@ export function bgShippingText(o:any, style="standard"){
     const [phrase,compact]=products[product];
     const suffix=" "+courier+" №"+waybill+".";
     const full="Поръчката Ви "+phrase+" е на път.";
-    if(full.length+suffix.length<=70)return full+suffix;
-    if(compact.length+suffix.length<=70)return compact+suffix;
+    if(full.length+suffix.length<=limit)return full+suffix;
+    if(compact.length+suffix.length<=limit)return compact+suffix;
   }
   const amount=Number(o.waybill?.cod ?? o.waybill_cod);
   const hasCod=!o.paid && o.tracking_source==="own" && (o.currency||"EUR")==="EUR" &&
@@ -162,7 +162,7 @@ export function bgShippingText(o:any, style="standard"){
     ...(style==="brief"?[]:[`${store}. Поръчка №${number} е на път ${transit}. Пратка №${waybill}.`]),
     short,`${store}. Пратката Ви е на път. ${courier} №${waybill}.`,
     `${store}. На път ${transit}. №${waybill}.`
-  ].find(t=>t.length<=70)||"";
+  ].find(t=>t.length<=limit)||"";
 }
 
 /** Ready-to-send order notifications. Missing identifying data means no template. */
@@ -188,6 +188,6 @@ export function serviceTexts(o: any, cc: string): Record<string, string> {
   const info = /^(?=.*\d)[A-Za-z0-9][A-Za-z0-9-]{0,31}$/.test(tracking) ? ` ${trackingLabel} ${tracking}.` : "";
   const prefix = shop + ". ";
   const tracked = prefix + shipped + info;
-  const local=code==="BG"?bgShippingText(o,o.shipStyle):"";
+  const local=code==="BG"?bgShippingText(o,o.shipStyle,o.shipLimit??70):"";
   return { confirm: prefix + confirm, shipped: local || (tracked.length <= 70 ? tracked : prefix + shipped), office: prefix + office };
 }

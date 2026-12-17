@@ -1,5 +1,6 @@
 // The panel that opens under an order row, like Middleware: Поръчка / Получател / Продукти.
 import { CMARK, COURIER, boxesText, esc, inEuro, inSet, money, orderMoney, setBoxes, when } from "./app.js";
+import { phoneHtml } from "./phone-status.js";
 
 const COUNTRY = { BG: "България", SK: "Словакия", SI: "Словения", HU: "Унгария", RO: "Румъния", GR: "Гърция", CZ: "Чехия", PL: "Полша", HR: "Хърватия" };
 const PRINT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/></svg>`;
@@ -111,7 +112,7 @@ export function panelHtml(o) {
   const lastFeedback = (o.events || []).findLast(e => e.kind === "feedback");
   const client = `<section class="pcard"><h3>Получател</h3>
     ${row("Име", `<b>${esc(o.customer_name || "")}</b>`)}
-    ${row("Телефон", o.phone ? `<a href="tel:${esc(o.phone)}">${esc(nicePhone(o.phone))}</a>` : "")}
+    ${row("Телефон", phoneHtml(o, { number: nicePhone(o.phone) }))}
     ${lastFeedback ? row("Кол център", `<b>${esc(lastFeedback.text)}</b><div class="muted small">${when(lastFeedback.at)} · ${esc(lastFeedback.who)}</div>`) : ""}
     ${row("Имейл", o.email ? `<a href="mailto:${esc(o.email)}">${esc(o.email)}</a>` : "")}
     ${row("Град", esc([o.city, o.zip].filter(Boolean).join(", ")))}

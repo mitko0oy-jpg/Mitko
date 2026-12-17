@@ -4,6 +4,7 @@ import {cKey,companyId} from "./tenant.mts";
 import {agentReady} from "./calls.mts";
 import {bad,env,HttpError} from "./http.mts";
 import {addDays,sofiaDay} from "./dates.mts";
+import {screenForDial} from "./phone-check.mts";
 const taskKey=(user:number)=>cKey("supervisor-work:"+user);
 const phoneHash=(n:string)=>createHash("sha256").update(companyId()+":"+n).digest("hex");
 export const today=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Sofia"}).format(new Date());
@@ -42,7 +43,7 @@ async function candidates(p:any,preflightPhone?:string){
        OR flags->>'needs_human'='true' OR flags->>'callback_due' IS NOT NULL OR started_at>now()-interval '14 days') AS blocked
     FROM calls WHERE company_id=$1 AND kind<>'test' GROUP BY phone_key
   )
-  SELECT a.id,a.label,a.shop,a.store,a.ordered_at AS at,a.k AS phone,a.stage,a.products,a.customer_name AS name,
+  SELECT a.id,a.label,a.shop,a.region,a.country,a.store,a.ordered_at AS at,a.k AS phone,a.stage,a.products,a.customer_name AS name,
     p.delivered,p.identities,p.risk,p.latest=a.ordered_at AS latest,c.blocked,
     (a.region='bg' AND a.digits ~ '^(00359|359|0)?8[0-9]{8}$' AND a.label ~ '^[0-9]{1,12}$') AS valid,
     (a.stage='delivered' AND coalesce(a.mw_status,'') NOT IN ('returned','cancelled')
@@ -88,8 +89,11 @@ export async function feedbackEligible(b:any){
     return false;
   const day=sofiaDay(Date.parse(b.at));
   const rows=await candidates({shop:"bg",from:day,to:day,count:1},b.phone);
-  return datedPool(rows).some(r=>Number(r.id)===b.orderId && r.label===b.label && r.phone===b.phone &&
+  const match=datedPool(rows).find(r=>Number(r.id)===b.orderId && r.label===b.label && r.phone===b.phone &&
     Date.parse(b.at)===new Date(r.at).getTime());
+  if(!match)return false;
+  const [check]=await screenForDial([match],true);
+  return !check.hold;
 }
 
 async function remote(op:string,batch:string,rows:any[],offer="standard",pilot=false,day?:string){
@@ -220,6 +224,8 @@ export async function work(user:number,b:any){
     t.offer="gel3";
   }
   if(op==="launch"&&t.labels&&t.rows.some((r:any)=>!t.labels.includes(r.label)))throw bad("job","Обнови избора на поръчки.");
+  if(op==="launch"&&(await screenForDial(rows,true)).some(check=>check.hold))
+    throw bad("phone_check","Има задържан телефонен номер. Провери статуса на номерата в поръчките преди старт.");
   const result=await remote(op,t.id,rows,t.offer,pilot);
   if(pilot)t.pilot=true;
   t.pilotReady=!!result.pilotReady;

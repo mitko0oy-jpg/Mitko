@@ -445,8 +445,8 @@ async function smsRows(opt: { from?: string; to?: string; phoneKey?: string; typ
       ok: parsed.ok,
       error: parsed.ok ? "" : String(r.info?.error || (r.src === "order" ? r.text : "")).slice(0, 300),
       parts: parsed.ok ? partsN : 0,
-      provider: r.info?.provider==="zadarma" ? "zadarma" : "smsapi",
-      cost: parsed.ok ? (r.info?.provider==="zadarma" ? Number(r.info.costEur) || 0 : round2(partsN * PRICE_PER_PART)) : 0,
+      provider: ["mobica","zadarma"].includes(r.info?.provider) ? r.info.provider : "smsapi",
+      cost: parsed.ok ? (["mobica","zadarma"].includes(r.info?.provider) ? Number(r.info.costEur) || 0 : round2(partsN * PRICE_PER_PART)) : 0,
       status: String(r.info?.status || ""),
       who: r.who || "",
     };

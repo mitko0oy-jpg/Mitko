@@ -1,4 +1,5 @@
 import { api, CMARK, COURIER, esc, eur, inEuro, isPartner, money, num, officeBadge, officeDay, ONE, orderMoney, qs, setQs, shell, STAGE_ORDER, STAGES } from "./app.js";
+import { phoneHtml } from "./phone-status.js";
 import { bulkCreate, cancelWaybill, openLabels, openLabelsFor, openRedirect, openWaybill, quickWaybill } from "./waybill.js";
 import { openNotePop } from "./note-pop.js";
 import { openSms } from "./sms.js";
@@ -160,7 +161,7 @@ function clientCell(o) {
         : `<span class="pill n" title="Първа поръчка от този телефон">1</span>`
     }${pop}</span>
     <span class="cmain"><a class="cname2" href="/poruchka/?id=${o.id}">${esc(o.customer_name || "–")}</a>
-      <span class="ph">${o.phone ? `<a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>` : ""}${badPhone(o) ? `<span class="bad" title="Телефонът не прилича на български номер">✕</span>` : ""}</span></span>
+      <span class="ph">${phoneHtml(o)}${!o.phoneCheck && badPhone(o) ? `<span class="bad" title="Телефонът не прилича на български номер">✕</span>` : ""}</span></span>
   </div>`;
 }
 
