@@ -1713,3 +1713,20 @@
   .bvp .bv-total .bv-total__row{padding-right:50px;justify-content:flex-start;column-gap:13px;row-gap:0}
   .bvp .bv-total .bv-total__row b{font-size:clamp(20px,5.55vw,24px)}
 }
+
+/* голямото обещание и на страниците с пластири (sm-top, promise в SM данните) */
+.sm-top .bv-hook{position:relative;z-index:1;text-align:center;padding-bottom:22px}
+.sm-top .bv-hook__kick{display:inline-block;margin:0 0 14px;padding:8px 18px;border-radius:999px;background:#24170B;color:#FFC65C;font-size:calc(var(--fs) * 0.9444);font-weight:800;line-height:1.3}
+.sm-top .bv-hook__big{margin:0;font-family:Manrope,sans-serif;font-weight:800;font-size:clamp(46px,13.6vw,64px);line-height:.98;letter-spacing:-.045em;color:#24180C}
+.sm-top .bv-hook__big span{display:block}
+.sm-top .bv-hook__big span:last-child{color:#D62A1E}
+.sm-top .bv-hook__sub{margin:16px auto 0;max-width:620px;font-size:calc(var(--fs) * 1.0556);font-weight:600;line-height:1.45;color:#4A3A28}
+.sm-top .bv-hook__sub b{font-weight:800;color:#24180C;background:linear-gradient(transparent 60%,#FFD98A 60%)}
+@media (min-width:900px){
+  .sm-top .bv-hook{padding-bottom:30px}
+  .sm-top .bv-hook__big{font-size:clamp(54px,5.4vw,76px);letter-spacing:-.04em}
+  .sm-top .bv-hook__big span{display:inline}
+  .sm-top .bv-hook__sub{font-size:calc(var(--fs) * 1.1667);max-width:760px}
+}
+.sm-top .bv-hook{padding-top:18px}
+.sm-buynote{margin:8px 0 0;text-align:center;font-size:calc(var(--fs) * .8889);font-weight:700;color:#5B4A36}

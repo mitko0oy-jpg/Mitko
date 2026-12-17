@@ -384,8 +384,14 @@ function smileTop(p, s) {
         ${o.off ? `<s class="sm-card__was">${fmt(o.was)}</s>` : '<span class="sm-card__was">&nbsp;</span>'}
       </label>`;
   };
+  const pr = s.promise;
+  const hook = pr ? `<div class="bv-wrap bv-hook">
+      ${pr.kicker ? `<p class="bv-hook__kick">${esc(pr.kicker)}</p>` : ''}
+      <p class="bv-hook__big">${pr.big.map(l => `<span>${esc(l)}</span>`).join(' ')}</p>
+      ${pr.sub ? `<p class="bv-hook__sub">${smB(pr.sub)}</p>` : ''}
+    </div>` : '';
   return `
-  <section class="sp-top sm-top" id="sp-top"><div class="bv-wrap sp-top__grid">
+  <section class="sp-top sm-top${pr ? ' sm-top--hook' : ''}" id="sp-top">${hook}<div class="bv-wrap sp-top__grid">
     <div class="sp-gallery">
       <div class="sp-gallery__main">${g.map(media).join('')}
         ${g.length > 1 ? `<button class="sp-gallery__nav sp-prev" type="button" aria-label="Предишна снимка">‹</button><button class="sp-gallery__nav sp-next" type="button" aria-label="Следваща снимка">›</button>` : ''}
@@ -418,6 +424,7 @@ function smileTop(p, s) {
         <button class="bv-btn bv-btn--xl sp-buynow sm-buynow" type="button" data-sp-buy>Купи сега</button>
         <button class="sm-add" type="button" data-sp-add>${ICON.bag} Добави в количката</button>
       </div>
+      ${s.buyNote ? `<p class="sm-buynote">${esc(s.buyNote)}</p>` : ''}
       ${notice ? `<p class="sm-notice"><span aria-hidden="true">${notice[0]}</span><span><b>${esc(notice[1])}</b> ${esc(notice[2])}</span></p>` : ''}
       <p class="sm-eta">${ICON.truck}<span>Поръчай сега – пристига <b class="bv-eta-long">до 2 работни дни</b></span></p>
       <div class="sm-guar"><span class="sm-guar__seal" aria-hidden="true">🛡️</span><p><b>${CONFIG.guaranteeDays} дни гаранция.</b> Пробвай ${p.wellness ? 'лепенките' : 'пластирите'} – ако не си доволен, обади се на ${CONFIG.phone} и ти връщаме парите. Плащаш на куриера при получаване.</p></div>

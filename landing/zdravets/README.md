@@ -273,3 +273,16 @@ git commit … && git push                 # сайтът се сменя до 5
   Обещанията са с безопасни думи (скованост, хлад, лекота в движението) – без „болка“, „лекува“, „възпаление“.
 - Съставът в блока „Какво съдържа“ е както на живата страница; чака снимка на истинската кутия (на страницата, на снимката на
   кутията и на словашката страница е различен). Без мнения – няма истински за спрея.
+
+
+## Пластири за стави и мускули – нова версия (18.12.2026)
+
+- Блок `plastiri` (същата страница-блок като `produkt`, но от по-нов commit): голямо обещание най-горе (`promise` в `SM_JOINT('plastiri', …)`), ред под бутона (`buyNote`), нови текстове.
+- Продуктът няма своя страница в ConvertBuilder – излиза на общата `/produkt?p=plastiri`. Затова на страницата `/produkt` редът е заменен с превключвател: при `p=plastiri` зарежда блок `plastiri`, иначе `produkt`, както досега:
+
+```html
+<script data-zn-switch>(function(){var me=document.currentScript||document.querySelector('script[data-zn-switch]');var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@<commit>/landing/zdravets/load.js';s.setAttribute('data-zn',/[?&]p=plastiri(&|#|$)/.test(location.search)?'plastiri':'produkt');me.parentNode.insertBefore(s,me.nextSibling);})();</script>
+```
+
+- Връщане: старият ред на `/produkt` – `<script src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@<стария commit>/landing/zdravets/load.js" data-zn="produkt"></script>`.
+- Когато новата версия на сайта излезе през `version.txt`, превключвателят вече не е нужен (блокът `produkt` ще носи същите текстове).
