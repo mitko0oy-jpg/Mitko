@@ -15,12 +15,13 @@
   --cond:"Fira Sans Condensed","Fira Sans","Arial Narrow",Arial,sans-serif;
   --body:"Fira Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
   --hex:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
+  --hexv:polygon(50% 0,100% 14%,100% 86%,50% 100%,0 86%,0 14%);
   background:var(--milk);color:var(--ink);
   font:400 var(--f)/1.55 var(--body);font-feature-settings:"locl" 0;
   -webkit-font-smoothing:antialiased;overflow-x:clip;text-align:left;position:relative;
 }
 @supports (clip-path:shape(from 0 0,line to 1px 1px)){
-  .kj{--hex:shape(from 41.5% 4.25%,curve to 58.5% 4.25% with 50% 0%,line to 91.5% 20.75%,curve to 100% 33.5% with 100% 25%,line to 100% 66.5%,curve to 91.5% 79.25% with 100% 75%,line to 58.5% 95.75%,curve to 41.5% 95.75% with 50% 100%,line to 8.5% 79.25%,curve to 0% 66.5% with 0% 75%,line to 0% 33.5%,curve to 8.5% 20.75% with 0% 25%,close)}
+  .kj{--hex:shape(from 41.5% 4.25%,curve to 58.5% 4.25% with 50% 0%,line to 91.5% 20.75%,curve to 100% 33.5% with 100% 25%,line to 100% 66.5%,curve to 91.5% 79.25% with 100% 75%,line to 58.5% 95.75%,curve to 41.5% 95.75% with 50% 100%,line to 8.5% 79.25%,curve to 0% 66.5% with 0% 75%,line to 0% 33.5%,curve to 8.5% 20.75% with 0% 25%,close);--hexv:shape(from 41.5% 2.38%,curve to 58.5% 2.38% with 50% 0%,line to 91.5% 11.62%,curve to 100% 20% with 100% 14%,line to 100% 80%,curve to 91.5% 88.38% with 100% 86%,line to 58.5% 97.62%,curve to 41.5% 97.62% with 50% 100%,line to 8.5% 88.38%,curve to 0% 80% with 0% 86%,line to 0% 20%,curve to 8.5% 11.62% with 0% 14%,close)}
 }
 .kj,.kj *,.kj *::before,.kj *::after{box-sizing:border-box}
 :where(.kj) img{max-width:100%;height:auto;display:block}
@@ -76,13 +77,22 @@
 .kj-hero__comb{position:absolute;inset:0;z-index:-2;pointer-events:none;opacity:.5;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='98' viewBox='0 0 56 98'%3E%3Cpath d='M28 66L0 50V16L28 0l28 16v34L28 66zm0 32L0 82V66l28 16 28-16v16L28 98z' fill='none' stroke='%23F5A800' stroke-opacity='.3' stroke-width='1.1'/%3E%3C/svg%3E");-webkit-mask-image:radial-gradient(ellipse 80% 70% at 70% 40%,#000 0,rgba(0,0,0,.35) 60%,rgba(0,0,0,0) 100%);mask-image:radial-gradient(ellipse 80% 70% at 70% 40%,#000 0,rgba(0,0,0,.35) 60%,rgba(0,0,0,0) 100%)}
 .kj-cell{position:absolute;z-index:-1;width:56px;height:66px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,var(--honey-l),var(--honey));opacity:.1;pointer-events:none}
 .kj-hero__grid{display:grid;gap:30px}
-.kj-brand{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:calc(var(--f)*.9);color:#FFEBCB;margin:0 0 20px}
+.kj-brand{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:calc(var(--f)*.9);color:#FFEBCB;margin:0 0 14px}
 .kj-brand i{width:18px;height:21px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:var(--honey);display:block;flex:none}
-.kj-hero__pre{display:block;font:700 clamp(24px,6.5vw,38px)/1.12 var(--cond);letter-spacing:0;color:var(--honey-l);margin:0 0 12px;max-width:15em;text-wrap:balance}
-.kj-hero h1{font-size:clamp(52px,16.6vw,140px);line-height:.9;letter-spacing:-.005em;margin:0;color:#fff}
-.kj-hero h1 span{display:block;overflow:hidden;padding:.07em 0;margin-top:-.07em;white-space:nowrap}
-.kj-hero h1 span b{display:block;font-weight:800}
-.kj-hero__post{display:block;font:700 clamp(25px,5.8vw,40px)/1.08 var(--cond);letter-spacing:0;color:#FFEBCB;margin:12px 0 0}
+.kj-hero__pre{display:block;font:700 clamp(19px,5.3vw,30px)/1.2 var(--cond);letter-spacing:0;color:var(--honey-l);margin:0 0 10px;max-width:21em;text-wrap:pretty}
+/* „100% натурален“ – зелената капсула от тубата */
+.kj-hero__pre em{font-style:normal;display:inline-block;background:var(--leaf);color:#fff;border-radius:999px;padding:.06em .56em .1em;margin-right:.12em;white-space:nowrap}
+.kj-hero h1{font-size:clamp(32px,9vw,54px);line-height:.98;letter-spacing:0;margin:0;color:#fff}
+.kj-hero__list{display:block;max-width:13.5em}
+.kj-hero__list>span{display:inline-block;vertical-align:top;overflow:hidden;padding:.07em 0;margin-top:-.07em;white-space:nowrap}
+.kj-hero__list>span>b{display:block;font-weight:800}
+.kj-hero__post{display:block;font:700 clamp(21px,5.4vw,30px)/1.1 var(--cond);letter-spacing:0;color:#FFEBCB;margin:8px 0 0}
+/* голямото обещание – думите от рекламата: бяло, меденожълто и тъмно върху жълта четка */
+.kj-promise{margin:14px 0 0;font:800 clamp(54px,16.6vw,132px)/.86 var(--disp);font-feature-settings:"locl" 0;letter-spacing:-.005em;text-transform:uppercase;color:#fff}
+.kj-promise span{display:block;overflow:hidden;padding:.08em 0 .02em;margin-top:-.08em;white-space:nowrap}
+.kj-promise span b{display:block;font-weight:800}
+.kj-promise span:nth-child(2){color:var(--honey-l)}
+.kj-promise__hit{width:max-content;max-width:100%;margin-top:.04em!important;padding:.1em .22em .06em!important;color:var(--ink);background:linear-gradient(100deg,var(--honey-l),var(--honey) 70%,#F08A12);transform:rotate(-2deg);transform-origin:0 100%;clip-path:polygon(0 12%,3% 2%,22% 6%,41% 0,63% 5%,82% 1%,100% 8%,98.5% 40%,100% 72%,97% 96%,78% 100%,55% 95%,34% 100%,12% 96%,1.5% 100%,0 62%,1.5% 36%)}
 .kj-hero__lead{font-size:calc(var(--f)*1.1);line-height:1.5;color:#F4E4C8;max-width:30em;margin:0 0 18px}
 .kj-hero__lead b{color:#fff}
 .kj-no{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 24px}
@@ -99,6 +109,12 @@
 .kj-hexa--s2{width:23%;right:1%;top:12%}
 .kj-hexa--s3{width:25%;left:2%;bottom:3%}
 .kj-hexa--s4{width:29%;right:0;bottom:8%}
+/* клипчето с пчелата: издължена килийка 4:5 с меден ръб (рамката е отделен слой, за да има сянка) */
+.kj-comb--vid{aspect-ratio:4/5;width:min(88vw,420px);margin-top:0;margin-bottom:34px}
+.kj-vid{position:absolute;inset:0;filter:drop-shadow(0 26px 36px rgba(0,0,0,.5))}
+.kj-vid__in{width:100%;height:100%;padding:7px;clip-path:var(--hexv);background:linear-gradient(160deg,var(--honey-l),var(--honey) 55%,var(--coral))}
+.kj-vid video{display:block;width:100%;height:100%;object-fit:cover;clip-path:var(--hexv);background:#2C1B0C}
+.kj-vid__note{position:absolute;left:0;right:0;top:100%;margin:8px 0 0;text-align:center;font-size:calc(var(--f)*.72);font-weight:600;color:rgba(255,235,203,.72)}
 .kj-comb__price{position:absolute;right:6%;top:-1%;z-index:3;background:#fff;color:var(--ink);border-radius:16px;padding:8px 14px;font-weight:800;line-height:1.1;font-size:calc(var(--f)*.8);box-shadow:0 12px 28px rgba(0,0,0,.35);transform:rotate(5deg)}
 .kj-comb__price b{display:block;font:800 calc(var(--f)*1.7)/1 var(--cond);color:var(--buy-d)}
 @keyframes kj-rise{from{transform:translateY(108%)}to{transform:none}}
@@ -108,14 +124,18 @@
 @keyframes kj-glint{0%,100%{opacity:.07}50%{opacity:.34}}
 @keyframes kj-pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:no-preference){
-  .kj-hero h1 span b{animation:kj-rise .8s cubic-bezier(.2,.8,.2,1) both}
-  .kj-hero h1 span:nth-of-type(1) b{animation-delay:.1s}
-  .kj-hero h1 span:nth-of-type(2) b{animation-delay:.24s}
-  .kj-hero h1 span:nth-of-type(3) b{animation-delay:.38s}
-  .kj-hero h1 span:nth-of-type(4) b{animation-delay:.52s}
-  .kj-hero__post,.kj-hero__pre{animation:kj-fade .7s ease .7s both}
+  .kj-hero__list>span>b,.kj-promise span b{animation:kj-rise .7s cubic-bezier(.2,.8,.2,1) both}
+  .kj-hero__list>span:nth-of-type(1)>b{animation-delay:.06s}
+  .kj-hero__list>span:nth-of-type(2)>b{animation-delay:.14s}
+  .kj-hero__list>span:nth-of-type(3)>b{animation-delay:.22s}
+  .kj-hero__list>span:nth-of-type(4)>b{animation-delay:.3s}
+  .kj-hero__list>span:nth-of-type(5)>b{animation-delay:.38s}
+  .kj-promise span:nth-child(1) b{animation-delay:.5s}
+  .kj-promise span:nth-child(2) b{animation-delay:.64s}
+  .kj-promise span:nth-child(3) b{animation-delay:.78s}
+  .kj-hero__post,.kj-hero__pre{animation:kj-fade .7s ease .45s both}
   .kj-hero__pre{animation-delay:0s}
-  .kj-hexa--main{animation:kj-pop .9s cubic-bezier(.2,.8,.2,1) .2s both}
+  .kj-hexa--main,.kj-vid{animation:kj-pop .9s cubic-bezier(.2,.8,.2,1) .2s both}
   .kj-hexa--s1{animation:kj-pop .6s cubic-bezier(.2,.8,.2,1) .65s both}
   .kj-hexa--s2{animation:kj-pop .6s cubic-bezier(.2,.8,.2,1) .78s both}
   .kj-hexa--s3{animation:kj-pop .6s cubic-bezier(.2,.8,.2,1) .91s both}
@@ -131,14 +151,16 @@
 }
 /* „Спри движението“ – спира всичко, което се движи само */
 .kj--still .kj-comb__float,.kj--still .kj-hero__glow,.kj--still .kj-cell,.kj--still .kj-snow i,.kj--still .kj-garland i{animation-play-state:paused}
-@media(min-width:600px){.kj-hero h1{font-size:clamp(84px,13vw,112px)}}
+@media(min-width:600px){.kj-hero h1{font-size:54px}.kj-promise{font-size:clamp(96px,15vw,128px)}}
 @media(min-width:940px){
   .kj-hero{padding:44px 0 120px}
   .kj-hero__grid{grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:20px 40px;align-items:center}
   .kj-hero__text{grid-column:1;grid-row:1}
   .kj-hero__more{grid-column:1;grid-row:2}
   .kj-comb{grid-column:2;grid-row:1/span 2;width:min(34vw,460px);margin:0 auto}
-  .kj-hero h1{font-size:clamp(66px,6.1vw,96px)}
+  .kj-hero h1{font-size:clamp(40px,3.6vw,54px)}
+  .kj-promise{font-size:clamp(76px,7.6vw,118px)}
+  .kj-comb--vid{width:min(33vw,430px)}
   .kj-hero .kj-btns{grid-template-columns:1fr 1fr;max-width:640px}
 }
 
@@ -354,7 +376,7 @@
 .kj-garland i{position:absolute;inset:0;background-repeat:repeat-x;background-size:200px 44px}
 .kj-garland i:nth-child(1){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='44' viewBox='0 0 200 44'%3E%3Cpath d='M0 4Q50 34 100 4Q150 34 200 4' fill='none' stroke='%236B4A22' stroke-width='1.6'/%3E%3Ccircle cx='25' cy='24.25' r='10' fill='%23E63A2E' opacity='.22'/%3E%3Crect x='23' y='15.25' width='4' height='4' rx='1' fill='%233B2A14'/%3E%3Cellipse cx='25' cy='24.75' rx='4.4' ry='6.2' fill='%23E63A2E' opacity='1'/%3E%3Crect x='48' y='19' width='4' height='4' rx='1' fill='%233B2A14'/%3E%3Cellipse cx='50' cy='28.5' rx='4.4' ry='6.2' fill='%23FFC83D' opacity='0.38'/%3E%3Ccircle cx='75' cy='24.25' r='10' fill='%233FA34D' opacity='.22'/%3E%3Crect x='73' y='15.25' width='4' height='4' rx='1' fill='%233B2A14'/%3E%3Cellipse cx='75' cy='24.75' rx='4.4' ry='6.2' fill='%233FA34D' opacity='1'/%3E%3Crect x='123' y='15.25' width='4' height='4' rx='1' fill='%233B2A14'/%3E%3Cellipse cx='125' cy='24.75' rx='4.4' ry='6.2' fill='%23FFF1C9' opacity='0.38'/%3E%3Ccircle cx='150' cy='28' r='10' fill='%23E63A2E' opacity='.22'/%3E%3Crect x='148' y='19' width='4' height='4' rx='1' fill='%233B2A14'/%3E%3Cellipse cx='150' cy='28.5' rx='4.4' ry='6.2' fill='%23E63A2E' opacity='1'/%3E%3Crect x='173' y='15.25' width='4' height='4' rx='1' fill='%233B2A14'/%3E%3Cellipse cx='175' cy='24.75' rx='4.4' ry='6.2' fill='%23FFC83D' opacity='0.38'/%3E%3C/svg%3E")}
 .kj-garland i:nth-child(2){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='44' viewBox='0 0 200 44'%3E%3Cpath d='M0 4Q50 34 100 4Q150 34 200 4' fill='none' stroke='%236B4A22' stroke-width='1.6'/%3E%3Crect x='23' y='15.25' width='4' height='4' rx='1' fill='%233B2A14'/%3E%3Cellipse cx='25' cy='24.75' rx='4.4' ry='6.2' fill='%23E63A2E' opacity='0.38'/%3E%3Ccircle cx='50' cy='28' r='10' fill='%23FFC83D' opacity='.22'/%3E%3Crect x='48' y='19' width='4' height='4' rx='1' fill='%233B2A14'/%3E%3Cellipse cx='50' cy='28.5' rx='4.4' ry='6.2' fill='%23FFC83D' opacity='1'/%3E%3Crect x='73' y='15.25' width='4' height='4' rx='1' fill='%233B2A14'/%3E%3Cellipse cx='75' cy='24.75' rx='4.4' ry='6.2' fill='%233FA34D' opacity='0.38'/%3E%3Ccircle cx='125' cy='24.25' r='10' fill='%23FFF1C9' opacity='.22'/%3E%3Crect x='123' y='15.25' width='4' height='4' rx='1' fill='%233B2A14'/%3E%3Cellipse cx='125' cy='24.75' rx='4.4' ry='6.2' fill='%23FFF1C9' opacity='1'/%3E%3Crect x='148' y='19' width='4' height='4' rx='1' fill='%233B2A14'/%3E%3Cellipse cx='150' cy='28.5' rx='4.4' ry='6.2' fill='%23E63A2E' opacity='0.38'/%3E%3Ccircle cx='175' cy='24.25' r='10' fill='%23FFC83D' opacity='.22'/%3E%3Crect x='173' y='15.25' width='4' height='4' rx='1' fill='%233B2A14'/%3E%3Cellipse cx='175' cy='24.75' rx='4.4' ry='6.2' fill='%23FFC83D' opacity='1'/%3E%3C/svg%3E")}
-.kj:not(.kj--xmas-over) .kj-hero{padding-top:62px}
+.kj:not(.kj--xmas-over) .kj-hero{padding-top:52px}
 .kj:not(.kj--xmas-over) .kj-offers{padding-top:104px}
 .kj-offers{position:relative}
 .kj-snow{position:absolute;left:0;right:0;top:0;height:min(100%,980px);z-index:-1;overflow:hidden;pointer-events:none}
@@ -370,6 +392,9 @@
 .kj-xmas b{background:var(--xmas);color:#fff;border-radius:999px;padding:6px 15px 6px 11px;font-weight:800;white-space:nowrap;box-shadow:0 8px 18px rgba(0,0,0,.3)}
 .kj-xmas [data-kj-left]{color:var(--honey-l);font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
 .kj-final .kj-xmas{margin:0 0 22px}
+.kj-hero__more .kj-xmas{margin:0 0 18px}
+/* телефон: марката е на тубата в клипчето – редът ѝ отстъпва място, за да се вижда цялото обещание на първия екран */
+@media(max-width:599px){.kj-hero .kj-brand{display:none}}
 .kj-timer{margin:26px 0 0;max-width:520px;background:linear-gradient(160deg,#8E1B1B,var(--xmas) 62%,#A3221C);border-radius:24px;padding:16px 16px 18px;color:#fff;box-shadow:0 18px 40px rgba(0,0,0,.36)}
 .kj-timer__lbl{margin:0 0 10px;font-weight:700;font-size:calc(var(--f)*.94)}
 .kj-timer__grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}

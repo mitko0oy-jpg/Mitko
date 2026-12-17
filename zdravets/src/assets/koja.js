@@ -67,14 +67,39 @@
 
   /* ---- „Спри движението“: спира всичко, което се движи само ---- */
   var still = root.querySelector('[data-kj-still]');
+  /* клипчето в началото: върви само докато се вижда; спира при „Спри движението“ и при „намалено движение“ в телефона */
+  var vids = root.querySelectorAll('video[data-kj-video]');
+  var calmQ = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  var inView = [];
+  var syncVideos = function () {
+    var stop = root.classList.contains('kj--still') || !!(calmQ && calmQ.matches);
+    for (var i = 0; i < vids.length; i++) {
+      var v = vids[i];
+      if (stop) { v.removeAttribute('autoplay'); v.pause(); }
+      else if (inView[i] === false) v.pause();
+      else { try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {} }
+    }
+  };
+  if (vids.length) {
+    if ('IntersectionObserver' in window) {
+      var vio = new IntersectionObserver(function (es) {
+        for (var i = 0; i < es.length; i++) inView[Array.prototype.indexOf.call(vids, es[i].target)] = es[i].isIntersecting;
+        syncVideos();
+      }, { threshold: 0.15 });
+      for (var vi = 0; vi < vids.length; vi++) vio.observe(vids[vi]);
+    }
+    if (calmQ && calmQ.addEventListener) calmQ.addEventListener('change', syncVideos);
+  }
   var setStill = function (on) {
     root.classList.toggle('kj--still', on);
     if (still) { still.setAttribute('aria-pressed', on ? 'true' : 'false'); still.textContent = on ? 'Пусни движението' : 'Спри движението'; }
+    syncVideos();
   };
   if (still) {
     if (store.get('kj-still') === '1') setStill(true);
     still.addEventListener('click', function () { var on = !root.classList.contains('kj--still'); setStill(on); store.set('kj-still', on ? '1' : '0'); });
   }
+  syncVideos();
 
   /* ---- питата се накланя леко след мишката (само с мишка и без „намалено движение“) ---- */
   var comb = root.querySelector('[data-kj-tilt]');
