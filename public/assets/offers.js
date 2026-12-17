@@ -4,6 +4,8 @@
 // which goes straight to the order of exactly that (offer-rule.js: the package, the sum, the address).
 // A page has the list twice – in the first screen and in the order block – and both, with the bar at the
 // bottom, show one pick: a change in one is a change in all.
+// With data-offers-fold the list is closed at first and opens when the page's button [data-of-open] is
+// pressed (the first screen stays clean: price and one button).
 // On a page: <div class="of" data-offers data-media="/karti-nvo/media/"> with a plain order link inside for
 // a browser without scripts; data-offers-first: its button is the page's first one (the bar at the bottom
 // shows once it has gone up). Hooks anywhere on the page: [data-of-names] and [data-of-total] (text),
@@ -184,6 +186,25 @@ const found = [...scope.querySelectorAll("[data-offers]")];
 if (found.length && DECKS[DECK]) {
   found.forEach((box, i) => { build(box, i); listen(box); });
   render();
+  // A folded list (data-offers-fold) stays closed until the page's own button is pressed ([data-of-open],
+  // inside a [data-of-closed] wrapper that then goes): the first screen keeps only the price and that button,
+  // so the offers do not distract a parent who has not asked for them yet. It opens where it stands.
+  const folded = found.filter((box) => "offersFold" in box.dataset);
+  for (const box of folded) box.hidden = true;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  for (const a of folded.length ? scope.querySelectorAll("[data-of-open]") : []) {
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const box = folded[0];
+      box.hidden = false;
+      const closed = a.closest("[data-of-closed]");
+      if (closed) closed.hidden = true;
+      const r = box.getBoundingClientRect();
+      if (r.top < 80 || r.bottom > innerHeight) box.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: r.height > innerHeight - 100 ? "start" : "center" });
+      box.querySelector("input:checked")?.focus({ preventScroll: true });
+    });
+  }
   // „Избери 2 тестета“ and „Вземи трите“ in the offers block (lp.js) pick the row; the tick stays as it is
   document.addEventListener("eb-bundle", (e) => {
     const d = e.detail || {};
