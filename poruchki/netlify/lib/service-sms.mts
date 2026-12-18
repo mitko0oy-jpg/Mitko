@@ -6,7 +6,8 @@ import { bad, env, forbidden, HttpError, tooMany } from "./http.mts";
 import { getSetting, hit, one } from "./db.mts";
 import { cKey, companyId, ENV_COMPANY } from "./tenant.mts";
 import { MARKETS } from "./countries.mts";
-import { bgShippingText, serviceTexts, orderMarket, smsDestination } from "./sms-markets.mts";
+import { bgLinkText, bgShippingText, serviceTexts, orderMarket, smsDestination } from "./sms-markets.mts";
+import { demoLink, parcelLink } from "./parcel-link.mts";
 import { MOBICA_EUR, mobicaCredit, selectMobica, submitMobicaOrder } from "./mobica.mts";
 import { smsParts } from "./sms.mts";
 import { addEvent } from "./edit.mts";
@@ -64,18 +65,20 @@ export async function dispatchNotice(host:string){
     (SELECT 1 FROM shops WHERE company_id=$2 AND active AND region='bg'
      AND lower(trim(both '/' from domain)) IN ($3,$4))`,["service_sms@"+ENV_COMPANY,ENV_COMPANY,domain,"www."+domain]);
   const cfg=readConfig(row?.value);
-  return cfg.shippedBG ? (cfg.style==="product" ? "product" : "tracking") : null;
+  if(!cfg.shippedBG)return null;
+  return cfg.provider==="mobica" ? "link" : cfg.style==="product" ? "product" : "tracking";
 }
 
 export async function serviceSettings(user:Actor) {
   if(companyId()!==ENV_COMPANY)return null;
   const cfg=await dispatchConfig();
-  const limit=cfg.provider==="mobica"?67:70;
+  const example=(courier:string,style:string)=>{
+    const o={shop_label:"BeeVenom BG",order_no:"1234",tracking_no:"12345678901",courier,tracking_source:"own",waybill_no:"12345678901",waybill_cod:24.80,
+      items:[{name:courier==="speedy"?"BeeVenom Гел за стави с пчелна отрова":"Лепенки с берберин за апетит и метаболизъм (30 бр.)",qty:1,total:19.90}]};
+    return cfg.provider==="mobica" ? bgLinkText(o,demoLink,style) : bgShippingText(o,style);
+  };
   return {...cfg,canManage:owner(user),markets:(cfg.provider==="mobica"?["BG"]:routes).map(cc=>MARKETS[cc].name),
-    examples:Object.fromEntries(styles.map(style=>[style,["speedy","econt"].map(courier=>bgShippingText({
-      shop_label:"BeeVenom BG",order_no:"1234",tracking_no:"12345678901",courier,tracking_source:"own",waybill_no:"12345678901",waybill_cod:24.80,
-      items:[{name:courier==="speedy"?"BeeVenom Гел за стави с пчелна отрова":"Лепенки с берберин за апетит и метаболизъм (30 бр.)",qty:1,total:19.90}]
-    },style,limit))]))};
+    examples:Object.fromEntries(styles.map(style=>[style,["speedy","econt"].map(courier=>example(courier,style))]))};
 }
 async function account(){
   const d=await remote({op:"status"});
@@ -195,21 +198,25 @@ export async function serviceDraft(o:any,now=new Date()){
   if(key==="office"&&o.parcel_status!=="at_office")throw bad("stage","Изчакай потвърждение от куриера.");
   if(key==="shipped" && (cc!=="BG" || o.shop_region==="abroad" || ["bigarena","nextlevel"].includes(o.tracking_source)))
     throw bad("fulfilment","За тази пратка известяването се управлява от логистичния партньор.");
-  const text=serviceTexts({...o,shipStyle:cfg.style,shipLimit:mobica?67:70},cc)[key];
-  if(!text||text.length>280)throw bad("template","Провери името на магазина и номера на поръчката.");
-  const count=smsParts(text);
-  const parts=mobica && count.unicode ? Math.ceil(text.length/67) : count.parts;
   const legacyId=digest(JSON.stringify([companyId(),o.id,key,o.tracking_no||"",key==="office"?o.office_since:null]));
   // The same carrier waybill can be linked to two orders. Use one key on
   // both manual and automatic requests, also checking earlier order keys.
   const id=key==="shipped" && o.tracking_no && o.courier
     ? digest(JSON.stringify([companyId(),key,o.courier,String(o.tracking_no).trim()])) : legacyId;
-  const revision=digest(JSON.stringify([id,number,text,cc,o.stage,cfg.provider]));
   if(await one("SELECT 1 FROM optouts WHERE company_id=$1 AND contact=ANY($2::text[]) LIMIT 1",[companyId(),[number.slice(-9),number,String(o.phone||"").replace(/\D/g,"").slice(-9)]]))
     throw bad("optout","Клиентът е отказал контакт.");
   if(await one("SELECT 1 FROM order_events WHERE order_id=$1 AND kind='sms' AND info->>'requestId'=ANY($2::text[]) AND (info->>'status') IN ('accepted','unknown','delivered','undelivered') LIMIT 1",[o.id,[legacyId,id]]))
     throw bad("duplicate",why.duplicate);
-  return {provider:cfg.provider,name:o.customer_name,phone:"+"+number,cc,market:MARKETS[cc].name,lang:MARKETS[cc].langName,
+  const trackingLink=mobica && key==="shipped" ? await parcelLink(o) : null;
+  const text=trackingLink ? bgLinkText(o,trackingLink,cfg.style)
+    : serviceTexts({...o,shipStyle:cfg.style,shipLimit:mobica?67:70},cc)[key];
+  if(!text||text.length>280)throw bad("template","Провери името на магазина и номера на поръчката.");
+  const count=smsParts(text);
+  const parts=mobica && count.unicode ? Math.ceil(text.length/67) : count.parts;
+  if(trackingLink && (parts!==1 || text.length>67 || !text.endsWith(" "+trackingLink)))
+    throw bad("template_size","Линкът и текстът трябва да се поберат в един SMS.");
+  const revision=digest(JSON.stringify([id,number,text,cc,o.stage,cfg.provider]));
+  return {provider:cfg.provider,trackingLink,name:o.customer_name,phone:"+"+number,cc,market:MARKETS[cc].name,lang:MARKETS[cc].langName,
     label:({confirm:"Приета поръчка",shipped:"Изпратена пратка",office:"Чака за получаване"} as Record<string,string>)[key],
     text,parts,prices:mobica?[Math.round(MOBICA_EUR*1000*parts)/1000]:tariffs[cc].map(n=>Math.round(n*parts*100)/100),revision,requestId:id,key,open:serviceHours(cc,now)};
 }
@@ -227,7 +234,8 @@ export async function sendDispatch(o:any,since:string,clock:()=>Date) {
   if(!draft || draft.key!=="shipped" || draft.cc!=="BG" || o.shop_region!=="bg" ||
     !["speedy","econt"].includes(o.courier) || o.parcel_status!=="in_transit" || !o.tracking_no)
     throw bad("stage","Няма потвърдено изпращане в България.");
-  if(draft.parts!==1 || !draft.text.includes(o.tracking_no))throw bad("template_size","Текстът надхвърля един SMS.");
+  if(draft.parts!==1 || (draft.provider==="mobica" ? !draft.trackingLink : !draft.text.includes(o.tracking_no)))
+    throw bad("template_size","Провери текста и проследяването на пратката.");
   return submitDraft(o,draft,null,{since,clock});
 }
 

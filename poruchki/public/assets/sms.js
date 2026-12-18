@@ -107,6 +107,9 @@ export async function openSms(orderId) {
 // stale revisions. Only the order ID and the reviewed revision leave the dialog.
 function serviceWindow(d, orderId, data) {
   const mobica = data.provider === "mobica";
+  const canTrack = mobica && data.key === "shipped" && typeof data.trackingLink === "string" &&
+    /^https:\/\/mitko-poruchki\.netlify\.app\/t\/[a-zA-Z0-9]{12}$/.test(data.trackingLink) &&
+    data.text.endsWith(data.trackingLink);
   const provider = mobica ? "Mobica" : "Zadarma";
   const price = data.prices.map(n => Number(n).toFixed(mobica ? 3 : 2).replace(".", ",")).join("–");
   return new Promise(resolve => {
@@ -119,7 +122,8 @@ function serviceWindow(d, orderId, data) {
       <div class="mb stack">
         <div><b>${esc(data.name || "Получател")}</b><div>${esc(data.phone)}</div></div>
         <div class="note" style="overflow-wrap:anywhere;line-height:1.55">${esc(data.text)}</div>
-        <div class="small">${provider} · ${data.parts} SMS · около ${price} €</div>
+        ${canTrack ? `<div><a href="${esc(data.trackingLink)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Провери проследяването</a></div>` : ""}
+        <div class="small">${provider} · ${canTrack ? data.text.length + "/67 знака · " : ""}${data.parts} SMS · около ${price} €</div>
         <div class="muted small">${mobica ? "Цената е по тарифата на Mobica без ДДС." : "Сумата се приспада от баланса на кол центъра. Точната цена се записва в хронологията."}</div>
         <div class="err small" role="alert" data-problem>${data.open ? "" : "Можеш да изпратиш SMS между 9 и 21 ч. в България и в страната на получателя."}</div>
       </div>

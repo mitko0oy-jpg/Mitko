@@ -7,6 +7,7 @@ import { bad, forbidden, HttpError, tooMany } from "./http.mts";
 import { seal, unseal } from "./secret.mts";
 
 import { smsDestination } from "./sms-markets.mts";
+import { checkParcelMessage } from "./parcel-link.mts";
 
 type Actor = { id: number; owner: boolean; role: string };
 type Account = { username: string; password: string; phone: string; tenant: number };
@@ -216,6 +217,7 @@ export async function submitMobicaOrder(m:OrderSMS) {
        WHERE s.company_id=$1 AND e.kind='sms' AND e.info->>'requestId'=$2
        AND e.info->>'status' IN ('accepted','unknown','delivered','undelivered') LIMIT 1`,[companyId(),m.requestId]);
     if(prior)throw bad("duplicate","Вече има заявка за този SMS.");
+    if(m.template==="shipped")await checkParcelMessage(query,m);
     if(!m.allowed())throw bad("hours","Извън часовете за SMS.");
     const [event]=await query(`INSERT INTO order_events (order_id,kind,text,info,user_id,who)
       VALUES ($1,'sms',$2,$3::jsonb,$4,$5) RETURNING id`,[m.orderId,uncertain,

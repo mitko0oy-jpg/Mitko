@@ -4,9 +4,11 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { NetlifyDB } from '@netlify/database-dev';
 import { q, setSetting, closeDatabase } from '../netlify/lib/db.mts';
-import { withCompany } from '../netlify/lib/tenant.mts';
+import { withCompany, enterShops } from '../netlify/lib/tenant.mts';
 import { mobicaAdmin } from '../netlify/lib/mobica.mts';
-import { serviceAdmin, serviceSettings, serviceDraft, serviceSend, sendDispatch } from '../netlify/lib/service-sms.mts';
+import { serviceAdmin, serviceSettings, serviceDraft, serviceSend, sendDispatch, dispatchNotice } from '../netlify/lib/service-sms.mts';
+import parcel from '../netlify/functions/parcel-link.mts';
+import { parcelLink } from '../netlify/lib/parcel-link.mts';
 
 const db = new NetlifyDB({logger:()=>{}});
 const originalFetch = globalThis.fetch;
@@ -67,7 +69,8 @@ before(async()=>{
     SELECT n,'bg',n,(1499+n)::text,now(),current_date,'new','Test','0888000001','','[]'::jsonb FROM generate_series(1,2) n`);
 });
 beforeEach(async()=>{
-  await q('TRUNCATE settings, rate_hits, order_events, optouts');
+  await q('TRUNCATE settings, rate_hits, order_events, optouts, parcel_sms_links');
+  await q("UPDATE orders SET courier='speedy', tracking_no='700001', parcel_status='in_transit', cb_status='shipped'");
   await setSetting('service_sms@1',config);
   sends.length = 0;
   amount = '0.251';
@@ -148,7 +151,11 @@ test('automatic Mobica dispatch recognises the product and protects a shared way
   await q('DELETE FROM rate_hits');
   await assert.rejects(run(2),{code:'duplicate'});
   assert.equal(sends.length,1);
-  assert.equal(sends[0].message,'Поръчката Ви с гела с пчелна отрова е на път. Спиди №700001.');
+  assert.match(sends[0].message,/^Гелът е на път\. https:\/\/mitko-poruchki\.netlify\.app\/t\/[a-zA-Z0-9]{12}$/);
+  assert.ok(sends[0].message.length<=67);
+  const redirect=await parcel(new Request(sends[0].message.split(' ').pop()),{});
+  assert.equal(redirect.status,302);
+  assert.equal(redirect.headers.get('location'),'https://www.speedy.bg/bg/track-shipment?shipmentNumber=700001');
   const events = await records();
   assert.equal(events.length,1);
   assert.equal(events[0].info.auto,'shipped');
@@ -232,4 +239,89 @@ test('foreign orders, logistics partners, opt-outs and quiet hours stay out of a
   await q("INSERT INTO optouts(company_id,contact) VALUES(1,'888000001')");
   await assert.rejects(sendDispatch(shipment,config.since,()=>today),{code:'optout'});
   assert.equal(sends.length,0);
+}));
+
+test('Mobica previews and thank-you note describe one short link, without allocating example tickets',()=>company(async()=>{
+  await start();
+  await q("UPDATE shops SET domain='zdravets.eu' WHERE id='bg'");
+  const settings=await serviceSettings(owner);
+  assert.equal(await dispatchNotice('www.zdravets.eu'),'link');
+  assert.equal(await dispatchNotice('zdravets.eu.example.invalid'),null);
+  for(const sample of Object.values(settings.examples).flat()){
+    assert.match(sample,/ https:\/\/mitko-poruchki\.netlify\.app\/t\/[a-zA-Z0-9]{12}$/);
+    assert.ok(sample.length<=67);
+    assert.doesNotMatch(sample,/12345678901|№/);
+  }
+  assert.equal((await q('SELECT * FROM parcel_sms_links')).length,0);
+  assert.equal(sends.length,0);
+}));
+
+test('Econt preview, manual send and automatic follow-up share one short link and one charge',()=>company(async()=>{
+  await start();
+  const o={...shipment,courier:'econt',tracking_no:'7000012345678',tracking_url:'https://example.invalid/',
+    items:[{name:'Лепенки с берберин'}]};
+  await q("UPDATE orders SET courier='econt',tracking_no=$1 WHERE id=1",[o.tracking_no]);
+  const [a,b]=await Promise.all([serviceDraft(o,today),serviceDraft(o,today)]);
+  assert.equal(a.trackingLink,b.trackingLink);
+  assert.equal(a.text,'Лепенките пътуват '+a.trackingLink);
+  assert.equal(a.text.length,67);
+  assert.equal(a.parts,1);
+  assert.equal(a.revision,b.revision);
+  assert.equal(sends.length,0);
+  for(const method of ['GET','HEAD']){
+    const r=await parcel(new Request(a.trackingLink+'?url=https://example.invalid/',{method}),{ip:'127.0.0.1'});
+    assert.equal(r.status,302);
+    assert.equal(r.headers.get('location'),'https://www.econt.com/services/track-shipment/'+o.tracking_no);
+    assert.match(r.headers.get('cache-control'),/no-store/);
+    assert.equal(r.headers.get('referrer-policy'),'no-referrer');
+    assert.equal(await r.text(),'');
+  }
+  await serviceSend(owner,o,{...consent(a),trackingLink:'https://example.invalid/'},today);
+  assert.equal(sends[0].message,a.text);
+  await assert.rejects(sendDispatch(o,config.since,()=>today),{code:'duplicate'});
+  assert.equal(sends.length,1);
+  assert.equal((await records())[0].info.costEur,0.049);
+  await q("UPDATE orders SET parcel_status='at_office' WHERE id=1");
+  assert.equal((await parcel(new Request(a.trackingLink),{})).status,302);
+}));
+
+test('links expire, never point to a replacement, and reject foreign or arbitrary destinations',()=>company(async()=>{
+  await start();
+  const a=await serviceDraft(shipment,today);
+  const open=(url,method='GET')=>parcel(new Request(url,{method}),{ip:'127.0.0.1'});
+  await assert.rejects(withCompany(2,()=>parcelLink(shipment)),{status:403});
+  await assert.rejects(company(async()=>{enterShops(['other']);return parcelLink(shipment);}),{code:'stage'});
+  for(const url of [a.trackingLink+'/more',a.trackingLink.slice(0,-1),a.trackingLink+'b',
+    a.trackingLink.replace(/.{12}$/,'Example12345'),a.trackingLink.replace(/.{12}$/,'no%20spaces')]){
+    const r=await open(url);
+    assert.equal(r.status,404);
+    assert.equal(r.headers.get('location'),null);
+    assert.ok(!(await r.text()).includes(shipment.tracking_no));
+  }
+  assert.equal((await open(a.trackingLink,'POST')).status,405);
+  await q("UPDATE parcel_sms_links SET expires_at=now()-interval '1 second'");
+  assert.equal((await open(a.trackingLink)).status,404);
+  await assert.rejects(serviceSend(owner,shipment,consent(a),today),{code:'stale'});
+  const b=await serviceDraft(shipment,today);
+  assert.notEqual(a.trackingLink,b.trackingLink);
+  await q("UPDATE orders SET tracking_no='900002' WHERE id=1");
+  assert.equal((await open(b.trackingLink)).status,404);
+  await assert.rejects(serviceDraft(shipment,today),{code:'stage'});
+  const c=await serviceDraft({...shipment,tracking_no:'900002'},today);
+  assert.notEqual(b.trackingLink,c.trackingLink);
+  assert.equal((await open(b.trackingLink)).status,404);
+  assert.equal((await open(c.trackingLink)).status,302);
+  await q("UPDATE orders SET cb_status='canceled' WHERE id=1");
+  assert.equal((await open(c.trackingLink)).status,404);
+  assert.equal(sends.length,0);
+}));
+
+test('shipment changed during balance check blocks submission and cannot retarget the original URL',()=>company(async()=>{
+  await start();
+  const draft=await serviceDraft(shipment,today);
+  balanceGate=()=>q("UPDATE orders SET courier='econt' WHERE id=1");
+  await assert.rejects(sendDispatch(shipment,config.since,()=>today),{code:'stage'});
+  assert.equal((await parcel(new Request(draft.trackingLink),{})).status,404);
+  assert.equal(sends.length,0);
+  assert.equal((await records()).length,0);
 }));

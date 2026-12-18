@@ -315,10 +315,23 @@ function setupServiceSms(service) {
   let shipped = service.shippedBG === true;
   let enabled = service.enabled === true, last4 = "", pending = false;
   const style=$("dispatchStyle"), saveStyle=$("dispatchSave");
+  if ($("dispatchLinkHint")) {
+    $("dispatchLinkTitle").hidden = !mobica;
+    $("dispatchLinkHint").hidden = !mobica;
+    $("dispatchNumberHint").hidden = mobica;
+    for (const option of style.options) {
+      if (!option.dataset.defaultLabel) option.dataset.defaultLabel = option.textContent;
+      option.textContent = mobica ? option.dataset.linkLabel : option.dataset.defaultLabel;
+    }
+  }
   let current=service.style || "standard";
   const preview=()=>{
     if(!ship || !style || !service.examples?.[style.value])return;
-    $("dispatchPreviews").innerHTML=service.examples[style.value].map(t=>`<div>${esc(t)}</div>`).join("");
+    $("dispatchPreviews").innerHTML=service.examples[style.value].map(t=>{
+      if (!mobica) return `<div>${esc(t)}</div>`;
+      const fits = t.length > 0 && t.length <= 67;
+      return `<div>${esc(t)}<div class="${fits ? "ok" : "err"}">${t.length}/67 знака · ${fits ? "1 SMS" : "Провери текста"}</div></div>`;
+    }).join("");
     saveStyle.hidden=!enabled||!service.canManage||style.value===current;
   };
   if(ship && style && service.examples?.[current]) {

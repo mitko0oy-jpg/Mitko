@@ -157,24 +157,25 @@
         </div>
         <div class="note stack" id="dispatchBox" hidden>
           <div class="row spread">
-            <div><b>Изпратена пратка · България</b><div class="small" role="status" id="dispatchStatus"></div></div>
+            <div><b>Изпратена пратка · България<span id="dispatchLinkTitle" hidden> · Линк за проследяване</span></b><div class="small" role="status" id="dispatchStatus"></div></div>
             <button type="button" class="btn sm" id="dispatchSwitch" hidden>Включи автоматичния SMS</button>
           </div>
           <div class="small">Един SMS след потвърдено приемане от Спиди или Еконт, между 9 и 21 ч. <span id="dispatchPrice"></span> За чужбина известява BigArena.</div>
           <div class="row wrap">
             <label class="small">Текст на SMS-а
               <select id="dispatchStyle">
-                <option value="standard">Поръчка, куриер и товарителница</option>
-                <option value="product">С име на продукта</option>
-                <option value="brief">Кратък текст</option>
-                <option value="cod">С наложен платеж, когато е известен</option>
+                <option value="standard" data-link-label="Проследяване на пратката">Поръчка, куриер и товарителница</option>
+                <option value="product" data-link-label="С име на продукта и линк">С име на продукта</option>
+                <option value="brief" data-link-label="Кратък текст и линк">Кратък текст</option>
+                <option value="cod" data-link-label="С наложен платеж, ако се побира">С наложен платеж, когато е известен</option>
               </select>
             </label>
             <button type="button" class="btn sm" id="dispatchSave" hidden>Запиши текста</button>
           </div>
           <div class="small"><b>Примерни текстове</b></div>
           <div id="dispatchPreviews" class="small" style="display:grid;gap:6px;overflow-wrap:anywhere"></div>
-          <div class="small muted">Данните се попълват от поръчката. При различни или неразпознати продукти посочваме магазина. Текстът се побира в един SMS с целия номер на товарителницата.</div>
+          <div class="small muted" id="dispatchNumberHint">Данните се попълват от поръчката. При различни или неразпознати продукти посочваме магазина. Текстът се побира в един SMS с целия номер на товарителницата.</div>
+          <div class="small muted" id="dispatchLinkHint" hidden>Линковете тук са примерни. Клиентът отваря своята пратка на сайта на Спиди или Еконт. При различни или неразпознати продукти изпращаме общ текст с линк. Целият SMS е до 67 знака.</div>
           <a class="small" href="/kol-centar/#sms">Преглед на изпратените SMS</a>
         </div>
         <div id="serviceAccount" class="note" role="status" hidden></div>

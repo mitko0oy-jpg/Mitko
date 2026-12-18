@@ -91,10 +91,13 @@ const products = {
   chestnut: ["с крема с конски кестен", "Кремът с конски кестен е на път."],
   patches: ["с лепенките", "Лепенките Ви са на път."],
   plasters: ["с пластирите", "Пластирите Ви са на път."],
+  novel: ["с романа", "Романът Ви е на път."],
+  printBook: ["с книгата", "Книгата Ви е на път."],
+  otherCream: ["с крема", "Кремът Ви е на път."],
 } as const;
 type Product = keyof typeof products;
 
-function itemProduct(name:string): Product | null {
+function itemProduct(name:string, linkCopy:boolean): Product | null {
   // A promotional title can mention a second product as a free gift.
   const n=name.toLowerCase().replace(/\s+/g," ").split(/\s*\+\s*подарък(?!\p{L})/u)[0].trim();
   if(/^пчелна отрова пакет 3\s*\+\s*2 бр\.?$/.test(n))return "gel";
@@ -103,14 +106,20 @@ function itemProduct(name:string): Product | null {
   const spray=/спре[йя]|spray/.test(n),cream=/крем|cream/.test(n);
   const patch=/лепенк|пластир|patch/.test(n);
   const cards=/карти(?!\p{L})/u.test(n), book=/литературни досиета/.test(n);
-  if([gel,spray,cream,patch,cards,book].filter(Boolean).length!==1)return null;
+  const novel=linkCopy && (/(?:^|[^\p{L}])(?:роман(?:ът|а)?|селото,? в което никой не умира)(?!\p{L})/u.test(n) ||
+    /^["„“]?седем дни["”“]?$/.test(n));
+  const printBook=linkCopy && /(?:^|[^\p{L}])(?:книга(?:та)?|как да си куп(?:я|им) (?:кола|автомобил))(?!\p{L})/u.test(n);
+  if([gel,spray,cream,patch,cards,book||novel||printBook].filter(Boolean).length!==1)return null;
   if(gel && /крака|вени/.test(n))return "legGel";
   if(gel && bee)return "gel";
   if(spray && bee)return "spray";
   if(cream && /конски ке?с[е]?тен/.test(n))return "chestnut";
   if(cream && bee)return "cream";
+  if(cream && linkCopy)return "otherCream";
   if(cards && /образователни|литератур|български език|математика|нво|дзи|комплект карти/.test(n))return "cards";
   if(book)return "book";
+  if(novel)return "novel";
+  if(printBook)return "printBook";
   if(patch){
     if(/берберин/.test(n) && !/[,;]|по избор|контрол на апетита|енергия|фокус|стрес|nad\+|настроение|либидо/.test(n))return "berberine";
     if(bee && /пластир/.test(n))return "beePatches";
@@ -120,18 +129,64 @@ function itemProduct(name:string): Product | null {
   return null;
 }
 
-function shippingProduct(items:unknown): Product | null {
+function shippingProduct(items:unknown, linkCopy=false): Product | null {
   if(!Array.isArray(items))return null;
   let product:Product|null=null;
   for(const item of items){
     const name=String(item?.name||"").trim();
     if(item?.digital || item?.shippingRequired===false || (item?.qty!=null && Number(item.qty)<=0) ||
        (item?.total!=null && Number(item.total)<=0) || /^подарък(?!\p{L})|(?:\bpdf\b|дигитален формат)/iu.test(name))continue;
-    const next=itemProduct(name);
+    const next=itemProduct(name,linkCopy);
     if(!next || (product && next!==product))return null;
     product=next;
   }
   return product;
+}
+
+// Shortest product options fit the 17 characters left by a 49-character URL.
+// Prefer descriptive phrases when a shorter tracking host is available.
+const linkLabels: Record<Product,string[]> = {
+  gel: ["Гелът с пчелна отрова пътува.", "Гел с пчелна отрова", "Гелът е на път."],
+  berberine: ["Лепенките с берберин пътуват.", "Лепенки с берберин", "Лепенките пътуват"],
+  cards: ["Картите пътуват."],
+  book: ["„Литературни досиета“ пътува.", "Книгата е на път."],
+  spray: ["Спреят с пчелна отрова пътува.", "Спрей с пчелна отрова", "Спреят е на път."],
+  cream: ["Кремът с пчелна отрова пътува.", "Крем с пчелна отрова", "Кремът е на път."],
+  beePatches: ["Пластири с пчелна отрова", "Пластирите пътуват.", "Пластирите идват."],
+  legGel: ["Гелът за крака пътува.", "Гелът е на път."],
+  chestnut: ["Кремът с кестен пътува.", "Кремът е на път."],
+  patches: ["Лепенките пътуват"],
+  plasters: ["Пластирите пътуват.", "Пластирите идват."],
+  novel: ["Романът е на път."],
+  printBook: ["Книгата е на път."],
+  otherCream: ["Кремът е на път."],
+};
+
+function confirmedCod(o:any,waybill:string){
+  const amount=Number(o.waybill?.cod ?? o.waybill_cod);
+  const hasCod=!o.paid && o.tracking_source==="own" && (o.currency||"EUR")==="EUR" &&
+    /^\d{6,24}$/.test(waybill) && String(o.waybill?.number ?? o.waybill_no)===waybill &&
+    Number.isFinite(amount) && amount>0 && amount<=5000;
+  return hasCod ? `НП ${amount.toFixed(2).replace(".",",")} €.` : "";
+}
+
+/** Only the caller's trusted tracking URL may be used. Never shorten the URL or split the SMS. */
+export function bgLinkText(o:any,link:string,style="product"):string {
+  if(!o || typeof link!=="string" || !/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[a-z0-9_-]+)+$/i.test(link))return "";
+  const room=67-1-link.length;
+  const product=style==="product"?shippingProduct(o.items,true):null;
+  const options:string[]=[];
+  if(product){
+    const [phrase,compact]=products[product];
+    options.push(`Поръчката Ви ${phrase} е на път.`,compact,...linkLabels[product]);
+  }else if(style==="cod"){
+    const cod=confirmedCod(o,String(o.tracking_no??"").trim());
+    if(cod)options.push(`Пратката е на път. ${cod}`,cod);
+  }
+  if(style!=="brief")options.push("Пратката Ви е на път.", "Пратката е на път");
+  options.push("Проследете пратката си", "Проследете тук", "Проследете");
+  const label=options.find(t=>t.length<=room);
+  return label ? label+" "+link : "";
 }
 
 // Keep the tracking number intact and shorten the wording before dropping
@@ -151,10 +206,8 @@ export function bgShippingText(o:any, style="standard", limit=70){
     if(full.length+suffix.length<=limit)return full+suffix;
     if(compact.length+suffix.length<=limit)return compact+suffix;
   }
-  const amount=Number(o.waybill?.cod ?? o.waybill_cod);
-  const hasCod=!o.paid && o.tracking_source==="own" && (o.currency||"EUR")==="EUR" &&
-    String(o.waybill?.number ?? o.waybill_no)===waybill && Number.isFinite(amount) && amount>0 && amount<=5000;
-  const cod=hasCod && style==="cod" ? ` НП ${amount.toFixed(2).replace(".",",")} €.`:"";
+  const value=style==="cod"?confirmedCod(o,waybill):"";
+  const cod=value?" "+value:"";
   const short=`${store}. Изпратихме поръчка №${number}. ${courier} №${waybill}.`;
   return [
     ...(cod?[`${store}. Пратката Ви е на път. ${courier} №${waybill}.${cod}`,
