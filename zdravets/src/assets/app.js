@@ -41,6 +41,9 @@ const XMAS = CONFIG.xmas || {};
 const XMAS_END = XMAS.until ? new Date(XMAS.until).getTime() : 0;
 const xmasOn = () => !!XMAS.active && (!XMAS_END || Date.now() < XMAS_END);
 const xmasFor = p => xmasOn() && !!(p && p.wellness && !p.packs);
+// надписът на офертите със зачеркната цена (пластирите за стави от 18.12.2026): както „Черен петък“ навремето,
+// но „Коледна оферта“, докато тя тече (CONFIG.xmas), а след това – „Намаление“.
+const saleLabel = () => xmasOn() ? XMAS.label || 'Коледна оферта' : 'Намаление';
 const FREE_FROM = CONFIG.freeOfficeShippingFrom || 0;
 const freeShipFor = price => FREE_FROM > 0 && money(price) >= FREE_FROM;
 const SHIP_FROM = Math.min(...CONFIG.shipping.filter(m => m.office).map(m => m.price));
@@ -926,10 +929,12 @@ function renderCheckoutHelper() {
     const ids = items.map(i => i.productId);
     const inBundles = BUNDLES.filter(b => ids.includes(b.store)).flatMap(b => b.items.map(x => x[0]));
     // над прага: вместо бъмп офертите – до 3 продукта на половин цена (вече добавените стоят отметнати)
+    // изключените бъмпове (off) не се предлагат и с −50%; ако вече са в количката, стоят отметнати
+    const noBump = BUMPS.filter(b => b.off).map(b => b.id);
     const unlocked = halfPlan(items).unlocked;
     const halfList = unlocked ? PRODUCTS.filter(p => HALF[p.id] && ids.includes(HALF[p.id]) && !ids.includes(p.store))
-      .concat(halfOffers(items)).slice(0, 3).map(p => ({ id: p.id, store: HALF[p.id], price: halfPriceOf(p), title: p.shortName, text: p.short, half: true })) : [];
-    const list = (unlocked ? BUMPS.filter(b => ids.includes(b.store)) : BUMPS.filter(b => !inBundles.includes(b.id) && !ids.includes(P(b.id).store))).concat(halfList);
+      .concat(halfOffers(items).filter(p => !noBump.includes(p.id))).slice(0, 3).map(p => ({ id: p.id, store: HALF[p.id], price: halfPriceOf(p), title: p.shortName, text: p.short, half: true })) : [];
+    const list = (unlocked ? BUMPS.filter(b => ids.includes(b.store)) : BUMPS.filter(b => (!b.off || ids.includes(b.store)) && !inBundles.includes(b.id) && !ids.includes(P(b.id).store))).concat(halfList);
     if (!btns || !items.some(i => !isGift(i)) || !list.length) { if (host) host.remove(); return; }
     if (!host || host.nextElementSibling !== btns) {
       if (host) host.remove();

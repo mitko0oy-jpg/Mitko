@@ -363,6 +363,8 @@ function smileTop(p, s) {
     return { kind: 'pack', multi: c.qty > 1, key: k.key, label: k.label, sub: '', price: k.price, was: k.was ? 0 : (c.off ? c.regular : 0), off: k.was ? 0 : c.off, per: c.qty > 1 ? k.price / c.qty : 0, unit: /плик/.test(k.label) ? 'плик' : '', hot: !!k.featured, ribbon: k.ribbon || '', store: k.store, flag: freeShipFor(k.price) ? 'Безплатно до офис' : '', prev: k.was || 0, offTag: k.tag || '', plus: k.plus || 0, bft: false, bf: false, units: unitsOf(k.store), qty: c.qty };
   }) : [{ kind: 'qty', key: 'one', label: '1 кутия', sub: '30 пластира · за 1 месец', price: p.price, boxes: 1 }].concat(comboReady() ? wellCombos(p) : []);
   const sel = packs ? (opts.find(o => o.hot) || opts[0]).key : opts[0].key;
+  // оферти със зачеркната цена по време на коледната оферта: същата червена лента „Коледна оферта“ над тях
+  const saleXmas = xmasOn() && opts.some(o => o.prev);
   const maxSlots = Math.max(0, ...opts.filter(o => o.kind === 'combo').map(o => o.boxes - 1));
   const slotName = x => SLOT_NAME[x.id] || x.shortName;
   const slotOpts = PRODUCTS.filter(x => x.wellness).map(x => `<option value="${x.id}"${x.id === p.id ? ' selected' : ''}>${esc(slotName(x))}</option>`).join('');
@@ -381,7 +383,7 @@ function smileTop(p, s) {
         <span class="sm-card__img sm-card__img--${pics}">${Array.from({ length: pics }, (_, i) => `<img src="${img}" alt="" loading="lazy" decoding="async"${giftPics && i >= pics - giftPics ? ' class="is-gift"' : ''}>`).join('')}</span>
         <b class="sm-card__t">${esc(title)}</b>
         <span class="sm-card__days">${o.kind === 'pack' ? (perBox ? `${perBox * cnt} пластира` : esc(o.label)) : `За ${days} дни`}</span>
-        ${o.prev ? `<span class="bf-blink sm-card__tag">${esc(o.offTag || 'Оферта')}</span>
+        ${o.prev ? `<span class="bf-blink sm-card__tag">${esc(saleLabel())} −${Math.round(100 - o.price / o.prev * 100)}%</span>
         <span class="sm-card__x">${xPrice(o.prev)}</span>
         <b class="sm-card__price">${fmt(o.price)}</b>` : `<span class="sm-card__save">${o.off ? `Спестяваш ${fmt(o.was - o.price)}` : 'За да пробваш'}</span>
         ${o.free ? '<span class="sm-card__ship">🚚 Безплатно до офис</span>' : ''}
@@ -412,7 +414,7 @@ function smileTop(p, s) {
       ${s.hook ? `<p class="sm-hook">${esc(s.hook)}</p>` : ''}
       <ul class="sm-checks">${s.checks.map(t => `<li><span aria-hidden="true">✓</span>${esc(t)}</li>`).join('')}</ul>
       <p class="sm-plus"><span aria-hidden="true">✋</span>${esc(s.plus)}</p>
-      ${xmas ? `<div class="sm-xmas" id="zn-oferti">
+      ${xmas || saleXmas ? `<div class="sm-xmas" id="zn-oferti">
         <span class="sm-xmas__bow" aria-hidden="true">${XMAS_BOW}</span>
         <p class="sm-xmas__ribbon"><b>🎄 ${esc(XMAS.label || 'Коледна оферта')}</b><span>${esc(s.packHead)}</span></p>
         <div class="sp-opts sm-cards sm-cards--n${opts.length}" role="radiogroup" aria-label="Избери комплект">${opts.map(card).join('')}</div>
