@@ -156,7 +156,7 @@ const STORE_UNITS = {};
 Object.values(PACKS).forEach(l => l.forEach(k => {
   const b = k.bundle ? B(k.bundle) : null;
   const m = /^(\d+)/.exec(k.label);
-  STORE_UNITS[k.store] = b ? b.items.reduce((s, [, n]) => s + n, 0) : (m ? +m[1] : 1);
+  STORE_UNITS[k.store] = k.n || (b ? b.items.reduce((s, [, n]) => s + n, 0) : (m ? +m[1] : 1)); // n: „1 + 1 плик“ = 2
 }));
 BUNDLES.forEach(b => { STORE_UNITS[b.store] = b.items.reduce((s, [, n]) => s + n, 0); }); // „Грижа за тялото“ = 3
 PATCH_COMBOS.forEach(c => { if (c.store) STORE_UNITS[c.store] = c.n });

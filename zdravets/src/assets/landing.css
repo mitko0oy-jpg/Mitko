@@ -1160,6 +1160,16 @@
 .sm .sm-card__img{display:flex;justify-content:center;align-items:flex-end;height:78px;margin-bottom:6px}
 .sm .sm-card__img img{width:62px;height:62px;object-fit:contain;border-radius:10px;background:#fff}
 .sm .sm-card__img--2 img,.sm .sm-card__img--3 img,.sm .sm-card__img--4 img{width:48px;height:56px;margin-left:-16px}
+.sm .sm-card__img--5 img{width:44px;height:54px;margin-left:-20px}
+/* оферта със зачеркната цена и етикет (пластирите за стави, 18.12.2026) – като офертите от Черния петък */
+.sm .sm-card__tag{font-size:11.5px;padding:4px 9px;margin:4px 0 2px;letter-spacing:.02em}
+.sm .sm-card__x{display:block;line-height:1}
+.sm .sm-card__x .xprice{font-size:calc(var(--fs) * 1.02);color:#5B4A38}
+.sm .sm-price .xprice{font-size:clamp(20px,2.4vw,26px);margin-right:2px}
+.sm .sm-price .xprice[hidden]{display:none}
+/* една коса черта вместо кръст – зачеркнатата цена остава четима и в малката карта */
+.sm .sm-card__x .xprice::after,.sm .sm-price .xprice::after{display:none}
+.sm .sm-card__x .xprice::before,.sm .sm-price .xprice::before{transform:rotate(-9deg);height:.1em;min-height:2px;margin-top:-.05em}
 .sm .sm-card__img img:first-child{margin-left:0}
 .sm .sm-card__img img.is-gift{outline:3px solid #D93A3A;outline-offset:-2px}
 .sm .sm-card__t{font-size:calc(var(--fs) * .98);line-height:1.15}
@@ -1317,6 +1327,8 @@
   .sm .sm-card__img{height:62px}
   .sm .sm-card__img img{width:50px;height:50px}
   .sm .sm-card__img--2 img,.sm .sm-card__img--3 img,.sm .sm-card__img--4 img{width:36px;height:44px;margin-left:-14px}
+  .sm .sm-card__img--5 img{width:34px;height:44px;margin-left:-17px}
+  .sm .sm-card__tag{font-size:10px;padding:3px 7px}
   .sm .sm-card__flag{font-size:10px;padding:4px 7px;right:-4px}
   .sm .sm-ingrow{gap:4px}
   .sm .sm-ing__ph{width:68px}

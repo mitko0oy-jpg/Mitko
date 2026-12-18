@@ -182,6 +182,7 @@ function landingOffers(p, d) {
   }).join('');
 }
 function packQty(p, k) {
+  if (k.n) return k.n; // „1 + 1 плик“ = 2 плика
   const b = k.bundle ? B(k.bundle) : null;
   if (b) return b.items.filter(([id]) => id === p.id).reduce((s, [, n]) => s + n, 0) || 1;
   const m = /^(\d+)/.exec(k.label);
@@ -358,7 +359,8 @@ function smileTop(p, s) {
   const perBox = (PATCH_COMPARE.find(x => x.id === p.id) || {}).n || 0;
   const opts = packs ? packs.map(k => {
     const c = packCalc(p, k);
-    return { kind: 'pack', multi: c.qty > 1, key: k.key, label: k.label, sub: '', price: k.price, was: c.off ? c.regular : 0, off: c.off, per: c.qty > 1 ? k.price / c.qty : 0, hot: !!k.featured, ribbon: k.ribbon || '', store: k.store, flag: freeShipFor(k.price) ? 'Безплатно до офис' : '', prev: 0, bft: false, bf: false, units: unitsOf(k.store), qty: c.qty };
+    // оферта със зачеркната цена и етикет (was + tag): показва се като офертите от Черния петък – етикет, цена с червен кръст, нова цена
+    return { kind: 'pack', multi: c.qty > 1, key: k.key, label: k.label, sub: '', price: k.price, was: k.was ? 0 : (c.off ? c.regular : 0), off: k.was ? 0 : c.off, per: c.qty > 1 ? k.price / c.qty : 0, unit: /плик/.test(k.label) ? 'плик' : '', hot: !!k.featured, ribbon: k.ribbon || '', store: k.store, flag: freeShipFor(k.price) ? 'Безплатно до офис' : '', prev: k.was || 0, offTag: k.tag || '', plus: k.plus || 0, bft: false, bf: false, units: unitsOf(k.store), qty: c.qty };
   }) : [{ kind: 'qty', key: 'one', label: '1 кутия', sub: '30 пластира · за 1 месец', price: p.price, boxes: 1 }].concat(comboReady() ? wellCombos(p) : []);
   const sel = packs ? (opts.find(o => o.hot) || opts[0]).key : opts[0].key;
   const maxSlots = Math.max(0, ...opts.filter(o => o.kind === 'combo').map(o => o.boxes - 1));
@@ -368,20 +370,23 @@ function smileTop(p, s) {
   const notice = s.notice === 'HALF' ? (halfOn() ? ['🛒', `От ${fmt(HALF_FROM)} –${FREE_FROM && Math.abs(FREE_FROM - HALF_FROM) < 0.01 ? ' безплатна доставка до офис и' : ''} избрани допълнителни продукти с −50%.`, 'Добавяш го направо от количката – и гела, и кремовете.'] : null) : s.notice;
   const card = o => {
     const days = (o.boxes || 1) * 30;
-    const title = o.kind === 'pack' ? `Купи ${o.label}` : o.kind === 'qty' ? 'Купи 1 кутия' : o.gift ? `Купи ${o.n} Вземи ${o.gift} Безплатно` : `Купи ${o.n} кутии`;
+    const title = o.kind === 'pack' ? (o.plus ? `Купи ${(o.qty || 1) - o.plus} + ${o.plus} подарък` : `Купи ${o.label}`) : o.kind === 'qty' ? 'Купи 1 кутия' : o.gift ? `Купи ${o.n} Вземи ${o.gift} Безплатно` : `Купи ${o.n} кутии`;
     const cnt = o.kind === 'pack' ? o.qty || 1 : o.boxes || 1;
+    const pics = Math.min(cnt, o.plus ? 5 : 4), giftPics = o.gift || o.plus || 0;
     return `
       <label class="sp-opt sm-card${o.key === sel ? ' on' : ''}${o.hot ? ' is-hot' : ''}${o.gift ? ' is-giftset' : ''}">
         <input type="radio" name="sp-opt" value="${o.key}"${o.key === sel ? ' checked' : ''}>
         ${xmas && o.gift ? `<span class="sm-card__bow" aria-hidden="true">${XMAS_BOW}</span>` : ''}
-        ${o.hot ? `<span class="sm-card__flag">${o.gift ? '🎁 Подарък' : 'Най-изгодно'}</span>` : ''}
-        <span class="sm-card__img sm-card__img--${Math.min(cnt, 4)}">${Array.from({ length: Math.min(cnt, 4) }, (_, i) => `<img src="${img}" alt="" loading="lazy" decoding="async"${o.gift && i >= Math.min(cnt, 4) - o.gift ? ' class="is-gift"' : ''}>`).join('')}</span>
+        ${o.hot || (o.kind === 'pack' && o.ribbon) ? `<span class="sm-card__flag">${o.kind === 'pack' && o.ribbon ? esc(o.ribbon) : o.gift ? '🎁 Подарък' : 'Най-изгодно'}</span>` : ''}
+        <span class="sm-card__img sm-card__img--${pics}">${Array.from({ length: pics }, (_, i) => `<img src="${img}" alt="" loading="lazy" decoding="async"${giftPics && i >= pics - giftPics ? ' class="is-gift"' : ''}>`).join('')}</span>
         <b class="sm-card__t">${esc(title)}</b>
         <span class="sm-card__days">${o.kind === 'pack' ? (perBox ? `${perBox * cnt} пластира` : esc(o.label)) : `За ${days} дни`}</span>
-        <span class="sm-card__save">${o.off ? `Спестяваш ${fmt(o.was - o.price)}` : 'За да пробваш'}</span>
+        ${o.prev ? `<span class="bf-blink sm-card__tag">${esc(o.offTag || 'Оферта')}</span>
+        <span class="sm-card__x">${xPrice(o.prev)}</span>
+        <b class="sm-card__price">${fmt(o.price)}</b>` : `<span class="sm-card__save">${o.off ? `Спестяваш ${fmt(o.was - o.price)}` : 'За да пробваш'}</span>
         ${o.free ? '<span class="sm-card__ship">🚚 Безплатно до офис</span>' : ''}
         <b class="sm-card__price">${fmt(o.price)}</b>
-        ${o.off ? `<s class="sm-card__was">${fmt(o.was)}</s>` : '<span class="sm-card__was">&nbsp;</span>'}
+        ${o.off ? `<s class="sm-card__was">${fmt(o.was)}</s>` : '<span class="sm-card__was">&nbsp;</span>'}`}
       </label>`;
   };
   const pr = s.promise;
@@ -402,7 +407,7 @@ function smileTop(p, s) {
     <div class="sp-buy sm-buy">
       <p class="sm-proof"><span class="sm-proof__ok" aria-hidden="true">✓</span><b>${esc(s.orders)}</b> изпратени поръчки · ${CONFIG.guaranteeDays} дни гаранция</p>
       <h1 class="sm-title">${esc(s.title[0])} <span>${esc(s.title[1])}</span></h1>
-      <div class="sp-price sm-price"><b data-sp-price></b><s data-sp-was></s><span class="sp-off sm-off" data-sp-off></span><span class="xprice" data-sp-prev hidden></span></div>
+      <div class="sp-price sm-price"><span class="xprice" data-sp-prev hidden></span><b data-sp-price></b><s data-sp-was></s><span class="sp-off sm-off" data-sp-off></span></div>
       <p class="sp-price__note"><span data-sp-per></span>С ДДС · плащаш при получаване</p>
       ${s.hook ? `<p class="sm-hook">${esc(s.hook)}</p>` : ''}
       <ul class="sm-checks">${s.checks.map(t => `<li><span aria-hidden="true">✓</span>${esc(t)}</li>`).join('')}</ul>
@@ -1533,6 +1538,8 @@ void main(){ vec2 c = gl_PointCoord*2. - 1.; float d = dot(c, c); if (d > 1.) di
 function packCalc(p, k) {
   const bundle = k.bundle ? B(k.bundle) : null;
   const qty = packQty(p, k);
+  // пакет със своя зачеркната цена (was): офертата я дава готова – не се смята от единичната цена
+  if (k.was) return { bundle, qty, regular: k.was, off: Math.round((1 - k.price / k.was) * 100) };
   const items = bundle ? bundle.items.reduce((s, [id, n]) => s + P(id).price * n, 0) : p.price * qty;
   // както в офертите: + пластирите, ако носи подаръка, + доставката, ако е безплатна
   // (продуктите с подарък „още един с −50%“ – GIFT_HALF – не носят пластирите, затова без тях)
@@ -2004,11 +2011,12 @@ function bindTop(root, p) {
     $('[data-sp-price]', top).textContent = fmt(price);
     $('[data-sp-was]', top).textContent = x.was ? fmt(x.was) : '';
     const pv = $('[data-sp-prev]', top); if (pv) { pv.textContent = x.prev ? fmt(x.prev) : ''; pv.hidden = !x.prev; }
-    $('[data-sp-off]', top).textContent = x.off ? `−${x.off}%` : '';
-    $('[data-sp-off]', top).hidden = !x.off;
+    // offTag: етикетът на офертата със зачеркната цена („−30% допълнително“); tag е друго – значката на пакета в pdpTop
+    $('[data-sp-off]', top).textContent = x.offTag || (x.off ? `−${x.off}%` : '');
+    $('[data-sp-off]', top).hidden = !(x.offTag || x.off);
     // за какво е цената: „Цена за 3 кутии · 8,30 € за брой“ (от картата в списъка се идва с „от 9,90 €“ за 1 брой)
     const what = x.kind === 'qty' ? (qty > 1 ? `${qty} броя` : '') : (x.multi ? x.label : '');
-    $('[data-sp-per]', top).textContent = [what ? `Цена за ${what}` : '', x.per ? `${fmt(x.per)} за ${x.kind === 'combo' ? (x.gift ? 'кутия с подаръка' : 'кутия') : 'брой'}` : ''].filter(Boolean).map(t => t + ' · ').join('');
+    $('[data-sp-per]', top).textContent = [what ? `Цена за ${what}` : '', x.per ? `${fmt(x.per)} за ${x.kind === 'combo' ? (x.gift ? 'кутия с подаръка' : 'кутия') : x.unit || 'брой'}` : ''].filter(Boolean).map(t => t + ' · ').join('');
     $$('.sp-opt', top).forEach(l => l.classList.toggle('on', $('input', l).value === sel));
     const qr = $('.sp-qtyrow', top); if (qr) qr.hidden = x.kind !== 'qty' || !!combo; // уелнес: повече кутии = комплектите
     const earned = p.wellness ? !!x.gift : x.kind === 'qty' ? bfOn() && qty >= GIFT_FROM : hasGift(x.store), gy = $('[data-gift-yes]', top), gn = $('[data-gift-no]', top);
