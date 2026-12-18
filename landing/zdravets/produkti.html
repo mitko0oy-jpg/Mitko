@@ -162,15 +162,15 @@ const PRODUCTS = [
     name: 'BeeVenom Спрей за стави с пчелна отрова',
     shortName: 'Спрей за стави BeeVenom',
     use: 'За гръб и рамене · напръскваш без разтриване',
-    size: 'Спрей',
+    size: '100 ml',
     price: 19.90,
     img: zImg('ChatGPT_Image_Jul_15_2026_10_08_12_AM-4099320.png'),
-    short: 'Пчелна отрова, арника, ментол, магнезий и алантоин — освежаващо усещане и комфорт без да цапаш ръцете.',
+    short: 'Спрей 100 ml с пчелна отрова за кръста, раменете, врата и ставите. Напръскваш от около 10 см, без да цапаш ръцете – до 3 пъти на ден.',
     bullets: [
-      'Нанася се без допир — удобно за гръб и рамене',
-      'Освежаващо усещане веднага след нанасяне',
-      'Лека формула без мазни следи',
-      'Удобен за чантата и за път'
+      'Пръскаш за секунди – точно върху мястото',
+      'Стигаш сам кръста и плешките – без чужда помощ',
+      'Без мазни ръце и без следи по дрехите',
+      'Флакон 100 ml – до 3 пъти на ден, вкъщи и на път'
     ],
     ingredients: [
       ['Пчелна отрова', 'Основната активна съставка на серията BeeVenom'],
@@ -303,10 +303,10 @@ const PRODUCTS = [
     img: zImg('ChatGPT_Image_Jul_15_2026_11_48_24_AM-4105336.png'),
     short: 'Конски кестен и растителни екстракти за свежест и лекота на уморените и натоварени крака.',
     bullets: [
-      'За уморени и натоварени крака след дълъг ден',
-      'Приятно усещане за лекота и свежест',
-      'Хидратира и подхранва кожата',
-      'Лека формула с бързо попиване'
+      'Усещане за лекота и свежест след дълъг ден',
+      'С конски кестен – класиката в грижата за краката',
+      'Попива бързо, без мазни следи по чорапите',
+      'Хидратира и омекотява кожата'
     ],
     ingredients: [['Конски кестен', 'Класическа съставка в грижата за краката'], ['Растителни екстракти', 'Освежават и хидратират']],
     usage: 'Вечер нанеси върху краката с леки движения от глезена нагоре до попиване. Може и сутрин.',
@@ -760,6 +760,33 @@ const BUNDLES = [
     note: 'Най-ниската цена за крем – и за близък човек',
     freeShip: true,
     media: 'pack-skin-5.webp'
+  },
+  /* Коледната оферта на страницата „Кошер“ (/krem-pchelna-otrova-koja, 17.12.2026): 2+1 и 3+1.
+     Пластирите подарък (12 бр.) са в името на продукта в магазина – не са отделен ред в количката (gift: []).
+     1+1 е продуктът „2 крема“ (PACKS.skin → skin2, продукт 54). 35,90 € = прагът за безплатна доставка до офис. */
+  {
+    id: 'kj3', store: 92, bf: false, tier: 'Най-избиран',
+    title: '3 крема BeeVenom за кожа (2+1) + подарък 12 пластира',
+    items: [['skin', 3]],
+    gift: [],
+    price: 27.90,
+    perUnit: '9,30\u00a0€ за крем',
+    line: '3 крема по 30 г + 12 пластира за стави и мускули',
+    note: 'Една туба и пластирите са подарък',
+    freeShip: false,
+    img: 'https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@0935f6dc28293973c1ca94b2d34d3199597a14cd/landing/zdravets/media/xmas-skin-3-gift.webp'
+  },
+  {
+    id: 'kj4', store: 93, bf: false, tier: 'Най-изгодно',
+    title: '4 крема BeeVenom за кожа (3+1) + подарък 12 пластира',
+    items: [['skin', 4]],
+    gift: [],
+    price: 35.90,
+    perUnit: '8,98\u00a0€ за крем',
+    line: '4 крема по 30 г + 12 пластира за стави и мускули',
+    note: 'Една туба и пластирите са подарък, доставката до офис е безплатна',
+    freeShip: true,
+    img: 'https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@0935f6dc28293973c1ca94b2d34d3199597a14cd/landing/zdravets/media/xmas-skin-4-gift.webp'
   }
 ];
 
@@ -830,11 +857,15 @@ const PACKS = {
     { key: 'skin3', label: '3 крема', sub: '7,63\u00a0€ за крем · най-избиран', bundle: 'skin3', store: 28, price: 22.90, prev: 24.90, featured: true },
     { key: 'skin5', label: '5 крема', sub: '6,98\u00a0€ за крем', bundle: 'skin5', store: SKIN5_STORE, price: 34.90 }
   ],
-  // тъмните пластири за стави: 3 плика – оферта за Черния петък (bfTag показва „Черен петък“ без стара цена)
+  // тъмните пластири за стави – оферта от 18.12.2026 (цените са на Митко и са крайни): четири комплекта с 1 плик подарък.
+  // n = колко плика общо, plus = колко от тях са подарък. was = зачеркнатата цена (крайната ÷ 0,7 → „−30% допълнително“,
+  // както при офертите от Черния петък); тя е под старата цена на 2 и 3 плика (24,90 / 29,90 €).
+  // В магазина (скрити продукти 94–97): редовна цена = was, промо цена = price. Продукти 61–63 (1, 2 и 3 плика) не са пипани.
   plastiri: [
-    { key: 'plastiri1', label: '1 плик', sub: '12 пластира', store: 61, price: 14.90 },
-    { key: 'plastiri2', label: '2 плика', sub: '12,45\u00a0€ за плик', store: 62, price: 24.90 },
-    { key: 'plastiri3', label: '3 плика', sub: '9,97\u00a0€ за плик · най-избиран', store: 63, price: 29.90, featured: true, bfTag: true }
+    { key: 'plastiri2', label: '1 + 1 плик', n: 2, plus: 1, store: 94, price: 12.90, was: 18.43, tag: '−30% допълнително' },
+    { key: 'plastiri3', label: '2 + 1 плика', n: 3, plus: 1, store: 95, price: 17.90, was: 25.57, tag: '−30% допълнително', featured: true, ribbon: 'Препоръчваме' },
+    { key: 'plastiri4', label: '3 + 1 плика', n: 4, plus: 1, store: 96, price: 22.90, was: 32.71, tag: '−30% допълнително' },
+    { key: 'plastiri5', label: '4 + 1 плика', n: 5, plus: 1, store: 97, price: 27.90, was: 39.86, tag: '−30% допълнително', ribbon: 'Най-изгодно' }
   ],
   spray: [
     { key: 'spray1', label: '1 спрей', sub: 'За да опиташ', store: 5, price: 19.90 },
@@ -1368,15 +1399,19 @@ function patchCompareHtml(here) {
   if (typeof PATCH_COMPARE !== 'object' || !PATCH_COMPARE.length) return '';
   const list = PATCH_COMPARE.map(x => ({ x, p: P(x.id) })).filter(o => o.p);
   if (list.length < 2) return '';
-  const per = o => fmt(Math.round(o.p.price / o.x.n * 100) / 100);
-  const low = Math.min(...list.map(o => o.p.price / o.x.n));
+  // продукт с оферта на пликове (PACKS с n – напр. „1 + 1 плик“): показва се най-малкият комплект, не единичната цена
+  const offer = o => { const l = (o.p.packs && PACKS[o.p.packs] || []).filter(k => k.n); return l.length ? l.reduce((m, k) => (k.price < m.price ? k : m)) : null; };
+  const unit = o => { const k = offer(o); return k ? k.price / (k.n * o.x.n) : o.p.price / o.x.n; };
+  const per = o => fmt(Math.round(unit(o) * 100) / 100);
+  const priceTxt = o => { const k = offer(o); return k ? `${fmt(k.price)} за ${k.n * o.x.n} пластира` : fmt(o.p.price); };
+  const low = Math.min(...list.map(unit));
   const row = (k, v) => v ? `<div class="sp-cmp__r"><dt>${k}</dt><dd>${v}</dd></div>` : '';
   return `<section class="sp-cmp" id="kakav-plastir" aria-labelledby="sp-cmp-h"><div class="sp-cmp__in">
     <h2 id="sp-cmp-h">Кой пластир за стави да избереш?</h2>
     <p class="sp-cmp__lead">Четирите вида се различават по брой, размер, съставки и колко време се носят – според указанията на опаковката.</p>
     <div class="sp-cmp__grid">${list.map(o => `
       <article class="sp-cmp__c${o.p.id === here ? ' is-here' : ''}" style="--pc:${productLook(o.p).a}">
-        <a class="sp-cmp__top" href="${productUrl(o.p.id)}"><img src="${productLook(o.p).img}" alt="" width="64" height="64" loading="lazy"><span><b>${esc(o.p.shortName)}</b><small>${fmt(o.p.price)} · ${per(o)} за пластир${Math.abs(o.p.price / o.x.n - low) < 0.005 ? ' – най-ниската' : ''}</small></span></a>
+        <a class="sp-cmp__top" href="${productUrl(o.p.id)}"><img src="${productLook(o.p).img}" alt="" width="64" height="64" loading="lazy"><span><b>${esc(o.p.shortName)}</b><small>${priceTxt(o)} · ${per(o)} за пластир${Math.abs(unit(o) - low) < 0.005 ? ' – най-ниската' : ''}</small></span></a>
         ${o.p.id === here ? '<span class="sp-cmp__here">Гледаш този</span>' : ''}
         <dl>${row('В кутията', esc(o.x.count))}${row('Размер', esc(o.x.size || ''))}${row('Основни съставки', esc(o.x.ings))}${row('Къде', esc(o.x.zone))}${row('Носиш', esc(o.x.wear))}</dl>
         <p class="sp-cmp__pick">${esc(o.x.pick)}</p>
@@ -1564,7 +1599,7 @@ const STORE_UNITS = {};
 Object.values(PACKS).forEach(l => l.forEach(k => {
   const b = k.bundle ? B(k.bundle) : null;
   const m = /^(\d+)/.exec(k.label);
-  STORE_UNITS[k.store] = b ? b.items.reduce((s, [, n]) => s + n, 0) : (m ? +m[1] : 1);
+  STORE_UNITS[k.store] = k.n || (b ? b.items.reduce((s, [, n]) => s + n, 0) : (m ? +m[1] : 1)); // n: „1 + 1 плик“ = 2
 }));
 BUNDLES.forEach(b => { STORE_UNITS[b.store] = b.items.reduce((s, [, n]) => s + n, 0); }); // „Грижа за тялото“ = 3
 PATCH_COMBOS.forEach(c => { if (c.store) STORE_UNITS[c.store] = c.n });
@@ -1793,7 +1828,7 @@ function toast(msg, bad) {
 
 /* ---------- добавяне в количката ---------- */
 let busy = false;
-async function addFlow({ store, qty = 1, go = false, btn = null, value = 0, contentId = '', bf = false, extra = [] }) {
+async function addFlow({ store, qty = 1, go = false, btn = null, value = 0, contentId = '', bf = false, extra = [], to = '' }) {
   if (busy || !store) return;
   // A slow store must not turn a mixed selection into an order missing its options.
   if (!cbReady()) {
@@ -1823,7 +1858,7 @@ async function addFlow({ store, qty = 1, go = false, btn = null, value = 0, cont
     }
     mark('add_to_cart');
     await syncGift();
-    if (go) { location.href = L.checkout; return; }
+    if (go) { location.href = to || L.checkout; return; } // to = своя поръчка (data-pack-to на бутона)
     busy = false;
     if (btn) { btn.disabled = false; btn.classList.remove('loading'); btn.innerHTML = label; }
     window.dispatchEvent(new Event('zn-basket'));
@@ -1959,6 +1994,16 @@ function bindAddButtons(root = ROOT) {
   $$('[data-bundle]', root).filter(fresh).forEach(b => b.addEventListener('click', () => {
     const x = B(b.dataset.bundle);
     addFlow({ store: x.store, qty: 1, go: true, btn: b, value: x.price, contentId: x.id, bf: x.bf !== false });
+  }));
+  // пакет по ключ от PACKS (data-pack="skin3"): слага го в количката и води към поръчката. Ключът се чете при натискането –
+  // на страницата на крема за кожа „Кошер“ (pages/koja.html) бутонът го сменя според избрания брой.
+  $$('[data-pack]', root).filter(fresh).forEach(b => b.addEventListener('click', () => {
+    const k = Object.values(PACKS).flat().find(x => x.key === b.dataset.pack);
+    const kb = k ? null : B(b.dataset.pack); // или комплект по id от BUNDLES (data-pack="kj3")
+    // data-pack-to="/poruchka-krem": пакетът отива в своя поръчка (тя получава номера му в ?p=), а не в общата /kasa
+    const to = x => b.dataset.packTo ? b.dataset.packTo + '?p=' + x.store : '';
+    if (k) addFlow({ store: k.store, qty: 1, go: true, btn: b, value: k.price, contentId: k.key, bf: !!(k.bundle && B(k.bundle) && B(k.bundle).bf !== false), to: to(k) });
+    else if (kb) addFlow({ store: kb.store, qty: 1, go: true, btn: b, value: kb.price, contentId: kb.id, bf: kb.bf !== false, to: to(kb) });
   }));
 }
 
@@ -2116,7 +2161,17 @@ function renderProducts() {
 
 function renderProduct() {
   const q = new URLSearchParams(location.search);
-  const p = P(PID_ALIAS[q.get('p')] || q.get('p')) || productFromPath() || P('gel');
+  // тестово копие на страница на продукт (на свой адрес, преди да смени живата): <div id="product" data-p="spray">.
+  // Не се индексира от търсачките и сочи към истинската страница на продукта.
+  const testId = ($('#product') || {}).dataset ? $('#product').dataset.p : '';
+  const fromQuery = P(PID_ALIAS[q.get('p')] || q.get('p'));
+  const p = fromQuery || productFromPath() || P(testId) || P('gel');
+  // noindex само когато продуктът идва от data-p (тестово копие) – не и при ?p=… или собствен адрес
+  if (testId && !fromQuery && !productFromPath()) {
+    const robots = document.createElement('meta'); robots.name = 'robots'; robots.content = 'noindex, nofollow'; document.head.appendChild(robots);
+    const canon = document.querySelector('link[rel="canonical"]') || document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'canonical' }));
+    canon.href = location.origin + productUrl(p.id);
+  }
   document.title = `${p.name} | Здравец Натура`;
   // дългата страница в стила на beeevenom.eu (landing.js)
   if (renderLanding) {
@@ -2630,6 +2685,132 @@ function renderUpsell() {
   })(0);
 }
 
+/* ---------- поръчката на крема за кожа („Кошер“, /poruchka-krem): „Вашият избор“ над формата на ConvertBuilder ----------
+   Радио бутоните носят номера на продукта в магазина. В количката остава точно един от тези пакети, по 1 брой;
+   смяната на избора сменя продукта и формата сама преизчислява доставката и сумата. Сумата се показва точно над бутона. */
+function renderKojaKasa() {
+  const box = $('[data-kjk-opts]');
+  if (!box) return;
+  const inputs = $$('input[name="kjk-pack"]', box);
+  const IDS = inputs.map(i => +i.value);
+  const status = $('[data-kjk-status]');
+  const say = s => { if (status) status.textContent = s || ''; };
+  let working = false;
+
+  // офисите на Еконт и Спиди от падащо меню – скриптът на OrderDesk, както в /kasa
+  if (CONFIG.kasa && CONFIG.kasa.src && !document.querySelector('script[src$="/k.js"]')) {
+    const k = document.createElement('script');
+    k.src = CONFIG.kasa.src; k.defer = true;
+    k.setAttribute('data-shop', CONFIG.kasa.shop);
+    document.body.appendChild(k);
+  }
+
+  // доставката, както в /kasa: офисът на Еконт е избран по подразбиране (иначе при 3 + 1 формата избира първия метод
+  // в списъка – „до адрес“ – и безплатната доставка до офис не се вижда); изборът на клиента се помни (zn_ship)
+  let shipKind = local.get('zn_ship', null);
+  if (!['econt', 'speedy', 'address'].includes(shipKind)) shipKind = null;
+  let autoClicks = 0, picking = false;
+  const kindOf = s => /спиди|speedy/i.test(s) ? 'speedy' : /еконт|econt/i.test(s) ? 'econt' : 'address';
+  const SHIP_LABEL = { econt: 'До офис на Еконт', speedy: 'До офис на Спиди', address: 'До адрес (с куриер)' };
+  const ADDR_HINT = { econt: 'Офис на Еконт – име или адрес на офиса', speedy: 'Офис на Спиди – име или адрес на офиса', address: 'Улица, номер, блок, вход, апартамент' };
+  document.addEventListener('change', e => {
+    const x = e.target;
+    if (e.isTrusted && !picking && x && x.name === 'shippingOption' && x.closest('label')) { shipKind = kindOf(x.closest('label').textContent); local.set('zn_ship', shipKind); }
+  }, true);
+  function fixShipping() {
+    const wrap = document.querySelector('.payment-step-wrapper [data-role="shipping-methods"]');
+    if (!wrap) return;
+    const rows = [...wrap.querySelectorAll('label')].map(l => {
+      const inp = l.querySelector('input[type="radio"]'), name = l.querySelector('span:not(.price)');
+      return inp && name ? { l, inp, name, kind: kindOf(name.textContent) } : null;
+    }).filter(Boolean);
+    if (!rows.length) return;
+    rows.forEach(r => {
+      const tn = [...r.name.childNodes].find(n => n.nodeType === 3 && n.textContent.trim());
+      if (tn && tn.textContent.trim() !== SHIP_LABEL[r.kind]) tn.textContent = SHIP_LABEL[r.kind];
+    });
+    let cur = rows.find(r => r.inp.checked);
+    const office = rows.find(r => r.kind === 'econt') || rows.find(r => r.kind !== 'address');
+    const want = shipKind ? rows.find(r => r.kind === shipKind) : (!cur || cur.kind === 'address' ? office : null);
+    if (want && want !== cur && autoClicks < 6) { autoClicks++; picking = true; try { want.l.click(); } finally { picking = false; } cur = want; }
+    const kind = cur ? cur.kind : 'address';
+    const addr = document.querySelector('.payment-step-wrapper input[name="shippingAddress"]');
+    if (addr && addr.placeholder !== ADDR_HINT[kind]) addr.placeholder = ADDR_HINT[kind];
+    const city = document.querySelector('.payment-step-wrapper input[name="shippingCity"]');
+    if (city && city.placeholder !== 'Град или село') city.placeholder = 'Град или село';
+  }
+
+  // сумата точно над бутона „Завърши поръчката“ (взима се от формата; редовете ѝ с продуктите са скрити)
+  const eur = v => String(v || '').replace(/^\s*€\s*([\d.,]+)\s*$/, (m, n) => n.replace('.', ',') + ' €');
+  function totals() {
+    fixShipping();
+    // полетата на формата: телефонът отваря цифрова клавиатура, браузърът предлага запазените име и телефон
+    const nm = document.querySelector('.payment-step-wrapper input[name="name"]');
+    if (nm && nm.dataset.kjk !== '1') { nm.dataset.kjk = '1'; nm.setAttribute('autocomplete', 'name'); nm.setAttribute('autocapitalize', 'words'); nm.setAttribute('enterkeyhint', 'next'); }
+    document.querySelectorAll('.payment-step-wrapper input.iti__tel-input').forEach(ph => {
+      if (ph.dataset.kjk !== '1') { ph.dataset.kjk = '1'; ph.setAttribute('inputmode', 'tel'); ph.setAttribute('autocomplete', 'tel-national'); ph.setAttribute('enterkeyhint', 'next'); }
+    });
+    // колоните на формата: еднакви отстояния отляво и отдясно (темата ги задава с !important, затова са на самия елемент)
+    document.querySelectorAll('.payment-step-wrapper .checkout-info-inner, .payment-step-wrapper .checkout-summary-inner').forEach(i => {
+      const col = i.parentElement;
+      if (col && col.dataset.kjk !== '1') { col.dataset.kjk = '1'; col.style.setProperty('padding', '8px 18px 22px', 'important'); }
+    });
+    const btns = document.querySelector('.payment-step-wrapper .next-prev-buttons');
+    if (!btns) return;
+    const read = s => { const x = document.querySelector('.payment-step-wrapper ' + s); return x ? x.textContent.trim() : ''; };
+    const sub = read('.subtotal-value'), ship = read('.shipping-value'), total = read('.grand-total');
+    if (!total) return;
+    const free = /^\s*€?\s*0[.,]00/.test(ship);
+    const html = `<div><span>Пакет</span><b>${esc(eur(sub))}</b></div><div><span>Доставка</span><b${free ? ' class="kjk-free"' : ''}>${free ? 'безплатна' : esc(eur(ship))}</b></div><div class="kjk-total__sum"><span>Общо при получаване</span><b>${esc(eur(total))}</b></div>`;
+    let el = document.getElementById('kjk-total');
+    if (!el) { el = document.createElement('div'); el.id = 'kjk-total'; }
+    if (el.nextElementSibling !== btns) btns.parentNode.insertBefore(el, btns);
+    if (el.dataset.sig !== html) { el.dataset.sig = html; el.innerHTML = html; }
+  }
+  (function watch(n) {
+    const w = document.querySelector('.payment-step-wrapper');
+    if (!w) { if (n < 100) setTimeout(() => watch(n + 1), 300); return; }
+    totals();
+    let q = 0;
+    try { new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0; totals(); }); }).observe(w, { subtree: true, childList: true, characterData: true }); } catch (e) {}
+    setInterval(totals, 1500);
+  })(0);
+
+  const mark = id => inputs.forEach(i => { i.checked = +i.value === id; });
+  // в количката: точно един пакет от избора, 1 брой; други продукти (от сайта) остават и тогава формата показва редовете си
+  async function choose(id) {
+    if (working) return;
+    working = true; autoClicks = 0; box.classList.add('is-busy'); say('Подготвяме поръчката…');
+    try {
+      let o = await Cart.get();
+      for (const it of (o.items || []).filter(i => IDS.includes(i.productId) && (i.productId !== id || (i.quantity || 1) !== 1))) await Cart.remove(it.productId, true);
+      o = await Cart.get();
+      if (!(o.items || []).some(i => i.productId === id)) o = await Cart.add(id, 1, true);
+      document.body.classList.toggle('kjk-mixed', (o.items || []).some(i => !IDS.includes(i.productId)));
+      mark(id); say('');
+    } catch (e) {
+      say('Не успяхме да сменим пакета. Опитайте пак или поръчайте по телефона: ' + CONFIG.phone);
+      try { const o = await Cart.get(); const cur = (o.items || []).filter(i => IDS.includes(i.productId)).pop(); if (cur) mark(cur.productId); } catch (x) {}
+    }
+    working = false; box.classList.remove('is-busy');
+    totals();
+  }
+  box.addEventListener('change', e => { if (e.target && e.target.name === 'kjk-pack') choose(+e.target.value); });
+
+  (async function start() {
+    if (!cbReady()) { setTimeout(start, 300); return; }
+    const q = new URLSearchParams(location.search);
+    const asked = +q.get('p') || +q.get('add');
+    if (q.has('p') || q.has('add')) history.replaceState(null, '', location.pathname);
+    const o = await Cart.get();
+    const cur = (o.items || []).filter(i => IDS.includes(i.productId)).pop();
+    const def = +(inputs.find(i => i.checked) || inputs[0]).value;
+    await choose(IDS.includes(asked) ? asked : cur ? cur.productId : def);
+    const o2 = await Cart.get();
+    track('InitiateCheckout', { value: (o2.items || []).reduce((s, i) => s + (+i.price || 0), 0), currency: 'EUR', num_items: (o2.items || []).length });
+  })();
+}
+
 /* ---------- images by key (снимките се сменят само в данните) ---------- */
 $$('[data-img-key]').forEach(i => { const k = i.dataset.imgKey; const src = LIFESTYLE[k] || (P(k) && P(k).img) || (B(k) && B(k).img); if (src) i.src = src; });
 $$('[data-bg-key]').forEach(i => { const src = LIFESTYLE[i.dataset.bgKey]; if (src) i.style.backgroundImage = `url("${src}")`; });
@@ -2648,8 +2829,10 @@ if (page === 'bundle') renderBundlePage();
 if (page === 'products') renderProducts();
 if (page === 'product') renderProduct();
 if (page === 'checkout') renderCheckoutHelper();
+if (page === 'kojakasa') renderKojaKasa();
 if (page === 'thanks') renderThanks();
 if (page === 'upsell' || page === 'downsell') renderUpsell();
+if (page === 'koja') track('ViewContent', { content_ids: ['skin'], content_type: 'product', value: P('skin').price, currency: 'EUR', content_name: P('skin').shortName });
 bindAddButtons();
 tickCountdowns(); setInterval(tickCountdowns, 1000);
 // броят в количката (магазинът се зарежда малко след страницата)

@@ -357,15 +357,19 @@ function patchCompareHtml(here) {
   if (typeof PATCH_COMPARE !== 'object' || !PATCH_COMPARE.length) return '';
   const list = PATCH_COMPARE.map(x => ({ x, p: P(x.id) })).filter(o => o.p);
   if (list.length < 2) return '';
-  const per = o => fmt(Math.round(o.p.price / o.x.n * 100) / 100);
-  const low = Math.min(...list.map(o => o.p.price / o.x.n));
+  // продукт с оферта на пликове (PACKS с n – напр. „1 + 1 плик“): показва се най-малкият комплект, не единичната цена
+  const offer = o => { const l = (o.p.packs && PACKS[o.p.packs] || []).filter(k => k.n); return l.length ? l.reduce((m, k) => (k.price < m.price ? k : m)) : null; };
+  const unit = o => { const k = offer(o); return k ? k.price / (k.n * o.x.n) : o.p.price / o.x.n; };
+  const per = o => fmt(Math.round(unit(o) * 100) / 100);
+  const priceTxt = o => { const k = offer(o); return k ? `${fmt(k.price)} за ${k.n * o.x.n} пластира` : fmt(o.p.price); };
+  const low = Math.min(...list.map(unit));
   const row = (k, v) => v ? `<div class="sp-cmp__r"><dt>${k}</dt><dd>${v}</dd></div>` : '';
   return `<section class="sp-cmp" id="kakav-plastir" aria-labelledby="sp-cmp-h"><div class="sp-cmp__in">
     <h2 id="sp-cmp-h">Кой пластир за стави да избереш?</h2>
     <p class="sp-cmp__lead">Четирите вида се различават по брой, размер, съставки и колко време се носят – според указанията на опаковката.</p>
     <div class="sp-cmp__grid">${list.map(o => `
       <article class="sp-cmp__c${o.p.id === here ? ' is-here' : ''}" style="--pc:${productLook(o.p).a}">
-        <a class="sp-cmp__top" href="${productUrl(o.p.id)}"><img src="${productLook(o.p).img}" alt="" width="64" height="64" loading="lazy"><span><b>${esc(o.p.shortName)}</b><small>${fmt(o.p.price)} · ${per(o)} за пластир${Math.abs(o.p.price / o.x.n - low) < 0.005 ? ' – най-ниската' : ''}</small></span></a>
+        <a class="sp-cmp__top" href="${productUrl(o.p.id)}"><img src="${productLook(o.p).img}" alt="" width="64" height="64" loading="lazy"><span><b>${esc(o.p.shortName)}</b><small>${priceTxt(o)} · ${per(o)} за пластир${Math.abs(unit(o) - low) < 0.005 ? ' – най-ниската' : ''}</small></span></a>
         ${o.p.id === here ? '<span class="sp-cmp__here">Гледаш този</span>' : ''}
         <dl>${row('В кутията', esc(o.x.count))}${row('Размер', esc(o.x.size || ''))}${row('Основни съставки', esc(o.x.ings))}${row('Къде', esc(o.x.zone))}${row('Носиш', esc(o.x.wear))}</dl>
         <p class="sp-cmp__pick">${esc(o.x.pick)}</p>

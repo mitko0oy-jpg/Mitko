@@ -1,0 +1,42 @@
+[
+  {
+    "lang": "sk",
+    "site": "vcelijed.eu",
+    "page": "/krem-na-pokozku",
+    "title": "Krém s včelím jedom na problematickú pokožku | BeeVenom",
+    "desc": "BeeVenom krém s včelím jedom, olejom z čajovníka, arnikou a biotou orientalis – každodenná starostlivosť doma. Platba pri prevzatí, 30 dní na vyskúšanie.",
+    "block": "koja-sk"
+  },
+  {
+    "lang": "sl",
+    "site": "beevenom-sl.convertbuilder.com",
+    "page": "/krema-za-kozo",
+    "title": "Krema s čebeljim strupom za problematično kožo | BeeVenom",
+    "desc": "BeeVenom krema s čebeljim strupom, oljem čajevca, arniko in bioto orientalis – vsakodnevna nega doma. Plačilo ob prevzemu, 30 dni za preizkus.",
+    "block": "koja-sl"
+  },
+  {
+    "lang": "hr",
+    "site": "beevenom-hr.convertbuilder.com",
+    "page": "/krema-za-kozu",
+    "title": "Krema s pčelinjim otrovom za problematičnu kožu | BeeVenom",
+    "desc": "BeeVenom krema s pčelinjim otrovom, uljem čajevca, arnikom i biotom orientalis – svakodnevna njega kod kuće. Plaćanje pri preuzimanju, 30 dana za isprobavanje.",
+    "block": "koja-hr"
+  },
+  {
+    "lang": "cs",
+    "site": "beevenom-cz.convertbuilder.com",
+    "page": "/krem-na-pokozku",
+    "title": "Krém s včelím jedem na problematickou pokožku | BeeVenom",
+    "desc": "BeeVenom krém s včelím jedem, olejem z čajovníku, arnikou a biotou orientalis – každodenní péče doma. Platba při převzetí, 30 dní na vyzkoušení.",
+    "block": "koja-cs"
+  },
+  {
+    "lang": "hu",
+    "site": "beevenom-hu.convertbuilder.com",
+    "page": "/krem-problemas-borre",
+    "title": "Méhmérges krém problémás bőrre | BeeVenom",
+    "desc": "BeeVenom krém méhméreggel, teafaolajjal, árnikával és biota orientalisszal – mindennapi ápolás otthon. Fizetés átvételkor, 30 napos kipróbálási idő.",
+    "block": "koja-hu"
+  }
+]

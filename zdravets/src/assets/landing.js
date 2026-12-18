@@ -182,6 +182,7 @@ function landingOffers(p, d) {
   }).join('');
 }
 function packQty(p, k) {
+  if (k.n) return k.n; // „1 + 1 плик“ = 2 плика
   const b = k.bundle ? B(k.bundle) : null;
   if (b) return b.items.filter(([id]) => id === p.id).reduce((s, [, n]) => s + n, 0) || 1;
   const m = /^(\d+)/.exec(k.label);
@@ -189,8 +190,9 @@ function packQty(p, k) {
 }
 
 /* ---------- „Защо да избереш“: голяма снимка + карти с линейни иконки (бенто) ---------- */
-function bento(p, bens) {
-  const life = typeof LIFE === 'object' && LIFE[p.id] && LIFE[p.id][0] ? znM(LIFE[p.id][0]) : productLook(p).big;
+function bento(p, bens, img) {
+  // img: своя снимка за голямата карта (bens.img в LANDING); иначе кадърът „в употреба“
+  const life = img || (typeof LIFE === 'object' && LIFE[p.id] && LIFE[p.id][0] ? znM(LIFE[p.id][0]) : productLook(p).big);
   const ok = t => `<span>${lineIcon('check', 'bv-li bv-li--s')}${esc(t)}</span>`;
   return `<div class="bv-bento bv-bento--n${bens.length}">
         <figure class="bv-bento__hero bv-rv">
@@ -357,7 +359,8 @@ function smileTop(p, s) {
   const perBox = (PATCH_COMPARE.find(x => x.id === p.id) || {}).n || 0;
   const opts = packs ? packs.map(k => {
     const c = packCalc(p, k);
-    return { kind: 'pack', multi: c.qty > 1, key: k.key, label: k.label, sub: '', price: k.price, was: c.off ? c.regular : 0, off: c.off, per: c.qty > 1 ? k.price / c.qty : 0, hot: !!k.featured, ribbon: k.ribbon || '', store: k.store, flag: freeShipFor(k.price) ? 'Безплатно до офис' : '', prev: 0, bft: false, bf: false, units: unitsOf(k.store), qty: c.qty };
+    // оферта със зачеркната цена и етикет (was + tag): показва се като офертите от Черния петък – етикет, цена с червен кръст, нова цена
+    return { kind: 'pack', multi: c.qty > 1, key: k.key, label: k.label, sub: '', price: k.price, was: k.was ? 0 : (c.off ? c.regular : 0), off: k.was ? 0 : c.off, per: c.qty > 1 ? k.price / c.qty : 0, unit: /плик/.test(k.label) ? 'плик' : '', hot: !!k.featured, ribbon: k.ribbon || '', store: k.store, flag: freeShipFor(k.price) ? 'Безплатно до офис' : '', prev: k.was || 0, offTag: k.tag || '', plus: k.plus || 0, bft: false, bf: false, units: unitsOf(k.store), qty: c.qty };
   }) : [{ kind: 'qty', key: 'one', label: '1 кутия', sub: '30 пластира · за 1 месец', price: p.price, boxes: 1 }].concat(comboReady() ? wellCombos(p) : []);
   const sel = packs ? (opts.find(o => o.hot) || opts[0]).key : opts[0].key;
   const maxSlots = Math.max(0, ...opts.filter(o => o.kind === 'combo').map(o => o.boxes - 1));
@@ -367,24 +370,33 @@ function smileTop(p, s) {
   const notice = s.notice === 'HALF' ? (halfOn() ? ['🛒', `От ${fmt(HALF_FROM)} –${FREE_FROM && Math.abs(FREE_FROM - HALF_FROM) < 0.01 ? ' безплатна доставка до офис и' : ''} избрани допълнителни продукти с −50%.`, 'Добавяш го направо от количката – и гела, и кремовете.'] : null) : s.notice;
   const card = o => {
     const days = (o.boxes || 1) * 30;
-    const title = o.kind === 'pack' ? `Купи ${o.label}` : o.kind === 'qty' ? 'Купи 1 кутия' : o.gift ? `Купи ${o.n} Вземи ${o.gift} Безплатно` : `Купи ${o.n} кутии`;
+    const title = o.kind === 'pack' ? (o.plus ? `Купи ${(o.qty || 1) - o.plus} + ${o.plus} подарък` : `Купи ${o.label}`) : o.kind === 'qty' ? 'Купи 1 кутия' : o.gift ? `Купи ${o.n} Вземи ${o.gift} Безплатно` : `Купи ${o.n} кутии`;
     const cnt = o.kind === 'pack' ? o.qty || 1 : o.boxes || 1;
+    const pics = Math.min(cnt, o.plus ? 5 : 4), giftPics = o.gift || o.plus || 0;
     return `
       <label class="sp-opt sm-card${o.key === sel ? ' on' : ''}${o.hot ? ' is-hot' : ''}${o.gift ? ' is-giftset' : ''}">
         <input type="radio" name="sp-opt" value="${o.key}"${o.key === sel ? ' checked' : ''}>
         ${xmas && o.gift ? `<span class="sm-card__bow" aria-hidden="true">${XMAS_BOW}</span>` : ''}
-        ${o.hot ? `<span class="sm-card__flag">${o.gift ? '🎁 Подарък' : 'Най-изгодно'}</span>` : ''}
-        <span class="sm-card__img sm-card__img--${Math.min(cnt, 4)}">${Array.from({ length: Math.min(cnt, 4) }, (_, i) => `<img src="${img}" alt="" loading="lazy" decoding="async"${o.gift && i >= Math.min(cnt, 4) - o.gift ? ' class="is-gift"' : ''}>`).join('')}</span>
+        ${o.hot || (o.kind === 'pack' && o.ribbon) ? `<span class="sm-card__flag">${o.kind === 'pack' && o.ribbon ? esc(o.ribbon) : o.gift ? '🎁 Подарък' : 'Най-изгодно'}</span>` : ''}
+        <span class="sm-card__img sm-card__img--${pics}">${Array.from({ length: pics }, (_, i) => `<img src="${img}" alt="" loading="lazy" decoding="async"${giftPics && i >= pics - giftPics ? ' class="is-gift"' : ''}>`).join('')}</span>
         <b class="sm-card__t">${esc(title)}</b>
         <span class="sm-card__days">${o.kind === 'pack' ? (perBox ? `${perBox * cnt} пластира` : esc(o.label)) : `За ${days} дни`}</span>
-        <span class="sm-card__save">${o.off ? `Спестяваш ${fmt(o.was - o.price)}` : 'За да пробваш'}</span>
+        ${o.prev ? `<span class="bf-blink sm-card__tag">${esc(o.offTag || 'Оферта')}</span>
+        <span class="sm-card__x">${xPrice(o.prev)}</span>
+        <b class="sm-card__price">${fmt(o.price)}</b>` : `<span class="sm-card__save">${o.off ? `Спестяваш ${fmt(o.was - o.price)}` : 'За да пробваш'}</span>
         ${o.free ? '<span class="sm-card__ship">🚚 Безплатно до офис</span>' : ''}
         <b class="sm-card__price">${fmt(o.price)}</b>
-        ${o.off ? `<s class="sm-card__was">${fmt(o.was)}</s>` : '<span class="sm-card__was">&nbsp;</span>'}
+        ${o.off ? `<s class="sm-card__was">${fmt(o.was)}</s>` : '<span class="sm-card__was">&nbsp;</span>'}`}
       </label>`;
   };
+  const pr = s.promise;
+  const hook = pr ? `<div class="bv-wrap bv-hook">
+      ${pr.kicker ? `<p class="bv-hook__kick">${esc(pr.kicker)}</p>` : ''}
+      <p class="bv-hook__big">${pr.big.map(l => `<span>${esc(l)}</span>`).join(' ')}</p>
+      ${pr.sub ? `<p class="bv-hook__sub">${smB(pr.sub)}</p>` : ''}
+    </div>` : '';
   return `
-  <section class="sp-top sm-top" id="sp-top"><div class="bv-wrap sp-top__grid">
+  <section class="sp-top sm-top${pr ? ' sm-top--hook' : ''}" id="sp-top">${hook}<div class="bv-wrap sp-top__grid">
     <div class="sp-gallery">
       <div class="sp-gallery__main">${g.map(media).join('')}
         ${g.length > 1 ? `<button class="sp-gallery__nav sp-prev" type="button" aria-label="Предишна снимка">‹</button><button class="sp-gallery__nav sp-next" type="button" aria-label="Следваща снимка">›</button>` : ''}
@@ -395,7 +407,7 @@ function smileTop(p, s) {
     <div class="sp-buy sm-buy">
       <p class="sm-proof"><span class="sm-proof__ok" aria-hidden="true">✓</span><b>${esc(s.orders)}</b> изпратени поръчки · ${CONFIG.guaranteeDays} дни гаранция</p>
       <h1 class="sm-title">${esc(s.title[0])} <span>${esc(s.title[1])}</span></h1>
-      <div class="sp-price sm-price"><b data-sp-price></b><s data-sp-was></s><span class="sp-off sm-off" data-sp-off></span><span class="xprice" data-sp-prev hidden></span></div>
+      <div class="sp-price sm-price"><span class="xprice" data-sp-prev hidden></span><b data-sp-price></b><s data-sp-was></s><span class="sp-off sm-off" data-sp-off></span></div>
       <p class="sp-price__note"><span data-sp-per></span>С ДДС · плащаш при получаване</p>
       ${s.hook ? `<p class="sm-hook">${esc(s.hook)}</p>` : ''}
       <ul class="sm-checks">${s.checks.map(t => `<li><span aria-hidden="true">✓</span>${esc(t)}</li>`).join('')}</ul>
@@ -417,6 +429,7 @@ function smileTop(p, s) {
         <button class="bv-btn bv-btn--xl sp-buynow sm-buynow" type="button" data-sp-buy>Купи сега</button>
         <button class="sm-add" type="button" data-sp-add>${ICON.bag} Добави в количката</button>
       </div>
+      ${s.buyNote ? `<p class="sm-buynote">${esc(s.buyNote)}</p>` : ''}
       ${notice ? `<p class="sm-notice"><span aria-hidden="true">${notice[0]}</span><span><b>${esc(notice[1])}</b> ${esc(notice[2])}</span></p>` : ''}
       <p class="sm-eta">${ICON.truck}<span>Поръчай сега – пристига <b class="bv-eta-long">до 2 работни дни</b></span></p>
       <div class="sm-guar"><span class="sm-guar__seal" aria-hidden="true">🛡️</span><p><b>${CONFIG.guaranteeDays} дни гаранция.</b> Пробвай ${p.wellness ? 'лепенките' : 'пластирите'} – ако не си доволен, обади се на ${CONFIG.phone} и ти връщаме парите. Плащаш на куриера при получаване.</p></div>
@@ -833,7 +846,7 @@ function renderLanding(p) {
         <span class="bv-eyebrow">Какво получаваш</span>
         <h2>${bensD ? hTxt(bensD.h2) : `Защо да избереш <em class="bv-accent">${esc(p.wellness ? p.shortName.replace(/^Лепенки/, 'лепенките') : p.shortName)}</em>`}</h2>
       </div>
-      ${!bens.some(b => b[3]) ? bento(p, bens) : `<div class="bv-bens">${bens.map(([ic, h, t, m, flip]) => `
+      ${!bens.some(b => b[3]) ? bento(p, bens, bensD && bensD.img) : `<div class="bv-bens">${bens.map(([ic, h, t, m, flip]) => `
         <article class="bv-ben${m ? '' : ' bv-ben--plain'}">
           ${m ? `<div class="bv-ben__media">${bvMedia(m, h, 640, 480)}<span class="bv-ben__ico${flip ? ' bv-cwflip' : ''}" aria-hidden="true">${flip ? '<i>❄️</i><i>🔥</i>' : ic}</span></div>` : `<span class="bv-ben__ico" aria-hidden="true">${ic}</span>`}
           <div class="bv-ben__body"><h3>${esc(h)}</h3>${t ? `<p>${esc(t)}</p>` : ''}</div>
@@ -999,8 +1012,8 @@ function renderLanding(p) {
   const final = `
   <section class="bv-final"><div class="bv-wrap">
     <div class="bv-final__media${stage.plain ? ' bv-final__media--card' : stage.scene ? ' bv-final__media--scene' : ''}"><img src="${stage.plain ? p.img : (stage.small || stage.img)}" alt="${esc(p.name)}" loading="lazy" decoding="async"></div>
-    <h2>${p.wellness ? 'Малка стъпка всеки ден. ' : 'Грижата започва с първата поръчка. '}<em class="bv-accent">Заслужаваш я.</em></h2>
-    <p class="bv-lead" style="margin-left:auto;margin-right:auto">Поръчай сега – плащаш чак когато пратката е в ръцете ти.</p>
+    <h2>${d.final ? `${esc(d.final.h2[0])}<em class="bv-accent">${esc(d.final.h2[1])}</em>` : `${p.wellness ? 'Малка стъпка всеки ден. ' : 'Грижата започва с първата поръчка. '}<em class="bv-accent">Заслужаваш я.</em>`}</h2>
+    <p class="bv-lead" style="margin-left:auto;margin-right:auto">${esc(d.final && d.final.lead ? d.final.lead : 'Поръчай сега – плащаш чак когато пратката е в ръцете ти.')}</p>
     <div class="bv-cta-row"><a class="bv-btn bv-btn--xl bv-pulse" href="${toOffers}">Виж офертите ${arr}</a><a class="bv-btn-ghost" href="tel:${CONFIG.phoneHref}">📞 ${CONFIG.phone}</a></div>
     <div class="bv-micro" style="justify-content:center"><span>Плащаш при получаване</span><span>Доставка 1–2 дни</span><span>${days} дни гаранция</span></div>
   </div></section>
@@ -1022,9 +1035,10 @@ function renderLanding(p) {
   const trustHtml = hero.slice(hero.indexOf('<div class="bv-trust">'));
   const ctxTop = { theme, packs, reviewsOn: !!(shots.length || reviews.length) };
   // гелът: горната част е като чуждите страници на BeeVenom (без отделния заглавен блок над нея)
-  const top = p.id === 'gel' ? pdpTop(p, d, ctxTop) : productTop(p, d, ctxTop);
+  const pdp = p.id === 'gel' || !!d.pdp; // pdp: true в LANDING – и други продукти (спреят) са с горната част на гела
+  const top = pdp ? pdpTop(p, d, ctxTop) : productTop(p, d, ctxTop);
   const cmpHtml = typeof PATCH_COMPARE === 'object' && PATCH_COMPARE.some(x => x.id === p.id) ? `<div class="bv-wrap">${patchCompareHtml(p.id)}</div>` : '';
-  root.innerHTML = GRAD + top + (p.id === 'gel' ? '' : trustHtml) + sitsHtml + eta + formula + why + cmpHtml + offers(offersId, packs ? `Избери своя комплект <em class="bv-accent">на изгодна цена</em>` : wellN ? `Колко месеца <em class="bv-accent">искаш да опиташ?</em>` : `${esc(p.shortName)} <em class="bv-accent">с доставка до 2 дни</em>`)
+  root.innerHTML = GRAD + top + (pdp ? '' : trustHtml) + sitsHtml + eta + formula + why + cmpHtml + offers(offersId, packs ? `Избери своя комплект <em class="bv-accent">на изгодна цена</em>` : wellN ? `Колко месеца <em class="bv-accent">искаш да опиташ?</em>` : `${esc(p.shortName)} <em class="bv-accent">с доставка до 2 дни</em>`)
     + ingsHtml + (d.ingBanner ? `<section class="bv-situ"><div class="bv-wrap"><figure class="bv-banner"><img src="${d.ingBanner}" alt="Активните съставки" loading="lazy" decoding="async"></figure></div></section>` : '') + usesHtml + layersHtml + vs + howHtml + tlHtml + revHtml
     + (packs ? offers('bv-offers-2', `Вземи своя комплект <em class="bv-accent">още днес</em>`) : '')
     + faq + final;
@@ -1524,6 +1538,8 @@ void main(){ vec2 c = gl_PointCoord*2. - 1.; float d = dot(c, c); if (d > 1.) di
 function packCalc(p, k) {
   const bundle = k.bundle ? B(k.bundle) : null;
   const qty = packQty(p, k);
+  // пакет със своя зачеркната цена (was): офертата я дава готова – не се смята от единичната цена
+  if (k.was) return { bundle, qty, regular: k.was, off: Math.round((1 - k.price / k.was) * 100) };
   const items = bundle ? bundle.items.reduce((s, [id, n]) => s + P(id).price * n, 0) : p.price * qty;
   // както в офертите: + пластирите, ако носи подаръка, + доставката, ако е безплатна
   // (продуктите с подарък „още един с −50%“ – GIFT_HALF – не носят пластирите, затова без тях)
@@ -1818,9 +1834,18 @@ function pdpTop(p, d, ctx) {
     </div>` : '';
   const ship = CONFIG.shipping.find(m => m.office) || CONFIG.shipping[0];
 
+  // голямото обещание – първото нещо на страницата (promise в LANDING): въпрос, обещание на едри редове, едно изречение
+  const pr = d.promise;
+  const hook = pr ? `<div class="bv-wrap bv-hook">
+      ${pr.kicker ? `<p class="bv-hook__kick">${esc(pr.kicker)}</p>` : ''}
+      <p class="bv-hook__big">${pr.big.map(l => `<span>${esc(l)}</span>`).join(' ')}</p>
+      ${pr.sub ? `<p class="bv-hook__sub">${smB(pr.sub)}</p>` : ''}
+    </div>` : '';
+
   return `
-  <section class="bv-pdp" id="sp-top">
+  <section class="bv-pdp${pr ? ' bv-pdp--hook' : ''}" id="sp-top">
     <canvas class="bv-dust" aria-hidden="true"></canvas>
+    ${hook}
     <div class="bv-wrap bv-pdp__grid">
       <div class="bv-pdp__media">
         <div class="bv-gal">
@@ -1841,7 +1866,7 @@ function pdpTop(p, d, ctx) {
           <div class="bv-pricebox__row"><span class="bv-x" data-sp-prev hidden></span><b data-sp-price></b><s data-sp-was></s><em class="bv-pct" data-sp-off></em></div>
           <p class="bv-pricebox__note"><span data-sp-per></span>плащаш при получаване</p>
         </div>
-        <p class="bv-desc">${esc(p.short)}</p>
+        <p class="bv-desc">${d.desc ? smB(d.desc) : esc(p.short)}</p>
         <ul class="bv-checks">${p.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>
         ${opts.length > 1 ? `<div class="bv-bundles">
           <p class="bv-blockh">Избери комплект</p>
@@ -1858,8 +1883,8 @@ function pdpTop(p, d, ctx) {
         ${packs ? bfTimer() : ''}
         ${bumpsHtml}
         ${addonSelect(p, { only: !!bumps.length })}
-        ${bfOn() || giftOn() ? `<div class="bv-giftbox" data-gift-yes hidden><span class="bv-giftbox__img"><img src="${GIFT_IMG}" alt="" width="52" height="52" loading="lazy"></span><span class="bv-giftbox__t"><b data-gift-what>+ 12 пластира за стави и мускули подарък</b><span>към тази поръчка<span data-gift-was>${giftWas()}</span></span></span></div>
-        <div class="bv-giftbox bv-giftbox--no" data-gift-no hidden><span class="bv-giftbox__img"><img src="${GIFT_IMG}" alt="" width="52" height="52" loading="lazy"></span><span class="bv-giftbox__t"><b>Подарък: 12 пластира за стави</b><span>към 3 и 4 гела, а към 5 и 7 гела – 24 пластира</span></span></div>` : ''}
+        ${(bfOn() || giftOn()) && (p.id === 'gel' || bfOn() || giftPacksOf(p).length) ? `<div class="bv-giftbox" data-gift-yes hidden><span class="bv-giftbox__img"><img src="${GIFT_IMG}" alt="" width="52" height="52" loading="lazy"></span><span class="bv-giftbox__t"><b data-gift-what>+ 12 пластира за стави и мускули подарък</b><span>към тази поръчка<span data-gift-was>${giftWas()}</span></span></span></div>
+        <div class="bv-giftbox bv-giftbox--no" data-gift-no hidden><span class="bv-giftbox__img"><img src="${GIFT_IMG}" alt="" width="52" height="52" loading="lazy"></span><span class="bv-giftbox__t"><b>Подарък: 12 пластира за стави</b><span>${p.id === 'gel' ? 'към 3 и 4 гела, а към 5 и 7 гела – 24 пластира' : giftPacksOf(p).map((k, i) => `${i ? 'а ' : ''}към ${esc(k.label)}${giftPacksFor(k.store) > 1 ? ` – ${12 * giftPacksFor(k.store)} пластира` : ''}`).join(', ')}</span></span></div>` : ''}
         <div class="bv-total" data-bv-total>
           <p class="bv-total__row"><span>Общо до офис</span><b data-bv-sum></b></p>
           <p class="bv-total__det" data-bv-sum-det></p>
@@ -1986,11 +2011,12 @@ function bindTop(root, p) {
     $('[data-sp-price]', top).textContent = fmt(price);
     $('[data-sp-was]', top).textContent = x.was ? fmt(x.was) : '';
     const pv = $('[data-sp-prev]', top); if (pv) { pv.textContent = x.prev ? fmt(x.prev) : ''; pv.hidden = !x.prev; }
-    $('[data-sp-off]', top).textContent = x.off ? `−${x.off}%` : '';
-    $('[data-sp-off]', top).hidden = !x.off;
+    // offTag: етикетът на офертата със зачеркната цена („−30% допълнително“); tag е друго – значката на пакета в pdpTop
+    $('[data-sp-off]', top).textContent = x.offTag || (x.off ? `−${x.off}%` : '');
+    $('[data-sp-off]', top).hidden = !(x.offTag || x.off);
     // за какво е цената: „Цена за 3 кутии · 8,30 € за брой“ (от картата в списъка се идва с „от 9,90 €“ за 1 брой)
     const what = x.kind === 'qty' ? (qty > 1 ? `${qty} броя` : '') : (x.multi ? x.label : '');
-    $('[data-sp-per]', top).textContent = [what ? `Цена за ${what}` : '', x.per ? `${fmt(x.per)} за ${x.kind === 'combo' ? (x.gift ? 'кутия с подаръка' : 'кутия') : 'брой'}` : ''].filter(Boolean).map(t => t + ' · ').join('');
+    $('[data-sp-per]', top).textContent = [what ? `Цена за ${what}` : '', x.per ? `${fmt(x.per)} за ${x.kind === 'combo' ? (x.gift ? 'кутия с подаръка' : 'кутия') : x.unit || 'брой'}` : ''].filter(Boolean).map(t => t + ' · ').join('');
     $$('.sp-opt', top).forEach(l => l.classList.toggle('on', $('input', l).value === sel));
     const qr = $('.sp-qtyrow', top); if (qr) qr.hidden = x.kind !== 'qty' || !!combo; // уелнес: повече кутии = комплектите
     const earned = p.wellness ? !!x.gift : x.kind === 'qty' ? bfOn() && qty >= GIFT_FROM : hasGift(x.store), gy = $('[data-gift-yes]', top), gn = $('[data-gift-no]', top);

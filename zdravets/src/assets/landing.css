@@ -1160,6 +1160,16 @@
 .sm .sm-card__img{display:flex;justify-content:center;align-items:flex-end;height:78px;margin-bottom:6px}
 .sm .sm-card__img img{width:62px;height:62px;object-fit:contain;border-radius:10px;background:#fff}
 .sm .sm-card__img--2 img,.sm .sm-card__img--3 img,.sm .sm-card__img--4 img{width:48px;height:56px;margin-left:-16px}
+.sm .sm-card__img--5 img{width:44px;height:54px;margin-left:-20px}
+/* оферта със зачеркната цена и етикет (пластирите за стави, 18.12.2026) – като офертите от Черния петък */
+.sm .sm-card__tag{font-size:11.5px;padding:4px 9px;margin:4px 0 2px;letter-spacing:.02em}
+.sm .sm-card__x{display:block;line-height:1}
+.sm .sm-card__x .xprice{font-size:calc(var(--fs) * 1.02);color:#5B4A38}
+.sm .sm-price .xprice{font-size:clamp(20px,2.4vw,26px);margin-right:2px}
+.sm .sm-price .xprice[hidden]{display:none}
+/* една коса черта вместо кръст – зачеркнатата цена остава четима и в малката карта */
+.sm .sm-card__x .xprice::after,.sm .sm-price .xprice::after{display:none}
+.sm .sm-card__x .xprice::before,.sm .sm-price .xprice::before{transform:rotate(-9deg);height:.1em;min-height:2px;margin-top:-.05em}
 .sm .sm-card__img img:first-child{margin-left:0}
 .sm .sm-card__img img.is-gift{outline:3px solid #D93A3A;outline-offset:-2px}
 .sm .sm-card__t{font-size:calc(var(--fs) * .98);line-height:1.15}
@@ -1317,6 +1327,8 @@
   .sm .sm-card__img{height:62px}
   .sm .sm-card__img img{width:50px;height:50px}
   .sm .sm-card__img--2 img,.sm .sm-card__img--3 img,.sm .sm-card__img--4 img{width:36px;height:44px;margin-left:-14px}
+  .sm .sm-card__img--5 img{width:34px;height:44px;margin-left:-17px}
+  .sm .sm-card__tag{font-size:10px;padding:3px 7px}
   .sm .sm-card__flag{font-size:10px;padding:4px 7px;right:-4px}
   .sm .sm-ingrow{gap:4px}
   .sm .sm-ing__ph{width:68px}
@@ -1484,8 +1496,24 @@
 .bvp .bv-pdp .bv-title span{display:block}
 .bvp .bv-tagline{margin:0 0 12px;font:italic 600 calc(var(--fs) * 1.1667)/1.3 Lora,Georgia,serif;color:#4A3A28}
 .bvp .bv-tagline em{font-style:italic;font-weight:700;color:#C96F00}
+/* голямото обещание над снимката и цената (pdpTop, promise в LANDING): на телефон – три едри реда, на широк екран – един.
+   Селекторите са с .bv-pdp отпред, за да надделеят над .bvp p{margin} и .bv-wrap{padding}. */
+.bv-pdp .bv-hook{position:relative;z-index:1;text-align:center;padding-bottom:22px}
+.bv-pdp .bv-hook__kick{display:inline-block;margin:0 0 14px;padding:8px 18px;border-radius:999px;background:#24170B;color:#FFC65C;font-size:calc(var(--fs) * 0.9444);font-weight:800;line-height:1.3}
+.bv-pdp .bv-hook__big{margin:0;font-family:Manrope,sans-serif;font-weight:800;font-size:clamp(46px,13.6vw,64px);line-height:.98;letter-spacing:-.045em;color:#24180C}
+.bv-pdp .bv-hook__big span{display:block}
+.bv-pdp .bv-hook__big span:last-child{color:#D62A1E}
+.bv-pdp .bv-hook__sub{margin:16px auto 0;max-width:620px;font-size:calc(var(--fs) * 1.0556);font-weight:600;line-height:1.45;color:#4A3A28}
+.bv-pdp .bv-hook__sub b{font-weight:800;color:#24180C;background:linear-gradient(transparent 60%,#FFD98A 60%)}
+.bv-pdp--hook .bv-tagline{font-size:calc(var(--fs) * 1.0556)}
+@media (min-width:900px){
+  .bv-pdp .bv-hook{padding-bottom:30px}
+  .bv-pdp .bv-hook__big{font-size:clamp(54px,5.4vw,76px);letter-spacing:-.04em}
+  .bv-pdp .bv-hook__big span{display:inline}
+  .bv-pdp .bv-hook__sub{font-size:calc(var(--fs) * 1.1667);max-width:760px}
+}
 .bvp .bv-rating{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 14px;text-decoration:none}
-.bvp .bv-rating .bv-stars{font-size:calc(var(--fs) * 1.1111);letter-spacing:2px}
+.bvp .bv-rating .bv-stars{font-size:calc(var(--fs) * 1.1111);letter-spacing:2px;color:#F5A623}
 .bvp .bv-rating b,.bvp .bv-rating strong{font-size:calc(var(--fs) * 0.8611);font-weight:800;color:#24180C}
 .bvp .bv-pricebox{margin:0 0 14px}
 .bvp .bv-pricebox__row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
@@ -1697,3 +1725,22 @@
   .bvp .bv-total .bv-total__row{padding-right:50px;justify-content:flex-start;column-gap:13px;row-gap:0}
   .bvp .bv-total .bv-total__row b{font-size:clamp(20px,5.55vw,24px)}
 }
+
+/* голямото обещание и на страниците с пластири (sm-top, promise в SM данните) */
+.sm-top .bv-hook{position:relative;z-index:1;text-align:center;padding-bottom:22px}
+.sm-top .bv-hook__kick{display:inline-block;margin:0 0 14px;padding:8px 18px;border-radius:999px;background:#24170B;color:#FFC65C;font-size:calc(var(--fs) * 0.9444);font-weight:800;line-height:1.3}
+.sm-top .bv-hook__big{margin:0;font-family:Manrope,sans-serif;font-weight:800;font-size:clamp(46px,13.6vw,64px);line-height:.98;letter-spacing:-.045em;color:#24180C}
+.sm-top .bv-hook__big span{display:block}
+.sm-top .bv-hook__big span:last-child{color:#D62A1E}
+.sm-top .bv-hook__sub{margin:16px auto 0;max-width:620px;font-size:calc(var(--fs) * 1.0556);font-weight:600;line-height:1.45;color:#4A3A28}
+.sm-top .bv-hook__sub b{font-weight:800;color:#24180C;background:linear-gradient(transparent 60%,#FFD98A 60%)}
+@media (min-width:900px){
+  .sm-top .bv-hook{padding-bottom:30px}
+  .sm-top .bv-hook__big{font-size:clamp(54px,5.4vw,76px);letter-spacing:-.04em}
+  .sm-top .bv-hook__big span{display:inline}
+  .sm-top .bv-hook__sub{font-size:calc(var(--fs) * 1.1667);max-width:760px}
+}
+.sm-top .bv-hook{padding-top:18px}
+.sm-buynote{margin:8px 0 0;text-align:center;font-size:calc(var(--fs) * .8889);font-weight:700;color:#5B4A36}
+/* на широк екран обещанието се пренася по цели части, не по средата на червената */
+.sm-top .bv-hook__big span{white-space:nowrap}
