@@ -1578,7 +1578,7 @@ function addonSelect(p, o = {}) {
   const opt = x => `<option value="${special.includes(x) ? ADDON[x.id].stores[0] : x.store}">${esc(x.shortName)} – ${fmt(special.includes(x) ? ADDON[x.id].prices[0] : x.price)}${special.includes(x) ? ` (вместо ${fmt(x.price)})` : ''}</option>`;
   const top = special.length && !o.only ? `<optgroup label="Специална цена – всеки следващ крем е по-евтин">${special.map(opt).join('')}</optgroup>` : '';
   const groups = CATEGORIES.map(c => {
-    const list = PRODUCTS.filter(x => x.cat === c.id && x.id !== p.id && !special.includes(x));
+    const list = PRODUCTS.filter(x => x.cat === c.id && x.id !== p.id && !special.includes(x) && offered(x));
     return list.length ? `<optgroup label="${esc(c.name)}">${list.map(opt).join('')}</optgroup>` : '';
   }).join('');
   return `<div class="sp-addon"><label class="sp-lbl" for="sp-addon-${esc(p.id)}">${o.only ? 'Още продукти от магазина' : 'Добави и други продукти към поръчката'}</label>

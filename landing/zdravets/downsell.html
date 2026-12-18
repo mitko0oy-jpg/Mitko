@@ -791,6 +791,11 @@ const BUNDLES = [
 /* ---------- БЪМП ОФЕРТИ (отметка точно над бутона „Завърши поръчката“) ----------
    store = скритият продукт в магазина със специалната цена. Показват се, ако продуктът
    (или комплект с него) още не е в поръчката.                                          */
+/* Продукти, които НЕ се предлагат като добавка към поръчка: нито в препоръките в количката („Добави и…“, „Добави с −50%“),
+   нито в менюто „Добави и друг продукт“ на страниците, нито като отметка в поръчката. Страницата на продукта и
+   мястото му в списъка „Всички продукти“ остават. Митко, 14.12 и 18.12.2026: пластирите с пчелна отрова (8 бр.). */
+const NO_OFFER = ['bvpatch'];
+
 const BUMPS = [
   // off: true = вече не се предлага (Митко, 14.12 и 18.12.2026: пластирите с пчелна отрова да не са отметка в поръчката).
   // Записът остава, за да се вижда отметнат и да може да се махне, ако вече е в нечия количка.
@@ -1373,7 +1378,7 @@ function recs(items) {
   // първи са тези, с които поръчката стига безплатната доставка
   const sub = items.filter(i => !isGift(i)).reduce((t, i) => t + (+i.price || 0), 0);
   const left = FREE_FROM && sub > 0 ? FREE_FROM - sub : 0;
-  const list = pool.map(P).filter(p => p && !has(p) && !inCart.includes(p) && !(giftOn() && items.some(isGift) && p.id === 'plastiri'));
+  const list = pool.map(P).filter(p => p && offered(p) && !has(p) && !inCart.includes(p) && !(giftOn() && items.some(isGift) && p.id === 'plastiri'));
   return left > 0 ? list.slice().sort((x, y) => (y.price >= left) - (x.price >= left)) : list;
 }
 // под прага: 1 бр. по редовна цена (бутонът добавя направо, без да води към страницата)
@@ -1785,6 +1790,8 @@ function dealsMsg(items) {
   else text = `${FREE_FROM && !shipFree ? `Още <b>${fmt(FREE_FROM - sub)}</b> до <b>безплатна доставка</b>. ` : ''}Още <b>${fmt(plan.left)}</b> до <b class="zn-50">−50%</b> за избрани допълнителни продукти`;
   return { done: plan.unlocked, pct, text, plan };
 }
+// продукт, който може да се предлага като добавка към поръчка (NO_OFFER в data.js са изключените)
+const offered = p => !!p && !(typeof NO_OFFER === 'object' && NO_OFFER.includes(p.id));
 // продуктите, които да предложим на половин цена: първо подходящите за поръчката, после останалите
 function halfOffers(items) {
   if (!halfPlan(items).unlocked) return [];
@@ -1793,7 +1800,7 @@ function halfOffers(items) {
   const giftIn = giftOn() && (items || []).some(isGift);
   const rest = PRODUCTS.filter(p => HALF[p.id] && !first.includes(p) && !inCart.includes(p.store) && !inCart.includes(HALF[p.id]) && !BUMPS.some(b => b.id === p.id && inCart.includes(b.store)));
   const addonIn = p => addonOn(p.id) && ADDON[p.id].stores.some(st => st && inCart.includes(st));
-  return first.concat(rest).filter(p => !(giftIn && p.id === 'plastiri') && !addonIn(p));
+  return first.concat(rest).filter(p => offered(p) && !(giftIn && p.id === 'plastiri') && !addonIn(p));
 }
 
 // syncGift се вика от много места (бутони, формата, таймер): изпълнява се едно след друго, за да не се

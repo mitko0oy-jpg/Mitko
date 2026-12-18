@@ -342,6 +342,8 @@ function dealsMsg(items) {
   else text = `${FREE_FROM && !shipFree ? `Още <b>${fmt(FREE_FROM - sub)}</b> до <b>безплатна доставка</b>. ` : ''}Още <b>${fmt(plan.left)}</b> до <b class="zn-50">−50%</b> за избрани допълнителни продукти`;
   return { done: plan.unlocked, pct, text, plan };
 }
+// продукт, който може да се предлага като добавка към поръчка (NO_OFFER в data.js са изключените)
+const offered = p => !!p && !(typeof NO_OFFER === 'object' && NO_OFFER.includes(p.id));
 // продуктите, които да предложим на половин цена: първо подходящите за поръчката, после останалите
 function halfOffers(items) {
   if (!halfPlan(items).unlocked) return [];
@@ -350,7 +352,7 @@ function halfOffers(items) {
   const giftIn = giftOn() && (items || []).some(isGift);
   const rest = PRODUCTS.filter(p => HALF[p.id] && !first.includes(p) && !inCart.includes(p.store) && !inCart.includes(HALF[p.id]) && !BUMPS.some(b => b.id === p.id && inCart.includes(b.store)));
   const addonIn = p => addonOn(p.id) && ADDON[p.id].stores.some(st => st && inCart.includes(st));
-  return first.concat(rest).filter(p => !(giftIn && p.id === 'plastiri') && !addonIn(p));
+  return first.concat(rest).filter(p => offered(p) && !(giftIn && p.id === 'plastiri') && !addonIn(p));
 }
 
 // syncGift се вика от много места (бутони, формата, таймер): изпълнява се едно след друго, за да не се

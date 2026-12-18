@@ -331,7 +331,7 @@ function recs(items) {
   // първи са тези, с които поръчката стига безплатната доставка
   const sub = items.filter(i => !isGift(i)).reduce((t, i) => t + (+i.price || 0), 0);
   const left = FREE_FROM && sub > 0 ? FREE_FROM - sub : 0;
-  const list = pool.map(P).filter(p => p && !has(p) && !inCart.includes(p) && !(giftOn() && items.some(isGift) && p.id === 'plastiri'));
+  const list = pool.map(P).filter(p => p && offered(p) && !has(p) && !inCart.includes(p) && !(giftOn() && items.some(isGift) && p.id === 'plastiri'));
   return left > 0 ? list.slice().sort((x, y) => (y.price >= left) - (x.price >= left)) : list;
 }
 // под прага: 1 бр. по редовна цена (бутонът добавя направо, без да води към страницата)
