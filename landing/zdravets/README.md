@@ -100,6 +100,15 @@ node scripts/live-zdravets.mjs         # записва commit-а във version
 git commit … && git push                 # сайтът се сменя до 5 минути, без ConvertBuilder
 ```
 
+`version.txt` се чете от клона `claude/nice-fermi-jth8hl` – там трябва да е и commit-ът, който го сменя.
+Хранилището е над границата от 50 MB на jsDelivr и той понякога отказва (403) файлове от нов commit на цялото
+хранилище. Затова, преди да смениш `version.txt`, отвори от браузър `load.js` и всеки блок от новия commit и виж,
+че връщат 200 с точния размер (edubel.bg ползва тънкия клон `edubel-cdn` – `scripts/cdn-publish.mjs`).
+Връщане назад = предишният commit във `version.txt`.
+
+На живо от 18.12.2026: commit `d66d2298e35a269517ecc1a62b8d7a0f1816f39d` (спреят, пластирите за стави с новата
+оферта, кремът за вени, кремът за кожа „Кошер“); преди него – `4f8698271a63613e6fad040de272dd00b07497f5`.
+
 Промените се правят в `zdravets/src/` (страници в `pages/`, данни и цени в `assets/data.js`,
 логика в `assets/app.js`, вид в `assets/style.css`, формата за поръчка в `assets/checkout.css`).
 Репото е публично: в него няма себестойности и нищо тайно.
