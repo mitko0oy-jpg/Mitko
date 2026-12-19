@@ -7,7 +7,7 @@ import { bad, forbidden, HttpError, tooMany } from "./http.mts";
 import { seal, unseal } from "./secret.mts";
 
 import { smsDestination } from "./sms-markets.mts";
-import { checkParcelMessage } from "./parcel-link.mts";
+import { cardTestDraft, checkParcelMessage } from "./parcel-link.mts";
 
 type Actor = { id: number; owner: boolean; role: string };
 type Account = { username: string; password: string; phone: string; tenant: number };
@@ -19,6 +19,7 @@ type Receipt = {
 const text = "OrderDesk: тестов SMS през Mobica. Не е нужен отговор.";
 const linkKey = () => cKey("mobica_link");
 const receiptKey = () => cKey("mobica_owner_test");
+const cardReceiptKey = () => cKey("mobica_owner_card_tracking_test");
 const endpoint = {
   balance: "user/account_balance.php",
   hlr: "multi/json/hlr.php",
@@ -72,14 +73,14 @@ async function state() {
     status:receipt.status, reference:receipt.reference, at:receipt.at, code:receipt.code,
   } : null};
 }
-async function saveReceipt(r: Receipt) {
+async function saveReceipt(r: Receipt, key:string) {
   // A delayed sender response must not overwrite a terminal delivery report.
   await one(`UPDATE settings SET value=$2::jsonb, updated_at=now()
     WHERE key=$1 AND value->>'reference'=$3 AND value->>'status' IN ('sending','unknown','accepted') RETURNING key`,
-    [receiptKey(),JSON.stringify(r),r.reference]);
+    [key,JSON.stringify(r),r.reference]);
 }
-async function checkDelivery(a:Account,link:Link) {
-  const receipt=await getSetting<Receipt>(receiptKey());
+async function checkDelivery(a:Account,link:Link,key=receiptKey()) {
+  const receipt=await getSetting<Receipt>(key);
   if (!receipt || receipt.link!==link.id || !["sending","accepted","unknown"].includes(receipt.status) ||
       Date.now()-Date.parse(receipt.at)>86400000) return;
   const ref=receipt.reference;
@@ -89,9 +90,10 @@ async function checkDelivery(a:Account,link:Link) {
   if (!row) return;
   const code=String(row.code);
   if (code==="1000" || code==="1205")
-    await saveReceipt({...receipt,code,status:code==="1000"?"delivered":"undelivered"});
+    await saveReceipt({...receipt,code,status:code==="1000"?"delivered":"undelivered"},key);
 }
-async function ownerTest(a:Account,link:Link,b:any) {
+async function ownerTest(a:Account,link:Link,b:any,card?:Awaited<ReturnType<typeof cardTestDraft>>) {
+  const key=card ? cardReceiptKey() : receiptKey();
   if (b?.confirm!==true || b.id!==link.id || b.last4!==a.phone.slice(-4))
     throw bad("mobica_confirm","Провери тестовия номер и потвърди изпращането.");
   if (link.balance<=0 || (link.currency==="EUR" && link.balance<0.049))
@@ -101,13 +103,13 @@ async function ownerTest(a:Account,link:Link,b:any) {
   // Never erase this guard on disconnect or on uncertain network outcomes.
   const claimed=await one(`INSERT INTO settings (key,value,updated_at)
     SELECT $1::text,$2::jsonb,now() FROM settings WHERE key=$3 AND value->>'id'=$4
-    ON CONFLICT (key) DO NOTHING RETURNING key`,[receiptKey(),JSON.stringify(r),linkKey(),link.id]);
+    ON CONFLICT (key) DO NOTHING RETURNING key`,[key,JSON.stringify(r),linkKey(),link.id]);
   if (!claimed) throw bad("mobica_duplicate","Обнови статуса. Повторно изпращане не е направено.");
-  const answer=await request(a,"sms",{sms:[{idd:r.reference,phone:a.phone,message:text}]}).catch(()=>null);
+  const answer=await request(a,"sms",{sms:[{idd:r.reference,phone:a.phone,message:card?.message ?? text}]}).catch(()=>null);
   const code=String(answer?.code);
   const rejected=Object.hasOwn(refusal,code);
   const status=code==="1004" ? "accepted" : rejected ? "rejected" : "unknown";
-  await saveReceipt({...r,status,code:status==="unknown"?undefined:code}).catch(()=>{throw unavailable()});
+  await saveReceipt({...r,status,code:status==="unknown"?undefined:code},key).catch(()=>{throw unavailable()});
   if (rejected) throw bad("mobica_rejected",refusal[code]);
 }
 
@@ -149,6 +151,23 @@ export async function mobicaAdmin(user:Actor, action:string, b:any) {
   const link=await getSetting<Link>(linkKey());
   if (!link) throw bad("mobica_missing","Свържи профила в Mobica.");
   const account=readAccount(link);
+  if (action==="mobica-card-check" || action==="mobica-card-preview" || action==="mobica-card-test") {
+    const key=cardReceiptKey();
+    if(action==="mobica-card-check") {
+      await checkDelivery(account,link,key);
+    } else {
+      const cfg=await getSetting(cKey("service_sms"));
+      if(!cfg?.enabled || cfg.provider!=="mobica" || cfg.ownerLast4!==account.phone.slice(-4) ||
+         cfg.style!=="product" || link.currency!=="EUR")throw forbidden();
+      const draft=await cardTestDraft(b?.orderNo);
+      if(action==="mobica-card-preview")
+        return {...draft,id:link.id,last4:account.phone.slice(-4)};
+      if(b.message!==draft.message)throw bad("stale","Прегледай актуалния SMS за картите.");
+      await ownerTest(account,link,b,draft);
+    }
+    const r=await getSetting<Receipt>(key);
+    return {status:r?.status??null,at:r?.at,code:r?.code};
+  }
   if (action==="mobica-test") {
     await ownerTest(account,link,b);
   } else if (action==="mobica-check") {

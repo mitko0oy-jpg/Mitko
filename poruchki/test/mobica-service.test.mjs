@@ -49,6 +49,11 @@ async function fakeGateway(input,init) {
     if(balanceGate)await balanceGate();
     return Response.json({username:login.username,amount,currency:'EUR'});
   }
+  if(req.url==='https://gate.mobica.bg/v2/multi/json/dlr_reference_id.php'){
+    const ref=sends.at(-1).idd;
+    assert.deepEqual(body.dlr,[{reference_id:ref}]);
+    return Response.json({[ref]:[{channel:'sms',id:ref,msisdn:login.phone,code:'1000'}]});
+  }
   assert.equal(req.url,'https://gate.mobica.bg/v2/multi/json/sms.php');
   assert.equal(body.sms.length,1);
   sends.push(body.sms[0]);
@@ -376,4 +381,72 @@ test('if the store changes while reserving a message, the mismatched domain cann
   balanceGate=()=>q("UPDATE shops SET domain='edubel.bg' WHERE id='bg'");
   await assert.rejects(sendDispatch(shipment,config.since,()=>today),{code:'template_size'});
   assert.equal(sends.length,0);
+}));
+
+async function cardParcel() {
+  await start();
+  allowAgent=false;
+  await q("UPDATE shops SET domain='edubel.bg' WHERE id='bg'");
+  const items=[{name:'Литература + Български език + Математика',qty:1,total:49.80}];
+  await q("UPDATE orders SET courier='econt',items=$1::jsonb WHERE id=1",[JSON.stringify(items)]);
+  const url=await parcelLink({...shipment,courier:'econt'});
+  await q("INSERT INTO order_events(order_id,kind,text,info) VALUES(1,'sms','Sample',$1::jsonb)",
+    [JSON.stringify({provider:'mobica',status:'accepted',template:'shipped',tracking:shipment.tracking_no})]);
+  await q("UPDATE orders SET parcel_status='at_office' WHERE id=1");
+  return url;
+}
+const previewCards=()=>mobicaAdmin(owner,'mobica-card-preview',{orderNo:order.order_no});
+const sendCards=body=>mobicaAdmin(owner,'mobica-card-test',{...body,confirm:true});
+
+test('one owner-only card test uses the saved destination and an existing EDU BEL link without touching customer records',()=>company(async()=>{
+  const url=await cardParcel();
+  const links=()=>q('SELECT * FROM parcel_sms_links');
+  const events=()=>q('SELECT * FROM order_events');
+  const beforeLinks=await links(), beforeEvents=await events();
+  const draft=await previewCards();
+  assert.equal(draft.message,'Картите пътуват. Проследете ги → '+url);
+  assert.equal(draft.message.length,65);
+  assert.equal(draft.orderNo,order.order_no);
+  assert.equal(draft.last4,login.phone.slice(-4));
+  assert.deepEqual(await (await resolveLink(url)).json(),{url:'https://www.econt.com/services/track-shipment/'+shipment.tracking_no});
+  await assert.rejects(mobicaAdmin({...owner,owner:false},'mobica-card-test',{...draft,confirm:true}),{status:403});
+  await assert.rejects(withCompany(2,previewCards),{status:403});
+  await assert.rejects(mobicaAdmin(owner,'mobica-card-test',draft));
+  await assert.rejects(sendCards({...draft,last4:'0000'}));
+  await assert.rejects(sendCards({...draft,message:'changed'}));
+  assert.equal(sends.length,0);
+  const result=await sendCards({...draft,phone:order.phone,text:'override'});
+  assert.equal(result.status,'accepted');
+  await assert.rejects(sendCards(draft),{code:'mobica_duplicate'});
+  const checked=await mobicaAdmin(owner,'mobica-card-check',{});
+  assert.equal(checked.status,'delivered');
+  assert.equal(checked.code,'1000');
+  assert.equal(sends.length,1);
+  assert.equal(sends[0].phone,login.phone);
+  assert.equal(sends[0].message,draft.message);
+  assert.deepEqual(await links(),beforeLinks);
+  assert.deepEqual(await events(),beforeEvents);
+}));
+
+test('a replaced waybill or expired link invalidates the owner card preview',()=>company(async()=>{
+  await cardParcel();
+  const draft=await previewCards();
+  await q("UPDATE orders SET tracking_no='900002' WHERE id=1");
+  await assert.rejects(sendCards(draft));
+  await q('UPDATE orders SET tracking_no=$1 WHERE id=1',[shipment.tracking_no]);
+  await q("UPDATE parcel_sms_links SET expires_at=now()-interval '1 second'");
+  await assert.rejects(sendCards(draft));
+  await assert.rejects(previewCards());
+  assert.equal(sends.length,0);
+}));
+
+test('an uncertain owner card send cannot be retried',()=>company(async()=>{
+  await cardParcel();
+  const draft=await previewCards();
+  reply='timeout';
+  const result=await sendCards(draft);
+  assert.equal(result.status,'unknown');
+  await assert.rejects(sendCards(draft),{code:'mobica_duplicate'});
+  assert.equal(sends.length,1);
+  assert.equal(sends[0].phone,login.phone);
 }));

@@ -28,7 +28,8 @@ export default handle(async (req) => {
     // Credentials and live tests require the owner's interactive session.
     if (!getCookie(req, "pr_s") || user.role !== "admin" || !user.owner) throw forbidden();
     if (what === "mobica-status" && req.method === "GET") return json(await mobicaAdmin(user, what, {}));
-    if (req.method !== "POST" || !["mobica-connect","mobica-test","mobica-disconnect","mobica-check"].includes(what)) throw notFound();
+    if (req.method !== "POST" || !["mobica-connect","mobica-test","mobica-disconnect","mobica-check",
+      "mobica-card-preview","mobica-card-test","mobica-card-check"].includes(what)) throw notFound();
     return json(await mobicaAdmin(user, what, await body(req, 4096)));
   }
 

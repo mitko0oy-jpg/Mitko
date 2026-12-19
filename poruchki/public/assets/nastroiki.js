@@ -222,6 +222,67 @@ function setupMobica(service) {
   $("mobicaDisconnectYes").onclick = () => {
     if (!inUse && !confirm.hidden && state?.configured) return run("disconnect", { confirm: true }, "Прекъсвам връзката…");
   };
+  if (inUse && service.canManage && service.style === "product" && !$("eduCardTest")) {
+    const box = document.createElement("details");
+    box.id = "eduCardTest";
+    box.innerHTML = `<summary>Еднократен тест с карти от EDU BEL</summary>
+      <div data-sample hidden>
+        <p class="small">Използвай номера на поръчка с вече изпратен SMS. Само ти ще получиш теста.</p>
+        <label>Поръчка № <input inputmode="numeric" maxlength="20" autocomplete="off"></label>
+        <button type="button" class="btn" data-preview>Преглед на теста</button>
+        <p data-copy></p>
+        <button type="button" class="btn primary" data-send hidden></button>
+      </div>
+      <p class="small" role="status"></p>
+      <button type="button" class="btn" data-check hidden>Провери доставката на теста</button>`;
+    panel.append(box);
+    const input=box.querySelector("input"), sample=box.querySelector("[data-sample]");
+    const preview=box.querySelector("[data-preview]"), submit=box.querySelector("[data-send]");
+    const copy=box.querySelector("[data-copy]"), notice=box.querySelector("[role=status]"), refresh=box.querySelector("[data-check]");
+    let draft=null, busy=false, submitted=false;
+    function clearDraft() {
+      draft=null;
+      submit.hidden=true;
+      copy.textContent="";
+    }
+    input.oninput=clearDraft;
+    async function cardAction(action) {
+      if (busy || pending || !state?.configured) return;
+      const sending=action==="test";
+      if (sending && (submitted || !draft || draft.orderNo!==input.value.trim() ||
+          draft.last4!==state.last4 || draft.id!==state.id)) return;
+      if (sending) submitted=true;
+      const body=sending ? {...draft,confirm:true} : action==="preview" ? {orderNo:input.value.trim()} : {};
+      busy=true;
+      clearDraft();
+      refresh.hidden=sample.hidden=true;
+      notice.textContent=sending ? "Изпращам един тест до теб…" : "Проверявам…";
+      try {
+        const data=await post("card-"+action,body);
+        if (action==="preview") {
+          if (!data.message || data.id!==state.id || data.last4!==state.last4) throw Error("Обнови настройките.");
+          draft=data;
+          copy.textContent=data.message;
+          notice.textContent=data.message.length+" знака · 1 SMS · 0,049 € без ДДС";
+          submit.textContent="Изпрати 1 SMS до мен •••• "+data.last4;
+          submit.hidden=sample.hidden=false;
+        } else {
+          if (data.status) submitted=true;
+          sample.hidden=submitted;
+          notice.textContent=submitted ? (labels[data.status] || labels.unknown)+(data.code ? " · Код "+data.code : "") : "";
+          refresh.hidden=!submitted || ["delivered","undelivered","rejected"].includes(data.status);
+        }
+      } catch (e) {
+        notice.textContent=sending ? labels.unknown : e.message;
+        sample.hidden=submitted || action!=="preview";
+        refresh.hidden=!sample.hidden;
+      } finally { busy=false; }
+    }
+    box.ontoggle=()=>{ if (box.open) cardAction("check"); };
+    preview.onclick=()=>cardAction("preview");
+    submit.onclick=()=>cardAction("test");
+    refresh.onclick=()=>cardAction("check");
+  }
   panel.hidden = false;
   return run("status", {}, "Проверявам настройките на Mobica…");
 }

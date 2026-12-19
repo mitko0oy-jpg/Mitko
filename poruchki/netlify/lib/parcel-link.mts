@@ -1,8 +1,9 @@
 import { randomInt } from "node:crypto";
-import { one, type Q } from "./db.mts";
+import { one, q, type Q } from "./db.mts";
 import { bad, forbidden } from "./http.mts";
 import { companyId, ENV_COMPANY, shopScopeSql } from "./tenant.mts";
 import { isCourier, trackingUrl } from "./couriers.mts";
+import { bgLinkText } from "./sms-markets.mts";
 
 // Only storefronts with the tracking handler installed. Never construct a
 // public URL from an unverified Host, CRM field or third-party shortener.
@@ -65,6 +66,27 @@ export async function checkParcelMessage(query:Q, m:{message:string;orderId:numb
   const suffix=target || (ok.courier==="speedy"?"Спиди":"Еконт")+" №"+m.tracking+".";
   if(!m.message.endsWith(" "+suffix) || /https?:|www\.|[\r\n]/i.test(m.message.slice(0,-suffix.length)))
     throw bad("template_size","Провери магазина и проследяването на пратката.");
+}
+
+// Read an existing shipment without issuing a token or changing its expiry.
+// Only the interactive owner test may use an at-office shipment as a sample.
+export async function cardTestDraft(orderNo:unknown) {
+  if(companyId()!==ENV_COMPANY)throw forbidden();
+  const invalid=()=>bad("card_sample","Избери пратка с карти от EDU BEL с активен линк и изпратен SMS.");
+  if(typeof orderNo!=="string" || !/^\d{1,20}$/.test(orderNo))throw invalid();
+  const [row,ambiguous]=await q(`SELECT o.shop,o.items,o.order_no,s.domain AS shop_domain,l.token,l.courier,l.waybill`+current+`
+    AND s.active AND lower(s.domain)='edubel.bg' AND o.order_no=$2${shopScopeSql("o.shop")}
+    AND o.stage IN ('shipped','at_office') AND o.parcel_status IN ('in_transit','at_office')
+    AND EXISTS (SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.kind='sms'
+      AND e.info->>'provider'='mobica' AND e.info->>'tracking'=l.waybill
+      AND e.info->>'status' IN ('accepted','delivered'))
+    LIMIT 2`,[companyId(),orderNo]);
+  if(!row || ambiguous || !isCourier(row.courier) || !/^\d{6,24}$/.test(row.waybill) ||
+     !/^[a-zA-Z0-9]{12}$/.test(row.token) || row.token==="Example12345")throw invalid();
+  const link=storeLink(row.shop_domain,row.token);
+  const message=link && bgLinkText(row,link,"product");
+  if(!message || message.length>67 || !message.startsWith("Картите пътуват."))throw invalid();
+  return {orderNo,message};
 }
 
 export async function parcelDestination(token:string,store?:string) {
