@@ -124,7 +124,7 @@ const PRODUCTS = [
     shortName: 'Спрей за стави BeeVenom',
     use: 'За гръб и рамене · напръскваш без разтриване',
     size: '100 ml',
-    price: 19.90,
+    price: 16.90,
     img: zImg('ChatGPT_Image_Jul_15_2026_10_08_12_AM-4099320.png'),
     short: 'Спрей 100 ml с пчелна отрова за кръста, раменете, врата и ставите. Напръскваш от около 10 см, без да цапаш ръцете – до 3 пъти на ден.',
     bullets: [
@@ -260,7 +260,7 @@ const PRODUCTS = [
     shortName: 'Крем с конски кестен',
     use: 'За уморени крака след цял ден на крак',
     size: 'Крем',
-    price: 12.90,
+    price: 9.90,
     img: zImg('ChatGPT_Image_Jul_15_2026_11_48_24_AM-4105336.png'),
     short: 'Конски кестен и растителни екстракти за свежест и лекота на уморените и натоварени крака.',
     bullets: [
@@ -557,8 +557,8 @@ const BUNDLES = [
     title: '2 гела за стави (1+1)',
     items: [['gel', 2]],
     gift: [], // подаръкът е от 3 гела нагоре
-    price: 19.90,
-    perUnit: '9,95\u00a0€ за гел',
+    price: 15.90,
+    perUnit: '7,95\u00a0€ за гел',
     line: '2 гела по 20 г',
     note: 'Около 4 седмици грижа за една зона',
     freeShip: false,
@@ -572,8 +572,8 @@ const BUNDLES = [
     title: '3 гела за стави (2+1)',
     items: [['gel', 3]],
     gift: [['plastiri', 1]],
-    price: 24.90,
-    perUnit: '8,30\u00a0€ за гел',
+    price: 19.90,
+    perUnit: '6,63\u00a0€ за гел',
     line: '3 гела по 20 г',
     note: 'Около 6 седмици грижа без прекъсване',
     freeShip: false,
@@ -585,8 +585,8 @@ const BUNDLES = [
     title: '4 гела за стави (3+1)',
     items: [['gel', 4]],
     gift: [['plastiri', 1]],
-    price: 27.90,
-    perUnit: '6,98\u00a0€ за гел',
+    price: 23.90,
+    perUnit: '5,98\u00a0€ за гел',
     line: '4 гела по 20 г',
     note: 'Около 2 месеца грижа',
     freeShip: false,
@@ -597,8 +597,8 @@ const BUNDLES = [
     title: '5 гела за стави (4+1)',
     items: [['gel', 5]],
     gift: [['plastiri', 2]], // 2 пакета = 24 пластира
-    price: 29.90,
-    perUnit: '5,98\u00a0€ за гел',
+    price: 26.90,
+    perUnit: '5,38\u00a0€ за гел',
     line: '5 гела по 20 г',
     note: 'Около 10 седмици грижа – или за теб и за близък човек',
     freeShip: false,
@@ -609,8 +609,8 @@ const BUNDLES = [
     title: '7 гела за стави (5+2)',
     items: [['gel', 7]],
     gift: [['plastiri', 2]], // 2 пакета = 24 пластира
-    price: 37.90,
-    perUnit: '5,41\u00a0€ за гел',
+    price: 35.90,
+    perUnit: '5,13\u00a0€ за гел',
     line: '7 гела по 20 г',
     note: 'Около 3 месеца грижа – или подаръци за близките за Коледа',
     freeShip: true,
@@ -797,6 +797,8 @@ const UPSELL = { product: 'spray', store: 30, price: 9.90, downsellPrice: 7.90,
    от редовната цена на продукта (гел 7,95 €, спрей 9,95 € …). Сайтът сам слага и маха тези продукти в количката:
    продуктите, с които поръчката минава прага, са на пълна цена, а всички следващи бройки – на половин.
    Комплектите (3 гела, 3 спрея …) и уелнес пластирите не участват.                                   */
+// The discounted add-ons are separate products in the store, not half the Christmas price.
+const ADDON_FIXED = { spray: 9.95, vein: 6.45 };
 const HALF = { gel: 64, spray: 65, hyal: 66, beeherb: 67, bvpatch: 68, tibet: 69, plastiri: 70, vein: 71, nail: 72, skin: 73, ghk: 74 };
 /* Подаръкът към 3 броя за тези продукти не е пластирите за стави, а още един продукт по избор с −50%
    (от трите тук). Добавя се като скрития продукт с ½ цена от HALF; комплектът от 3 е над прага, така че цената е сигурна. */
@@ -810,13 +812,17 @@ const GIFT_HALF = { ghk: ['skin', 'vein', 'gel'] };
    от 16.12.2026 към 2 спрея – 1 плик (12 пластира), към 3 спрея – 2 плика (24 пластира). Важи, докато подаръците
    са пуснати (CONFIG.promo.active). Офертите на спрея от 16.12.2026: 1 спрей 19,90 € · 2 спрея 29,90 € + 12 пластира ·
    3 спрея 37,90 € + 24 пластира и безплатна доставка до офис (над прага). */
+// The timer and crossed comparisons end at midnight in Sofia. The charged amounts
+// follow ConvertBuilder and must also be changed there when regular prices return.
+const DEC_END = Date.parse('2027-01-01T00:00:00+02:00');
+const DEC_PICK = { gel: 'bf3', spray: 'spray2', vein: 'vein3' };
 const PACKS = {
   gel: [
-    { key: 'bf2', label: '2 гела (1+1)', sub: '9,95\u00a0€ за гел', bundle: 'bf2', store: 25, price: 19.90 },
-    { key: 'bf3', label: '3 гела (2+1)', sub: '8,30\u00a0€ за гел · най-избиран', bundle: 'bf3', store: 26, price: 24.90 },
-    { key: 'bf4', label: '4 гела (3+1)', sub: '6,98\u00a0€ за гел', bundle: 'bf4', store: 86, price: 27.90 },
-    { key: 'bf5', label: '5 гела (4+1)', sub: '5,98\u00a0€ за гел', bundle: 'bf5', store: 43, price: 29.90 },
-    { key: 'bf7', label: '7 гела (5+2)', sub: '5,41\u00a0€ за гел – най-ниската цена', bundle: 'bf7', store: 87, price: 37.90, featured: true, ribbon: 'Най-изгодно – 5+2' }
+    { key: 'bf2', label: '2 гела (1+1)', sub: '7,95\u00a0€ за гел', bundle: 'bf2', store: 25, price: 15.90, beforeDec: 19.90 },
+    { key: 'bf3', label: '3 гела (2+1)', sub: '6,63\u00a0€ за гел · най-избиран', bundle: 'bf3', store: 26, price: 19.90, beforeDec: 24.90, low30: 22.90 },
+    { key: 'bf4', label: '4 гела (3+1)', sub: '5,98\u00a0€ за гел', bundle: 'bf4', store: 86, price: 23.90, beforeDec: 27.90 },
+    { key: 'bf5', label: '5 гела (4+1)', sub: '5,38\u00a0€ за гел', bundle: 'bf5', store: 43, price: 26.90, beforeDec: 29.90 },
+    { key: 'bf7', label: '7 гела (5+2)', sub: '5,13\u00a0€ за гел – най-ниската цена', bundle: 'bf7', store: 87, price: 35.90, beforeDec: 37.90, featured: true, ribbon: 'Най-изгодно – 5+2' }
   ],
   skin: [
     { key: 'skin1', label: '1 крем', sub: 'За да опиташ', store: 4, price: 15.90 },
@@ -836,9 +842,9 @@ const PACKS = {
     { key: 'plastiri5', label: '4 + 1 плика', n: 5, plus: 1, store: 97, price: 27.90, was: 39.86, tag: '−30% допълнително', ribbon: 'Най-изгодно' }
   ],
   spray: [
-    { key: 'spray1', label: '1 спрей', sub: 'За да опиташ', store: 5, price: 19.90 },
-    { key: 'spray2', label: '2 спрея', sub: '14,95\u00a0€ за спрей', store: 44, price: 29.90, gift: 1 },
-    { key: 'spray3', label: '3 спрея', sub: '12,63\u00a0€ за спрей · най-изгодно', store: 45, price: 37.90, featured: true, gift: 2 }
+    { key: 'spray1', label: '1 спрей', sub: 'За да опиташ', store: 5, price: 16.90, beforeDec: 19.90, low30: 17.90 },
+    { key: 'spray2', label: '2 спрея', sub: '12,95\u00a0€ за спрей', store: 44, price: 25.90, beforeDec: 29.90, low30: 27.90, formerNoGift: true, gift: 1 },
+    { key: 'spray3', label: '3 спрея', sub: '11,97\u00a0€ за спрей · най-изгодно', store: 45, price: 35.90, beforeDec: 37.90, low30: 34.90, formerNoGift: true, featured: true, gift: 2 }
   ],
   hyal: [
     { key: 'hyal1', label: '1 крем', sub: 'За да опиташ', store: 11, price: 19.90 },
@@ -871,9 +877,9 @@ const PACKS = {
     { key: 'ghk3', label: '3 балсама', sub: '13,30\u00a0€ за балсам · най-изгодно', store: 58, price: 39.90, featured: true }
   ],
   vein: [
-    { key: 'vein1', label: '1 крем', sub: 'За да опиташ', store: 9, price: 12.90 },
-    { key: 'vein2', label: '2 крема', sub: '8,95\u00a0€ за крем', store: 21, price: 17.90 },
-    { key: 'vein3', label: '3 крема', sub: '8,30\u00a0€ за крем · най-изгодно', store: 22, price: 24.90, featured: true }
+    { key: 'vein1', label: '1 крем', sub: 'За да опиташ', store: 9, price: 9.90, beforeDec: 12.90 },
+    { key: 'vein2', label: '2 крема', sub: '7,95\u00a0€ за крем', store: 21, price: 15.90, beforeDec: 17.90 },
+    { key: 'vein3', label: '3 крема', sub: '6,63\u00a0€ за крем · най-изгодно', store: 22, price: 19.90, beforeDec: 24.90, featured: true }
   ]
 };
 

@@ -35,6 +35,16 @@ const BF_END = new Date(CONFIG.bf.end).getTime();
 const bfOn = () => CONFIG.bf.active && Date.now() < BF_END;
 // подаръците (пластирите към гела, 4-тата кутия лепенки) – седмичната оферта; надписът по сайта е CONFIG.promo.label
 const giftOn = () => bfOn() || !!(CONFIG.promo && CONFIG.promo.active);
+const decemberOn = () => Date.now() < DEC_END;
+const decOffer = p => !!(p && DEC_PICK[p.id] && decemberOn());
+// The crossed price is the price immediately before this offer. The savings use
+// the lower prior 30-day price. Three sprays used to cost less without the gift.
+const decWas = k => k.beforeDec && decemberOn() && (!k.low30 || k.price < k.low30) ? k.beforeDec : 0;
+const decRef = k => decWas(k) ? k.low30 || k.beforeDec : k.price;
+const decHistory = k => k.low30 && decemberOn()
+  ? (decWas(k) ? 'Цена преди офертата ' + fmt(k.beforeDec) + '. ' : '')
+    + 'Най-ниска цена за предходните 30 дни ' + fmt(k.low30) + (k.formerNoGift ? ' без подарък.' : '.')
+  : '';
 const PROMO = (CONFIG.promo && CONFIG.promo.label) || 'Специална оферта';
 // коледната оферта на лепенките (CONFIG.xmas): само на страниците на уелнес лепенките и само до CONFIG.xmas.until
 const XMAS = CONFIG.xmas || {};
@@ -202,7 +212,8 @@ const HALF_OF = {}, HALF_REG = {}; // ½ цена → редовен номер;
 Object.keys(typeof HALF === 'object' ? HALF : {}).forEach(id => { const p = P(id); if (p && HALF[id]) { HALF_OF[HALF[id]] = p.store; HALF_REG[p.store] = HALF[id]; } });
 const halfOn = () => HALF_FROM > 0 && Object.keys(HALF_OF).length > 0;
 const isHalf = i => !!HALF_OF[i.productId];
-const halfPriceOf = p => Math.round(p.price * 50) / 100;
+const halfPriceOf = p => ADDON_FIXED[p.id] || Math.round(p.price * 50) / 100;
+const addonDiscount = p => '−' + Math.round(100 * (1 - halfPriceOf(p) / p.price)) + '%';
 const regProduct = store => PRODUCTS.find(x => x.store === store);
 const EPS = 0.005;
 function halfPlan(items) {
@@ -450,6 +461,16 @@ function offPct(b, sep, save) {
 
 /* ---------- countdown ---------- */
 function tickCountdowns() {
+  const holiday = $('[data-dec-clock]');
+  if (holiday) {
+    const t = Math.ceil((DEC_END - Date.now()) / 1000);
+    if (t <= 0) holiday.closest('[data-dec-deal]').remove();
+    else {
+      const days = Math.floor(t / 86400);
+      const clock = [3600, 60, 1].map(n => String(Math.floor(t / n) % (n === 3600 ? 24 : 60)).padStart(2, '0')).join(':');
+      holiday.textContent = (days ? days + (days === 1 ? ' ден ' : ' дни ') : '') + clock;
+    }
+  }
   const left = Math.max(0, BF_END - Date.now());
   const d = Math.floor(left / 864e5), h = Math.floor(left / 36e5) % 24, m = Math.floor(left / 6e4) % 60, s = Math.floor(left / 1e3) % 60;
   const pad = n => String(n).padStart(2, '0');
@@ -944,11 +965,11 @@ function renderCheckoutHelper() {
       host.id = 'zn-bumps';
       btns.parentElement.insertBefore(host, btns);
     }
-    host.innerHTML = `<p class="zn-bumps-title">${halfList.length ? `Поръчката ти е от ${fmt(HALF_FROM)} нагоре – добави с <b class="zn-50">−50%</b>:` : 'Специално само към тази поръчка:'}</p>` + list.map(b => {
+    host.innerHTML = `<p class="zn-bumps-title">${halfList.length ? `Поръчката ти е от ${fmt(HALF_FROM)} нагоре – добави с отстъпка до 50%` : 'Специално само към тази поръчка:'}</p>` + list.map(b => {
       const p = P(b.id), on = ids.includes(b.store);
       return `<div class="zn-bump${on ? ' on' : ''}${b.half ? ' zn-bump--half' : ''}" role="checkbox" tabindex="0" aria-checked="${on}" data-bump="${b.id}" data-store="${b.store}">
-        <span class="zn-bump-head"><span class="zn-box" aria-hidden="true"></span><span>Да, добави <b>${esc(b.title)}</b> за <b class="zn-price">${fmt(b.price)}</b> <s>${fmt(p.price)}</s>${b.half ? ' <span class="zn-off">−50%</span>' : ''}</span></span>
-        <span class="zn-bump-body"><img src="${productLook(p).img}" alt=""><span>${b.half ? '−50% само към тази поръчка. Идва в същата пратка.' : esc(b.text)}</span></span></div>`;
+        <span class="zn-bump-head"><span class="zn-box" aria-hidden="true"></span><span>Да, добави <b>${esc(b.title)}</b> за <b class="zn-price">${fmt(b.price)}</b> <s>${fmt(p.price)}</s>${b.half ? ` <span class="zn-off">${addonDiscount(p)}</span>` : ''}</span></span>
+        <span class="zn-bump-body"><img src="${productLook(p).img}" alt=""><span>${b.half ? 'Специална цена само към тази поръчка. Идва в същата пратка.' : esc(b.text)}</span></span></div>`;
     }).join('');
     host.querySelectorAll('[data-bump]').forEach(el => {
       const toggle = async () => {
@@ -1036,7 +1057,8 @@ function renderCheckoutHelper() {
       const id = +r.dataset.product, img = r.querySelector('.image img');
       const name = r.querySelector('h4');
       if (name && isHalf({productId:id})) {
-        const label = regProduct(HALF_OF[id]).shortName + ' · −50%';
+        const product = regProduct(HALF_OF[id]);
+        const label = product.shortName + ' · ' + addonDiscount(product);
         if (name.textContent !== label) name.textContent = label;
       }
       if (!img) return;

@@ -170,7 +170,7 @@ const PRODUCTS = [
     shortName: 'Спрей за стави BeeVenom',
     use: 'За гръб и рамене · напръскваш без разтриване',
     size: '100 ml',
-    price: 19.90,
+    price: 16.90,
     img: zImg('ChatGPT_Image_Jul_15_2026_10_08_12_AM-4099320.png'),
     short: 'Спрей 100 ml с пчелна отрова за кръста, раменете, врата и ставите. Напръскваш от около 10 см, без да цапаш ръцете – до 3 пъти на ден.',
     bullets: [
@@ -306,7 +306,7 @@ const PRODUCTS = [
     shortName: 'Крем с конски кестен',
     use: 'За уморени крака след цял ден на крак',
     size: 'Крем',
-    price: 12.90,
+    price: 9.90,
     img: zImg('ChatGPT_Image_Jul_15_2026_11_48_24_AM-4105336.png'),
     short: 'Конски кестен и растителни екстракти за свежест и лекота на уморените и натоварени крака.',
     bullets: [
@@ -603,8 +603,8 @@ const BUNDLES = [
     title: '2 гела за стави (1+1)',
     items: [['gel', 2]],
     gift: [], // подаръкът е от 3 гела нагоре
-    price: 19.90,
-    perUnit: '9,95\u00a0€ за гел',
+    price: 15.90,
+    perUnit: '7,95\u00a0€ за гел',
     line: '2 гела по 20 г',
     note: 'Около 4 седмици грижа за една зона',
     freeShip: false,
@@ -618,8 +618,8 @@ const BUNDLES = [
     title: '3 гела за стави (2+1)',
     items: [['gel', 3]],
     gift: [['plastiri', 1]],
-    price: 24.90,
-    perUnit: '8,30\u00a0€ за гел',
+    price: 19.90,
+    perUnit: '6,63\u00a0€ за гел',
     line: '3 гела по 20 г',
     note: 'Около 6 седмици грижа без прекъсване',
     freeShip: false,
@@ -631,8 +631,8 @@ const BUNDLES = [
     title: '4 гела за стави (3+1)',
     items: [['gel', 4]],
     gift: [['plastiri', 1]],
-    price: 27.90,
-    perUnit: '6,98\u00a0€ за гел',
+    price: 23.90,
+    perUnit: '5,98\u00a0€ за гел',
     line: '4 гела по 20 г',
     note: 'Около 2 месеца грижа',
     freeShip: false,
@@ -643,8 +643,8 @@ const BUNDLES = [
     title: '5 гела за стави (4+1)',
     items: [['gel', 5]],
     gift: [['plastiri', 2]], // 2 пакета = 24 пластира
-    price: 29.90,
-    perUnit: '5,98\u00a0€ за гел',
+    price: 26.90,
+    perUnit: '5,38\u00a0€ за гел',
     line: '5 гела по 20 г',
     note: 'Около 10 седмици грижа – или за теб и за близък човек',
     freeShip: false,
@@ -655,8 +655,8 @@ const BUNDLES = [
     title: '7 гела за стави (5+2)',
     items: [['gel', 7]],
     gift: [['plastiri', 2]], // 2 пакета = 24 пластира
-    price: 37.90,
-    perUnit: '5,41\u00a0€ за гел',
+    price: 35.90,
+    perUnit: '5,13\u00a0€ за гел',
     line: '7 гела по 20 г',
     note: 'Около 3 месеца грижа – или подаръци за близките за Коледа',
     freeShip: true,
@@ -843,6 +843,8 @@ const UPSELL = { product: 'spray', store: 30, price: 9.90, downsellPrice: 7.90,
    от редовната цена на продукта (гел 7,95 €, спрей 9,95 € …). Сайтът сам слага и маха тези продукти в количката:
    продуктите, с които поръчката минава прага, са на пълна цена, а всички следващи бройки – на половин.
    Комплектите (3 гела, 3 спрея …) и уелнес пластирите не участват.                                   */
+// The discounted add-ons are separate products in the store, not half the Christmas price.
+const ADDON_FIXED = { spray: 9.95, vein: 6.45 };
 const HALF = { gel: 64, spray: 65, hyal: 66, beeherb: 67, bvpatch: 68, tibet: 69, plastiri: 70, vein: 71, nail: 72, skin: 73, ghk: 74 };
 /* Подаръкът към 3 броя за тези продукти не е пластирите за стави, а още един продукт по избор с −50%
    (от трите тук). Добавя се като скрития продукт с ½ цена от HALF; комплектът от 3 е над прага, така че цената е сигурна. */
@@ -856,13 +858,17 @@ const GIFT_HALF = { ghk: ['skin', 'vein', 'gel'] };
    от 16.12.2026 към 2 спрея – 1 плик (12 пластира), към 3 спрея – 2 плика (24 пластира). Важи, докато подаръците
    са пуснати (CONFIG.promo.active). Офертите на спрея от 16.12.2026: 1 спрей 19,90 € · 2 спрея 29,90 € + 12 пластира ·
    3 спрея 37,90 € + 24 пластира и безплатна доставка до офис (над прага). */
+// The timer and crossed comparisons end at midnight in Sofia. The charged amounts
+// follow ConvertBuilder and must also be changed there when regular prices return.
+const DEC_END = Date.parse('2027-01-01T00:00:00+02:00');
+const DEC_PICK = { gel: 'bf3', spray: 'spray2', vein: 'vein3' };
 const PACKS = {
   gel: [
-    { key: 'bf2', label: '2 гела (1+1)', sub: '9,95\u00a0€ за гел', bundle: 'bf2', store: 25, price: 19.90 },
-    { key: 'bf3', label: '3 гела (2+1)', sub: '8,30\u00a0€ за гел · най-избиран', bundle: 'bf3', store: 26, price: 24.90 },
-    { key: 'bf4', label: '4 гела (3+1)', sub: '6,98\u00a0€ за гел', bundle: 'bf4', store: 86, price: 27.90 },
-    { key: 'bf5', label: '5 гела (4+1)', sub: '5,98\u00a0€ за гел', bundle: 'bf5', store: 43, price: 29.90 },
-    { key: 'bf7', label: '7 гела (5+2)', sub: '5,41\u00a0€ за гел – най-ниската цена', bundle: 'bf7', store: 87, price: 37.90, featured: true, ribbon: 'Най-изгодно – 5+2' }
+    { key: 'bf2', label: '2 гела (1+1)', sub: '7,95\u00a0€ за гел', bundle: 'bf2', store: 25, price: 15.90, beforeDec: 19.90 },
+    { key: 'bf3', label: '3 гела (2+1)', sub: '6,63\u00a0€ за гел · най-избиран', bundle: 'bf3', store: 26, price: 19.90, beforeDec: 24.90, low30: 22.90 },
+    { key: 'bf4', label: '4 гела (3+1)', sub: '5,98\u00a0€ за гел', bundle: 'bf4', store: 86, price: 23.90, beforeDec: 27.90 },
+    { key: 'bf5', label: '5 гела (4+1)', sub: '5,38\u00a0€ за гел', bundle: 'bf5', store: 43, price: 26.90, beforeDec: 29.90 },
+    { key: 'bf7', label: '7 гела (5+2)', sub: '5,13\u00a0€ за гел – най-ниската цена', bundle: 'bf7', store: 87, price: 35.90, beforeDec: 37.90, featured: true, ribbon: 'Най-изгодно – 5+2' }
   ],
   skin: [
     { key: 'skin1', label: '1 крем', sub: 'За да опиташ', store: 4, price: 15.90 },
@@ -882,9 +888,9 @@ const PACKS = {
     { key: 'plastiri5', label: '4 + 1 плика', n: 5, plus: 1, store: 97, price: 27.90, was: 39.86, tag: '−30% допълнително', ribbon: 'Най-изгодно' }
   ],
   spray: [
-    { key: 'spray1', label: '1 спрей', sub: 'За да опиташ', store: 5, price: 19.90 },
-    { key: 'spray2', label: '2 спрея', sub: '14,95\u00a0€ за спрей', store: 44, price: 29.90, gift: 1 },
-    { key: 'spray3', label: '3 спрея', sub: '12,63\u00a0€ за спрей · най-изгодно', store: 45, price: 37.90, featured: true, gift: 2 }
+    { key: 'spray1', label: '1 спрей', sub: 'За да опиташ', store: 5, price: 16.90, beforeDec: 19.90, low30: 17.90 },
+    { key: 'spray2', label: '2 спрея', sub: '12,95\u00a0€ за спрей', store: 44, price: 25.90, beforeDec: 29.90, low30: 27.90, formerNoGift: true, gift: 1 },
+    { key: 'spray3', label: '3 спрея', sub: '11,97\u00a0€ за спрей · най-изгодно', store: 45, price: 35.90, beforeDec: 37.90, low30: 34.90, formerNoGift: true, featured: true, gift: 2 }
   ],
   hyal: [
     { key: 'hyal1', label: '1 крем', sub: 'За да опиташ', store: 11, price: 19.90 },
@@ -917,9 +923,9 @@ const PACKS = {
     { key: 'ghk3', label: '3 балсама', sub: '13,30\u00a0€ за балсам · най-изгодно', store: 58, price: 39.90, featured: true }
   ],
   vein: [
-    { key: 'vein1', label: '1 крем', sub: 'За да опиташ', store: 9, price: 12.90 },
-    { key: 'vein2', label: '2 крема', sub: '8,95\u00a0€ за крем', store: 21, price: 17.90 },
-    { key: 'vein3', label: '3 крема', sub: '8,30\u00a0€ за крем · най-изгодно', store: 22, price: 24.90, featured: true }
+    { key: 'vein1', label: '1 крем', sub: 'За да опиташ', store: 9, price: 9.90, beforeDec: 12.90 },
+    { key: 'vein2', label: '2 крема', sub: '7,95\u00a0€ за крем', store: 21, price: 15.90, beforeDec: 17.90 },
+    { key: 'vein3', label: '3 крема', sub: '6,63\u00a0€ за крем · най-изгодно', store: 22, price: 19.90, beforeDec: 24.90, featured: true }
   ]
 };
 
@@ -1147,7 +1153,9 @@ function storeInfo(id) {
 /* ---------- лентата със съобщения ---------- */
 function announceHtml() {
   const msgs = [];
-  if (!bfOn() && giftOn()) msgs.push(`🎄 <b>${esc(PROMO.toUpperCase())}:</b> 7 гела + ${12 * giftPacks(B('bf7'))} пластира подарък за ${fmt(B('bf7').price)} + безплатна доставка до офис · само ${fmt(B('bf7').price / 7)} за гел · <a href="${productUrl('gel')}">Виж офертата →</a>`);
+  const item = page === 'product' && (productFromPath() || P(($('#product') || { dataset: {} }).dataset.p));
+  if (decOffer(item)) msgs.push('🎄 <b>Коледни цени до 31.12.</b> <a href="#dec-packs">Виж пакетите →</a>');
+  else if (!bfOn() && giftOn()) msgs.push(`🎄 <b>${decemberOn() ? 'КОЛЕДНА ОФЕРТА' : esc(PROMO.toUpperCase())}</b> 7 гела + ${12 * giftPacks(B('bf7'))} пластира подарък за ${fmt(B('bf7').price)} + безплатна доставка до офис · само ${fmt(B('bf7').price / 7)} за гел · <a href="${productUrl('gel')}?pack=bf7">Виж офертата →</a>`);
   if (bfOn()) msgs.push(`⚫ <b>ЧЕРЕН ПЕТЪК:</b> 5 гела + ${12 * giftPacks(B('bf5'))} пластира за ${fmt(B('bf5').price)} + безплатна доставка до офис · остават <span class="cd-mini" data-cd-mini></span> · <a href="${L.bf}">Виж офертите →</a>`);
   if (halfOn() && FREE_FROM && Math.abs(FREE_FROM - HALF_FROM) < 0.01) msgs.push(`🛒 От ${fmt(HALF_FROM)}: <b>безплатна доставка до офис</b> и <b>избрани допълнителни продукти с</b> <b class="zn-50">−50%</b>`);
   else {
@@ -1326,7 +1334,7 @@ function drawCart(o) {
       <a class="sp-line__img"${info.url ? ` href="${info.url}"` : ''}><img src="${info.img}" alt="" width="84" height="84" loading="lazy"></a>
       <div class="sp-line__txt"><b>${esc(info.name || i.title)}</b>
         ${c ? `<small>${parts.map(esc).join(' · ')}${comboGift(c) ? ` <span class="sp-line__giftbox">🎁 ${comboGift(c) === 1 ? '1 кутия е подарък' : `${comboGift(c)} кутии са подарък`}</span>` : ''}</small>` : ''}
-        ${info.half ? `<small class="sp-half-tag"><b class="zn-50">−50%</b> – поръчката е от ${fmt(HALF_FROM)} нагоре</small>` : ''}
+        ${info.half ? `<small class="sp-half-tag"><b class="zn-50">${addonDiscount(info.p)}</b> – поръчката е от ${fmt(HALF_FROM)} нагоре</small>` : ''}
         ${info.addon ? `<small class="sp-half-tag">${info.tier ? `Специална цена · ${['', '2-ри', '3-ти'][info.tier] || `${info.tier + 1}-ти`} крем` : 'Специална цена към поръчката'}</small>` : ''}
         <div class="sp-line__row">${c ? `<span class="sp-line__fixed">${i.quantity || 1} комплект</span>` : info.addon ? '<span class="sp-line__fixed">1 бр.</span>' : `<div class="sp-qty"><button type="button" data-q="-1" aria-label="По-малко">−</button><span>${i.quantity || 1}</span><button type="button" data-q="1" aria-label="Повече">+</button></div>`}
           <span class="sp-line__price">${info.half || info.addon ? `<s>${fmt(info.p.price * (i.quantity || 1))}</s> ` : ''}${fmt(+i.price || 0)}</span></div>
@@ -1340,7 +1348,7 @@ function drawCart(o) {
       ${gift ? `<div class="sp-line sp-line--gift"><span class="sp-line__img"><img src="${storeInfo(CONFIG.giftStoreId).img}" alt="" width="84" height="84"></span><div class="sp-line__txt"><b>🎁 Подарък: ${giftLabel(gift.quantity || 1)}</b><small>${items.some(i => GIFT_BUNDLE_STORES.includes(i.productId)) ? 'към комплекта' : `към поръчка от ${GIFT_FROM} и повече броя`}</small><div class="sp-line__row"><span></span><span class="sp-line__price sp-free">${giftWas(gift.quantity || 1)} 0,00 €</span></div></div></div>` : ''}
     </div>
     ${offers.length
-      ? `<div class="sp-recs sp-recs--half"><p class="sp-recs__lbl">Добави с <b class="zn-50">−50%</b></p>${offers.map(halfRow).join('')}</div>`
+      ? `<div class="sp-recs sp-recs--half"><p class="sp-recs__lbl">Добави с <b class="zn-50">до 50% отстъпка</b></p>${offers.map(halfRow).join('')}</div>`
       : `<div class="sp-recs"><p class="sp-recs__lbl">Добави и…</p>${halfOn() ? `<p class="sp-recs__hint">От ${fmt(HALF_FROM)} избрани допълнителни продукти с <b class="zn-50">−50%</b>.</p>` : ''}${recs(items).slice(0, 2).map(recRow).join('')}</div>`}`;
   foot.innerHTML = `
     <div class="sp-total"><span>Междинна сума</span><b>${fmt(sub)}</b></div>
@@ -1394,7 +1402,7 @@ function recs(items) {
 function recRow(p) {
   const lk = productLook(p);
   // без бутон за 1 бр., ако продуктът вече не се продава по 1 (напр. гела в седмичната оферта – само 1+1 и нагоре)
-  const noSingle = p.packs && PACKS[p.packs] && !PACKS[p.packs].some(k => k.price === p.price);
+  const noSingle = p.packs && PACKS[p.packs] && !PACKS[p.packs].some(k => k.store === p.store);
   const one = (p.wellness && comboReady()) || noSingle ? null : p.price;
   return `<div class="sp-rec"><a href="${productUrl(p.id)}"><img src="${lk.img}" alt="" width="60" height="60" loading="lazy"></a><div><a href="${productUrl(p.id)}"><b>${esc(p.shortName)}</b></a><small>${one ? fmt(one) : `от ${fmt(fromPrice(p))}`}</small></div>
     ${one ? `<button class="sp-rec__add" type="button" data-add="${p.id}">+ Добави</button>` : `<a class="sp-rec__add" href="${productUrl(p.id)}">Виж</a>`}</div>`;
@@ -1402,7 +1410,7 @@ function recRow(p) {
 // над прага: същият продукт на половин цена
 function halfRow(p) {
   const lk = productLook(p);
-  return `<div class="sp-rec sp-rec--half"><a href="${productUrl(p.id)}"><img src="${lk.img}" alt="" width="60" height="60" loading="lazy"></a><div><a href="${productUrl(p.id)}"><b>${esc(p.shortName)}</b></a><small><s>${fmt(p.price)}</s> <b class="sp-half__now">${fmt(halfPriceOf(p))}</b> <span class="sp-half__off">−50%</span></small></div>
+  return `<div class="sp-rec sp-rec--half"><a href="${productUrl(p.id)}"><img src="${lk.img}" alt="" width="60" height="60" loading="lazy"></a><div><a href="${productUrl(p.id)}"><b>${esc(p.shortName)}</b></a><small><s>${fmt(p.price)}</s> <b class="sp-half__now">${fmt(halfPriceOf(p))}</b> <span class="sp-half__off">${addonDiscount(p)}</span></small></div>
     <button class="sp-rec__add sp-rec__add--half" type="button" data-add-half="${p.id}">+ Добави</button></div>`;
 }
 
@@ -1436,7 +1444,7 @@ function patchCompareHtml(here) {
 /* ---------- картата на продукта (магазин, начало, търсене) ---------- */
 function shopCard(p) {
   const lk = productLook(p), cat = catOf(p);
-  const tag = p.id === 'gel' && giftOn() ? `<span class="sp-badge sp-badge--bf">${esc(PROMO)}</span>` : p.bestseller ? '<span class="sp-badge">Най-поръчван</span>' : p.wellness && comboReady() ? `<span class="sp-badge sp-badge--combo">${PATCH_COMBOS[0].n} + ${comboGift(PATCH_COMBOS[0])} подарък</span>` : '';
+  const tag = decOffer(p) ? '<span class="sp-badge sp-badge--bf">Коледна оферта</span>' : p.id === 'gel' && giftOn() ? `<span class="sp-badge sp-badge--bf">${esc(PROMO)}</span>` : p.bestseller ? '<span class="sp-badge">Най-поръчван</span>' : p.wellness && comboReady() ? `<span class="sp-badge sp-badge--combo">${PATCH_COMBOS[0].n} + ${comboGift(PATCH_COMBOS[0])} подарък</span>` : '';
   return `<article class="sp-card" style="--pc:${lk.a};--pcd:${lk.d}">
     <a class="sp-card__media${lk.scene ? ' is-scene' : ''}${lk.gel ? ' is-gel' : ''}" href="${productUrl(p.id)}" aria-label="${esc(p.name)}">
       <img class="sp-card__img" src="${lk.img}" alt="${esc(p.name)}" loading="lazy" width="600" height="600">
@@ -1492,6 +1500,16 @@ const BF_END = new Date(CONFIG.bf.end).getTime();
 const bfOn = () => CONFIG.bf.active && Date.now() < BF_END;
 // подаръците (пластирите към гела, 4-тата кутия лепенки) – седмичната оферта; надписът по сайта е CONFIG.promo.label
 const giftOn = () => bfOn() || !!(CONFIG.promo && CONFIG.promo.active);
+const decemberOn = () => Date.now() < DEC_END;
+const decOffer = p => !!(p && DEC_PICK[p.id] && decemberOn());
+// The crossed price is the price immediately before this offer. The savings use
+// the lower prior 30-day price. Three sprays used to cost less without the gift.
+const decWas = k => k.beforeDec && decemberOn() && (!k.low30 || k.price < k.low30) ? k.beforeDec : 0;
+const decRef = k => decWas(k) ? k.low30 || k.beforeDec : k.price;
+const decHistory = k => k.low30 && decemberOn()
+  ? (decWas(k) ? 'Цена преди офертата ' + fmt(k.beforeDec) + '. ' : '')
+    + 'Най-ниска цена за предходните 30 дни ' + fmt(k.low30) + (k.formerNoGift ? ' без подарък.' : '.')
+  : '';
 const PROMO = (CONFIG.promo && CONFIG.promo.label) || 'Специална оферта';
 // коледната оферта на лепенките (CONFIG.xmas): само на страниците на уелнес лепенките и само до CONFIG.xmas.until
 const XMAS = CONFIG.xmas || {};
@@ -1659,7 +1677,8 @@ const HALF_OF = {}, HALF_REG = {}; // ½ цена → редовен номер;
 Object.keys(typeof HALF === 'object' ? HALF : {}).forEach(id => { const p = P(id); if (p && HALF[id]) { HALF_OF[HALF[id]] = p.store; HALF_REG[p.store] = HALF[id]; } });
 const halfOn = () => HALF_FROM > 0 && Object.keys(HALF_OF).length > 0;
 const isHalf = i => !!HALF_OF[i.productId];
-const halfPriceOf = p => Math.round(p.price * 50) / 100;
+const halfPriceOf = p => ADDON_FIXED[p.id] || Math.round(p.price * 50) / 100;
+const addonDiscount = p => '−' + Math.round(100 * (1 - halfPriceOf(p) / p.price)) + '%';
 const regProduct = store => PRODUCTS.find(x => x.store === store);
 const EPS = 0.005;
 function halfPlan(items) {
@@ -1907,6 +1926,16 @@ function offPct(b, sep, save) {
 
 /* ---------- countdown ---------- */
 function tickCountdowns() {
+  const holiday = $('[data-dec-clock]');
+  if (holiday) {
+    const t = Math.ceil((DEC_END - Date.now()) / 1000);
+    if (t <= 0) holiday.closest('[data-dec-deal]').remove();
+    else {
+      const days = Math.floor(t / 86400);
+      const clock = [3600, 60, 1].map(n => String(Math.floor(t / n) % (n === 3600 ? 24 : 60)).padStart(2, '0')).join(':');
+      holiday.textContent = (days ? days + (days === 1 ? ' ден ' : ' дни ') : '') + clock;
+    }
+  }
   const left = Math.max(0, BF_END - Date.now());
   const d = Math.floor(left / 864e5), h = Math.floor(left / 36e5) % 24, m = Math.floor(left / 6e4) % 60, s = Math.floor(left / 1e3) % 60;
   const pad = n => String(n).padStart(2, '0');
@@ -2401,11 +2430,11 @@ function renderCheckoutHelper() {
       host.id = 'zn-bumps';
       btns.parentElement.insertBefore(host, btns);
     }
-    host.innerHTML = `<p class="zn-bumps-title">${halfList.length ? `Поръчката ти е от ${fmt(HALF_FROM)} нагоре – добави с <b class="zn-50">−50%</b>:` : 'Специално само към тази поръчка:'}</p>` + list.map(b => {
+    host.innerHTML = `<p class="zn-bumps-title">${halfList.length ? `Поръчката ти е от ${fmt(HALF_FROM)} нагоре – добави с отстъпка до 50%` : 'Специално само към тази поръчка:'}</p>` + list.map(b => {
       const p = P(b.id), on = ids.includes(b.store);
       return `<div class="zn-bump${on ? ' on' : ''}${b.half ? ' zn-bump--half' : ''}" role="checkbox" tabindex="0" aria-checked="${on}" data-bump="${b.id}" data-store="${b.store}">
-        <span class="zn-bump-head"><span class="zn-box" aria-hidden="true"></span><span>Да, добави <b>${esc(b.title)}</b> за <b class="zn-price">${fmt(b.price)}</b> <s>${fmt(p.price)}</s>${b.half ? ' <span class="zn-off">−50%</span>' : ''}</span></span>
-        <span class="zn-bump-body"><img src="${productLook(p).img}" alt=""><span>${b.half ? '−50% само към тази поръчка. Идва в същата пратка.' : esc(b.text)}</span></span></div>`;
+        <span class="zn-bump-head"><span class="zn-box" aria-hidden="true"></span><span>Да, добави <b>${esc(b.title)}</b> за <b class="zn-price">${fmt(b.price)}</b> <s>${fmt(p.price)}</s>${b.half ? ` <span class="zn-off">${addonDiscount(p)}</span>` : ''}</span></span>
+        <span class="zn-bump-body"><img src="${productLook(p).img}" alt=""><span>${b.half ? 'Специална цена само към тази поръчка. Идва в същата пратка.' : esc(b.text)}</span></span></div>`;
     }).join('');
     host.querySelectorAll('[data-bump]').forEach(el => {
       const toggle = async () => {
@@ -2493,7 +2522,8 @@ function renderCheckoutHelper() {
       const id = +r.dataset.product, img = r.querySelector('.image img');
       const name = r.querySelector('h4');
       if (name && isHalf({productId:id})) {
-        const label = regProduct(HALF_OF[id]).shortName + ' · −50%';
+        const product = regProduct(HALF_OF[id]);
+        const label = product.shortName + ' · ' + addonDiscount(product);
         if (name.textContent !== label) name.textContent = label;
       }
       if (!img) return;
