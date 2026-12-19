@@ -1853,7 +1853,7 @@ function pdpTop(p, d, ctx) {
     <canvas class="bv-dust" aria-hidden="true"></canvas>
     ${decOffer(p) ? `<div class="bv-wrap"><div class="dec-deal" data-dec-deal>
       <div class="dec-copy"><strong>Коледна оферта</strong>
-        <span data-dec-name></span><small data-dec-history></small>
+        <span data-dec-name></span><small data-dec-office></small><small data-dec-history></small>
       </div>
       <div class="dec-cost"><s data-dec-was></s> <b data-dec-price></b></div>
       <div class="dec-when"><time data-dec-clock role="timer" aria-label="Оставащо време"></time>
@@ -2030,6 +2030,7 @@ function bindTop(root, p) {
     if (deal) {
       const label = x.label.split(' (')[0] + (p.id === 'vein' ? ' с конски кестен' : ' с пчелна отрова');
       $('[data-dec-name]', deal).textContent = label + (hasGift(x.store) ? ' + ' + 12 * giftPacksFor(x.store) + ' пластира подарък' : '');
+      $('[data-dec-office]', deal).textContent = freeShipFor(price) ? 'Безплатна доставка до офис' : 'Общо с доставка до офис ' + fmt(delivered(price).office);
       $('[data-dec-history]', deal).textContent = x.history || '';
       $('[data-dec-detail]', top).textContent = x.history || '';
       $('[data-dec-was]', deal).textContent = x.was ? fmt(x.was) : '';
