@@ -143,24 +143,79 @@ function shippingProduct(items:unknown, linkCopy=false): Product | null {
   return product;
 }
 
-// Shortest product options fit the 17 characters left by a 49-character URL.
-// Prefer descriptive phrases when a shorter tracking host is available.
-const linkLabels: Record<Product,string[]> = {
-  gel: ["Гелът с пчелна отрова пътува.", "Гел с пчелна отрова", "Гелът е на път."],
-  berberine: ["Лепенките с берберин пътуват.", "Лепенки с берберин", "Лепенките пътуват"],
-  cards: ["Картите пътуват."],
-  book: ["„Литературни досиета“ пътува.", "Книгата е на път."],
-  spray: ["Спреят с пчелна отрова пътува.", "Спрей с пчелна отрова", "Спреят е на път."],
-  cream: ["Кремът с пчелна отрова пътува.", "Крем с пчелна отрова", "Кремът е на път."],
-  beePatches: ["Пластири с пчелна отрова", "Пластирите пътуват.", "Пластирите идват."],
-  legGel: ["Гелът за крака пътува.", "Гелът е на път."],
-  chestnut: ["Кремът с кестен пътува.", "Кремът е на път."],
-  patches: ["Лепенките пътуват"],
-  plasters: ["Пластирите пътуват.", "Пластирите идват."],
-  novel: ["Романът е на път."],
-  printBook: ["Книгата е на път."],
-  otherCream: ["Кремът е на път."],
+// Match EDU BEL bundles by the paid decks, even when the word "карти"
+// is missing. Never copy product titles or customer-entered text into an SMS.
+type Cue = Product | "cardsBook" | "exam" | "gelCream" | "balm";
+function dispatchProduct(o:any):Cue|null {
+  if(!Array.isArray(o?.items))return null;
+  const edu=/^edubel(?:bg)?$/i.test(o.shop||"") || /^(?:www\.)?edubel\.(bg|site)$/i.test(o.shop_domain||"") ||
+    /^edu\s*bel(?:$|\s|\()/i.test(o.shop_label||"");
+  const kinds=new Set<Cue>();
+  for(const item of o.items){
+    const n=String(item?.name||"").replace(/\s+/g," ").trim().toLowerCase();
+    const sku=String(item?.sku||"").toLowerCase();
+    if(item?.digital || item?.shippingRequired===false || (item?.qty!=null && Number(item.qty)<=0) ||
+       (item?.total!=null && Number(item.total)<=0) || /^подарък(?!\p{L})|\bpdf\b|дигитален формат/u.test(n) ||
+       (edu && ["90k_1_v1","200v-1-v1","pm-1-v2"].includes(sku)))continue;
+    const decks=n.split(/\s*\+\s*/).every(t=>/^(?:\d+\s*[xх×]\s*)?(?:литература|български език|математика|бел)(?:\s*[xх×]\s*\d+)?$/u.test(t));
+    if(edu && (decks || sku==="klbm-3-pre"))kinds.add("cards");
+    else if(edu && /досиета/.test(n) && /карти/.test(n)){kinds.add("book");kinds.add("cards");}
+    else if(edu && (sku==="pm-print-1" || /пробна матура.*книжен вариант/.test(n)))kinds.add("exam");
+    else if(edu && /^ld-cb-spirala-(?:bump|ups)$/.test(sku))kinds.add("book");
+    else if(/балсам.*ghk-cu/.test(n))kinds.add("balm");
+    else if(/как да си купиш (?:кола|автомобил)/.test(n))kinds.add("printBook");
+    else if(/^(?:bee\s?venom|пчелна отрова)\s+(?:2\s*\+\s*1|3\s*\+\s*2)(?:\s*бр\.?)?$/.test(n) && o.shop==="bg" && sku==="bv-gel")kinds.add("gel");
+    else {
+      const kind=itemProduct(n,true);
+      if(!kind)return null;
+      kinds.add(kind);
+    }
+  }
+  if(kinds.size===1)return [...kinds][0];
+  if(kinds.size===2 && kinds.has("cards") && kinds.has("book"))return "cardsBook";
+  if(kinds.size===2 && kinds.has("gel") && kinds.has("cream"))return "gelCream";
+  return null;
+}
+
+const linkLabels:Record<Cue,string[]> = {
+  cards:["Картите пътуват. Проследете ги →","Картите пътуват. Проследете →"],
+  cardsBook:["Картите и книгата пътуват →"],
+  exam:["Пробната матура е на път →"],
+  book:["„Литературни досиета“ пътува →"],
+  gel:["Гелът с пчелна отрова пътува →"],
+  berberine:["Бербериновите лепенки пътуват →","Лепенките с берберин пътуват →"],
+  spray:["Спреят с пчелна отрова пътува →","Спреят BeeVenom е на път →"],
+  cream:["Кремът с пчелна отрова пътува →","Кремът BeeVenom е на път →"],
+  gelCream:["Гелът и кремът пътуват →"],
+  beePatches:["Пластирите BeeVenom пътуват →"],
+  legGel:["Гелът за крака е на път →"],
+  chestnut:["Кремът с конски кестен пътува →","Кремът с кестен пътува →"],
+  patches:["Лепенките Ви са на път →"],
+  plasters:["Пластирите Ви са на път →"],
+  novel:["Романът пътува към вас →"],
+  printBook:["Книгата пътува към вас →"],
+  otherCream:["Кремът пътува към вас →"],
+  balm:["Балсамът пътува към вас →"],
 };
+
+function orderRef(o:any){
+  const n=String(o?.order_no??"").trim().replace(/^#/,"");
+  return /^(?=.*\d)[A-Za-z0-9][A-Za-z0-9-]{0,39}$/.test(n) ? "№"+n : "";
+}
+
+// Stores without a verified handler receive the carrier and tracking number.
+// Never give a shopper a different store's domain or an internal OrderDesk URL.
+export function bgNumberText(o:any,style="product"){
+  const ref=orderRef(o);
+  if(!ref || !/^\d{6,24}$/.test(o.tracking_no) || !["speedy","econt"].includes(o.courier))return "";
+  const suffix=" "+(o.courier==="speedy"?"Спиди":"Еконт")+" №"+o.tracking_no+".";
+  const cue=style==="product"?dispatchProduct(o):null;
+  const book=/^bookpeek(?: |$)/i.test(o.shop_label||"");
+  const brand=book?"BookPeek":storeLabel(o);
+  const title=cue ? linkLabels[cue][0].replace(/ →$/,".") : "";
+  const label=[title,brand && brand+" "+ref+" е на път.","Поръчка "+ref+" е на път.",brand && brand+" изпрати пратката Ви."].find(x=>x && x.length+suffix.length<=67);
+  return label ? label+suffix : "";
+}
 
 function confirmedCod(o:any,waybill:string){
   const amount=Number(o.waybill?.cod ?? o.waybill_cod);
@@ -170,21 +225,24 @@ function confirmedCod(o:any,waybill:string){
   return hasCod ? `НП ${amount.toFixed(2).replace(".",",")} €.` : "";
 }
 
-/** Only the caller's trusted tracking URL may be used. Never shorten the URL or split the SMS. */
+/** A fixed store host, an intact token, one Mobica part. */
 export function bgLinkText(o:any,link:string,style="product"):string {
-  if(!o || typeof link!=="string" || !/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[a-z0-9_-]+)+$/i.test(link))return "";
+  const match=typeof link==="string" && /^https:\/\/(edubel\.bg|zdravets\.eu|beevenombg\.eu)\/#t[A-Za-z0-9]{12}$/.exec(link);
+  if(!o || !match)return "";
   const room=67-1-link.length;
-  const product=style==="product"?shippingProduct(o.items,true):null;
-  const options:string[]=[];
-  if(product){
-    const [phrase,compact]=products[product];
-    options.push(`Поръчката Ви ${phrase} е на път.`,compact,...linkLabels[product]);
-  }else if(style==="cod"){
+  const brand=match[1]==="edubel.bg"?"EDU BEL":match[1]==="zdravets.eu"?"Здравец":"BeeVenom";
+  const ref=orderRef(o);
+  const product=style==="product"?dispatchProduct(o):null;
+  const options=product?[...linkLabels[product]]:[];
+  if(style==="cod"){
     const cod=confirmedCod(o,String(o.tracking_no??"").trim());
-    if(cod)options.push(`Пратката е на път. ${cod}`,cod);
+    if(cod)options.push(brand+" "+ref+". "+cod+" →",ref+" "+cod+" →",brand+" "+cod+" →");
   }
-  if(style!=="brief")options.push("Пратката Ви е на път.", "Пратката е на път");
-  options.push("Проследете пратката си", "Проследете тук", "Проследете");
+  if(ref) {
+    if(style!=="brief")options.push("Поръчка "+ref+" от "+brand+" пътува →",brand+" "+ref+" е на път →");
+    options.push(brand+" "+ref+" →","Поръчка "+ref+" →");
+  }
+  options.push(brand+" изпрати поръчката Ви →",brand+" – проследяване →");
   const label=options.find(t=>t.length<=room);
   return label ? label+" "+link : "";
 }

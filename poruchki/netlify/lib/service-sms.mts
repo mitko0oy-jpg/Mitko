@@ -6,7 +6,7 @@ import { bad, env, forbidden, HttpError, tooMany } from "./http.mts";
 import { getSetting, hit, one } from "./db.mts";
 import { cKey, companyId, ENV_COMPANY } from "./tenant.mts";
 import { MARKETS } from "./countries.mts";
-import { bgLinkText, bgShippingText, serviceTexts, orderMarket, smsDestination } from "./sms-markets.mts";
+import { bgLinkText, bgNumberText, bgShippingText, serviceTexts, orderMarket, smsDestination } from "./sms-markets.mts";
 import { demoLink, parcelLink } from "./parcel-link.mts";
 import { MOBICA_EUR, mobicaCredit, selectMobica, submitMobicaOrder } from "./mobica.mts";
 import { smsParts } from "./sms.mts";
@@ -72,13 +72,17 @@ export async function dispatchNotice(host:string){
 export async function serviceSettings(user:Actor) {
   if(companyId()!==ENV_COMPANY)return null;
   const cfg=await dispatchConfig();
-  const example=(courier:string,style:string)=>{
-    const o={shop_label:"BeeVenom BG",order_no:"1234",tracking_no:"12345678901",courier,tracking_source:"own",waybill_no:"12345678901",waybill_cod:24.80,
-      items:[{name:courier==="speedy"?"BeeVenom Гел за стави с пчелна отрова":"Лепенки с берберин за апетит и метаболизъм (30 бр.)",qty:1,total:19.90}]};
-    return cfg.provider==="mobica" ? bgLinkText(o,demoLink,style) : bgShippingText(o,style);
+  const example=(courier:string,style:string,cards=false)=>{
+    const shop_domain=cards?"edubel.bg":courier==="speedy"?"beevenombg.eu":"zdravets.eu";
+    const o={shop_domain,shop_label:cards?"EduBel":courier==="speedy"?"BeeVenom BG":"Здравец",order_no:"1234",tracking_no:"12345678901",courier,tracking_source:"own",waybill_no:"12345678901",waybill_cod:24.80,
+      items:[{name:cards?"Литература + Български език + Математика":courier==="speedy"?"BeeVenom Гел за стави с пчелна отрова":"Лепенки с берберин за апетит и метаболизъм (30 бр.)",qty:1,total:19.90}]};
+    return cfg.provider==="mobica" ? bgLinkText(o,demoLink(shop_domain),style) : bgShippingText(o,style);
   };
   return {...cfg,canManage:owner(user),markets:(cfg.provider==="mobica"?["BG"]:routes).map(cc=>MARKETS[cc].name),
-    examples:Object.fromEntries(styles.map(style=>[style,["speedy","econt"].map(courier=>example(courier,style))]))};
+    examples:Object.fromEntries(styles.map(style=>[style,[
+      ...(cfg.provider==="mobica" && style==="product"?[example("speedy",style,true)]:[]),
+      example("speedy",style),example("econt",style)
+    ]]))};
 }
 async function account(){
   const d=await remote({op:"status"});
@@ -209,6 +213,7 @@ export async function serviceDraft(o:any,now=new Date()){
     throw bad("duplicate",why.duplicate);
   const trackingLink=mobica && key==="shipped" ? await parcelLink(o) : null;
   const text=trackingLink ? bgLinkText(o,trackingLink,cfg.style)
+    : mobica && key==="shipped" ? bgNumberText(o,cfg.style)
     : serviceTexts({...o,shipStyle:cfg.style,shipLimit:mobica?67:70},cc)[key];
   if(!text||text.length>280)throw bad("template","Провери името на магазина и номера на поръчката.");
   const count=smsParts(text);
@@ -234,7 +239,7 @@ export async function sendDispatch(o:any,since:string,clock:()=>Date) {
   if(!draft || draft.key!=="shipped" || draft.cc!=="BG" || o.shop_region!=="bg" ||
     !["speedy","econt"].includes(o.courier) || o.parcel_status!=="in_transit" || !o.tracking_no)
     throw bad("stage","Няма потвърдено изпращане в България.");
-  if(draft.parts!==1 || (draft.provider==="mobica" ? !draft.trackingLink : !draft.text.includes(o.tracking_no)))
+  if(draft.parts!==1 || (!draft.trackingLink && !draft.text.includes(o.tracking_no)))
     throw bad("template_size","Провери текста и проследяването на пратката.");
   return submitDraft(o,draft,null,{since,clock});
 }

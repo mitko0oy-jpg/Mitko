@@ -19,6 +19,10 @@ const config = {enabled:true,shippedBG:true,since:'2026-12-17T09:00:00Z',style:'
 const order = {id:1,shop:'bg',shop_label:'BeeVenom BG',shop_region:'bg',order_no:'1500',phone:'0888000001',stage:'new'};
 const shipment = {...order,stage:'shipped',courier:'speedy',tracking_no:'700001',tracking_source:'own',
   parcel_status:'in_transit',items:[{name:'BeeVenom Care Gel'}]};
+// The store reads the private reference from its fragment. Old /t/ links
+// must still work when recipients open messages from before the rollout.
+const legacy = url => url.replace(/^https:\/\/[a-z.]+\/#t/,'https://desk.invalid/t/');
+const resolveLink = (url,origin=new URL(url).origin) => parcel(new Request(legacy(url)+'?store=1',{headers:{origin}}),{});
 const choice = {provider:'mobica',confirm:true};
 const company = f => withCompany(1,f);
 const link = () => mobicaAdmin(owner,'mobica-connect',login);
@@ -69,6 +73,7 @@ before(async()=>{
     SELECT n,'bg',n,(1499+n)::text,now(),current_date,'new','Test','0888000001','','[]'::jsonb FROM generate_series(1,2) n`);
 });
 beforeEach(async()=>{
+  await q("UPDATE shops SET domain='zdravets.eu' WHERE id='bg'");
   await q('TRUNCATE settings, rate_hits, order_events, optouts, parcel_sms_links');
   await q("UPDATE orders SET courier='speedy', tracking_no='700001', parcel_status='in_transit', cb_status='shipped'");
   await setSetting('service_sms@1',config);
@@ -151,9 +156,16 @@ test('automatic Mobica dispatch recognises the product and protects a shared way
   await q('DELETE FROM rate_hits');
   await assert.rejects(run(2),{code:'duplicate'});
   assert.equal(sends.length,1);
-  assert.match(sends[0].message,/^Гелът е на път\. https:\/\/mitko-poruchki\.netlify\.app\/t\/[a-zA-Z0-9]{12}$/);
+  assert.match(sends[0].message,/^Гелът с пчелна отрова пътува → https:\/\/zdravets\.eu\/#t[a-zA-Z0-9]{12}$/);
   assert.ok(sends[0].message.length<=67);
-  const redirect=await parcel(new Request(sends[0].message.split(' ').pop()),{});
+  const smsURL=sends[0].message.split(' ').pop();
+  const response=await resolveLink(smsURL);
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get("access-control-allow-origin"),"https://zdravets.eu");
+  assert.deepEqual(await response.json(),{url:"https://www.speedy.bg/bg/track-shipment?shipmentNumber=700001"});
+  assert.equal((await resolveLink(smsURL,"https://edubel.bg")).status,404);
+  assert.equal((await resolveLink(smsURL,"https://zdravets.eu.invalid")).status,403);
+  const redirect=await parcel(new Request(legacy(smsURL)),{});
   assert.equal(redirect.status,302);
   assert.equal(redirect.headers.get('location'),'https://www.speedy.bg/bg/track-shipment?shipmentNumber=700001');
   const events = await records();
@@ -248,9 +260,9 @@ test('Mobica previews and thank-you note describe one short link, without alloca
   assert.equal(await dispatchNotice('www.zdravets.eu'),'link');
   assert.equal(await dispatchNotice('zdravets.eu.example.invalid'),null);
   for(const sample of Object.values(settings.examples).flat()){
-    assert.match(sample,/ https:\/\/mitko-poruchki\.netlify\.app\/t\/[a-zA-Z0-9]{12}$/);
+    assert.match(sample,/ https:\/\/(?:edubel\.bg|beevenombg\.eu|zdravets\.eu)\/#tExample12345$/);
     assert.ok(sample.length<=67);
-    assert.doesNotMatch(sample,/12345678901|№/);
+    assert.doesNotMatch(sample,/12345678901|mitko|netlify/);
   }
   assert.equal((await q('SELECT * FROM parcel_sms_links')).length,0);
   assert.equal(sends.length,0);
@@ -263,13 +275,14 @@ test('Econt preview, manual send and automatic follow-up share one short link an
   await q("UPDATE orders SET courier='econt',tracking_no=$1 WHERE id=1",[o.tracking_no]);
   const [a,b]=await Promise.all([serviceDraft(o,today),serviceDraft(o,today)]);
   assert.equal(a.trackingLink,b.trackingLink);
-  assert.equal(a.text,'Лепенките пътуват '+a.trackingLink);
-  assert.equal(a.text.length,67);
+  assert.equal(a.text,'Бербериновите лепенки пътуват → '+a.trackingLink);
+  assert.equal(a.text.length,66);
+  assert.deepEqual(await (await resolveLink(a.trackingLink)).json(),{url:'https://www.econt.com/services/track-shipment/'+o.tracking_no});
   assert.equal(a.parts,1);
   assert.equal(a.revision,b.revision);
   assert.equal(sends.length,0);
   for(const method of ['GET','HEAD']){
-    const r=await parcel(new Request(a.trackingLink+'?url=https://example.invalid/',{method}),{ip:'127.0.0.1'});
+    const r=await parcel(new Request(legacy(a.trackingLink)+'?url=https://example.invalid/',{method}),{ip:'127.0.0.1'});
     assert.equal(r.status,302);
     assert.equal(r.headers.get('location'),'https://www.econt.com/services/track-shipment/'+o.tracking_no);
     assert.match(r.headers.get('cache-control'),/no-store/);
@@ -282,13 +295,13 @@ test('Econt preview, manual send and automatic follow-up share one short link an
   assert.equal(sends.length,1);
   assert.equal((await records())[0].info.costEur,0.049);
   await q("UPDATE orders SET parcel_status='at_office' WHERE id=1");
-  assert.equal((await parcel(new Request(a.trackingLink),{})).status,302);
+  assert.equal((await parcel(new Request(legacy(a.trackingLink)),{})).status,302);
 }));
 
 test('links expire, never point to a replacement, and reject foreign or arbitrary destinations',()=>company(async()=>{
   await start();
   const a=await serviceDraft(shipment,today);
-  const open=(url,method='GET')=>parcel(new Request(url,{method}),{ip:'127.0.0.1'});
+  const open=(url,method='GET')=>parcel(new Request(legacy(url),{method}),{ip:'127.0.0.1'});
   await assert.rejects(withCompany(2,()=>parcelLink(shipment)),{status:403});
   await assert.rejects(company(async()=>{enterShops(['other']);return parcelLink(shipment);}),{code:'stage'});
   for(const url of [a.trackingLink+'/more',a.trackingLink.slice(0,-1),a.trackingLink+'b',
@@ -321,7 +334,46 @@ test('shipment changed during balance check blocks submission and cannot retarge
   const draft=await serviceDraft(shipment,today);
   balanceGate=()=>q("UPDATE orders SET courier='econt' WHERE id=1");
   await assert.rejects(sendDispatch(shipment,config.since,()=>today),{code:'stage'});
-  assert.equal((await parcel(new Request(draft.trackingLink),{})).status,404);
+  assert.equal((await parcel(new Request(legacy(draft.trackingLink)),{})).status,404);
   assert.equal(sends.length,0);
   assert.equal((await records()).length,0);
+}));
+
+test('the three-deck order with free PDFs resolves to an EDU BEL link in one part',()=>company(async()=>{
+  await start();
+  await q("UPDATE shops SET domain='edubel.bg' WHERE id='bg'");
+  const edu={...shipment,shop_domain:'edubel.bg',shop_label:'EduBel (edubel.bg)',items:[
+    {name:'Литература + Български език + Математика',qty:1,total:49.80},
+    {name:'Решения на задачите по математика (PDF)',qty:1,total:0},
+    {name:'Подарък: 100 въпроса и задачи – интерактивен PDF',qty:1,total:0}
+  ]};
+  const draft=await serviceDraft(edu,today);
+  assert.ok(draft.trackingLink.startsWith("https://edubel.bg/#t"));
+  assert.equal(draft.text,"Картите пътуват. Проследете ги → "+draft.trackingLink);
+  assert.equal(draft.text.length,65);
+  assert.equal(draft.parts,1);
+  assert.deepEqual(await (await resolveLink(draft.trackingLink)).json(),{url:"https://www.speedy.bg/bg/track-shipment?shipmentNumber=700001"});
+  await sendDispatch(edu,config.since,()=>today);
+  assert.equal(sends[0].message,draft.text);
+  await assert.rejects(sendDispatch(edu,config.since,()=>today),{code:'duplicate'});
+  assert.equal(sends.length,1);
+}));
+
+test('a shop without a verified redirect sends one intact courier reference and no internal address',()=>company(async()=>{
+  await start();
+  await q("UPDATE shops SET domain='bookpeek.eu' WHERE id='bg'");
+  const o={...shipment,shop_label:'BookPeek BG',items:[{name:'„Седем дни“'}]};
+  const draft=await serviceDraft(o,today);
+  assert.equal(draft.trackingLink,null);
+  assert.equal(draft.text,'Романът пътува към вас. Спиди №700001.');
+  await sendDispatch(o,config.since,()=>today);
+  assert.equal(sends[0].message,draft.text);
+  assert.equal(sends.length,1);
+}));
+
+test('if the store changes while reserving a message, the mismatched domain cannot be sent',()=>company(async()=>{
+  await start();
+  balanceGate=()=>q("UPDATE shops SET domain='edubel.bg' WHERE id='bg'");
+  await assert.rejects(sendDispatch(shipment,config.since,()=>today),{code:'template_size'});
+  assert.equal(sends.length,0);
 }));

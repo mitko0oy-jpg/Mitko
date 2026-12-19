@@ -108,7 +108,7 @@ export async function openSms(orderId) {
 function serviceWindow(d, orderId, data) {
   const mobica = data.provider === "mobica";
   const canTrack = mobica && data.key === "shipped" && typeof data.trackingLink === "string" &&
-    /^https:\/\/mitko-poruchki\.netlify\.app\/t\/[a-zA-Z0-9]{12}$/.test(data.trackingLink) &&
+    /^https:\/\/(?:edubel\.bg|beevenombg\.eu|zdravets\.eu)\/#t[a-zA-Z0-9]{12}$/.test(data.trackingLink) &&
     data.text.endsWith(data.trackingLink);
   const provider = mobica ? "Mobica" : "Zadarma";
   const price = data.prices.map(n => Number(n).toFixed(mobica ? 3 : 2).replace(".", ",")).join("–");
