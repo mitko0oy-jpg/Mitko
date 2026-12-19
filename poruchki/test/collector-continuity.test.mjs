@@ -62,11 +62,47 @@ test("dispatch note appears once on physical confirmations only and follows the 
     }
     assert.deepEqual(await thankPage(host,path,null,kind),[]);
     assert.match((await thankPage(host,path,"tracking",kind))[0],/SMS с името на куриера/);
+    assert.match((await thankPage(host,path,"link",kind))[0],/SMS с линк за проследяване/);
   }
   assert.deepEqual(await thankPage("edubel.bg","/digitalni/blagodarim","product","edu"),[]);
   assert.deepEqual(await thankPage("zdravets.eu","/kasa","product","checkout"),[]);
   assert.deepEqual(await thankPage("beevenombg.eu.other","/thanks","product","bee"),[]);
   assert.deepEqual(await thankPage("vcelijed.eu","/thanks","product","bee"),[]);
+});
+
+test("storefront tracking keeps the fragment out of analytics, fails closed and only opens the courier",async()=>{
+  async function visit(host,url,status=200,token="Ab1234567890") {
+    const calls=[],moves=[],events=[],notice={};
+    const document={currentScript:{src:"https://desk.test/c.js"},body:{},
+      getElementById:()=>({querySelector:()=>notice})};
+    const fetch=async (u,opts)=>{calls.push([u,opts]);return {status,ok:status===200,json:async()=>({url})}};
+    const location={hash:"#t"+token,pathname:"/",hostname:host,protocol:"https:",replace:u=>moves.push(u)};
+    const history={replaceState:(state,title,path)=>events.push(path)};
+    const sessionStorage=storage(),localStorage=storage();
+    runInNewContext(script,{window:{fetch,JSON},document,location,history,fetch,URL,sessionStorage,localStorage,setTimeout(){}});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(localStorage.values.size,0);
+    assert.equal(sessionStorage.values.size,0);
+    return {calls,moves,events,message:notice.textContent};
+  }
+  const targets=["https://www.speedy.bg/bg/track-shipment?shipmentNumber=700001","https://www.econt.com/services/track-shipment/7000012345678"];
+  for(const host of ["edubel.bg","www.zdravets.eu","beevenombg.eu"])for(const target of targets){
+    const r=await visit(host,target);
+    assert.deepEqual(r.events,["/"]);
+    assert.deepEqual(r.moves,[target]);
+    assert.equal(r.calls.length,1);
+    assert.equal(r.calls[0][0],"https://desk.test/t/Ab1234567890?store=1");
+    assert.equal(r.calls[0][1].credentials,"omit");
+    assert.equal(r.calls[0][1].referrerPolicy,"no-referrer");
+  }
+  assert.equal((await visit("edubel.bg.invalid",targets[0])).calls.length,0);
+  assert.equal((await visit("edubel.bg",targets[0],200,"123/456")).calls.length,0);
+  for(const target of ["https://www.speedy.bg.other.invalid/bg/track-shipment?shipmentNumber=123456",targets[0]+"&redirect=other","javascript:alert(1)"]){
+    assert.deepEqual((await visit("edubel.bg",target)).moves,[]);
+  }
+  const missing=await visit("edubel.bg",targets[0],404);
+  assert.deepEqual(missing.moves,[]);
+  assert.match(missing.message,/изтекъл/);
 });
 
 // One browser tab, a fresh execution of the actual storefront script on each page.

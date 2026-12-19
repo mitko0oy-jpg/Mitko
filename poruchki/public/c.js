@@ -24,6 +24,62 @@
     var me = document.currentScript;
     if (!me || !window.fetch || !window.JSON) return;
     var base = new URL(me.src).origin;
+    // Handle a store tracking link before collecting a visit. The fragment
+    // isn't sent to the storefront server. Discard it before any other work.
+    var tracking = /^#t([a-zA-Z0-9]{12})$/.exec(location.hash);
+    if (tracking && location.pathname === "/" && location.protocol === "https:" &&
+        /^(?:www\.)?(?:edubel\.bg|beevenombg\.eu|zdravets\.eu)$/.test(location.hostname)) {
+      try { history.replaceState(null, "", "/"); } catch (e) {}
+      var showTracking = function (message) {
+        if (!document.body) {
+          document.addEventListener("DOMContentLoaded", function () { showTracking(message); }, {once:true});
+          return;
+        }
+        var box = document.getElementById("od-shipment");
+        if (!box) {
+          box = document.createElement("section");
+          box.id = "od-shipment";
+          box.style.cssText = "position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;padding:24px;text-align:center;background:#f7faf9;color:#153333;font:17px/1.5 system-ui,sans-serif";
+          var title = document.createElement("strong");
+          title.textContent = "Проследяване на пратка";
+          title.style.fontSize = "24px";
+          box.appendChild(title);
+          var status = document.createElement("span");
+          status.setAttribute("role","status");
+          status.style.maxWidth = "440px";
+          box.appendChild(status);
+          var back = document.createElement("a");
+          back.textContent = "Към магазина";
+          back.href = "/";
+          back.style.cssText = "color:#07594d;text-decoration:underline";
+          box.appendChild(back);
+          document.body.appendChild(box);
+        }
+        box.querySelector('[role="status"]').textContent = message;
+      };
+      showTracking("Отваряме страницата на куриера…");
+      var resolved = false;
+      var unavailable = function () {
+        if (!resolved) showTracking("В момента няма връзка с куриера. Отворете линка от SMS-а отново след малко.");
+      };
+      setTimeout(unavailable, 10000);
+      fetch(base + "/t/" + tracking[1] + "?store=1", {credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store",redirect:"error"})
+        .then(function (res) {
+          if (res.status === 404) return null;
+          if (!res.ok) throw Error();
+          return res.json();
+        }).then(function (result) {
+          if (!result) {
+            showTracking("Линкът е невалиден или е изтекъл. Свържете се с магазина.");
+          } else if (result.example === true && tracking[1] === "Example12345") {
+            showTracking("Това е примерен линк. При изпращане ще получите личен линк към Спиди или Еконт.");
+          } else if (typeof result.url === "string" && /^https:\/\/(?:www\.speedy\.bg\/bg\/track-shipment\?shipmentNumber=|www\.econt\.com\/services\/track-shipment\/)\d{6,24}$/.test(result.url)) {
+            location.replace(result.url);
+          } else throw Error();
+          resolved = true;
+        }).catch(unavailable);
+      return;
+    }
     var api = base + "/api/collect";
     var newId = function () {
       return (Date.now().toString(36) + Math.random().toString(36).slice(2, 12)).slice(0, 30);
@@ -610,7 +666,7 @@
       // Delivery information only on a confirmed physical order. The shop
       // loads its thank-you block asynchronously. No order data or storage.
       var dispatchNote = function (mode) {
-        if (mode !== "product" && mode !== "tracking") return;
+        if (mode !== "product" && mode !== "tracking" && mode !== "link") return;
         var host = location.hostname.toLowerCase().replace(/^www\./, "");
         var edu = host === "edubel.bg" || host === "edubel.site";
         var zn = host === "zdravets.eu";
@@ -618,7 +674,8 @@
         var path = location.pathname.toLowerCase();
         if (/digital|trenazhor|izteglyane|download|upsell|downsell/.test(path)) return;
         var success = /thank|blagodar|success|uspeshn|благодар|успешн/i.test(decodeURIComponent(path));
-        var info = mode === "product" ? "името на продукта или магазина, куриера и номера на товарителницата." :
+        var info = mode === "link" ? "линк за проследяване на пратката в Спиди или Еконт." :
+          mode === "product" ? "името на продукта или магазина, куриера и номера на товарителницата." :
           "името на куриера и номера на товарителницата.";
         var place = function () {
           if (document.querySelector("[data-od-dispatch]")) return true;

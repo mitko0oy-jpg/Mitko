@@ -4,6 +4,14 @@ import { bad, forbidden } from "./http.mts";
 import { companyId, ENV_COMPANY, shopScopeSql } from "./tenant.mts";
 import { isCourier, trackingUrl } from "./couriers.mts";
 
+// Only storefronts with the tracking handler installed. Never construct a
+// public URL from an unverified Host, CRM field or third-party shortener.
+export function trackingHost(domain:string) {
+  const host=String(domain||"").trim().toLowerCase().replace(/^https?:\/\//,"").replace(/^www\./,"").replace(/\/$/,"");
+  if(host==="edubel.site")return "edubel.bg";
+  return ["edubel.bg","beevenombg.eu","zdravets.eu"].includes(host) ? host : "";
+}
+
 // Use the deployed site, never a request Host, shop field or third-party URL shortener.
 const prefix = "https://mitko-poruchki.netlify.app/t/";
 const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -50,8 +58,9 @@ export async function checkParcelMessage(query:Q, m:{message:string;orderId:numb
   if(!ok)throw bad("stage","Товарителницата е променена или линкът е изтекъл.");
 }
 
-export async function parcelDestination(token:string) {
+export async function parcelDestination(token:string,store?:string) {
   if(!/^[A-Za-z0-9]{12}$/.test(token))return null;
-  const row=await one<{courier:string;waybill:string}>("SELECT l.courier,l.waybill"+current,[ENV_COMPANY,token]);
-  return row ? trackingUrl(row.courier,row.waybill) : null;
+  const row=await one<{courier:string;waybill:string;domain:string}>("SELECT l.courier,l.waybill,s.domain"+current,[ENV_COMPANY,token]);
+  if(!row || (store!==undefined && (!store || trackingHost(row.domain)!==store)))return null;
+  return trackingUrl(row.courier,row.waybill);
 }
