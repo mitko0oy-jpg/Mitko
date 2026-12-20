@@ -700,6 +700,7 @@ function renderSmile(p, s) {
 }
 
 function renderLanding(p) {
+  if(p.id==='ghk' && mountGhkWinter(p)) return;
   if (p.id !== 'ghk' && typeof SMILE === 'object' && SMILE[p.id]) return renderSmile(p, SMILE[p.id]);
   const d = LANDING[p.id] || {};
   const c = CAT_LANDING[p.cat] || {};
@@ -1045,8 +1046,7 @@ function renderLanding(p) {
     + ingsHtml + (d.ingBanner ? `<section class="bv-situ"><div class="bv-wrap"><figure class="bv-banner"><img src="${d.ingBanner}" alt="Активните съставки" loading="lazy" decoding="async"></figure></div></section>` : '') + usesHtml + layersHtml + vs + howHtml + tlHtml + revHtml
     + (packs ? offers('bv-offers-2', `Вземи своя комплект <em class="bv-accent">още днес</em>`) : '')
     + faq + final;
-  if (p.id === 'ghk') mountGhk(root,p,ghkMarkup(),initGhkMedia);
-  else bindTop(root,p);
+  bindTop(root,p);
 
   // бутоните на офертите → количката на ConvertBuilder и към поръчката
   $$('[data-bv-buy]', root).forEach(b => b.addEventListener('click', () => {
@@ -2291,648 +2291,231 @@ function renderHomeBv() {
 
 
 /* GHK-Cu · Christmas product page */
-// Called instead of bindTop for ghk only. Keep the store's selectors, pricing,
-// cart, tracking and optional extras in the same closure as all other products.
-function mountGhk(root, p, markup, init) {
-  const top = $('#sp-top', root), config = $('.sp-opts-data', root);
-  const opts = config && JSON.parse(config.textContent).opts;
-  const old = top && $('.sp-top__grid', top);
-  const compatible = old && [10,57,58].every((store,i) =>
-    opts?.some(o => o.key === 'ghk'+(i+1) && o.store === store &&
-      money(o.price) === [17.90,27.90,37.90][i]));
-  if (!compatible) return bindTop(root,p);
 
-  top.insertAdjacentHTML('beforeend', markup);
-  const ui = $('#zn60',top), get = s => $(s,ui);
-  const initialShip = local.get('zn_ship',null);
-  const office = initialShip === 'speedy' ? 'speedy' : 'econt';
-  try {
-    get('[name=zd][value='+(initialShip === 'address' ? 'home' : 'office')+']').checked = true;
-    init();
-  } catch (error) {
-    ui?.remove();
-    console.error('GHK', error);
-    return bindTop(root,p);
-  }
-  // Only the native controls required by bindTop stay in the hidden grid.
-  top.className = 'ghk-store';
-  old.hidden = true;
-  const sticky = $('.sp-sticky',root);
-  if (sticky) old.append(sticky);
-  $$('.sp-slide,.sp-gallery__thumbs,.sp-acc,h1,.sp-ctas button,.sp-sticky button',old).forEach(n => n.remove());
-  for (const n of [...root.children]) {
-    if (n !== top && n !== config && !n.matches('svg,#bv-otzivi,.bv-more,.bv-disclaimer')) n.remove();
-  }
-  // Keep the entry points of older links to the product, including ads.
-  const targets = {'bv-offers':'price','bv-offers-2':'price','zn-oferti':'price',
-    'bv-formula':'formula','bv-sastav':'formula','bv-faq':'questions'};
-  for (const [id,target] of Object.entries(targets)) {
-    const alias = document.createElement('div');
-    alias.id = id;
-    get('#'+target)?.before(alias);
-  }
-  const note = get('.total .note');
-  get('.ghk-extra').append(...$$('.sp-gift,.sp-addon',old));
-  const gift = get('.sp-ghalf__h');
-  if (gift) gift.textContent = 'Към трите балсама можеш да добавиш един продукт с до 50% отстъпка';
-  const hint = get('[data-gift-no] span');
-  if (hint) hint.textContent = 'Към комплекта от 3 балсама можеш да добавиш един продукт с до 50% отстъпка.';
-  const r = () => $('.sp-opt input[value="ghk'+get('[name=zp]:checked').value+'"]',top);
-  const ship = () => get('[name=zd]:checked').value === 'home' ? 'address' : office;
-  let redraw = () => {};
-  const draw = (x,q,extras) => {
-    const home = ship() === 'address', sum = home ? q.address : q.office;
-    const fee = money(sum-q.sub), mixed = q.prior || extras.length > 0;
-    get('.qty').textContent = mixed ? 'Всички продукти' : x.label;
-    get('.amt').textContent = fmt(q.sub);
-    get('.way').textContent = home ? 'До адрес' : 'До офис';
-    get('.fee').textContent = fee ? fmt(fee) : 'Безплатно';
-    get('.all').textContent = fmt(sum);
-    get('.compare').hidden = mixed;
-    get('.ghk-options summary').textContent = extras.length ? 'Допълнителни продукти ('+extras.length+')' : x.store===58 ? 'Добави продукт с до 50% отстъпка' : 'Добави още продукти по желание';
-    note.textContent = q.prior ? 'Сумата включва и продуктите в количката ти.' : 'Плащаш при получаване.';
-  };
-  top.drawGhkQuote = (x,q,extras) => { redraw = () => draw(x,q,extras); redraw(); };
-  bindTop(root,p);
-  const sync = () => {
-    const radio = r();
-    if (!radio.checked) { radio.checked = true; radio.dispatchEvent(new Event('change',{bubbles:true})); }
-  };
-  sync();
-  ui.addEventListener('change', e => {
-    if (e.target.name === 'zp') sync();
-    if (e.target.name === 'zd') local.set('zn_ship',ship());
-  },true);
-  // Redraw the delivery split without firing extra analytics.
-  ui.addEventListener('change', e => {
-    if (e.target.matches('[name=zd],[name=zp]')) redraw();
-  });
-  ui.addEventListener('click', e => {
-    if (!e.target.closest('[data-sp-buy],[data-sp-add]')) return;
-    sync();
-    local.set('zn_ship',ship());
-  },true);
+// GHK-Cu storefront. Its private stylesheet cannot alter other products or ConvertBuilder's checkout.
+function mountGhkWinter(p) {
+ const opts=PACKS[p.packs], product=$('#product');
+ if(!product || !product.attachShadow || ![10,57,58].every((store,i)=>opts?.some(o=>o.key==='ghk'+(i+1) && o.store===store && money(o.price)===[17.9,27.9,37.9][i])))return false;
+ const mount=document.createElement('div'), sheet=document.createElement('style'), data=document.createElement('script')
+ mount.id='ghk-shop'
+ const shop=mount.attachShadow({mode:'open'})
+ sheet.textContent="@font-face{font-family:ZNGHKMontserrat;src:url(https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/700Bold.woff);font-weight:700 950;font-display:swap}\n@font-face{font-family:ZNGHKMontserrat;src:url(https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/700Bold_Italic.woff);font-style:italic;font-weight:700 950;font-display:swap}\n@font-face{font-family:ZNGHKMontserrat;src:url(https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/400Regular.woff);font-weight:400 600;font-display:swap}\n@font-face{font-family:ZNGHKManrope;src:url(https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/Manrope_400Regular.woff);font-weight:400 500;font-display:swap}\n@font-face{font-family:ZNGHKManrope;src:url(https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/Manrope_700Bold.woff);font-weight:600 900;font-display:swap}\n\n#znl.zn-ghk-winter>[data-zn-header],#znl.zn-ghk-winter>[data-zn-footer],#znl.zn-ghk-winter>.mbar{display:none!important}\n#znl.zn-ghk-winter,#znl.zn-ghk-winter .zn-main,#znl.zn-ghk-winter #product,#znl.zn-ghk-winter #ghk-shop{display:block!important;float:none!important;margin:0!important;padding:0!important;width:100%!important;max-width:none!important;min-height:0!important;overflow:visible!important}\n#znl.zn-ghk-winter #ghk-shop{font-feature-settings:normal;letter-spacing:normal;text-align:left;text-transform:none;white-space:normal}\nhtml:has(#znl.zn-ghk-winter){scroll-behavior:auto}body:has(#ghk-shop[data-modal]){overflow:hidden}\n"
+ data.className='sp-opts-data'
+ data.type='application/json'
+ data.textContent=JSON.stringify({opts,sel:'ghk'+(location.hash.match(/^#product-([123])$/)?.[1]||3)})
+ let begin,api
+ try {
+  shop.innerHTML="<style>:host{--ink:#16233f;--blue:#5e8fc6;--pale:#edf3fa;--muted:#43536a;--line:#dce4ef;--wide:min(1144px,100% - 80px);--heading:ZNGHKMontserrat,ZNGHKManrope,Arial,sans-serif}\n*,*:before,*:after{box-sizing:border-box}\n[hidden]{display:none!important}\nsection,footer{scroll-margin-top:74px}\n:host{display:block;margin:0;background:var(--pale);color:var(--ink);font:16px/1.53 ZNGHKManrope,system-ui,sans-serif;-webkit-font-smoothing:antialiased}\nh1,h2,h3,p{margin:0}\na,button{font:inherit;color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}\nbutton{border:0;cursor:pointer;background:none;padding:0}\n:focus-visible{outline:3px solid #3773bb;outline-offset:3px}\nsvg.ic{display:block;width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;flex:none}\n.frame,.slim{width:var(--wide);margin-inline:auto}\n.slim{max-width:720px}\n.brand{font:800 22px/1 var(--heading);letter-spacing:.085em;-webkit-text-stroke:.62px}\n.promo{display:block;background:#10182d;color:white;text-align:center;padding:10px 0;font:700 13px/17px var(--heading);letter-spacing:.11em}\n.topnav{background:#fff;position:sticky;z-index:11;top:0;box-shadow:0 1px 5px #1425410a}\n.topnav .frame{height:52px;display:flex;align-items:center;justify-content:space-between}\n.toggle{display:none}\n.icons,nav,.icons>*{display:flex;align-items:center}\n.icons>*{width:42px;height:42px;justify-content:center;position:relative}\nnav{font-size:14px;font-weight:700;gap:26px}\nnav a:hover,.drawer a:hover{color:#4b7fbc}\nnav .tab{background:var(--ink);color:#fff;border-radius:22px;padding:5px 15px}\nnav .tab:hover{color:white;background:#2c4774}\n.count{position:absolute;background:var(--ink);color:white;display:grid;place-items:center;right:2px;top:1px;width:17px;height:17px;border-radius:100%;font-size:11px}\n.hero{background:#b3cae5;overflow:hidden;background-image:linear-gradient(112deg,#b3c9e3 34%,#9fbfe4 74%,#afc8e5)}\n.heroInner{max-width:1450px;display:grid;grid-template-columns:42% 58%;height:clamp(580px,40vw,680px);margin:auto;align-items:center}\n.mainOffer{position:relative;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;z-index:1}\n.pill{display:inline-flex;align-items:center;justify-content:center;background:white;border-radius:50px;padding:9px 16px;box-shadow:0 6px 21px #1e40741c;font-size:14px;font-weight:700;gap:9px}\n.pill .ic{color:#b7832c;width:19px;height:19px}\n.hero h1{font:900 clamp(54px,5.08vw,74px)/.95 var(--heading);letter-spacing:-.03em;-webkit-text-stroke:.035em}\n.hero h1 em{display:block;font-size:.6em;letter-spacing:-.01em;color:#527fb8;margin-bottom:.09em}\n.ribbon{display:flex;justify-content:center;align-items:center;background:var(--ink);color:#fff;clip-path:polygon(0 0,100% 0,96% 50%,100% 100%,0 100%,4% 50%);font:800 20px/1.12 var(--heading);gap:10px;min-height:75px;padding:15px 32px;-webkit-text-stroke:.4px}\n.ribbon b{color:#c3d7ee;font-size:1.4em;font-weight:900;-webkit-text-stroke:1px}\n.ribbon i{color:#96b6dc;font-size:.8em;font-style:normal}\n.cta{display:inline-flex;align-items:center;justify-content:center;text-align:center;gap:12px;padding:14px 30px;background:var(--ink);color:white;min-height:56px;border-radius:70px;font-size:14px;letter-spacing:.045em;font-weight:800;text-transform:uppercase;line-height:1.24;box-shadow:0 11px 22px #12213e28;transition:background .22s,transform .25s,box-shadow .25s}\n.cta:hover{background:#273e65;transform:translateY(-2px);box-shadow:0 12px 25px #0e23433a}\n.cta:active{transform:translateY(0)}\n.cta .ic{width:16px;height:16px;stroke-width:3}\n.guar{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;margin-top:-4px}\n.guar .ic{width:17px;height:17px;color:#5273a0}\n.key{position:relative;align-self:stretch;width:100%;height:100%;display:grid;place-items:center}\n.key img{position:absolute;display:block;width:min(100%,clamp(580px,40vw,680px));height:auto;aspect-ratio:1;object-fit:contain;mask-image:linear-gradient(to right,transparent 0%,black 14%,black 84%,transparent 99%),linear-gradient(to bottom,transparent 0%,black 4%,black 92%,transparent);mask-composite:intersect}\n.trustbar{background:linear-gradient(105deg,#182339,#23365c);color:white;text-align:center;padding:16px 0 24px}\n.trustbar>div:first-child,.cap,.itemCode{font:700 12px/1.35 var(--heading);letter-spacing:.155em;color:#527fae;text-transform:uppercase}\n.trustbar>div:first-child{font-size:11px;color:#ccdaef}\n.trio{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:20px 5vw;margin:14px auto 0}\n.trio span{display:inline-flex;align-items:center;justify-content:center;gap:11px;font-weight:700}\n.trio svg{color:#b6ceed}\n.area{padding-block:76px}\n.white{background:white}\nh2{font:800 clamp(32px,3.8vw,42px)/1.08 var(--heading);letter-spacing:-.025em;-webkit-text-stroke:.02em}\n.cap+h2{margin-top:5px}\nh2 em{color:var(--blue)}\nh3{font:800 20px/1.25 var(--heading);letter-spacing:-.017em;-webkit-text-stroke:.22px}\np{color:var(--muted)}\n.offers{overflow:hidden;padding-bottom:58px}\n.rack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:42px auto 0;align-items:stretch}\n.card{min-width:0;position:relative;display:flex;flex-direction:column;background:#fff;border-radius:21px;border:1px solid #dfe7ef;box-shadow:0 7px 25px #17294b0d}\n.cluster{display:flex;align-items:center;justify-content:center;position:relative;isolation:isolate;width:100%;aspect-ratio:1/1;overflow:hidden;background:radial-gradient(ellipse at 42% 34%,#e0edf8,#cfe2f3);border-radius:20px 20px 0 0}\n.cluster img{width:63%;height:auto;display:block;position:relative;transition:transform .6s cubic-bezier(.15,.83,.35,1);filter:drop-shadow(0 16px 11px #1c344b29)}\n.cluster:after{content:'';position:absolute;bottom:15%;width:46%;height:5%;border-radius:100%;filter:blur(10px);background:#263b5436;z-index:-1}\n.cluster.q2 img{width:51%;transform:translate(-3%,7%)}\n.cluster.q2 img+img{margin-left:-17%;transform:translate(5%,-6%);z-index:-1}\n.cluster.q3 img{width:47%;z-index:1;transform:translateY(15%)}\n.cluster.q3 img+img{margin-left:-22%;z-index:2;transform:translateY(-27%) scale(1.05);z-index:0}\n.cluster.q3 img+img+img{z-index:1;transform:translateY(15%)}\n.q3:after,.q2:after{width:72%}\n@media(hover:hover){.cluster:hover img{translate:0 -4px}.cluster img{transition:translate .4s ease}}\n.flag{position:absolute;top:12px;left:12px;text-transform:uppercase;letter-spacing:.08em;font-size:11px;background:var(--ink);font-weight:700;color:white;border-radius:25px;padding:6px 12px;z-index:1}\n.offer3{border:1px solid #151b26;margin-top:12px}\n.offer3 .flag{inset:-14px 15px auto auto;background:linear-gradient(#f9e3a9,#d4aa4f);color:#181d26;border-radius:9px;text-transform:none;font-size:14px;letter-spacing:.015em;box-shadow:0 3px 12px #2426352b}\n.black{border-radius:19px 19px 0 0;min-height:131px;color:#fff;text-align:center;padding:19px 4px 14px;background:linear-gradient(125deg,#151618,#353638 10%,#111 21%,#2e2f30 45%,#151516 58%,#333 71%,#111 90%);display:flex;align-items:center;justify-content:center;flex-direction:column;font:bold 14px/1.3 var(--heading)}\n.black b{font-style:italic;font-size:17px}.black strong{font-size:34px}.black span{color:#efd18d;letter-spacing:.07em;font-size:17px}\n.offer3 .cluster{border-radius:0}\n.cardBody{display:flex;flex-direction:column;flex:1;align-items:flex-start;padding:20px 18px}\n.itemCode{font-size:11px;color:#647484;letter-spacing:.075em;margin-bottom:8px}\n.blacktag{background:#1c1b19;color:#ecd292;border-radius:6px;font-size:14px;font-weight:700;padding:5px 11px;margin-top:7px}\n.card p{font-size:15px;margin-top:7px}\n.badges{display:flex;flex-wrap:wrap;gap:6px;margin:13px 0 23px}\n.badges span{background:var(--pale);border-radius:16px;display:inline-flex;gap:6px;align-items:center;line-height:1.3;font-size:13px;font-weight:600;padding:6px 10px}\n.badges span:before{content:'';width:4px;height:4px;border-radius:4px;background:#6292ba}\n.old{margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px}\n.old strong{font:800 24px/1.2 var(--heading);-webkit-text-stroke:.5px}\ndel{color:#5d687c;font-size:14px}\n.old b{background:#18233a;color:#fff;padding:4px 9px;border-radius:6px;font-size:13px}\n.card .cta{margin-top:17px;width:100%}\n.rackDots{display:none}.note{font-size:13px;display:block;margin-top:17px;line-height:1.55;color:#4e6178}\n.stories{display:grid;grid-template-columns:1.04fr 1fr 1fr;grid-template-rows:auto auto;gap:18px;margin-top:35px}\n.stories article,.ingredients article{border-radius:20px;border:1px solid var(--line);overflow:hidden;background:white;box-shadow:0 6px 21px #0f27410a}\n.stories .leadstory{grid-row:span 2;background:var(--pale);border:0;padding:24px;display:flex;flex-direction:column;justify-content:center}\n.leadstory h3{margin:12px 0 24px;font-size:clamp(20px,2.1vw,27px);line-height:1.26}\n.stories p,.ingredients p{font-size:15px;line-height:1.5;margin-top:10px}\n.leadstory small{color:#4b6178;font-size:13px;margin:9px 0}\n.comparePic{width:100%;aspect-ratio:1.32;position:relative;overflow:hidden;border-radius:13px;--split:48%}\n.comparePic img{display:block;width:100%;height:100%;position:absolute;object-fit:cover}\n.comparePic .dry{clip-path:inset(0 calc(100% - var(--split)) 0 0)}\n.slidebar{position:absolute;height:100%;left:var(--split);background:white;width:2px;box-shadow:0 0 9px #102e4755}\n.slidebar:before{content:'‹  ›';font:bold 20px/1 Arial;display:grid;place-items:center;position:absolute;top:50%;left:1px;translate:-50% -50%;width:38px;height:38px;color:var(--ink);background:white;box-shadow:0 4px 20px #12244238;border-radius:50%}\n.comparePic input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:ew-resize;touch-action:pan-y}\n.comparePic:focus-within{outline:2px solid var(--blue);outline-offset:3px}\n.facePhoto,.elbowstory img{display:block;width:100%;height:190px;object-fit:cover}\n.facePhoto{height:auto;aspect-ratio:1.84;background:url(https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/detail.webp) 0% 12%/202% auto}\n.stories .facestory>div+div,.elbowstory div:not(.cap),.storyMini{padding:21px}\n.storyMini{display:flex;flex-direction:column;justify-content:center}\n.stories .storyMini:nth-child(3){align-self:start}\n.stories article:nth-child(5){grid-row:1/3;grid-column:3;align-self:end}\n.stories article:nth-child(3){grid-column:3;grid-row:1;align-self:start}\n.stories article:nth-child(4){grid-column:2;grid-row:2}\n.stories h3:not(.leadstory h3){margin-top:8px}\n.stories .elbowstory{margin-top:225px}\n.routine{background:linear-gradient(white,var(--pale))}\n.how{position:relative;margin:44px 0 0}\n.how:before{content:'';position:absolute;left:20px;width:2px;top:8px;bottom:40px;background:linear-gradient(#89b5dc,#192949)}\n.how article{position:relative;padding:0 0 37px 70px}\n.how article>b{width:42px;height:42px;display:grid;place-items:center;border-radius:100%;color:white;font:700 19px var(--heading);background:var(--ink);position:absolute;left:0;top:0;box-shadow:0 0 0 6px white}\n.how article:nth-child(4)>b{background:var(--blue)}\n.how h3{margin:6px 0;font-size:23px}\n.howEnd{background:var(--ink);color:white;display:flex;align-items:center;gap:20px;padding:26px;border-radius:22px}\n.howEnd p{margin-top:6px;color:#d9e7fa;font-size:15px}\n.howEnd .cta{background:white;color:var(--ink);flex:none;font-size:13px;padding:12px 21px}\n.two{display:grid;grid-template-columns:1.06fr 1fr;align-items:center;gap:clamp(32px,5vw,88px)}\n.two>div{min-width:0}\n.videoBlock,.originPhoto{position:relative;aspect-ratio:1.12;border-radius:24px;overflow:hidden}\n.videoBlock video,.originPhoto img{width:100%;height:100%;object-fit:cover}\n.videoBlock span,.pause{position:absolute;background:white;border-radius:13px;padding:11px 16px;box-shadow:0 6px 22px #12224125;font-size:13px;line-height:1.25;display:flex;gap:12px;align-items:center}\n.videoBlock .label1{top:18px;left:18px}\n.label1 b{font:800 italic 27px var(--heading)}\n.videoBlock .label2{bottom:18px;left:18px;color:white;background:#16233fd9}\n.videoBlock .pause{bottom:18px;right:18px;border-radius:50px;width:44px;height:44px;display:grid;place-content:center;font-size:19px;font-weight:800}\n.two h2+p,.copyStory p{margin-top:16px}\n.reasonList{display:grid;gap:9px;margin-top:22px}\n.reasonList>div{display:flex;align-items:center;gap:15px;background:white;border:1px solid var(--line);padding:14px 17px;border-radius:15px;font-size:14px;color:var(--muted)}\n.reasonList svg{color:#5485bb}\n.reasonList b{display:block;color:var(--ink);font-size:16px}\n.ingredients{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:32px}\n.ingredients article div+div{padding:18px}\n.ingredients h3{font-size:18px}\n.photo{position:relative;aspect-ratio:1.6;background-image:url(https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/ingredients.webp);background-size:202% 202%;background-color:#cbe1f7}\n.part1{background-position:100% 0}.part2{background-position:0 100%}.part3{background-position:100% 100%}\n.photo span{position:absolute;left:10px;top:10px;font:700 12px var(--heading);padding:7px 10px;background:#fffd;border-radius:50px}\n.originPhoto{aspect-ratio:1.16}\n.copyStory .cta{margin-top:24px}\n.faq{margin-top:30px}\n.faq details{border-top:1px solid var(--line)}\n.faq details:last-child{border-bottom:1px solid var(--line)}\n.faq summary{font-weight:700;cursor:pointer;list-style:none;padding:22px 40px 22px 0;font-size:18px;position:relative}\n.faq summary::-webkit-details-marker{display:none}\n.faq summary:after{content:'+';font:400 27px/1 var(--heading);position:absolute;right:0;color:var(--blue);top:22px}\n.faq details[open] summary:after{content:'−'}\n.faq p{padding:0 20px 24px 0}\n.faq a,.promise p a{text-decoration:underline;text-underline-offset:3px}\n.guarantee{background:linear-gradient(171deg,#ecf2f9,#c4d8ec)}\n.promise{background:white;padding:28px;border-radius:24px;box-shadow:0 9px 34px #16233f17;text-align:center;max-width:500px}\n.promise h2{font-size:clamp(27px,3vw,34px)}\n.promise p{font-size:15px}.promise .cta{width:100%;margin-top:22px}\n.seal{width:133px;aspect-ratio:1;display:grid;place-items:center;background:#e6eff9;border-radius:50%;position:relative;margin:0 auto 22px;box-shadow:0 4px 9px #13254318}\n.seal svg{width:100%;position:absolute;animation:rotate 34s linear infinite;fill:var(--ink);font:800 11px var(--heading);letter-spacing:1px}\n.seal strong{display:grid;place-content:center;width:67%;height:67%;background:var(--ink);color:#fff;border-radius:50%;font:900 36px/.95 var(--heading)}\n.seal small{font-size:13px;letter-spacing:.15em;margin-top:3px}\n@keyframes rotate{to{transform:rotate(360deg)}}\n.endshot{position:relative}\n.endshot .cluster{background:none;aspect-ratio:1.17}\n.endshot b{position:absolute;right:0;top:8%;color:white;background:var(--ink);padding:15px 20px;border-radius:15px;box-shadow:0 7px 22px #16233f2a;font:700 16px var(--heading)}\n.endshot small{display:block;font:400 14px ZNGHKManrope;margin-top:3px}\nfooter{padding:60px 0 110px;background:#101b32;color:white}\n.foot{display:grid;grid-template-columns:1.6fr repeat(3,1fr);gap:30px}\n.foot>div{display:flex;flex-direction:column;align-items:flex-start;gap:10px}\n.foot a:not(.brand),.foot p,.foot small{font-size:14px;color:#d3ddec;line-height:1.5}\n.foot a:hover{text-decoration:underline}\n.foot small{grid-column:1/-1;border-top:1px solid #ffffff36;padding-top:20px}\n:host(.detail) .promo,:host(.detail) nav{display:none}\n:host(.detail) .topnav{background:transparent;box-shadow:none;padding-top:16px}\n:host(.detail) .topnav header{width:min(1260px,100% - 40px);height:58px;background:white;box-shadow:0 10px 24px #16233f0f;border-radius:40px;padding-inline:20px;position:relative}\n:host(.detail) .toggle{display:grid;width:44px;height:44px;place-items:center}\n:host(.detail) header .brand{position:absolute;left:50%;transform:translateX(-50%);letter-spacing:.16em;font-size:20px}\n.pdp h1{-webkit-text-stroke:.02em}\n.buybar{position:fixed;inset:auto 0 0;background:#fffffff7;padding:12px 0 calc(12px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 21px #16233f16;backdrop-filter:blur(16px);z-index:10;animation:rise .3s ease both}\n.buybar .frame{display:flex;align-items:center;justify-content:space-between;gap:15px}\n.buybar b span{display:block;font-weight:500;font-size:14px}\n.buybar .cta{min-height:45px;padding:13px 22px}\n@keyframes rise{from{transform:translateY(25px);opacity:0}}\ndialog{background:white;color:var(--ink);border:0;box-shadow:0 15px 80px #06183838;border-radius:24px;padding:28px;width:min(460px,94%);max-height:92dvh;overscroll-behavior:contain}\ndialog[open]{animation:rise .22s ease-out}\ndialog::backdrop{background:#0b173369;backdrop-filter:blur(5px)}\n\n.dhead,.totals>div,.lineitem{display:flex;align-items:center;justify-content:space-between;gap:10px}\n.dhead{padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:20px}\n.dhead button,.remove,#film button{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:var(--pale);flex:none}\n.drawer{display:flex;flex-direction:column}\n.drawer a{border-bottom:1px solid var(--line);font-size:17px;font-weight:700;padding:12px 0}\n.drawer a:last-child{border:0}\n.lineitem img{width:71px}\n.lineitem>div{margin-right:auto;line-height:1.35}\n.lineitem p{font-size:14px;margin-top:4px}\n.optBtns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:22px 0}\n.optBtns button{border:1px solid var(--line);border-radius:12px;min-height:48px;font-weight:700;font-size:15px}\n.optBtns button[aria-pressed=true]{border-color:#688cbb;background:#e0eefa}\n.basketSubtotal{font-size:15px}\n.totals{padding:14px 0;margin-top:13px;border-block:1px solid var(--line)}\n.totals>div+div{margin-top:7px}\n.smallprint{font-size:14px;line-height:1.45;margin-top:16px}\n#basket .cta{width:100%;margin-top:20px}\n.backlook{display:block;margin:14px auto 0;font-size:15px;text-decoration:underline;text-underline-offset:4px}\n#film{width:min(540px,94%,70dvh);padding:0;overflow:hidden;background:#16233f}\n#film video{width:100%;display:block;aspect-ratio:4/5}\n#film button{position:absolute;right:12px;top:12px;z-index:5}\n@media(min-width:1051px){\n.stories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto minmax(100px,auto) auto;grid-template-areas:\"hand face amount\" \"hand face elbow\" \"hand touch elbow\";gap:18px}\n.stories .leadstory{grid-area:hand}.stories .facestory{grid-area:face}.stories .elbowstory:nth-child(5){grid-area:elbow;margin-top:0;align-self:stretch}\n.stories .storyMini:nth-child(3){grid-area:amount;align-self:stretch}.stories .storyMini:nth-child(4){grid-area:touch}\n.stories .elbowstory img{height:207px}.stories .leadstory p{margin-bottom:6px}\n}\n@media(max-width:1050px){\n:host{--wide:calc(100% - 48px)}\nnav{gap:16px;font-size:13px}\n.heroInner{grid-template-columns:46% 54%;height:550px}.hero h1{font-size:56px}\n.ribbon{font-size:17px;min-height:66px}.key img{height:auto;aspect-ratio:1;width:min(100%,530px)}\n.rack{gap:13px}.old{gap:6px}.old strong{font-size:21px}.cardBody{padding:16px 13px}\n.ingredients,.stories{grid-template-columns:repeat(2,minmax(0,1fr))}.stories article:nth-child(n){grid-column:auto;grid-row:auto;margin:0;align-self:stretch}.stories .leadstory:nth-child(1){grid-row:span 2}.stories article:nth-child(5){grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:center}\n.stories article:nth-child(5) img{height:225px}\n.two{gap:26px}.videoBlock{aspect-ratio:.86}\n.trio{gap:16px;font-size:14px}\n}\n@media(max-width:880px){\n.topnav .frame{position:relative}.topnav nav{display:none}.toggle{display:grid;place-items:center;width:42px;height:42px}\n.topnav header .brand{position:absolute;left:50%;translate:-50% 0;font-size:20px}:host(.detail) header .brand{transform:none}\n.two{grid-template-columns:1fr;gap:35px}\n.two>div{width:100%;max-width:640px;margin:auto}\n.heroInner{height:495px;grid-template-columns:48% 52%}.hero h1{font-size:48px}\n.trio{display:grid;grid-template-columns:repeat(3,1fr);width:92%;gap:8px}.trio span{flex-direction:column;gap:6px}\n.area{padding-block:58px}.promise{max-width:480px!important}\n.videoBlock,.endshot{aspect-ratio:1.2}.originPhoto{aspect-ratio:1.4}.endshot{max-width:500px!important}\n.foot{grid-template-columns:1.3fr 1fr;gap:30px}\n.rack{display:flex;gap:14px;overflow:auto;scrollbar-width:none;scroll-snap-type:x mandatory;padding:18px 24px 18px;margin:20px -24px 0;scroll-padding-inline:24px;overscroll-behavior-x:contain}\n.rack::-webkit-scrollbar{display:none}\n.card{flex:0 0 min(82vw,345px);scroll-snap-align:start}\n.rackDots{display:flex;align-items:center;justify-content:center}\n.rackDots button{display:grid;place-items:center;height:36px;width:34px}\n.rackDots button:after{content:'';width:9px;height:8px;border-radius:9px;background:#b9c9dd;transition:.3s}\n.rackDots button[aria-pressed=true]:after{background:var(--ink);width:26px}\n.cardBody{padding:17px}\n}\n@media(max-width:700px){\n:host{--wide:calc(100% - 40px)}\n.topnav .frame{width:calc(100% - 24px);height:49px}.icons>*{width:36px}\n.topnav header .brand,:host(.detail) header .brand{font-size:19px;letter-spacing:.08em}:host(.detail) .topnav header{padding:0 8px;width:calc(100% - 32px)}\n.promo{padding:10px 0;font-size:12px}.heroInner{display:flex;flex-direction:column;height:auto}\n.mainOffer{gap:16px;padding:30px 0 0;width:100%}\n.pill{font-size:13px;padding:8px 14px}\n.hero h1{font-size:clamp(38px,11.5vw,52px);letter-spacing:-.03em}\n.ribbon{font-size:17px;min-height:57px;gap:8px;padding:13px 28px}\n.guar{font-size:13px}.mainOffer .cta{min-height:54px}\n.hero{background:linear-gradient(175deg,#b3c9e3 40%,#9fbfe4 60%,#a7c7ea)}\n.key{width:min(100%,460px);aspect-ratio:1;height:auto;margin:10px auto 0}\n.key img{mask-image:linear-gradient(180deg,transparent 0%,black 4%,black 96%,transparent);width:100%}\n.trustbar{padding:20px 0 22px}.trio{font-size:12px;gap:11px}.trio span{line-height:1.33}.trio svg{margin-bottom:4px}\nh2{font-size:clamp(28px,6.7vw,35px)}\n.area{padding-block:48px}\n.rack{margin-inline:-20px;scroll-padding-inline:20px;padding-inline:20px}\n.card{flex-basis:min(82vw,350px)}.card .cta{padding-inline:12px}.black strong{font-size:29px}\n.old strong{font-size:23px}.old{gap:10px}.badges span{font-size:12px}\n.stories{display:flex;flex-direction:column;gap:16px}\n.stories article:nth-child(5){display:block}.leadstory h3{font-size:23px}\n.stories .leadstory{padding:19px}\n.how{margin-top:33px}.how article{padding-left:52px;padding-bottom:29px}\n.how h3{font-size:20px}.how article>b{width:34px;height:34px;font-size:16px}\n.how:before{left:16px}.howEnd{flex-direction:column;align-items:start;padding:22px}.howEnd .cta{width:100%}\n.ingredients{display:flex;gap:14px;overflow:auto;scroll-snap-type:x mandatory;margin:25px -20px 0;padding:0 20px 11px;scroll-padding:20px;scrollbar-width:thin;scrollbar-color:#97b1cb var(--pale)}\n.ingredients article{flex:0 0 min(77vw,326px);scroll-snap-align:start}\n.stories p,.ingredients p,.card p{font-size:16px}.ingredients article div+div{padding:17px}\n.cap{font-size:11.5px}.faq summary{font-size:16px}.videoBlock{aspect-ratio:1}\n.endshot b{font-size:14px;padding:9px 11px;top:2%;right:0}\n.promise{padding:21px 17px}.promise .cta{padding:14px 17px}\n.foot{grid-template-columns:repeat(2,1fr);gap:24px 10px}.foot>div:first-child{grid-column:1/-1}.foot a:not(.brand){font-size:13px}\n.buybar .frame{width:calc(100% - 32px);gap:8px}\n.buybar b,.buybar b span{font-size:13px;line-height:1.35}.buybar .cta{max-width:53%;padding:12px 15px;font-size:13px;text-transform:none;min-height:49px}\ndialog{padding:18px}.lineitem img{width:57px}\n}\n@media(max-width:360px){.topnav header .brand,:host(.detail) header .brand{font-size:16px}.ribbon{font-size:16px;padding:12px 23px}.icons>*{width:32px}.hero h1{font-size:38px}.cardBody{padding:15px 12px}.old{gap:6px}.old strong{font-size:20px}.old del{font-size:13px}.black strong{font-size:24px}.card .cta{font-size:13px}}\n@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}\n\n@media (min-width:461px) and (max-width:700px){.key img{mask-image:linear-gradient(to right,transparent,#000 6%,#000 92%,transparent),linear-gradient(to bottom,transparent,#000 4%,#000 95%,transparent);mask-composite:intersect}}\n@media(min-width:881px) and (max-width:1020px){nav{gap:12px;font-size:13px}.topnav header{width:calc(100% - 32px)}.topnav .brand{font-size:19px}.topnav .icons{gap:0}.icons>*{width:36px}}\n\n.pdp{color:#16233f;background:linear-gradient(180deg,#edf3fa 0%,#edf3fa 47%,#fff 47%,#fff);padding:72px 24px 60px}\n.pdp .pd-grid{max-width:1260px;display:grid;grid-template-columns:1.222fr 1fr;gap:clamp(28px,4vw,56px);margin:auto;align-items:start}\n.pdp .pd-gallery,.pdp .pd-info{min-width:0}\n.pdp .pd-gallery{position:sticky;top:88px}\n.pdp .pd-frame,.pdp .pd-order{background:white;border:1px solid #16233f08;box-shadow:0 12px 40px #16233f12;border-radius:22px}\n.pdp .pd-frame{padding:18px}\n.pdp .pd-slides{display:flex;width:100%;border-radius:14px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;background:#c5dcef}\n.pdp .pd-slides::-webkit-scrollbar{display:none}\n.pdp .pd-slide{flex:0 0 100%;width:100%;aspect-ratio:1;scroll-snap-align:start;position:relative;overflow:hidden}\n.pdp .pd-slide :is(img,video),.pdp .pd-thumbs img{display:block;width:100%;height:100%;object-fit:cover;position:absolute;inset:0}\n.pdp .pd-slide small{font-size:12px;position:absolute;top:12px;left:12px;color:white;background:#16233fce;border-radius:18px;padding:5px 12px;pointer-events:none}\n.pdp .pd-thumbs{display:flex;gap:10px;margin-top:12px}\n.pdp .pd-thumbs button{position:relative;display:block;cursor:pointer;min-width:0;width:calc((100% - 40px)/5);max-width:106px;aspect-ratio:1;overflow:hidden;background:#dbe9f5;padding:0;border:0;border-radius:12px;opacity:.63;transition:opacity .2s}\n.pdp .pd-thumbs button[aria-pressed=true],.pdp .pd-thumbs button:hover{opacity:1}\n.pdp .pd-thumbs button[aria-pressed=true]:after{content:'';position:absolute;inset:0;border:2px solid #16233f;border-radius:inherit}\n.pdp .pd-movie:before{content:'▶';z-index:1;display:grid;place-items:center;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:32%;aspect-ratio:1;color:white;font-size:clamp(10px,1vw,14px);background:#16233fe8;border-radius:50%}\n.pdp .pd-caption{display:flex;gap:12px;align-items:center;font-size:13px;font-weight:500;line-height:1.3;color:#4b5a72}\n.pdp .pd-caption span{display:flex;flex-shrink:0}\n.pdp .pd-caption img{display:block;width:30px;height:30px;border-radius:50%;object-fit:cover;border:1.5px solid white;margin:0}\n.pdp .pd-caption img+img{margin-left:-7px}\n.pdp .pd-info h1{font:800 clamp(32px,3.55vw,44px)/1.05 ZNGHKMontserrat,sans-serif;letter-spacing:-.02em;color:#16233f;margin:18px 0 15px}\n.pdp .pd-points{display:grid;gap:11px;list-style:none;padding:0;margin:0 0 26px}\n.pdp .pd-points li{display:flex;align-items:flex-start;gap:11px;font-size:15px;line-height:1.42;font-weight:500;margin:0;padding:0}\n.pdp .pd-points li:before{content:'';width:22px;height:22px;border-radius:50%;flex:none;background:#dce9f7 url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' width='12' height='12'%3E%3Cpath d='M3.3 8.3l3 3L13 4.7' fill='none' stroke='%2316233f' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E\") center no-repeat}\n.pdp .pd-order{padding:38px 23px 24px;scroll-margin-top:100px}\n.pdp .pd-legend{display:flex;align-items:center;gap:10px;justify-content:center;text-align:center;font-size:14px;line-height:1.35;font-weight:700;color:#2d4458;margin:0 0 14px}\n.pdp .pd-legend:before,.pdp .pd-legend:after{content:'';height:2px;background:#d0d8df;flex:1}\n.pdp .pd-options{display:grid;gap:8px}\n.pdp .pd-pack{background:#e5f1fc;border-radius:16px;border:1px solid #bfd0dd;cursor:pointer;position:relative;display:block;color:#16233f;text-align:left;transition:background .22s}\n.pdp .pd-pack:hover{background:#dbebfa}\n.pdp .pd-pack.pd-chosen{background:#d1e6f8;border-color:#587ea1;box-shadow:0 0 0 1px #587ea1}\n.pdp .pd-pack input{position:absolute;width:1px;height:1px;opacity:0}\n.pdp .pd-pack:focus-within,.pdp button:focus-visible,.pdp .pd-slides:focus-visible{outline:2px solid #1c63b8;outline-offset:3px}\n.pdp .pd-row{display:grid;grid-template-columns:56px minmax(0,1fr) max-content;gap:10px;align-items:center;padding:12px 14px;min-height:65px}\n.pdp .pd-mini{display:flex;justify-content:center;align-items:center}\n.pdp .pd-mini img{display:block;flex:none;width:32px;height:35px;object-fit:contain;filter:drop-shadow(0 3px 2px #16233f15)}\n.pdp .pd-mini img+img{margin-left:-11px}\n.pdp .pd-mini img:only-child{width:39px;height:39px}\n.pdp .pd-trio .pd-mini img{width:27px}\n.pdp .pd-title,.pdp .pd-cost{display:grid;gap:2px;font-size:13px;font-weight:500;line-height:1.25;color:#314258}\n.pdp .pd-cost{text-align:right;white-space:nowrap;align-self:center}\n.pdp .pd-cost del{font-size:12px;color:#516176}\n.pdp .pd-title b,.pdp .pd-cost b{color:#101c2d;font-weight:700;font-size:16px}\n.pdp .pd-trio{margin-top:7px}\n.pdp .pd-flag{position:absolute;right:13px;top:-11px;padding:4px 10px 5px;background:#b62d35;color:#fff;border-radius:7px;font:700 10px/1.2 ZNGHKMontserrat,sans-serif;text-transform:uppercase;letter-spacing:.045em}\n.pdp .pd-trio .pd-row{padding-top:17px}\n.pdp .pd-freeship{display:flex;gap:9px;align-items:center;background:white;border-radius:0 0 15px 15px;padding:11px 14px;font-size:13px;line-height:1.35;font-weight:700}\n.pdp .pd-order svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}\n.pdp .pd-buy{width:100%;padding:0 12px;min-height:58px;background:#16233f;color:#fff;font:700 15px/1.3 ZNGHKMontserrat,sans-serif;letter-spacing:.045em;text-transform:uppercase;text-align:center;cursor:pointer;border:none;border-radius:100px;box-shadow:0 9px 22px #17294725;margin:15px 0 0;transition:background .18s}\n.pdp .pd-buy:hover{background:#284570}\n.pdp .pd-trust{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:22px 0 0}\n.pdp .pd-trust span{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:100px;margin:auto;text-align:center;font-size:12px;line-height:1.28;color:#4b5a72}\n.pdp .pd-trust svg{color:#16233f}\n@media(min-width:881px) and (max-width:1120px){\n  .pdp .pd-grid{grid-template-columns:1fr 1fr}\n  .pdp .pd-order{padding:26px 15px 20px}\n  .pdp .pd-row{padding-inline:10px;gap:6px}\n}\n@media(max-width:880px){\n  .pdp{padding:22px 20px 46px;background:#edf3fa}\n  .pdp .pd-grid{grid-template-columns:1fr;gap:20px;max-width:570px}\n  .pdp .pd-gallery{position:static}\n  .pdp .pd-frame{padding:10px;border-radius:18px}\n  .pdp .pd-slides{border-radius:13px}\n  .pdp .pd-thumbs{gap:7px;margin-top:10px}\n  .pdp .pd-thumbs button{border-radius:9px;width:calc((100% - 28px)/5)}\n  .pdp .pd-caption{font-size:12px;gap:9px}\n  .pdp .pd-caption img{width:25px;height:25px}\n  .pdp .pd-info h1{font-size:clamp(26px,7vw,39px);margin:14px 0}\n  .pdp .pd-points{gap:9px;margin-bottom:24px}\n  .pdp .pd-points li{font-size:14px;line-height:1.3}\n  .pdp .pd-points li:before{width:21px;height:21px}\n  .pdp .pd-order{padding:29px 15px 19px}\n  .pdp .pd-row{grid-template-columns:44px minmax(0,1fr) max-content;gap:8px;padding:11px 10px}\n  .pdp .pd-title b,.pdp .pd-cost b{font-size:15px}\n  .pdp .pd-title,.pdp .pd-cost,.pdp .pd-freeship{font-size:12px}\n  .pdp .pd-mini img,.pdp .pd-trio .pd-mini img{width:22px}\n  .pdp .pd-mini img:only-child{width:32px}\n  .pdp .pd-mini img+img{margin-left:-7px}\n  .pdp .pd-trust span{font-size:11px}\n}\n@media(max-width:365px){\n  .pdp{padding-inline:13px}\n  .pdp .pd-order{padding-inline:10px}\n  .pdp .pd-row{gap:5px;padding-inline:8px}\n  .pdp .pd-freeship{padding-inline:9px}\n  .pdp .pd-caption{font-size:11px}\n}\n</style><svg style=\"position:absolute;width:0;height:0;overflow:hidden\" aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\"><defs>\n<symbol id=\"bag\" viewBox=\"0 0 24 24\"><path d=\"M5 8h14l-1 13H6L5 8Zm4 2V6a3 3 0 0 1 6 0v4\"/></symbol>\n<symbol id=\"phone\" viewBox=\"0 0 24 24\"><path d=\"M5 3h4l2 5-2.5 2a15 15 0 0 0 5.5 5.5l2-2.5 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2Z\"/></symbol>\n<symbol id=\"check\" viewBox=\"0 0 24 24\"><path d=\"M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z\"/><path d=\"m8 12 3 3 5-6\"/></symbol>\n<symbol id=\"truck\" viewBox=\"0 0 24 24\"><path d=\"M5 18H2V5h13v13H9m6-10h4l3 5v5h-1m-6 0h2m-2-5h7\"/><circle cx=\"7\" cy=\"18\" r=\"2\"/><circle cx=\"19\" cy=\"18\" r=\"2\"/></symbol>\n<symbol id=\"drop\" viewBox=\"0 0 24 24\"><path d=\"M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13Z\"/><path d=\"M9 15q0 2 2 3\"/></symbol>\n<symbol id=\"sun\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"5\"/><path d=\"M2 12H0m24 0h-2M12 0v2m0 20v2M4 4l1 1m14 14 1 1M4 20l1-1M19 5l1-1\"/></symbol>\n<symbol id=\"lab\" viewBox=\"0 0 24 24\"><path d=\"M8 3h8m-6 0v6L4 20q0 1 1 1h14q1 0 1-1L14 9V3M8 14h8\"/></symbol>\n<symbol id=\"jar\" viewBox=\"0 0 24 24\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"4\" rx=\"1\"/><rect x=\"3\" y=\"9\" width=\"18\" height=\"12\" rx=\"3\"/><path d=\"M3 13h18M3 17h18\"/></symbol>\n<symbol id=\"chev\" viewBox=\"0 0 24 24\"><path d=\"M4 12h16m-7-7 7 7-7 7\"/></symbol>\n<symbol id=\"close\" viewBox=\"0 0 24 24\"><path d=\"M5 5l14 14M19 5 5 19\"/></symbol>\n</defs></svg>\n<div id=\"home\"></div>\n<a class=\"promo\" href=\"#picks\">КОЛЕДНА ОФЕРТА 2026</a>\n<div class=\"topnav\">\n <header class=\"frame\"><button class=\"toggle\" aria-label=\"Отвори менюто\" data-open=\"menu\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M4 7h16M4 12h16M4 17h16\"/></svg></button>\n <a href=\"#home\" class=\"brand\" aria-label=\"Здравец Натура, начало\">ЗДРАВЕЦ</a>\n <nav><a class=\"tab\" href=\"#picks\">Коледна оферта</a><a href=\"#product\">Балсамът</a><a href=\"#use\">Употреба</a><a href=\"#ingredients\">Съставки</a><a href=\"#contact\">Контакт</a></nav>\n <div class=\"icons\"><a href=\"tel:+359988880507\" aria-label=\"Обади ни се\"><svg aria-hidden=\"true\" class=\"ic\"><use href=\"#phone\"/></svg></a><button type=\"button\" aria-label=\"Отвори количката\" data-open=\"basket\"><svg aria-hidden=\"true\" class=\"ic\"><use href=\"#bag\"/></svg><b class=\"count\">0</b></button></div></header>\n</div>\n<main>\n<div id=\"front\">\n<section class=\"hero\"><div class=\"heroInner\">\n<div class=\"mainOffer\">\n<div class=\"pill\"><svg aria-hidden=\"true\" class=\"ic\"><use href=\"#jar\"/></svg> Балсам с телешка лой и мед</div>\n<h1><em>2026</em>КОЛЕДНА<br>ОФЕРТА</h1>\n<div class=\"ribbon\"><i>✦</i> ДО <b>49%</b> ОТСТЪПКА <i>✦</i></div>\n<a class=\"cta\" href=\"#product\">Виж офертата <svg aria-hidden=\"true\" class=\"ic\"><use href=\"#chev\"/></svg></a>\n<a class=\"guar\" href=\"#guarantee\"><svg aria-hidden=\"true\" class=\"ic\"><use href=\"#check\"/></svg> 30 дни за проба и връщане</a>\n</div>\n<div class=\"key\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/hero.webp\" width=\"1254\" height=\"1254\" fetchpriority=\"high\" alt=\"Синият балсам на Здравец Натура с GHK-Cu, телешка лой и мед\"></div></div></section>\n<div class=\"trustbar\"><div>ЗДРАВЕЦ НАТУРА</div><div class=\"trio\"><span><svg aria-hidden=\"true\" class=\"ic\"><use href=\"#jar\"/></svg> 60 г в стъклено бурканче</span><span><svg aria-hidden=\"true\" class=\"ic\"><use href=\"#truck\"/></svg> Безплатна доставка за 3 броя</span><span><svg aria-hidden=\"true\" class=\"ic\"><use href=\"#check\"/></svg> Плащаш при получаване</span></div></div>\n<section class=\"offers area\" id=\"picks\"><div class=\"frame\">\n <div class=\"cap\">КОЛЕДНА ОФЕРТА 2026</div><h2>Избери <em>комплект</em></h2>\n <div class=\"rack\" tabindex=\"0\" role=\"region\" aria-label=\"Оферти за 3, 1 и 2 балсама\"><article class=\"card offer3\"><span class=\"flag\">Най-изгодно</span>\n<div class=\"black\"><i>Само за празниците</i><b>2026</b><strong>КОЛЕДЕН</strong><span>КОМПЛЕКТ</span></div>\n<a href=\"#product-3\" aria-label=\"Виж 3 балсама\" class=\"cluster q3\"><img loading=\"lazy\" src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/jar.webp\" width=\"1254\" height=\"1254\" alt=\"\"><img loading=\"lazy\" src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/jar.webp\" width=\"1254\" height=\"1254\" alt=\"\"><img loading=\"lazy\" src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/jar.webp\" width=\"1254\" height=\"1254\" alt=\"\"></a>\n<div class=\"cardBody\"><span class=\"itemCode\">ЗДРАВЕЦ НАТУРА &nbsp; / &nbsp; GHK-Cu</span><h3>3 балсама</h3>\n<div class=\"blacktag\">Безплатна доставка</div>\n<p>Един за вкъщи, един за чантата и един за подарък. По 12,63 € за бурканче.</p><div class=\"badges\"><span>3 × 60 г</span><span>Доставка до офис или адрес</span><span>Плащаш на куриера</span></div>\n<div class=\"old\"><strong>37,90 €</strong><del>74,70 €</del><b>−49%</b></div>\n<a class=\"cta\" href=\"#product-3\">Виж и поръчай <svg aria-hidden=\"true\" class=\"ic\"><use href=\"#chev\"/></svg></a></div></article><article class=\"card offer1\"><span class=\"flag\">За проба</span>\n\n<a href=\"#product-1\" aria-label=\"Виж Син балсам GHK-Cu\" class=\"cluster q1\"><img loading=\"lazy\" src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/jar.webp\" width=\"1254\" height=\"1254\" alt=\"\"></a>\n<div class=\"cardBody\"><span class=\"itemCode\">ЗДРАВЕЦ НАТУРА &nbsp; / &nbsp; GHK-Cu</span><h3>Син балсам GHK-Cu</h3>\n\n<p>Телешка лой, мед и меден пептид. За по-мека кожа и по-малко опъване след измиване.</p><div class=\"badges\"><span>60 г</span><span>Стъклено бурканче</span><span>За лице и тяло</span></div>\n<div class=\"old\"><strong>17,90 €</strong><del>24,90 €</del><b>−28%</b></div>\n<a class=\"cta\" href=\"#product-1\">Виж и поръчай <svg aria-hidden=\"true\" class=\"ic\"><use href=\"#chev\"/></svg></a></div></article><article class=\"card offer2\"><span class=\"flag\">Двоен комплект</span>\n\n<a href=\"#product-2\" aria-label=\"Виж 2 балсама\" class=\"cluster q2\"><img loading=\"lazy\" src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/jar.webp\" width=\"1254\" height=\"1254\" alt=\"\"><img loading=\"lazy\" src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/jar.webp\" width=\"1254\" height=\"1254\" alt=\"\"></a>\n<div class=\"cardBody\"><span class=\"itemCode\">ЗДРАВЕЦ НАТУРА &nbsp; / &nbsp; GHK-Cu</span><h3>2 балсама</h3>\n\n<p>Остави едното бурканче до мивката, а другото прибери в чантата. По 13,95 € за брой.</p><div class=\"badges\"><span>2 × 60 г</span><span>За вкъщи и навън</span><span>По 13,95 € за брой</span></div>\n<div class=\"old\"><strong>27,90 €</strong><del>49,80 €</del><b>−44%</b></div>\n<a class=\"cta\" href=\"#product-2\">Виж и поръчай <svg aria-hidden=\"true\" class=\"ic\"><use href=\"#chev\"/></svg></a></div></article></div>\n <div class=\"rackDots\" aria-label=\"Преглед на комплектите\"><button aria-label=\"3 балсама\" aria-pressed=\"true\"></button><button aria-label=\"1 балсам\"></button><button aria-label=\"2 балсама\"></button></div>\n <small class=\"note\">Отстъпките са спрямо 24,90 € за бурканче. Цените за брой са закръглени до цент.</small>\n</div></section>\n</div>\n<section id=\"pdp\" class=\"pdp\" hidden><div class=\"pd-grid\">\n  <div class=\"pd-gallery\" role=\"region\" aria-label=\"Галерия на балсама\">\n    <div class=\"pd-frame\">\n      <div class=\"pd-slides\" tabindex=\"0\" aria-label=\"Снимки и видео. Използвай стрелките за прелистване.\">\n        <div class=\"pd-slide\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/hero.webp\" alt=\"Разбит балсам GHK-Cu на Здравец Натура в стъклено бурканче\"></div>\n        <div class=\"pd-slide\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/life-ghk.webp\" alt=\"Малко количество от балсама на върха на пръста\"></div>\n        <div class=\"pd-slide\"><video muted loop playsinline controls preload=\"none\" poster=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/apply.webp\" src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/apply.mp4\" aria-label=\"Как да нанесеш балсама на бузите\"></video></div>\n        <div class=\"pd-slide\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/macro.webp\" alt=\"Пухкавата текстура на синия балсам отблизо\"></div>\n        <div class=\"pd-slide\"><video muted loop playsinline controls preload=\"none\" poster=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/mixing.webp\" src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/mixing.mp4\" aria-label=\"Илюстрация на разбиването на балсама\"></video><small>3D илюстрация на разбиването</small></div>\n      </div>\n    </div>\n    <div class=\"pd-thumbs\" aria-label=\"Избери снимка или видео\">\n      <button type=\"button\" aria-label=\"Балсам GHK-Cu\" aria-pressed=\"true\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/hero.webp\" alt=\"\"></button>\n      <button type=\"button\" aria-label=\"Колко да загребеш\" aria-pressed=\"false\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/life-ghk.webp\" alt=\"\"></button>\n      <button type=\"button\" class=\"pd-movie\" aria-label=\"Видео с нанасяне\" aria-pressed=\"false\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/apply.webp\" alt=\"\"></button>\n      <button type=\"button\" aria-label=\"Текстура отблизо\" aria-pressed=\"false\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/macro.webp\" alt=\"\"></button>\n      <button type=\"button\" class=\"pd-movie\" aria-label=\"Видео с разбиване\" aria-pressed=\"false\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/mixing.webp\" alt=\"\"></button>\n    </div>\n  </div>\n  <div class=\"pd-info\">\n    <div class=\"pd-caption\"><span aria-hidden=\"true\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/macro.webp\" alt=\"\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/apply.webp\" alt=\"\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/hero.webp\" alt=\"\"></span>Здравец Натура &nbsp;·&nbsp; 60 г в стъклено бурканче</div>\n    <h1>Балсам GHK-Cu с телешка лой и мед</h1>\n    <ul class=\"pd-points\">\n      <li>Омекотява сухите бузи и загрубелите ръце</li>\n      <li>Помага на кожата да запази влагата след измиване</li>\n      <li>За по-малко опъване, когато се усмихваш</li>\n      <li>Разбит като мус. Разнася се на тънък слой.</li>\n      <li>Едно бурканче за лице, ръце и тяло</li>\n    </ul>\n    <div class=\"pd-order\" id=\"pd-order\">\n      <div class=\"pd-legend\">Избери колко да вземеш</div>\n      <div class=\"pd-options\" role=\"radiogroup\" aria-label=\"Брой балсами\">\n        <label class=\"pd-pack\"><input type=\"radio\" name=\"pdp-count\" value=\"1\">\n          <span class=\"pd-row\">\n            <span class=\"pd-mini\" aria-hidden=\"true\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/jar.webp\" alt=\"\"></span>\n            <span class=\"pd-title\"><b>1 балсам</b><span>60 г</span></span>\n            <span class=\"pd-cost\"><b>17,90 €</b><del>24,90 €</del></span>\n          </span>\n        </label>\n        <label class=\"pd-pack\"><input type=\"radio\" name=\"pdp-count\" value=\"2\">\n          <span class=\"pd-row\">\n            <span class=\"pd-mini\" aria-hidden=\"true\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/jar.webp\" alt=\"\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/jar.webp\" alt=\"\"></span>\n            <span class=\"pd-title\"><b>2 балсама</b><span>По 13,95 € за брой</span></span>\n            <span class=\"pd-cost\"><b>27,90 €</b><del>49,80 €</del></span>\n          </span>\n        </label>\n        <label class=\"pd-pack pd-trio\"><input type=\"radio\" name=\"pdp-count\" value=\"3\" checked>\n          <span class=\"pd-flag\">Най-ниска цена за брой</span>\n          <span class=\"pd-row\">\n            <span class=\"pd-mini\" aria-hidden=\"true\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/jar.webp\" alt=\"\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/jar.webp\" alt=\"\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/jar.webp\" alt=\"\"></span>\n            <span class=\"pd-title\"><b>3 балсама</b><span>По 12,63 € за брой</span></span>\n            <span class=\"pd-cost\"><b>37,90 €</b><del>74,70 €</del></span>\n          </span>\n          <span class=\"pd-freeship\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 18H2V5h13v13H9m6-10h4l3 5v5h-1m-6 0h2m-2-5h7\"/><circle cx=\"7\" cy=\"18\" r=\"2\"/><circle cx=\"19\" cy=\"18\" r=\"2\"/></svg>Безплатна доставка до офис или до адрес</span>\n        </label>\n      </div>\n      <button type=\"button\" class=\"pd-buy\">Поръчай сега</button>\n      <small style=\"font-size:12px;color:#516176;display:block;text-align:center;margin-top:14px\">Зачеркнатите цени са изчислени по 24,90 € за брой.</small><div class=\"pd-trust\">\n        <span><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M7 5l9 5v4\"/></svg>Плащаш при получаване</span>\n        <span><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"4\" y=\"10\" width=\"16\" height=\"12\" rx=\"3\"/><path d=\"M7 10V7a5 5 0 0 1 10 0v3m-5 4v4\"/></svg>Сигурна поръчка</span>\n        <span><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M7 12l3 3 7-7\"/></svg>30 дни гаранция</span>\n      </div>\n    </div>\n  </div>\n</div>\n</section>\n<div id=\"shared\">\n<section class=\"area white\" id=\"care\">\n <div class=\"frame\"><div class=\"cap\">ЛИЦЕ, РЪЦЕ И ТЯЛО</div><h2>Едно бурканче. <em>Три сухи зони.</em></h2>\n <div class=\"stories\">\n  <article class=\"leadstory\"><div class=\"cap\">РЪЦЕ</div><h3>Когато свиеш пръсти, кожата над кокалчетата опъва.</h3><div class=\"comparePic\"><img loading=\"lazy\" src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/moisturized.webp\" alt=\"Илюстрация на по-гладка кожа\"><img class=\"dry\" loading=\"lazy\" src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/before.webp\" alt=\"Илюстрация на суха кожа\"><span class=\"slidebar\"></span><input type=\"range\" min=\"0\" max=\"100\" value=\"48\" aria-label=\"Сравни сухия и хидратирания вид на кожата\"></div><small>Плъзни за сравнение · Илюстрация</small><p>Попий водата след миене. Разнеси малко балсам отгоре на ръцете. Така омекотяваш загрубелите места и дланите остават чисти.</p></article>\n  <article class=\"facestory\"><div class=\"facePhoto detailPhoto\" role=\"img\" aria-label=\"Нанасяне върху бузата\"></div><div><div class=\"cap\">ЛИЦЕ</div><h3>Сухи бузи, а челото лъщи?</h3><p>Нанеси тънък слой само там, където усещаш кожата опъната след измиване.</p></div></article>\n  <article class=\"storyMini\"><div class=\"cap\">КОЛИЧЕСТВО</div><h3>Колкото грахово зърно.</h3><p>За малка зона започни с още по-малко. Лесно можеш да добавиш.</p></article>\n  <article class=\"storyMini\"><div class=\"cap\">УСЕЩАНЕ</div><h3>По-мека кожа на допир.</h3><p>Телешката лой омекотява сухите участъци. Тънкият слой помага на кожата да задържи влагата.</p></article>\n  <article class=\"elbowstory\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/how-ghk-3.webp\" loading=\"lazy\" alt=\"Нанасяне на балсам върху лакът\"><div><div class=\"cap\">ЛАКТИ</div><h3>Грапави дори след душ?</h3><p>Затопли балсама между пръстите си и го разнеси от лакътя към предмишницата.</p></div></article>\n </div></div>\n</section>\n<section class=\"area routine\" id=\"use\"><div class=\"slim\"><div class=\"cap\">КАК СЕ ИЗПОЛЗВА</div>\n <h2>От бурканчето <em>до кожата</em></h2>\n <div class=\"how\">\n <article><b>1</b><div class=\"cap\">СЛЕД ИЗМИВАНЕ</div><h3>Попий водата.</h3><p>Остави кожата леко влажна. Така тънкият слой балсам помага да запазиш влагата.</p></article>\n <article><b>2</b><div class=\"cap\">КОЛИЧЕСТВО</div><h3>Вземи малко с чист, сух пръст.</h3><p>Започни с количество колкото грахово зърно. За кожичките около ноктите стига и съвсем малко.</p></article>\n <article><b>3</b><div class=\"cap\">ТЕКСТУРА</div><h3>Затопли го между пръстите.</h3><p>Щом синият мус омекне, ще можеш да го разнесеш равномерно.</p></article>\n <article><b>4</b><div class=\"cap\">НАНАСЯНЕ</div><h3>Само по сухите места.</h3><p>Притисни леко с върха на пръстите и разнеси на тънък слой. Ако остане излишък, попий го с кърпичка.</p></article>\n <article><b>5</b><div class=\"cap\">СУТРИН ИЛИ ВЕЧЕР</div><h3>Прецени по усещането.</h3><p>Нанасяй веднъж или два пъти дневно. Ако кожата лъщи повече, отколкото искаш, следващия път сложи по-малко.</p></article>\n </div>\n <div class=\"howEnd\"><div><h3>Виж колко малко ти трябва.</h3><p>От съставките до нанасянето за 46 секунди.</p></div><button class=\"cta\" data-open=\"film\">Гледай видеото</button></div>\n</div></section>\n<section class=\"area reason\" id=\"why\"><div class=\"frame two\">\n<div class=\"videoBlock\"><video autoplay muted loop playsinline preload=\"none\" src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/mixing.mp4\" poster=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/mixing.webp\" aria-label=\"Илюстрация на разбиване в промишлен смесител\"></video><button class=\"pause\" aria-label=\"Спри движението\">Ⅱ</button><span class=\"label1\"><b>60 г</b> в стъклено<br>бурканче</span><span class=\"label2\">3D илюстрация</span></div>\n<div><div class=\"cap\">ТЕКСТУРАТА</div><h2>Плътна лой. <em>Пухкав балсам.</em></h2><p>При разбиването в сместа влиза въздух. Затова загребваш лек мус, който омеква от топлината на пръстите ти.</p>\n<div class=\"reasonList\"><div><svg aria-hidden=\"true\" class=\"ic\"><use href=\"#drop\"/></svg><span><b>Омекотява грапавата кожа</b>Особено по кокалчетата и лактите.</span></div><div><svg aria-hidden=\"true\" class=\"ic\"><use href=\"#check\"/></svg><span><b>Помага да запазиш влагата</b>Оставя тънък слой върху сухите места.</span></div><div><svg aria-hidden=\"true\" class=\"ic\"><use href=\"#sun\"/></svg><span><b>Лесно решаваш колко да сложиш</b>Започни с малко и добави само при нужда.</span></div><div><svg aria-hidden=\"true\" class=\"ic\"><use href=\"#jar\"/></svg><span><b>Едно бурканче за лице и тяло</b>Използвай го там, където кожата ти опъва.</span></div></div></div></div></section>\n<section class=\"area white\" id=\"ingredients\"><div class=\"frame\"><div class=\"cap\">ОСНОВНИ СЪСТАВКИ</div><h2>Какво има <em>в бурканчето?</em></h2>\n<div class=\"ingredients\"><article><div class=\"photo part0\"><span>01</span></div><div><h3>Разбита телешка лой</h3><p>Омекотява загрубелите места и забавя загубата на влага от кожата.</p></div></article><article><div class=\"photo part1\"><span>02</span></div><div><h3>Пчелен мед</h3><p>Захарите в меда помагат на кожата да задържи вода на повърхността си.</p></div></article><article><div class=\"photo part2\"><span>03</span></div><div><h3>Меден пептид GHK-Cu</h3><p>Три аминокиселини, свързани с меден йон. Използва се в козметиката за грижа за зряла кожа.</p></div></article><article><div class=\"photo part3\"><span>04</span></div><div><h3>Метиленово синьо</h3><p>Придава на балсама неговия отличителен син цвят. За първа проба сложи тънък слой върху ръката.</p></div></article></div><small class=\"note\">Ще намериш пълния състав върху опаковката.</small></div></section>\n<section class=\"area origin\"><div class=\"frame two\"><div class=\"copyStory\">\n<div class=\"cap\">ЗДРАВЕЦ НАТУРА</div><h2>Защо <em>телешка лой?</em></h2>\n<p>Знаеш как след топъл душ кожата изглежда добре, а докато се облечеш, вече опъва?</p><p>Когато влагата се изпарява, сухите места отново загрубяват. Лойта образува тънък слой, който забавя тази загуба. Медът помага на повърхността на кожата да задържи вода.</p>\n<p><strong>Ето защо е най-удобно да нанесеш балсама след измиване.</strong> Подсуши с кърпа, остави кожата леко влажна и разнеси малко точно там, където опъва.</p><a class=\"cta\" href=\"#product\">Виж балсама <svg aria-hidden=\"true\" class=\"ic\"><use href=\"#chev\"/></svg></a></div>\n<div class=\"originPhoto\"><img loading=\"lazy\" src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/life-ghk.webp\" alt=\"Разбит балсам GHK-Cu и пчелен мед\"></div></div></section>\n<section class=\"area white\" id=\"questions\"><div class=\"slim\"><div class=\"cap\">ЗА БАЛСАМА И ПОРЪЧКАТА</div><h2>Често задавани <em>въпроси</em></h2><div class=\"faq\"><details><summary>Ще лъщи ли лицето ми от лойта?</summary><p>Може да остане блясък, особено ако сложиш толкова, колкото от обичайния си крем. Опитай първо вечер само върху сухата част на едната буза. Ако кожата ти лесно се омазнява или имаш склонност към акне, този плътен балсам може да не ти подхожда за лице.</p></details>\n<details><summary>Оставя ли синьо по кожата и дрехите?</summary><p>По-дебел слой може да остави следа. При първото нанасяне пробвай малко върху ръката. Преди да облечеш светъл пуловер, попий излишъка с бяла кърпичка и провери дали по нея има цвят.</p></details>\n<details><summary>А ако ароматът или текстурата не ми допаднат?</summary><p>Можеш да пробваш балсама и да го върнеш в срок до 30 дни от получаването. Обади се на <a href=\"tel:+359988880507\">0988 88 05 07</a> за указания. Връщаме сумата за продукта до 14 дни след получаването му обратно. <a href=\"https://zdravets.eu/dostavka\">Условия за връщане</a>.</p></details>\n<details><summary>Ако кожата е напукана, мога ли да го ползвам?</summary><p>Нанасяй само върху здрава кожа. Ако има отворени пукнатини, ранички или раздразнение, пропусни тези места. При силна или продължителна болка потърси дерматолог.</p></details>\n<details><summary>А ако кожата ми е чувствителна?</summary><p>Прочети състава на опаковката. Избягвай балсама при алергия към пчелен мед или друга съставка. Изпробвай го първо на малък участък от здрава кожа и спри при раздразнение.</p></details>\n<details><summary>Изглажда ли бръчките?</summary><p>Сухата кожа може да изглежда по-гладка, когато е добре овлажнена. За този балсам нямаме данни от изпитване, което да показва, че премахва бръчки.</p></details>\n<details><summary>За колко време стигат 60 г?</summary><p>За сухите места около ноктите използваш съвсем малко. За двете ръце, лактите и коленете ще ти трябва повече. Затова за първа проба препоръчваме едно бурканче. При редовна употреба на няколко места комплектът излиза по-евтино на брой.</p></details>\n<details><summary>Кога ще получа поръчката?</summary><p>След потвърждение по телефона изпращаме до един работен ден. Еконт или Спиди доставят за 1–2 работни дни. За един или два балсама доставката до офис е 4,90 €, а до адрес е 5,90 €. За три балсама доставката е безплатна и до офис, и до адрес. Плащаш при получаване.</p></details></div></div></section>\n<section class=\"area guarantee\" id=\"guarantee\"><div class=\"frame two\"><div class=\"promise\">\n<div class=\"seal\"><svg viewBox=\"0 0 140 140\"><path id=\"ring\" d=\"M70,70m-56,0a56,56 0 1,1 112,0a56,56 0 1,1 -112,0\" fill=\"none\"/><text><textPath href=\"#ring\" textLength=\"349\">ЗДРАВЕЦ НАТУРА • ГАРАНЦИЯ • ЗДРАВЕЦ НАТУРА • </textPath></text></svg><strong>30<small>ДНИ</small></strong></div>\n<h2>Опитай го у дома. <em>Имаш 30 дни.</em></h2>\n<p>Ако балсамът не ти допадне, обади се на <a href=\"tel:+359988880507\">0988 88 05 07</a> до 30 дни от получаването. Ще ти кажем как да го върнеш и да получиш парите си обратно.</p>\n<a class=\"cta\" href=\"#picks\">Избери комплект <svg aria-hidden=\"true\" class=\"ic\"><use href=\"#chev\"/></svg></a></div>\n<div class=\"endshot\"><div class=\"cluster q3\"><img loading=\"lazy\" src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/jar.webp\" width=\"1254\" height=\"1254\" alt=\"\"><img loading=\"lazy\" src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/jar.webp\" width=\"1254\" height=\"1254\" alt=\"\"><img loading=\"lazy\" src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/jar.webp\" width=\"1254\" height=\"1254\" alt=\"\"></div><b>Безплатна доставка<small>при 3 балсама</small></b></div></div></section>\n</div>\n</main>\n<footer id=\"contact\"><div class=\"frame foot\">\n<div><a class=\"brand\" href=\"#home\">ЗДРАВЕЦ</a><p>Разбит балсам с телешка лой, мед и GHK-Cu. За сухата кожа на лицето, ръцете и тялото.</p></div>\n<div><b>Магазин</b><a href=\"#picks\">Коледни оферти</a><a href=\"#product\">Син балсам GHK-Cu</a><a href=\"#ingredients\">Съставки</a></div>\n<div><b>Помощ</b><a href=\"#questions\">Въпроси</a><a href=\"https://zdravets.eu/dostavka\" target=\"_blank\" rel=\"noopener\">Доставка и връщане</a><a href=\"tel:+359988880507\">0988 88 05 07</a></div>\n<div><b>Условия</b><a href=\"https://zdravets.eu/poveritelnost\" target=\"_blank\" rel=\"noopener\">Поверителност</a><a href=\"https://zdravets.eu/obshti-usloviya\" target=\"_blank\" rel=\"noopener\">Общи условия</a><a href=\"https://zdravets.eu/kontakti\" target=\"_blank\" rel=\"noopener\">Контакти</a></div>\n<small>© 2026 Здравец Натура</small></div></footer>\n<div class=\"buybar\" hidden><div class=\"frame\"><b>Син балсам GHK-Cu <span></span></b><button class=\"cta\">Избери комплект</button></div></div>\n<dialog id=\"menu\"><div class=\"dhead\"><b class=\"brand\">ЗДРАВЕЦ</b><button data-close aria-label=\"Затвори менюто\"><svg aria-hidden=\"true\" class=\"ic\"><use href=\"#close\"/></svg></button></div><div class=\"drawer\"><a href=\"#home\">Начало</a><a href=\"#picks\">Коледна оферта</a><a href=\"#product\">Балсамът</a><a href=\"#care\">Ползи</a><a href=\"#ingredients\">Съставки</a><a href=\"#use\">Употреба</a><a href=\"#questions\">Въпроси</a><a href=\"#contact\">Контакт</a></div></dialog>\n<dialog id=\"basket\" aria-label=\"Количка\"><div class=\"dhead\"><h3>Твоята количка</h3><button data-close aria-label=\"Затвори количката\"><svg aria-hidden=\"true\" class=\"ic\"><use href=\"#close\"/></svg></button></div>\n<div id=\"empty\"><p>Количката е празна.</p><a class=\"cta\" href=\"#picks\">Виж комплектите</a></div>\n<div id=\"order\" hidden>\n<div class=\"lineitem\"><img src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/jar.webp\" alt=\"\"><div><b>Балсам с телешка лой и мед</b><p class=\"basketname\"></p></div><button class=\"remove\" aria-label=\"Премахни продукта\"><svg aria-hidden=\"true\" class=\"ic\"><use href=\"#close\"/></svg></button></div>\n<div class=\"optBtns\" role=\"group\" aria-label=\"Комплект\"><button data-qty=\"1\">1 брой</button><button data-qty=\"2\">2 броя</button><button data-qty=\"3\">3 броя</button></div>\n<p class=\"basketSubtotal\"></p><div class=\"totals\"><div><span>Общо до офис</span><b id=\"office\"></b></div><div><span>Общо до адрес</span><b id=\"address\"></b></div></div>\n<p class=\"smallprint\">На следващата стъпка избираш офис или адрес и потвърждаваш поръчката. Плащаш на куриера.</p>\n<button type=\"button\" id=\"goCheckout\" class=\"cta\">Към поръчката <svg aria-hidden=\"true\" class=\"ic\"><use href=\"#chev\"/></svg></button><button class=\"backlook\" data-close>Продължи разглеждането</button>\n</div></dialog>\n<dialog id=\"film\"><button data-close aria-label=\"Затвори видеото\"><svg aria-hidden=\"true\" class=\"ic\"><use href=\"#close\"/></svg></button><video crossorigin=\"anonymous\" controls playsinline preload=\"none\" poster=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@f693e2666139f418a7fed9b8aa603edcb065a1bc/landing/zdravets/ghk-winter/media/jar.webp\" src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/balm.mp4\"><track kind=\"captions\" label=\"Български\" srclang=\"bg\" src=\"https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/subtitles.vtt\"></video></dialog>"
+  ROOT.classList.add('zn-ghk-winter')
+  product.replaceChildren(sheet,data,mount)
+  ;(()=>{
+'use strict'
+const get=s=>shop.querySelector(s),all=s=>[...shop.querySelectorAll(s)]
+const home=get('#front'), product=get('#pdp'), cart=get('#basket'), dock=get('.buybar'), rack=get('.rack'), dots=all('.rackDots button')
+const nums=[0,1790,2790,3790],ids=[0,10,57,58],price=v=>(v/100).toFixed(2).replace('.',',')+' €'
+const noMotion=matchMedia('(prefers-reduced-motion: reduce)'), behavior=()=>noMotion.matches?'instant':'smooth'
+const singular=n=>n===1?'балсам':'балсама'
+let q=3,inCart=0,mode=false
+function renderCart(){
+ get('.count').textContent=countNow+inCart
+ get('#empty').hidden=!!inCart
+ get('#order').hidden=!inCart
+ if(!inCart){get('#goCheckout').removeAttribute('href');return}
+ const v=nums[inCart]
+ get('.basketname').textContent=inCart+' '+singular(inCart)+' × 60 г   ·   '+price(v)
+ all('[data-qty]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.qty===inCart))
+ get('.basketSubtotal').textContent=inCart===3?'Безплатна доставка до офис и до адрес.':'Доставка до офис 4,90 € или до адрес 5,90 €.'
+ get('#office').textContent=price(v+(inCart===3?0:490))
+ get('#address').textContent=price(v+(inCart===3?0:590))
+ 
+ const chosen=inCart
+ const note=get('#order .smallprint')
+ note.textContent='На следващата стъпка избираш офис или адрес и потвърждаваш поръчката. Плащаш на куриера.'
+ if(cbReady())Cart.get().then(order=>{
+  if(chosen!==inCart)return
+  const bill=quoteCart(order.items||[],{store:ids[chosen],qty:1,price:nums[chosen]/100},[])
+  if(!bill.prior)return
+  get('#office').textContent=fmt(bill.office)
+  get('#address').textContent=fmt(bill.address)
+  get('.basketSubtotal').textContent='Крайната сума включва и продуктите в количката ти.'
+  note.textContent='На следващата стъпка можеш да прегледаш и промениш всички продукти преди потвърждение.'
+ })
+
 }
-
-function ghkMarkup(){return `<div id="zn60">
-<a class="festive" href="#price"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1v22M2.5 6.5l19 11M2.5 17.5l19-11M9 3l3 3 3-3M9 21l3-3 3 3M3 10l4-1-1-4m12 14-1-4 4-1M3 14l4 1-1 4M18 5l-1 4 4 1"/></svg><span>Коледна оферта</span><i></i>3 балсама с безплатна доставка</a>
-
-<section class="hero" id="start" data-step="1">
-<div class="znAtmos" aria-hidden="true"><div class="znReflection"></div><div class="znFrost"></div></div>
-<div class="shell lead">
-<div class="startText"><div class="over">СИН БАЛСАМ GHK-Cu <b>/</b> <span class="ghk-jar">60 г в стъклено бурканче</span></div>
-<h1><span class="znLineOne">Мажеш се с крем,</span><br><em>а кожата пак опъва?<svg aria-hidden="true" class="znStroke" viewBox="0 0 310 23" preserveAspectRatio="none"><path pathLength="1" d="M3 19 C66 4 200 -2 305 12 C249 6 172 9 115 18" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/></svg></em></h1></div>
-<div class="packshot" role="region" aria-label="Галерия на балсама" data-shot="0">
-<div class="stage"><div class="frame" data-label="Балсам GHK-Cu с телешка лой и мед"><span class="skyPhoto" role="img" aria-label="Отворено бурканче син балсам с мед"></span></div>
-<div class="frame" data-label="Балсамът в ръка" hidden><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/life-ghk.webp" alt="Бурканчето с балсам в ръка"></div>
-<div class="frame" data-label="Бурканчето отблизо · видео" hidden><video muted loop playsinline preload="none" poster="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/jar.webp" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/jar.mp4" aria-label="Синият балсам и медът в близък план" class="loop"></video></div>
-<div class="frame" data-label="Разбита текстура" hidden><span class="macro swirl" role="img" aria-label="Кремообразна синя текстура отблизо"></span></div>
-<div class="frame" data-label="Нанасяне на лицето · видео" hidden><video muted loop playsinline preload="none" poster="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/apply.webp" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/apply.mp4" aria-label="Нанасяне на балсам върху лицето" class="loop"></video></div>
-<button class="round prev" type="button" aria-label="Предишен кадър"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><button class="round next" type="button" aria-label="Следващ кадър"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button><button type="button" class="round motion" aria-label="Спри движението"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14m8-14v14" stroke-width="3"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 4 12 8-12 8Z" fill="currentColor"/></svg></button><button class="round expand" type="button" aria-label="Увеличи кадъра"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 6 6M7 10.5h7M10.5 7v7"/></svg></button></div>
-<div class="thumbs"><span class="znCursor" aria-hidden="true"></span><button type="button" aria-label="Балсам GHK-Cu с телешка лой и мед" aria-pressed="true"><span class="skyPhoto"></span></button>
-<button type="button" aria-label="Балсамът в ръка" aria-pressed="false"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/life-ghk.webp" alt=""></button>
-<button type="button" aria-label="Бурканчето отблизо · видео" aria-pressed="false"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/jar.webp" alt=""><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 4 12 8-12 8Z" fill="currentColor"/></svg></i></button>
-<button type="button" aria-label="Разбита текстура" aria-pressed="false"><span class="macro swirl"></span></button>
-<button type="button" aria-label="Нанасяне на лицето · видео" aria-pressed="false"><img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/apply.webp" alt=""><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 4 12 8-12 8Z" fill="currentColor"/></svg></i></button>
-</div><span class="sr galStatus" aria-live="polite"></span>
-</div>
-<div class="pitch">
-<p>Балсамът с <strong>телешка лой и мед</strong> омекотява сухите бузи и загрубелите ръце. Тънкият слой помага на кожата да запази влагата след измиване.</p>
-<div class="heroDeal"><del>24,90 €</del> <strong>17,90 €</strong><span>Коледна цена</span></div>
-<div class="action"><a href="#price" class="btn">Избери комплект</a><a class="see" href="#hands">За ръцете</a></div>
-<a class="jump" href="#watch"><i></i> Колко балсам да сложиш? <span>0:46</span></a></div>
-</div></section>
-<div class="perks" aria-label="Условия"><div class="shell"><span>Плащаш при получаване</span><span>30 дни гаранция</span><span>Безплатна доставка за 3 броя</span></div></div>
-<section class="shell benefits" data-step="2">
-<div><a href="#watch" class="scene winterScene"><img loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/winter.webp" alt="Жена навън в студено време"><span>Лице ↗</span></a>
-<h3>По-малко опъване по бузите</h3><p>Бузите ти се лющят от студа, а носът и челото лъщят? Сложи от балсама само по бузите. Така омекотяваш сухите места, без да омазняваш цялото лице.</p></div>
-<div><a href="#hands" class="scene"><img loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/after.webp" alt="Син балсам върху ръката"><span>Ръце ↗</span></a>
-<h3>По-меки ръце след миене</h3><p>Кожичките около ноктите ти се закачат в пуловера? След миене разнеси малко балсам по кокалчетата и около ноктите, за да омекотиш грапавите места.</p></div>
-<div><a href="#use" class="scene"><img loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/how-ghk-3.webp" alt="Нанасяне на лакът"><span>Тяло ↗</span></a>
-<h3>По-гладки лакти и колене</h3><p>Усещаш лактите си грапави като шкурка? След душ разнеси балсама по тях и по коленете. Лойта омекотява сухите участъци и кожата се усеща по-гладка на допир.</p></div>
-</section>
-<section class="dark" id="watch" data-step="3">
-<div class="znWave znOpen" aria-hidden="true"><svg viewBox="0 0 1440 105" preserveAspectRatio="none" focusable="false">
- <path class="znWaveDeep" fill="#20436a" d="M0 0 H1440 V42 C1210 150 988 12 683 62 S245 103 0 37 Z"/>
- <path class="znWaveMid" fill="#b9d8f6" d="M0 0 H1440 V63 C1120 -8 985 100 674 62 S240 -6 0 71 Z"/>
- <path class="znWaveTop" fill="white" d="M0 0 H1440 V40 C1180 4 1020 87 710 44 S276 -3 0 55 Z"/>
- <path class="znWaveGold" d="M0 75 C330 -20 530 46 810 70 S1228 10 1440 72" fill="none" stroke="#f6ce85" stroke-width="1.5" pathLength="1" vector-effect="non-scaling-stroke"/>
-</svg></div>
-<div class="shell split film">
-<div class="filmMedia">
-<div class="player">
-<video id="znFilm" crossorigin="anonymous" playsinline controls preload="none" aria-label="Представяне на синия балсам и начин на употреба" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/balm.mp4"><track kind="captions" label="Български" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/subtitles.vtt" srclang="bg"></video>
-<button class="poster" type="button" aria-label="Пусни видеото с български звук"><span class="play"></span><span class="time">00:46</span></button>
-</div>
-</div>
-<div class="copy">
-<div class="over">СУХА КОЖА ПРЕЗ ЗИМАТА</div>
-<h2>Защо пак опъва<br><em>след измиване?</em></h2>
-<p>Измиваш чиниите, избърсваш си ръцете и още щом свиеш пръсти, кожата по кокалчетата те опъва. В студа понякога чак боли.</p>
-<div class="winterCare">
-<div><h3>Какво отмива сапунът?</h3><p>Честото миене отстранява част от естествените мазнини по кожата. Тя губи влага по-лесно, особено през зимата, когато въздухът в отоплените стаи е сух.</p></div>
-<div><h3>Защо точно лой и мед?</h3><p>Захарите в пчелния мед привличат вода. Мазнините в телешката лой образуват тънък слой върху кожата и така забавят изпаряването ѝ.</p></div>
-</div>
-<small>Нанасяй върху здрава кожа. Пропусни разранените и раздразнените места.</small>
-<a class="line" href="#formula">Виж четирите съставки</a>
-</div></div><div class="znWave znClose" aria-hidden="true"><svg viewBox="0 0 1440 105" preserveAspectRatio="none" focusable="false">
- <path class="znWaveDeep" fill="#20436a" d="M0 0 H1440 V42 C1210 150 988 12 683 62 S245 103 0 37 Z"/>
- <path class="znWaveMid" fill="#b9d8f6" d="M0 0 H1440 V63 C1120 -8 985 100 674 62 S240 -6 0 71 Z"/>
- <path class="znWaveTop" fill="white" d="M0 0 H1440 V40 C1180 4 1020 87 710 44 S276 -3 0 55 Z"/>
- <path class="znWaveGold" d="M0 75 C330 -20 530 46 810 70 S1228 10 1440 72" fill="none" stroke="#f6ce85" stroke-width="1.5" pathLength="1" vector-effect="non-scaling-stroke"/>
-</svg></div></section>
-<section id="hands" data-step="4" class="shell split demo">
-<div class="demoCopy"><div class="over">ВИЗУАЛНО СРАВНЕНИЕ</div>
-<h2>Меки ръце<br><em>без мазни длани</em></h2>
-<p>Тъкмо си мажеш ръцете и телефонът звъни. Как да го вдигнеш, без да оставиш мазни следи по екрана?</p>
-<p data-step="5">Сложи точица балсам на гърба на едната ръка. Разнеси го с гърба на другата, чак до кокалчетата. Така омекотяваш сухата кожа, без да мажеш дланите си.</p>
-<a class="line" href="#mix">Защо балсамът е разбит?</a></div>
-<figure class="swatch">
-<div class="reveal" style="--at:50%">
-<img loading="lazy" decoding="async" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/moisturized.webp" width="1536" height="1024" alt="Визуализация на гладка кожа на ръката">
-<img loading="lazy" decoding="async" class="before" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/before.webp" width="1536" height="1024" alt="Визуализация на суха кожа на ръката">
-<img class="during" hidden loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/after.webp" width="1536" height="1024" alt="Нанасяне на малко количество син балсам">
-<span class="tagA">Суха кожа</span><span class="tagB">Гладка кожа</span>
-<span class="divider"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6"/></svg></span></span>
-<input type="range" min="0" max="100" step="1" value="50" aria-label="Плъзни за сравнение на суха и гладка кожа">
-</div>
-<div class="positions"><span class="znCursor" aria-hidden="true"></span><button type="button" data-position="100">Суха</button><button type="button" data-position="apply">Нанасяне</button><button type="button" data-position="0">Гладка</button><button type="button" data-position="50">Сравни</button></div>
-</figure>
-</section>
-<section id="formula" data-step="6" class="wash">
-<div class="shell split ingredients">
-<div class="look"><div class="album" role="img" aria-label="Разбита текстура на синия балсам"><div class="crop cream"></div><div class="crop honey"></div><div class="crop blue"></div><div class="crop swirl"></div></div><div class="chips" aria-label="Избери съставка"><span class="znCursor" aria-hidden="true"></span><button type="button" aria-pressed="true">Лой</button><button type="button" aria-pressed="false">Мед</button><button type="button" aria-pressed="false">GHK-Cu</button><button type="button" aria-pressed="false">Синьо</button></div></div>
-<div class="copy">
-<div class="over">СЪСТАВЪТ ОТБЛИЗО</div>
-<h2>Какво има в<br><em>синия балсам?</em></h2>
-<div class="list">
-<details open><summary>Телешка лой</summary><p>Лойта е мастната основа на балсама. Мазнините ѝ запълват малките неравности между сухите люспички по повърхността на кожата. Така грапавите места се усещат по-гладки на допир.</p></details>
-<details><summary>Пчелен мед</summary><p>В козметиката медът се използва като овлажнител. Захарите му задържат вода в най-горния слой на кожата, а лойта помага влагата да се запази.</p></details>
-<details><summary>Меден пептид GHK-Cu</summary><p>Буквите Cu означават метала мед. В GHK-Cu медният йон е свързан с три аминокиселини. Ще го срещнеш и в серуми за зряла кожа. В лабораторни условия се изследва как влияе върху образуването на колаген в кожните клетки. Това само по себе си не доказва ефект на балсама върху бръчките.</p></details>
-<details><summary>Метиленово синьо</summary><p>Метиленовото синьо придава на балсама характерния цвят. За първа проба разнеси тънък слой върху ръката си и виж на дневна светлина дали остава оттенък.</p></details>
-</div>
-<small>Това са четири от съставките. Пълният списък е на опаковката.</small>
-</div></div></section>
-<section class="shell split texture" id="mix">
-<div><div class="over">КАК СЕ ПРИГОТВЯ БАЛСАМЪТ</div>
-<h2>Защо лойта е<br><em>разбита като мус?</em></h2>
-<p>На хладно телешката лой се втвърдява и трудно се разнася. При разбиването в сместа влиза въздух и тя става пухкава. Така можеш да загребеш съвсем малко с върха на пръста, без да натискаш.</p>
-<p><strong>Ако бузите ти опъват,</strong> затопли балсама между пръстите си и го притисни леко към кожата. Така го разнасяш на тънък слой, без да търкаш.</p>
-<a class="line" href="#use">Виж как се нанася върху лицето</a></div>
-<figure class="plant"><div class="clip jarClip"><video muted loop playsinline preload="none" poster="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/mixing.webp" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/mixing.mp4" aria-label="Илюстрация на промишлена бъркалка, която разбива син балсам в стоманен съд" class="loop"></video><button type="button" class="round viewMix" aria-label="Увеличи видеото за разбъркването"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button><button type="button" class="round motion" aria-label="Спри движението"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14m8-14v14" stroke-width="3"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 4 12 8-12 8Z" fill="currentColor"/></svg></button><span class="length">0:10</span></div><figcaption>3D илюстрация на разбиването в промишлен смесител.</figcaption></figure>
-</section>
-<section class="shell steps" id="use">
-<div class="over">УПОТРЕБА <b>/</b> 1–2 ПЪТИ ДНЕВНО</div><h2>Колко да сложиш?<br><em>Колкото грахово зърно.</em></h2>
-<div class="three">
-<article><div class="clip tipClip"><div class="macro tip" role="img" aria-label="Малко количество върху върха на пръста"></div></div><h3><small>01</small> Прецени зоната</h3><p>Вземи от балсама с чист и сух пръст. Ако ще мажеш само кожичките около ноктите, започни с още по-малко.</p></article>
-<article><img loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/how-ghk-2.webp" alt="Затопляне на балсама между пръстите" width="600" height="600"><h3><small>02</small> Затопли между пръстите</h3><p>Разтрий балсама, докато омекне. Когато остане само тънък лъскав слой по пръстите ти, можеш да го нанесеш.</p></article>
-<article><div class="clip"><video muted loop playsinline preload="none" poster="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/apply.webp" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/apply.mp4" aria-label="Нанасяне на балсам на бузата" class="loop"></video><button type="button" class="round motion" aria-label="Спри движението"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14m8-14v14" stroke-width="3"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 4 12 8-12 8Z" fill="currentColor"/></svg></button><span class="length">0:05</span></div><h3><small>03</small> Нанеси само където опъва</h3><p>Докосни сухите места по бузите с върха на пръстите. Ако след разнасяне усещаш мазен слой, следващия път вземи по-малко.</p></article>
-</div>
-<small>Само за външна употреба. Избягвай очите, наранената и раздразнената кожа. При раздразнение спри употребата.</small>
-</section>
-<section class="wash" data-step="7"><div class="shell split feeling">
-<div class="macro face" role="img" aria-label="Близък план на бузата при нанасяне на балсам"></div>
-<div><div class="over">КАКВО ДА ОЧАКВАШ</div><h2>По-малко опъване<br><em>при усмивка</em></h2>
-<p>Когато бузите са сухи, усещаш всяка усмивка като леко дърпане около устата. След нанасяне кожата може да се усеща по-мека и да те стяга по-малко.</p>
-<p data-step="8"><strong>А за ръцете?</strong> Ако през деня все отмиваш крема, докато миеш чиниите, опитай вечер след последното миене. Така балсамът остава по-дълго върху кожата.</p>
-<a class="line" href="#price">Виж колко излиза едно бурканче</a></div>
-</div></section>
-<section id="price" class="prices" data-step="9">
-<div class="ghk-tide" aria-hidden="true">
-<svg viewBox="0 0 1440 1050" preserveAspectRatio="none" focusable="false" fill="none">
-<path d="M-50 150 Q250 90 560 340 T1500 170 V280 Q1000 610 530 370 T-50 330Z" fill="#ffffff" opacity=".55"/>
-<path d="M-50 176 Q240 100 550 350 T1500 195" stroke="#fff" stroke-width="2.5"/>
-<path d="M-50 197 Q245 92 550 368 T1500 204" stroke="#d3a454" stroke-opacity=".62" stroke-width="1.25" vector-effect="non-scaling-stroke"/>
-<path d="M-50 735 C350 1070 870 360 1500 680 V809 C900 460 350 1230 -50 770Z" fill="#cae6ff" opacity=".52"/>
-<path d="M-50 720 C350 1070 890 360 1500 680" stroke="white" stroke-width="3"/>
-<path d="M-50 734 C350 1100 890 370 1500 712" stroke="#8ebfe7" stroke-width="1.2"/>
-</svg></div>
-<div class="shopgrid shell">
-<div class="packColumn">
-<div class="packPic">
-<img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/pack-ghk-3.webp" class="selectedPack" alt="Комплект от три балсама" width="900" height="900" loading="lazy">
-<span class="gift"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1v22M2.5 6.5l19 11M2.5 17.5l19-11M9 3l3 3 3-3M9 21l3-3 3 3M3 10l4-1-1-4m12 14-1-4 4-1M3 14l4 1-1 4M18 5l-1 4 4 1"/></svg> Коледна оферта</span>
-<button type="button" class="round viewPack" aria-label="Увеличи снимката на комплекта"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 6 6M7 10.5h7M10.5 7v7"/></svg></button></div>
-<div class="packFacts"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="4" y="3" width="16" height="4" rx="1.5"/><path d="M6 7v2l-2 2v7a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-7l-2-2V7M4 13h16M4 17h16"/></svg><span>Всяко стъклено бурканче съдържа 60 г</span></div>
-</div>
-<div class="buySide">
-<div class="over">КОЛЕДНА ОФЕРТА</div>
-<h2>Избери <em>комплект</em></h2>
-<p class="pickHelp">Вземи три за <strong>37,90 € с безплатна доставка.</strong> Спестяваш 15,80 € спрямо три единични бурканчета по 17,90 €.</p>
-<fieldset class="options"><legend class="sr">Брой балсами</legend><label><input name="zp" type="radio" value="1" >
-<img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/scene-ghk-600.webp" width="72" height="72" alt="" loading="lazy">
-<span class="packtext"><span class="q">1 балсам</span><span class="per">60 г</span><span class="ghk-pack-note">За проба</span></span>
-<span class="packprice"><del>24,90 €</del><strong>17,90 €</strong></span></label>
-<label><input name="zp" type="radio" value="2" >
-<img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/pack-ghk-2.webp" width="72" height="72" alt="" loading="lazy">
-<span class="packtext"><span class="q">2 балсама</span><span class="per">120 г · 13,95 €/бр.</span><span class="ghk-pack-note">За вкъщи и в чантата</span></span>
-<span class="packprice"><del>49,80 €</del><strong>27,90 €</strong></span></label>
-<label><input name="zp" type="radio" value="3" checked>
-<img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/pack-ghk-3.webp" width="72" height="72" alt="" loading="lazy">
-<span class="packtext"><span class="q">3 балсама</span><span class="per">180 г · 12,63 €/бр.</span><span class="ghk-pack-note">Безплатна доставка</span></span>
-<span class="packprice"><del>74,70 €</del><strong>37,90 €</strong></span></label>
-</fieldset>
-<small class="benchmark">Сравнението е с 24,90 € за един балсам. Цената за брой е закръглена до цент.</small>
-<div class="list ghk-options"><details><summary>Добави още продукти по желание</summary><div class="ghk-extra"></div></details></div>
-<div class="order">
-<div><h3>Доставка</h3><fieldset class="methods"><legend class="sr">Начин на доставка</legend><label><input type="radio" name="zd" value="office" checked> До офис</label><label><input type="radio" name="zd" value="home"> До адрес</label></fieldset>
-<div class="track" aria-hidden="true"><div></div></div>
-<p class="compare" aria-live="polite"></p>
-<button type="button" class="more" hidden>Добави третия балсам</button></div>
-<div class="total" aria-live="polite"><div class="bill"><span class="qty"></span><b class="amt"></b></div><div class="bill"><span class="way"></span><b class="fee"></b></div><div class="bill sum"><span>Общо</span><strong class="all"></strong></div>
-<button type="button" class="btn checkout" data-sp-buy>Към поръчката <span aria-hidden="true">→</span></button>
-<button type="button" class="btn ghk-add" data-sp-add>Добави в количката</button>
-<small class="note">Плащаш при получаване.</small></div>
-</div></div></div>
-<div class="trust"><span>Плащаш на куриера</span><span>30 дни за проба и връщане</span><a href="tel:+359988880507">Поръчка по телефона &nbsp; 0988 88 05 07</a></div>
-</section>
-<section class="wash" id="questions" data-step="10"><div class="shell qa">
-<div><div class="over">ПРЕДИ ДА ПОРЪЧАШ</div><h2>Имаш<br><em>въпроси?</em></h2><a class="line" href="tel:+359988880507">0988 88 05 07</a></div>
-<div class="list">
-<details><summary>Ще лъщи ли лицето ми от лойта?</summary><p>Може да остане блясък, особено ако сложиш толкова, колкото от обичайния си крем. Опитай първо вечер само върху сухата част на едната буза. Ако кожата ти лесно се омазнява или имаш склонност към акне, този плътен балсам може да не ти подхожда за лице.</p></details>
-<details><summary>Оставя ли синьо по кожата и дрехите?</summary><p>По-дебел слой може да остави следа. При първото нанасяне пробвай малко върху ръката. Преди да облечеш светъл пуловер, попий излишъка с бяла кърпичка и провери дали по нея има цвят.</p></details>
-<details><summary>А ако ароматът или текстурата не ми допаднат?</summary><p>Можеш да пробваш балсама и да го върнеш в срок до 30 дни от получаването. Обади се на <a href="tel:+359988880507">0988 88 05 07</a> за указания. Връщаме сумата за продукта до 14 дни след получаването му обратно. <a href="https://zdravets.eu/dostavka">Условия за връщане</a>.</p></details>
-<details><summary>Ако кожата е напукана, мога ли да го ползвам?</summary><p>Нанасяй само върху здрава кожа. Ако има отворени пукнатини, ранички или раздразнение, пропусни тези места. При силна или продължителна болка потърси дерматолог.</p></details>
-<details><summary>А ако кожата ми е чувствителна?</summary><p>Прочети състава на опаковката. Избягвай балсама при алергия към пчелен мед или друга съставка. Изпробвай го първо на малък участък от здрава кожа и спри при раздразнение.</p></details>
-<details><summary>Изглажда ли бръчките?</summary><p>Сухата кожа може да изглежда по-гладка, когато е добре овлажнена. За този балсам нямаме данни от изпитване, което да показва, че премахва бръчки.</p></details>
-<details><summary>За колко време стигат 60 г?</summary><p>За сухите места около ноктите използваш съвсем малко. За двете ръце, лактите и коленете ще ти трябва повече. Затова за първа проба препоръчваме едно бурканче. При редовна употреба на няколко места комплектът излиза по-евтино на брой.</p></details>
-<details><summary>Кога ще получа поръчката?</summary><p>След потвърждение по телефона изпращаме до един работен ден. Еконт или Спиди доставят за 1–2 работни дни. За един или два балсама доставката до офис е 4,90 €, а до адрес е 5,90 €. За три балсама доставката е безплатна и до офис, и до адрес. Плащаш при получаване.</p></details>
-</div></div></section>
-<aside class="dock" aria-label="Бърз избор на комплект" hidden><div class="dockInner">
-<img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/pack-ghk-3.webp" alt="" width="50" height="50">
-<div><b class="dockName">3 балсама</b><span class="dockCost">37,90 €</span></div>
-<a class="btn" href="#price">Избери комплект <span>→</span></a>
-</div></aside>
-<dialog class="viewer" aria-label="Увеличена снимка">
-<div class="lightStage"></div><button type="button" class="round shut" aria-label="Затвори увеличението">×</button><button class="round prev" type="button" aria-label="Предишен кадър"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><button class="round next" type="button" aria-label="Следващ кадър"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button><span class="lightInfo"></span></dialog>
-
-
-</div>`;}
-function initGhkMedia(){
-(()=>{
-const root=document.getElementById('zn60');
-if(!root||root.dataset.ready)return;
-const get=s=>root.querySelector(s),many=s=>Array.from(root.querySelectorAll(s)),vid=get("#znFilm"),pic=get(".poster");
-let pending=null, loading=null;
-const src=vid.src;
-function prepare(){
- if(loading || !/^https?:/.test(location.protocol) || new URL(src).origin!==location.origin)return loading;
- loading=fetch(src).then(r=>{if(!r.ok)throw Error();return r.blob()}).then(b=>{
-    if(!b.size||!vid.paused||vid.currentTime>0)return;
-    const url=URL.createObjectURL(b);
-    vid.src=url;
-    vid.load();
-    addEventListener('pagehide',e=>{if(!e.persisted)URL.revokeObjectURL(url)},{once:true});
- }).catch(()=>{loading=null});
- return loading;
+get('#goCheckout').addEventListener('click',async e=>{
+ const btn=e.currentTarget
+ if(!inCart||busy||btn.disabled)return
+ const n=inCart
+ cart.close()
+ await addFlow({store:ids[n],qty:1,go:true,btn,value:nums[n]/100,contentId:'ghk'+n})
+})
+const badge=ROOT.querySelector('[data-cart-count]')
+if(badge)new MutationObserver(()=>{get('.count').textContent=countNow+inCart}).observe(badge,{childList:true})
+shop.addEventListener('close',()=>mount.toggleAttribute('data-modal',!!get('dialog[open]')),true)
+new MutationObserver(()=>mount.toggleAttribute('data-modal',!!get('dialog[open]'))).observe(shop,{attributes:true,attributeFilter:['open'],subtree:true})
+function pick(n){
+ if(![1,2,3].includes(n))return
+ q=n
+ shop.dispatchEvent(new CustomEvent('zpick',{detail:q}))
+ dock.querySelector('span').textContent=q+' '+singular(q)+' · '+price(nums[q])
+ if(mode&&/^#product-[123]$/.test(location.hash)&&location.hash!=='#product-'+q)history.replaceState(null,'','#product-'+q)
 }
+function buy(n){pick(n);inCart=q;renderCart();if(!cart.open)cart.showModal()}
+api={pick,buy}
+all('[data-qty]').forEach(b=>b.onclick=()=>buy(+b.dataset.qty))
+get('.remove').onclick=()=>{inCart=0;renderCart()}
+all('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close())
+all('dialog').forEach(d=>{
+ d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.x||e.clientX>r.right||e.clientY<r.y||e.clientY>r.bottom)d.close()}})
+ d.addEventListener('close',()=>{d.querySelectorAll('video').forEach(v=>v.pause())})
+})
+all('[data-open]').forEach(btn=>btn.addEventListener('click',()=>{
+ const d=shop.getElementById(btn.dataset.open)
+ if(d.id==='basket'){if(!inCart && countNow){openCart();return}renderCart()}
+ d.showModal()
+ if(d.id==='film')d.querySelector('video').play().catch(()=>{})
+}))
+function goTop(){window.scrollTo({top:0,behavior:'instant'})}
+function switchPage(d){
+ mode=d;mount.classList.toggle('detail',d)
+ home.hidden=d;product.hidden=!d
+ document.title=d?'Син балсам GHK-Cu с телешка лой и мед | Здравец Натура':'Здравец Натура | Коледна оферта 2026'
+ all('.pd-slide video').forEach(el=>el.pause())
+ dock.querySelector('button').textContent=d?'Избери количество':'Виж офертите'
+}
+function route(instant=false){
+ const key=location.hash.slice(1)
+ const id=({'bv-offers':'picks','bv-offers-2':'picks','zn-oferti':'picks','price':'picks','bv-formula':'ingredients','bv-sastav':'ingredients','formula':'ingredients','hands':'care','watch':'use','bv-faq':'questions'})[key]||key||'home'
+ const match=id.match(/^product(?:-([123]))?$/)
+ if(match){
+ switchPage(true)
+ pick(match[1]?+match[1]:q)
+ goTop();updateDock();return
+ }
+ const changed=mode&&(id==='home'||id==='picks')
+ if(id==='home'||id==='picks')switchPage(false)
+ if(id==='home')goTop()
+ else shop.getElementById(id)?.scrollIntoView({behavior:instant||changed?'instant':behavior(),block:'start'})
+ updateDock()
+}
+shop.addEventListener('click',e=>{
+ const a=e.target.closest('a[href^="#"]')
+ if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return
+ e.preventDefault()
+ a.closest('dialog')?.close()
+ let url=a.getAttribute('href')
+ if(location.hash!==url)history.pushState(null,'',url)
+ route()
+})
+window.addEventListener('popstate',()=>route(true))
+function updateDock(){
+ const o=mode?get('.pd-order'):get('.rack'),r=o.getBoundingClientRect()
+ const before=mode?get('.pd-grid').getBoundingClientRect().top+140:get('.hero').getBoundingClientRect().bottom
+ dock.hidden=before>0||(r.top<innerHeight-65&&r.bottom>0)||get('footer').getBoundingClientRect().bottom<=innerHeight+6
+}
+let schedule=0
+const check=()=>{if(!schedule)schedule=requestAnimationFrame(()=>{schedule=0;updateDock()})}
+window.addEventListener('scroll',check,{passive:true})
+window.addEventListener('resize',check)
+dock.querySelector('button').onclick=()=>{
+ if(mode)get('.pd-order').scrollIntoView({block:'center',behavior:behavior()})
+ else get('.rack').scrollIntoView({block:'start',behavior:behavior()})
+}
+dots.forEach((b,i)=>b.onclick=()=>{
+ const dx=rack.children[i].offsetLeft-rack.children[0].offsetLeft
+ rack.scrollTo({left:dx,behavior:behavior()})
+})
+rack.addEventListener('scroll',()=>{
+ let step=(rack.children[1].offsetLeft-rack.children[0].offsetLeft)
+ const ix=rack.scrollLeft>=rack.scrollWidth-rack.clientWidth-4?2:Math.round(rack.scrollLeft/step)
+ dots.forEach((b,i)=>b.setAttribute('aria-pressed',i===ix))
+},{passive:true})
+get('.comparePic input').oninput=e=>e.target.parentElement.style.setProperty('--split',e.target.value+'%')
+const demo=get('.videoBlock video'),pb=get('.pause')
+let stopped=noMotion.matches
+function syncVideo(){
+ pb.textContent=demo.paused?'▶':'Ⅱ'
+ pb.setAttribute('aria-label',demo.paused?'Пусни видеото':'Спри движението')
+}
+demo.onpause=syncVideo;demo.onplay=syncVideo
+pb.onclick=()=>{stopped=!demo.paused;if(stopped)demo.pause();else demo.play().catch(syncVideo)}
+demo.autoplay=false
 if('IntersectionObserver' in window){
- const watch=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){prepare();watch.disconnect()}},{rootMargin:'500px'});
- watch.observe(pic);
-}
-const play=async t=>{
-  pending=t;
-  const data=prepare();
-  if(data)await data;
-  if(pending!==t)return;
-  pic.hidden=true;
-  const seek=()=>{vid.currentTime=t};
-  if(vid.readyState>=1)seek();else vid.addEventListener('loadedmetadata',seek,{once:true});
-  vid.play().catch(()=>{if(vid.paused)pic.hidden=false;});
-};
-pic.onclick=()=>play(0);
-vid.onended=()=>{pic.hidden=false};
-const ing=many('.ingredients details'),album=get('.album');
-const alts=['Близък план на текстурата над етикета','Пчелна пита с мед','Етикетът с името GHK-Cu','Синият цвят на балсама'];
-ing.forEach((d,i)=>d.addEventListener('toggle',()=>{if(d.open){ing.forEach(a=>{if(a!==d)a.open=false});album.dataset.ix=i;album.setAttribute('aria-label',alts[i]);}}));
-// Движението спира при предпочитание за намалено движение.
-const reduce=window.matchMedia?window.matchMedia('(prefers-reduced-motion:reduce)'):{matches:true};
-const moveOK=()=>!reduce.matches&&typeof root.animate==='function';
-const flow='cubic-bezier(.18,.84,.21,1)',silk='cubic-bezier(.16,1,.28,1)';
-const running=new Set(), channels=new WeakMap();
-function move(el,frames,duration=540,delay=0,easing=flow,done=null,channel='single'){
- if(!el)return;
- let state=channels.get(el);
- if(!state){state={};channels.set(el,state)}
- if(state[channel])state[channel].cancel();
- if(!moveOK()){done?.();return}
- const a=el.animate(frames,{duration,delay,easing,fill:'backwards'});
- state[channel]=a;running.add(a);
- const clear=()=>{running.delete(a);if(state[channel]===a)delete state[channel]};
- a.oncancel=clear;a.onfinish=()=>{clear();done?.()};
- return a;
-}
-function mark(group){
- const active=group.querySelector('button[aria-pressed=true]'),cursor=group.querySelector('.znCursor');
- if(!cursor)return;
- group.classList.toggle('znQuiet',!active);
- if(!active)return;
- const x=active.offsetLeft,y=active.offsetTop,w=active.offsetWidth,h=active.offsetHeight;
- if(!w||!h)return;
- for(const [part,val] of [['x',x],['y',y],['width',w],['height',h]])cursor.style.setProperty('--pill-'+part,val+'px');
- group.classList.add('znMarked');
-}
-const rails=many('.positions,.chips,.thumbs');
-function alignRails(){rails.forEach(mark)}
-if('ResizeObserver' in window){
- const watchPills=new ResizeObserver(entries=>entries.forEach(e=>mark(e.target)));
- rails.forEach(e=>watchPills.observe(e));
-}
-window.addEventListener?.('resize',alignRails,{passive:true});
-document.fonts?.ready.then(alignRails);
-function switchPack(pack,sm,url){
- const box=pack.parentElement;
- box.querySelector('.znOldPack')?.remove();
- if(moveOK()&&pack.complete&&pack.naturalWidth){
-  const old=pack.cloneNode(false);
-  old.className='znOldPack';old.alt='';old.setAttribute('aria-hidden','true');
-  old.loading='eager';pack.after(old);
-  move(old,[{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1.075)'}],430,0,flow,()=>old.remove());
+ const watch=new IntersectionObserver(entries=>entries.forEach(e=>{
+ if(!e.isIntersecting)demo.pause()
+ else if(!stopped)demo.play().catch(syncVideo)
+ }),{threshold:.18})
+ watch.observe(demo)
+ if(!noMotion.matches){
+ const show=new IntersectionObserver(list=>list.forEach(e=>{
+ if(e.isIntersecting){show.unobserve(e.target);e.target.animate([{transform:'translateY(16px)',opacity:.35},{transform:'translateY(0)',opacity:1}],{duration:480,easing:'cubic-bezier(.15,.83,.3,1)'})}
+ }),{threshold:.08})
+ all('.how article,.reasonList>div,.ingredients article,.promise').forEach(el=>show.observe(el))
  }
- sm.src=pack.src=url;
- move(pack,[{transform:'scale(1.095)'},{transform:'scale(1)'}],780,0,silk);
- move(sm,[{opacity:.5,transform:'scale(.82)'},{opacity:1,transform:'scale(1)'}],410);
 }
-function changeBill(){
- if(!moveOK())return;
- move(get('.total .all'),[{transform:'translateY(7px)',color:'#1268a4'},{transform:'translateY(0)',color:'#0b213e'}],460);
- move(get('.total .sum'),[{backgroundColor:'rgba(120,186,246,.35)'},{backgroundColor:'rgba(120,186,246,0)'}],640);
-}
-const currency=n=>(n/100).toFixed(2).replace('.',',')+' €';
-const enhanced=!!get('.packshot').querySelector;
-function calc(){
- const n=Number(get('[name=zp]:checked').value), office=get('[name=zd]:checked').value==='office', price=[0,1790,2790,3790][n];
- const qty=n===1?"1 балсам":n+" балсама",method=office?'До офис':'До адрес';
- const twoTotal=2790+(office?490:590), difference=3790-twoTotal;
- get(".compare").textContent=n===3
- ?'Два балсама с доставка '+method.toLowerCase()+' са '+currency(twoTotal)+'. За още '+currency(difference)+' вземаш три с безплатна доставка.'
- :n===2?'Добави трети балсам и доставката става безплатна. Плащаш само с '+currency(difference)+' повече общо.':'С още 10,00 € вземаш два балсама. Всеки излиза по 13,95 €.';
- if(!enhanced)return;
- get('.more').hidden=n!==2;
- const bar=get('.track div');bar.style.width=n/3*100+'%';bar.style.background=n===3?'#116846':'#235ca0';
- const pack=get('.selectedPack'),sm=get('.dockInner img'),url=get('[name=zp]:checked').parentNode.querySelector('img').src;
- if(pack.src!==url){
-  switchPack(pack,sm,url);
- }
- pack.alt=qty+' GHK-Cu, '+(60*n)+' г общо';
- get('.dockName').textContent=qty;
- get('.dockCost').textContent=currency(price);
-}
-many('[name=zp],[name=zd]').forEach(e=>e.addEventListener('change',()=>{calc();changeBill()}));calc();
-root.dataset.ready='true';
-if(!enhanced)return;
-get('.more').onclick=()=>get('[name=zp][value="3"]').click();
-many('dialog').forEach(d=>{
- d.querySelector('.shut').onclick=()=>d.close();
- d.onclick=e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}};
-});
-const hero=get('.hero'),dock=get('.dock'),prices=get('.prices'),buy=get('.buySide');
-let paint=false;
-function floating(){
- paint=false;
- const offer=prices.getBoundingClientRect(),side=buy.getBoundingClientRect(),y=innerHeight;
- const show=hero.getBoundingClientRect().bottom<0&&(offer.top>y-80||side.bottom<0)&&root.getBoundingClientRect().bottom>90;
- dock.hidden=!show;
-}
-function scrollCheck(){if(!paint){paint=true;requestAnimationFrame(floating)}}
-addEventListener('scroll',scrollCheck,{passive:true});addEventListener('resize',scrollCheck);floating();
+syncVideo()
+begin=()=>{pick(3);route(true);renderCart()}
+})()
 
-const slider=get('.reveal input'),target=get('.reveal'),buttons=many('[data-position]');
-function compareView(applying=false){
- const v=Number(slider.value),during=applying===true;
- target.style.setProperty('--at',v+'%');
- target.querySelector('.during').hidden=!during;
- target.querySelector('.divider').hidden=during||v===0||v===100;
- slider.setAttribute('aria-valuetext',during?'Нанасяне':v===100?'Суха кожа':v===0?'Гладка кожа':v+'% суха кожа и '+(100-v)+'% гладка кожа');
- buttons.forEach(b=>b.setAttribute('aria-pressed',String(during?b.dataset.position==='apply':Number(b.dataset.position)===v)));
- mark(get('.positions'));
- get('.tagA').hidden=!during&&v<25;get('.tagA').textContent=during?'Нанасяне':'Суха кожа';get('.tagB').hidden=during||v>75;
-}
-let touched=false,demonstrating=[];
-const seam=target.querySelector('.divider'),dry=target.querySelector('.before'),spreading=target.querySelector('.during');
-function stopDemo(){
- touched=true;
- for(const a of demonstrating)a?.cancel();
- demonstrating=[];
-}
-function demonstrate(){
- const values=[50,72,29,50],timing=[0,.28,.7,1];
- const run=(el,f)=>move(el,values.map((p,i)=>({...f(p),offset:timing[i]})),2080,160,'cubic-bezier(.42,0,.2,1)',null,'guide');
- demonstrating=[run(dry,p=>({clipPath:'inset(0 '+(100-p)+'% 0 0)'})),run(seam,p=>({left:p+'%'}))];
-}
-function pressCompare(b){
- const v0=parseFloat(getComputedStyle(target).getPropertyValue('--at'));
- const wasDuring=!spreading.hidden;
- const during=b.dataset.position==='apply';
- const dest=during?50:Number(b.dataset.position);
- stopDemo();slider.value=String(dest);compareView(during);
- if(!moveOK())return;
- if(during){
-  if(!wasDuring)move(spreading,[{opacity:0},{opacity:1}],480,0,flow);
- }else if(wasDuring){
-  spreading.hidden=false;
-  const away=move(spreading,[{opacity:1},{opacity:0}],400,0,flow,()=>{spreading.hidden=true},'guide');
-  demonstrating.push(away);
- }else if(v0!==dest){
-  const dur=550;
-  seam.hidden=false;
-  const sweep=(el,frames,complete)=>move(el,frames,dur,0,'cubic-bezier(.42,0,.14,1)',complete,'guide');
-  demonstrating.push(sweep(dry,[v0,dest].map(n=>({clipPath:'inset(0 '+(100-n)+'% 0 0)'}))));
-  demonstrating.push(sweep(seam,[v0,dest].map(n=>({left:n+'%'})),()=>seam.hidden=dest===100||dest===0));
- }
-}
-buttons.forEach(b=>b.onclick=()=>pressCompare(b));
-slider.oninput=()=>{stopDemo();compareView()};
-for(const event of ['pointerdown','keydown','focus'])slider.addEventListener(event,()=>{stopDemo();compareView()});
-compareView();
-const chips=many('.chips button');
-const updateIng=i=>{
- chips.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));mark(get('.chips'));
- album.dataset.ix=i;album.setAttribute('aria-label',alts[i]);
-};
-chips.forEach((b,i)=>{
- b.onclick=()=>{ing.forEach((d,k)=>d.open=k===i);updateIng(i)};
- ing[i].addEventListener('toggle',()=>{if(ing[i].open)updateIng(i);else if(!ing.some(d=>d.open)){chips.forEach(a=>a.setAttribute('aria-pressed','false'));mark(get('.chips'))}});
-});
-const gal=get('.packshot'),stage=get('.stage'),frames=many('.stage .frame'),thumbs=many('.thumbs button'),modal=get('.viewer'),large=get('.lightStage');
-let current=0,mode='gallery';
-function icon(v){
- const box=v.closest('.clip,.stage'); if(!box||v.closest('.frame[hidden],.frame[data-exit]'))return;
- const b=box.querySelector('.motion');
- b.setAttribute('aria-label',v.paused?'Пусни движението':'Спри движението');
-}
-function attempt(v){
- v.muted=true;
- v.play().then(()=>icon(v)).catch(()=>icon(v));
-}
-function stop(v){v.pause();icon(v)}
-function syncLoop(v){
- if(v.closest('[hidden],[data-exit]')||v.dataset.visible!=='1'||v.dataset.paused||document.hidden||modal.open||(!v.dataset.explicit&&(reduce.matches||navigator.connection?.saveData)))stop(v);
- else attempt(v);
-}
-const loops=many('video.loop');
-const syncAll=()=>loops.forEach(syncLoop);
-const io='IntersectionObserver' in window?new IntersectionObserver(entries=>{
- entries.forEach(e=>{e.target.dataset.visible=e.isIntersecting?'1':'0';syncLoop(e.target)});
-},{threshold:.1}):null;
-loops.forEach(v=>{
- v.addEventListener('play',()=>icon(v));v.addEventListener('pause',()=>icon(v));
- if(io)io.observe(v);else{v.dataset.visible='1';syncLoop(v)}
-});
-many('.motion').forEach(b=>b.onclick=()=>{
- const v=b.closest('.clip,.stage').querySelector('.clip video,.frame:not([hidden]):not([data-exit]) video');
- if(!v)return;
- if(v.paused){v.dataset.explicit='1';delete v.dataset.paused;attempt(v)}
- else{v.dataset.paused='1';stop(v)}
-});
-document.addEventListener('visibilitychange',syncAll);
-if(reduce.addEventListener)reduce.addEventListener('change',syncAll);
-function light(){
- large.querySelector('video')?.pause();
- const isPack=mode==='pack',isMix=mode==='mix',from=isMix?get('.plant video'):isPack?get('.selectedPack'):frames[current].firstElementChild;
- const elm=from.cloneNode(true);
- if(elm.tagName==='VIDEO'){
-  elm.controls=true;elm.muted=true;elm.loop=true;
- }
- large.replaceChildren(elm);
- move(elm,[{opacity:.42,transform:'scale(1.075)'},{opacity:1,transform:'scale(1)'}],590,0,silk);
- get('.lightInfo').textContent=isMix?'Разбъркване на балсама · 3D илюстрация':isPack?from.alt:(current+1)+' / '+frames.length+' · '+frames[current].dataset.label;
- many('.viewer .next,.viewer .prev').forEach(b=>b.hidden=isPack||isMix);
- if(elm.tagName==='VIDEO'&&!reduce.matches)elm.play().catch(()=>{});
-}
-let exiting=null;
-function retire(frame){
- if(!frame)return;
- frame.hidden=true;frame.removeAttribute('data-exit');frame.removeAttribute('aria-hidden');frame.inert=false;
- if(exiting===frame)exiting=null;
-}
-function animateSwitch(old,newFrame,direction){
- if(exiting){
-  channels.get(exiting)?.slide?.cancel();
-  retire(exiting);
- }
- if(!moveOK()||modal.open)return;
- old.hidden=false;old.dataset.exit='';old.inert=true;old.setAttribute('aria-hidden','true');
- exiting=old;
- const sign=direction<0?-1:1;
- const edge=sign>0?'100%':'0%';
- const prev=sign>0?'-4%':'4%';
- move(old,[{opacity:1,transform:'translateX(0) scale(1)'},{opacity:0,transform:'translateX('+prev+') scale(.965)'}],515,0,flow,()=>retire(old),'slide');
- move(newFrame,[{clipPath:'ellipse(4% 14% at '+edge+' 50%)',opacity:.38},{clipPath:'ellipse(152% 148% at '+edge+' 50%)',opacity:1}],640,0,'cubic-bezier(.21,.76,.19,1)',null,'slide');
- move(newFrame.firstElementChild,[{transform:'scale(1.115) translateX('+(sign*2)+'%)'},{transform:'scale(1) translateX(0)'}],890,0,silk);
-}
-function show(index){
- const previous=current;
- current=(index+frames.length)%frames.length;
- frames.forEach((f,i)=>{f.hidden=i!==current;thumbs[i].setAttribute('aria-pressed',String(i===current))});
- gal.dataset.shot=current;
- mark(get('.thumbs'));
- if(previous!==current)animateSwitch(frames[previous],frames[current],index-previous);
- stage.querySelector('.motion').hidden=!frames[current].querySelector('video');
- get('.galStatus').textContent=(current+1)+' от '+frames.length+' · '+frames[current].dataset.label;
- syncAll();
- if(modal.open)light();
-}
-function enlarge(which){mode=which;modal.setAttribute('aria-label',mode==='mix'?'Разбъркване на балсама':'Увеличен кадър');modal.showModal();syncAll();light()}
-get('.expand').onclick=()=>enlarge('gallery');
-get('.viewPack').onclick=()=>enlarge('pack');
-get('.viewMix').onclick=get('.plant video').onclick=()=>enlarge('mix');
-modal.onclose=()=>{large.querySelector('video')?.pause();large.replaceChildren();syncAll()};
-thumbs.forEach((b,i)=>b.onclick=()=>show(i));
-many('.next').forEach(b=>b.onclick=()=>show(current+1));
-many('.prev').forEach(b=>b.onclick=()=>show(current-1));
-[gal,modal].forEach(box=>box.addEventListener('keydown',e=>{
- if(box===modal&&mode!=='gallery'||e.target.tagName==='VIDEO')return;
- if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();show(current+(e.key==='ArrowRight'?1:-1))}
-}));
-[stage,large].forEach(box=>{
- let start;
- box.addEventListener('touchstart',e=>{start=e.touches.length===1?e.touches[0]:null},{passive:true});
- box.addEventListener('touchend',e=>{
-  if(!start||e.touches.length||box===large&&mode!=='gallery')return;
-  const x=e.changedTouches[0].clientX-start.clientX,y=e.changedTouches[0].clientY-start.clientY;
-  if(Math.abs(x)>35&&Math.abs(x)>Math.abs(y)*1.5)show(current+(x<0?1:-1));
-  start=null;
- },{passive:true});
-});
-show(0);
-// Разкриване на блоковете по посока на четене. В началното състояние всичко е видимо.
-const frost=get('.znFrost');
-if(frost&&!reduce.matches){
- const flakes=document.createDocumentFragment();
- for(let i=0;i<32;i++){
-  const flake=document.createElement('i');
-  const x=[(i*9.3)%20,43+(i*7.7)%16,79+(i*5.7)%22][i%3];
-  flake.style.cssText='--x:'+x+'%;--y:'+((i*37.7)%97-12)+'%;--s:'+(1.6+i%4)+'px;--wind:'+((i%5-2)*18)+'px;--fall:'+(82+(i%9)*11)+'px;--length:'+(2.6+.21*(i%9))+'s;--wait:'+((i%7)*.09)+'s';
-  flakes.appendChild(flake);
- }
- frost.appendChild(flakes);
- setTimeout(()=>frost.replaceChildren(),5050);
-}
-function introduce(el){
- if(!moveOK()||el.matches(':focus-within'))return;
- const delay=innerWidth>730?+(el.dataset.wait||0):0;
- const kind=el.dataset.arrive;
- el.classList.add('znReady');
- if(kind==='ready')return;
- if(kind==='image'){
-  move(el,[{opacity:.4,clipPath:'inset(12% 4% 18% 4% round 62px)',transform:'translateY(16px) scale(.956)'},{opacity:1,clipPath:'inset(0% 0% 0% 0% round 18px)',transform:'translateY(0) scale(1)'}],920,delay,silk);
- }else if(kind==='card'){
-  move(el,[{opacity:.12,transform:'translateY(42px) scale(.962)'},{opacity:1,transform:'translateY(0) scale(1)'}],860,delay,silk);
-  const scene=el.querySelector('.scene, .clip, img');
-  if(scene)move(scene,[{clipPath:'inset(0 0 42% 0 round 18px 18px 55% 55%)'},{clipPath:'inset(0 0 0% 0 round 18px 18px 18px 18px)'}],950,delay,silk);
- }else if(kind==='headline'){
-  move(el,[{opacity:.1,transform:'translateY(26px)',clipPath:'inset(0% -10% 62% -10%)'},{opacity:1,transform:'translateY(0)',clipPath:'inset(-12% -10% -19% -10%)'}],770,delay,silk);
- }else if(kind==='compare'){
-  if(!touched&&Number(slider.value)===50)demonstrate();
- }else{
-  move(el,[{opacity:.05,transform:'translateY(22px)'},{opacity:1,transform:'translateY(0)'}],650,delay,flow);
- }
-}
-if('IntersectionObserver' in window&&moveOK()){
- const appear=new IntersectionObserver(entries=>{
-  for(const entry of entries){
-   if(!entry.isIntersecting)continue;
-   const el=entry.target;
-   appear.unobserve(el);introduce(el);
+  ;(()=>{
+  const root=shop.querySelector('#pdp .pd-grid')
+  if(!root)return
+  const get=sel=>root.querySelector(sel), many=sel=>Array.from(root.querySelectorAll(sel))
+  const rail=get('.pd-slides'), thumbs=many('.pd-thumbs button'), slides=many('.pd-slide')
+  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  let current=0,timer=0
+  function select(index,play=false){
+    current=index
+    thumbs.forEach((b,i)=>{
+      b.setAttribute('aria-pressed',String(i===index))
+      const video=slides[i].querySelector('video')
+      if(!video)return
+      if(i!==index)video.pause()
+      else if(play&&!reduced()&&root.offsetWidth>0)video.play().catch(()=>{})
+    })
   }
- },{rootMargin:'0px 0px -3% 0px',threshold:.035});
- function register(selector,kind,delay=0,stagger=0){
-  many(selector).forEach((el,i)=>{
-   el.dataset.arrive=kind;el.dataset.wait=delay+i*stagger;
-   appear.observe(el);
-  });
- }
- register('.benefits>div','card',0,105);
- register('.three article','card',0,105);
- register('.znWave,.checkout','ready');
- register('.film .player,.album,.plant .clip,.feeling .face,.packPic','image');
- register('h2','headline',45);
- register('section:not(.hero) .over','text');
- register('.winterCare>div','text',0,85);
- register('.texture p,.demoCopy p,.feeling p,.film .copy>p','text',80);
- register('.options label','text',0,68);
- register('.reveal','compare');
-}
-alignRails();
-if(reduce.addEventListener)reduce.addEventListener('change',()=>{
- if(reduce.matches){
-  stopDemo();
-  running.forEach(a=>{try{a.finish()}catch{a.cancel()}});
- }
- alignRails();
-});
-const pointer=matchMedia('(min-width:971px) and (hover:hover) and (pointer:fine)');
-function centerPhoto(){hero.style.removeProperty('--znX');hero.style.removeProperty('--znY')}
-gal.addEventListener('pointermove',ev=>{
- if(reduce.matches||!pointer.matches||current!==0)return;
- const box=gal.getBoundingClientRect();
- const u=(ev.clientX-box.left)/box.width-.5,v=(ev.clientY-box.top)/box.height-.5;
- hero.style.setProperty('--znX',(-u*11).toFixed(1)+'px');
- hero.style.setProperty('--znY',(-v*8).toFixed(1)+'px');
-},{passive:true});
-gal.addEventListener('pointerleave',centerPhoto);
+  function show(index){
+    index=(index+slides.length)%slides.length
+    select(index,true)
+    rail.scrollTo({left:rail.clientWidth*index,behavior:reduced()?'instant':'smooth'})
+  }
+  thumbs.forEach((b,i)=>b.addEventListener('click',()=>show(i)))
+  rail.addEventListener('scroll',()=>{
+    clearTimeout(timer)
+    timer=setTimeout(()=>{
+      if(!rail.clientWidth)return
+      const i=Math.round(rail.scrollLeft/rail.clientWidth)
+      if(i!==current&&i>=0&&i<slides.length)select(i,true)
+    },130)
+  },{passive:true})
+  get('.pd-gallery').addEventListener('keydown',e=>{
+    if(e.target.tagName==='VIDEO'||!['ArrowRight','ArrowLeft'].includes(e.key))return
+    e.preventDefault()
+    show(current+(e.key==='ArrowRight'?1:-1))
+    if(e.target.tagName==='BUTTON')thumbs[current].focus({preventScroll:true})
+  })
+  if('IntersectionObserver' in window)new IntersectionObserver(es=>{
+    if(!es[0].isIntersecting)many('video').forEach(v=>v.pause())
+  }).observe(rail)
+  const radios=many('[name="pdp-count"]')
+  function sync(n){
+    radios.forEach(i=>{
+      i.checked=+i.value===n
+      i.closest('label').classList.toggle('pd-chosen',i.checked)
+    })
+  }
+  radios.forEach(i=>i.addEventListener('change',()=>{if(i.checked)api.pick(+i.value)}))
+  shop.addEventListener('zpick',e=>sync(+e.detail))
+  sync(3)
+  get('.pd-buy').addEventListener('click',()=>api.buy(+get('[name="pdp-count"]:checked').value))
+})()
 
-})();
-
+  begin()
+  return true
+ } catch(err) {
+  console.error('GHK-Cu',err)
+  ROOT.classList.remove('zn-ghk-winter')
+  product.replaceChildren()
+  return false
+ }
 }
