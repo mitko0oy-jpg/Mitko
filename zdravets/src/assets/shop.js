@@ -290,7 +290,7 @@ function drawCart(o) {
       : `<div class="sp-recs"><p class="sp-recs__lbl">Добави и…</p>${halfOn() ? `<p class="sp-recs__hint">От ${fmt(HALF_FROM)} избрани допълнителни продукти с <b class="zn-50">−50%</b>.</p>` : ''}${recs(items).slice(0, 2).map(recRow).join('')}</div>`}`;
   foot.innerHTML = `
     <div class="sp-total"><span>Междинна сума</span><b>${fmt(sub)}</b></div>
-    <p class="sp-note">${FREE_FROM && sub >= FREE_FROM - EPS ? `🚚 ${shipHint()} – избираш в следващата стъпка.` : `Доставката (от ${fmt(SHIP_FROM)}) избираш в следващата стъпка.`}</p>
+    <p class="sp-note">${FREE_FROM && sub >= FREE_FROM - EPS ? `🚚 ${shipHint(items)} – избираш в следващата стъпка.` : `Доставката (от ${fmt(SHIP_FROM)}) избираш в следващата стъпка.`}</p>
     <a class="bv-btn bv-btn--xl sp-wide" href="${L.checkout}">Към поръчката →</a>
     <p class="sp-trustline">💶 Плащаш при получаване · 🛡️ ${CONFIG.guaranteeDays} дни гаранция</p>
     <button class="sp-link" type="button" data-close-panels>← Продължи пазаруването</button>`;

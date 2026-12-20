@@ -72,10 +72,11 @@ const giftValueFor = store => GIFT_VALUE * giftPacksFor(store);
 const giftTextFor = store => `${giftLabel(giftPacksFor(store))} подарък`;
 // цената до адрес – за подсказката „Безплатно до офис · до адрес +5,90 €“
 const ADDR_PRICE = (CONFIG.shipping.find(m => !m.office) || {}).price || 0;
-const shipHint = () => `Безплатно до офис · до адрес +${fmt(ADDR_PRICE)}`;
-function delivered(price) {
+const freeGhk = items => (items||[]).some(i=>+i.productId===58 && (+i.quantity||1)>0);
+const shipHint = items => freeGhk(items) ? "Безплатно до офис и до адрес" : `Безплатно до офис · до адрес +${fmt(ADDR_PRICE)}`;
+function delivered(price,items) {
   const sub = money(price), ship = freeShipFor(sub) ? 0 : SHIP_FROM;
-  return { sub, ship, office: money(sub + ship), address: money(sub + ADDR_PRICE) };
+  return { sub, ship, office: money(sub + ship), address: freeGhk(items) ? sub : money(sub + ADDR_PRICE) };
 }
 const BF_STORE_IDS = BUNDLES.filter(b => b.bf !== false).map(b => b.store);
 
@@ -291,7 +292,7 @@ function quoteCart(existing, main, extras) {
     const product = (HALF_OF[id] || HALF_REG[id]) && regProduct(HALF_OF[id] || id);
     return v + (product ? product.price * (i.quantity || 1) : Number(i.price) || 0);
   },0);
-  return {...delivered(gross-plan.saved), saved:money(plan.saved), prior, plan};
+  return {...delivered(gross-plan.saved,rows), saved:money(plan.saved), prior, plan};
 }
 const isAddon = i => !!ADDON_OF[i.productId];
 async function syncAddons() {
@@ -337,6 +338,7 @@ async function syncHalf() {
 }
 // текстът над количката: колко остава до безплатната доставка и половин цена
 function dealsMsg(items) {
+  if(freeGhk(items)) return {done:true,pct:100,plan:halfPlan(items),text:"<b>За 3 балсама GHK-Cu доставката е безплатна до офис и до адрес.</b>"};
   const sub = (items || []).filter(i => !isGift(i)).reduce((s, i) => s + (+i.price || 0), 0);
   const plan = halfPlan(items);
   if (!halfOn()) {
@@ -890,6 +892,7 @@ function renderCheckoutHelper() {
   function stopInvalid(e) {
     if (e.type==='click' && !e.target.closest('.payment-step-wrapper .next-prev-buttons')) return;
     if (e.type==='submit' && !e.target.closest('.payment-step-wrapper') && !e.target.querySelector('.payment-step-wrapper')) return;
+    if (ghkWaiting()) {e.preventDefault();e.stopImmediatePropagation();ghkCount=0;ghkShipping();toast('Изчакай да се преизчисли доставката. Ако сумата не се обнови, презареди страницата.',true);return;}
     if (!packEditing && !packSaving && packCheck.valid && !working) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (packEditing || !packCheck.valid) {
@@ -946,7 +949,7 @@ function renderCheckoutHelper() {
   // Отметката добавя скрития продукт със специалната цена, махането ѝ го маха.
   let bumpItems = [];
   function drawBumps(items) {
-    bumpItems = items;
+    bumpItems = items; ghkLoaded=true; ghkShipping();
     const btns = document.querySelector('.payment-step-wrapper .next-prev-buttons');
     let host = document.getElementById('zn-bumps');
     const ids = items.map(i => i.productId);
@@ -999,7 +1002,44 @@ function renderCheckoutHelper() {
     const t = e.target;
     if (e.isTrusted && !picking && t && t.name === 'shippingOption' && t.closest('label')) { shipKind = kindOf(t.closest('label').textContent); local.set('zn_ship', shipKind); }
   }, true);
+  // ConvertBuilder applies and verifies the shipping waiver on the real order.
+  const ghkCoupon = 'ZNGHK3W7H2Q26';
+  let ghkLoaded = false, ghkLast = 0, ghkCount = 0, ghkSeen = null;
+  function ghkShipping() {
+    const form = document.querySelector('.payment-step-wrapper');
+    if (!form || !ghkLoaded) return;
+    const d = form.querySelector('.shipping-discount-wrapper'), on = freeGhk(bumpItems);
+    const own = !!d && d.textContent.includes(ghkCoupon) && getComputedStyle(d).display !== 'none';
+    const inp = form.querySelector('.apply-code-input'), apply = form.querySelector('.discount-code-btn');
+    const target = on ? 'add' : 'remove';
+    if (ghkSeen !== target) {ghkCount=ghkLast=0;ghkSeen=target;}
+    d?.classList.toggle('zn-ghk-code', own);
+    form.classList.toggle('zn-ghk-three',on);
+    if (on === own) {ghkCount=0; return;}
+    if (ghkCount>=3 || Date.now()-ghkLast<2800) return;
+    if (on && (!inp || !apply || !form.querySelector('.cart-row'))) return;
+    ghkLast=Date.now(); ghkCount++;
+    if (on) {
+      inp.value=ghkCoupon;
+      inp.dispatchEvent(new Event('input',{bubbles:true}));
+      inp.dispatchEvent(new Event('change',{bubbles:true}));
+      apply.click();
+    } else {
+      d.querySelector('.remove-discount-btn')?.click();
+    }
+  }
+  function ghkWaiting(){
+    const form=document.querySelector('.payment-step-wrapper');
+    if (!form || !ghkLoaded) return false;
+    const shipping=form.querySelector('.shipping-wrapper .subtotal-price');
+    const disc=form.querySelector('.shipping-discount-wrapper');
+    const val=el=>parseFloat((el?.textContent||'').replace(',','.').replace(/[^0-9.]/g,''))||0;
+    const active=disc?.textContent.includes(ghkCoupon) && getComputedStyle(disc).display!=='none';
+    if(!freeGhk(bumpItems)) return !!active;
+    return val(shipping)>0 && (!active || val(disc.querySelector('.subtotal-price'))<val(shipping));
+  }
   function fixShipping() {
+    ghkShipping();
     const wrap = document.querySelector('.payment-step-wrapper [data-role="shipping-methods"]');
     if (!wrap) return;
     const rows = [...wrap.querySelectorAll('label')].map(l => {
@@ -1028,7 +1068,7 @@ function renderCheckoutHelper() {
     const sub = bumpItems.filter(i => !isGift(i)).reduce((t, i) => t + (+i.price || 0), 0);
     if (!btns || !FREE_FROM || sub < FREE_FROM - EPS) { if (el) el.remove(); return; }
     if (!el || el.previousElementSibling !== btns) { if (el) el.remove(); el = document.createElement('p'); el.id = 'zn-shiphint'; btns.after(el); }
-    const txt = `🚚 ${shipHint()}`;
+    const txt = `🚚 ${shipHint(bumpItems)}`;
     if (el.textContent !== txt) el.textContent = txt;
   }
   // снимките на редовете във формата: магазинът показва общата снимка на гела (3 туби) и на старите пластири –
@@ -1118,7 +1158,7 @@ function renderCheckoutHelper() {
     // всяка промяна в поръчката (бутоните + и − във формата) обновява блока
     const S = W().Store, set = S.Orders.set;
     if (!set.znWrapped) {
-      S.Orders.set = function (id, order) { const r = set.apply(this, arguments); if (id === 'cart') { packCheck=comboState(order.items||[]); updateCount(order); markGiftRow(); noteMenu(order); clearTimeout(start.t); start.t = setTimeout(() => { if (!working && !packSaving) syncGift().catch(() => {}).then(draw); }, 400); } return r; };
+      S.Orders.set = function (id, order) { const r = set.apply(this, arguments); if (id === 'cart') { bumpItems=order.items||[]; ghkLoaded=true; packCheck=comboState(order.items||[]); updateCount(order); markGiftRow(); noteMenu(order); clearTimeout(start.t); start.t = setTimeout(() => { if (!working && !packSaving) syncGift().catch(() => {}).then(draw); }, 400); } return r; };
       S.Orders.set.znWrapped = true;
     }
     draw();

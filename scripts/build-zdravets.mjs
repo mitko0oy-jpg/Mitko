@@ -126,7 +126,14 @@ async function styles(landing) {
 
 async function script(landing) {
   const read = (f) => readFile(path.join(SRC, "assets", f), "utf8");
-  const data = await read("data.js");
+  // GHK-Cu Christmas offer. Only replace the pre-campaign GHK values. Keep subsequent catalog changes.
+  let data = await read("data.js");
+  const ghkOffer = [
+    ["    size: 'Балсам',\n    price: 19.90,","    size: '60 г в стъклено бурканче',\n    price: 17.90,"],
+    ["const ADDON_FIXED = { spray: 9.95, vein: 6.45 };","const ADDON_FIXED = { spray: 9.95, vein: 6.45, ghk: 9.95 };"],
+    ["    { key: 'ghk1', label: '1 балсам', sub: 'За да опиташ', store: 10, price: 19.90 },\n    { key: 'ghk2', label: '2 балсама', sub: '14,95\\u00a0€ за балсам', store: 57, price: 29.90 },\n    { key: 'ghk3', label: '3 балсама', sub: '13,30\\u00a0€ за балсам · най-изгодно', store: 58, price: 39.90, featured: true }","    { key: 'ghk1', label: '1 балсам', sub: 'За да опиташ', store: 10, price: 17.90 },\n    { key: 'ghk2', label: '2 балсама', sub: '13,95\\u00a0€ за балсам', store: 57, price: 27.90 },\n    { key: 'ghk3', label: '3 балсама', sub: '12,63\\u00a0€ за балсам · най-изгодно', store: 58, price: 37.90, featured: true }"],
+  ];
+  for (const [from,to] of ghkOffer) data=data.replace(from,to);
   const app = await read("app.js");
   // landing-data.js (цветовете и 3D сцените на продуктите) е на всяка страница – картите на продуктите ги ползват
   let catalog = await read("landing-data.js");
@@ -173,7 +180,7 @@ for (const p of PAGES) {
   const pjs = meta.pjs ? `\n<script>${await readFile(path.join(SRC, "assets", meta.pjs), "utf8")}</script>` : "";
   const out = `<!-- ЗДРАВЕЦ НАТУРА · ${meta.title} (${p.url}) · целият код отива в един HTML/Code блок в ConvertBuilder.
      Направен от scripts/build-zdravets.mjs – промените се правят в zdravets/src/ и после се генерира наново. -->
-<style>${css}${pcss}${extra}</style>
+<style>${css}${pcss}${extra}${meta.landing === "yes" ? await readFile(path.join(SRC,"assets","ghk.css"),"utf8") : ""}${p.out === "poruchka" ? await readFile(path.join(SRC,"assets","ghk-shipping.css"),"utf8") : ""}</style>
 <link rel="stylesheet" href="${FONTS}">
 <div id="${id}" class="zn-root" data-page="${meta.page || ""}"${mbar}>
 ${header}<div class="zn-main">
