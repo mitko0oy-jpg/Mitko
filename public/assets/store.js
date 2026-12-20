@@ -398,7 +398,7 @@ function render() {
     </div>`;
   } else up.innerHTML = "";
   // an extra that goes with a deck in the cart and is not in it yet
-  up.insertAdjacentHTML("beforeend", XKEYS.filter((x) => !cart[x] && cart[CFG.EXTRAS[x].with]).map((x) => {
+  up.insertAdjacentHTML("beforeend", XKEYS.filter((x) => !cart[x] && (CFG.EXTRAS[x].with ? [].concat(CFG.EXTRAS[x].with).some((k) => cart[k]) : count() > 0)).map((x) => {
     const e = CFG.EXTRAS[x];
     return `<div class="up up-x">
       <img src="${esc(MEDIA + e.img)}" alt="" loading="lazy">

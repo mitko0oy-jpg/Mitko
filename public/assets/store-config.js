@@ -122,7 +122,12 @@ export const STORE_ID = { "lit-1": 3, "lit-2": 4, "ezik-1": 5, "ezik-2": 6, duo:
 // "was" is the price of the book on its own (14,90 €). The same product (9,90 €) is the order bump
 // in the card checkouts in ConvertBuilder.
 export const EXTRAS = {
-  dos: { title: "Книгата-игра „Литературни досиета“", sub: "68 стр. · цветна корица, черно-бели страници · спирала", price: 990, was: 1490, img: "dosieta/knizhka-korica.webp", store: 60, with: "lit" },
+  dos: { title: "Книгата-игра „Литературни досиета“", sub: "68 стр. · цветна корица, черно-бели страници · спирала", price: 990, was: 1490, img: "dosieta/knizhka-korica.webp", store: 60, with: "lit",
+    add: "Добави книжката „Литературни досиета“", addSub: "Черно-бял формат · книга-игра по творбите за НВО", short: "книжката" },
+  // the printed workbook „10 пробни изпита по БЕЛ“ for the 7th grade (20.12.2026, product 71, 14,90 €): goes with
+  // the literature or the language cards; "add", "addSub" and "short" are the words of the tick in the picker
+  izpiti: { title: "Помагало „10 пробни изпита по БЕЛ“", sub: "7. клас · печатно издание · по материала до коледната ваканция", price: 1490, img: "pomagala/10-probni-izpita.webp", store: 71, with: ["lit", "ezik"],
+    add: "Добави „10 пробни изпита по БЕЛ“", addSub: "Печатно помагало за коледната ваканция · 7. клас", short: "пробните изпити" },
 };
 export const KASA_STORE = {
   "lit-mat": 48, "ezik-mat": 49, "mat-2": 54,
