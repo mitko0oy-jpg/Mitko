@@ -136,7 +136,8 @@ const follow = (box, count, price, sets = 1) => {
   const barImg = $("[data-bar] img"), firstKey = DECK_KEYS.find((k) => count[k]);
   if (barImg && firstKey) { const src = barImg.getAttribute("src").replace(/kutiya-[a-z]+-mini\.webp/, DECKS[firstKey].img.replace(".webp", "-mini.webp")); if (src !== barImg.getAttribute("src")) barImg.setAttribute("src", src); }
   // in the bar the name must fit a phone: "2 комплекта", not "2 комплекта от трите"
-  if (barName) barName.textContent = n ? (sets > 1 ? `${sets} комплекта` : n === 3 && count.lit && count.ezik && count.mat ? "Трите тестета" : names) : "Избери тестетата";
+  // (and more than three decks in any other mix – "4 тестета", 20.12.2026)
+  if (barName) barName.textContent = n ? (sets > 1 ? `${sets} комплекта` : n === 3 && count.lit && count.ezik && count.mat ? "Трите тестета" : n > 3 ? `${n} тестета` : names) : "Избери тестетата";
   if (barPrice) barPrice.textContent = n ? eur(price) : "";
   if (barGo) barGo.setAttribute("href", n && href ? href : "#poruchka");
   const fin = $("[data-final]"), finL = $("[data-final-l]"), finN = $("[data-final-names]");

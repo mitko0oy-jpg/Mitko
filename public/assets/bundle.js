@@ -1,10 +1,10 @@
-// "Избери тестетата" – the parent makes up the package in the first screen, as in a bundle app of a Shopify
-// store: the three decks as tiles (a tap adds or takes away one, + / − for two of the same for two children),
-// the three price steps (1 – 24,90 €, 2 – 39,90 €, 3 – 49,80 €), a line with what the next deck brings,
-// the sum with what is saved and the delivery, and the order button that goes straight to the checkout of
-// that mix (its own one, or the cart checkout KASA?p=<package> for the others).
-// With one deck of each kind picked a row asks how many such sets (1 to MAX_SETS, sets.js): every set costs
-// the price of the three, and two or more go to the cart checkout as KASA?p=trio&n=<sets>.
+// "Избери тестетата" – the parent makes up the order, as in a bundle app of a Shopify store: the three decks
+// as rows (the box, the name, and on the right "Добави" or − number + with buttons big enough for a thumb),
+// the price steps (1 – 24,90 €, 2 – 39,90 €, 3 – 49,80 €, every deck past three + 14,90 €), a line with what
+// the next deck brings or how the sum is made, the sum with what is saved and the delivery, and the order
+// button that goes straight to the checkout of that mix (its own one, or the cart checkout for the others).
+// Any mix of up to CART_MAX decks (20.12.2026): past three the price and the address are sets.js's – every
+// whole set of the three kinds at the price of three, every other deck at EXTRA_DECK.price.
 // On a page: <div class="bx" data-bundle="lit" data-media="/karti-nvo/media/"> with a plain order link
 // inside for a browser without scripts. data-bundle: the decks picked at the start ("lit", "lit,ezik,mat");
 // data-bundle-btn: the class of the page's own order button (the deck pages: "ln-btn"); data-bundle-first:
@@ -13,9 +13,9 @@
 // store.delivery, store.freeFrom) win, as everywhere else.
 import { ROOT } from "/assets/eb-root.js";
 import {
-  DECKS, DECK_KEYS, LADDER, PRICES, CHECKOUT, KASA, DELIVERY_FROM, FREE_SHIP_FROM, MAX_DECKS, TRIO_GIFT, ORDER_GIFT, CONTACT, EXTRAS, comboKey,
+  DECKS, DECK_KEYS, LADDER, PRICES, CHECKOUT, KASA, DELIVERY_FROM, FREE_SHIP_FROM, MAX_DECKS, CART_MAX, EXTRA_DECK, TRIO_GIFT, ORDER_GIFT, CONTACT, EXTRAS,
 } from "/assets/store-config.js";
-import { MAX_SETS, setsQuery, kasaLink } from "/assets/sets.js";
+import { baseOf, setsOf, setsPrice, setsQuery, kasaLink } from "/assets/sets.js";
 
 const L = window.EB_LANDING || {};
 const set = L.store || {};
@@ -55,42 +55,32 @@ function mount(box) {
   const btnClass = box.dataset.bundleBtn || "bx-go-own";
   const c = Object.fromEntries(DECK_KEYS.map((k) => [k, 0]));
   for (const k of (box.dataset.bundle || "lit").split(/[\s,]+/)) if (k in c && n(c) < MAX_DECKS) c[k]++;
-  // how many whole sets of the three kinds (more than one only with one deck of each picked)
-  let sets = 1;
   // data-bundle-book: a tick under the decks adds the book-game „Литературни досиета“ (EXTRAS.dos); with it
   // the order goes to the cart checkout, which puts the book after the decks
   const BOOK = "bundleBook" in box.dataset ? EXTRAS.dos : null;
   let book = false;
+  const EXTRA = EXTRA_DECK.price;
+  const three = () => price("trio", MAX_DECKS);
 
-  const tile = (k) => `
+  const row = (k) => `
     <div class="bx-deck" data-k="${k}">
       <button class="bx-pick" type="button" aria-pressed="false">
-        <span class="bx-chk">${ICON.check}</span>
         <span class="bx-img"><img src="${media}${DECKS[k].img.replace(".webp", "-mini.webp")}" alt="" width="64" height="100" loading="lazy" decoding="async"></span>
-        <b>${DECKS[k].short}</b><small>${cards(k)} карти</small>
+        <span class="bx-name"><b>${DECKS[k].short}</b><small>${cards(k)} карти</small></span>
       </button>
-      <div class="bx-qty">
+      <div class="bx-qty" role="group" aria-label="Брой – ${DECKS[k].short}">
         <button type="button" data-d="-1" aria-label="Едно тесте по-малко – ${DECKS[k].short}">${ICON.minus}</button>
         <output aria-label="Брой тестета – ${DECKS[k].short}">0</output>
         <button type="button" data-d="1" aria-label="Още едно тесте – ${DECKS[k].short}">${ICON.plus}</button>
       </div>
-      <span class="bx-add" aria-hidden="true">${ICON.plus}Добави</span>
+      <button class="bx-add" type="button" data-d="1" aria-label="Добави – ${DECKS[k].short}">${ICON.plus}Добави</button>
     </div>`;
   const tier = (i) => `<li data-n="${i}"><b>${i} ${i === 1 ? "тесте" : "тестета"}</b><span>${eur(LADDER[i])}</span>${i > 1 ? `<em>−${off(i)}%</em>` : "<em class='bx-none'></em>"}</li>`;
   box.innerHTML = `
     <div class="bx-head"><p class="bx-t">Избери тестетата</p><span class="bx-badge">${ICON.spark}до −${off(MAX_DECKS)}%</span></div>
-    <div class="bx-decks" role="group" aria-label="Тестета">${DECK_KEYS.map(tile).join("")}</div>
-    <ol class="bx-tiers" aria-label="Цени">${[1, 2, 3].map(tier).join("")}</ol>
+    <div class="bx-decks" role="group" aria-label="Тестета">${DECK_KEYS.map(row).join("")}</div>
+    <ol class="bx-tiers" aria-label="Цени">${[1, 2, 3].map(tier).join("")}<li data-n="4"><b>4 и нагоре</b><span>+${eur(EXTRA)}</span><em>за всяко</em></li></ol>
     <p class="bx-tip" aria-live="polite"></p>
-    <div class="bx-sets" hidden>
-      <p class="bx-sets-t"><b>Брой комплекти</b><small>за второ дете или съученик</small></p>
-      <div class="bx-qty" role="group" aria-label="Брой комплекти от трите тестета">
-        <button type="button" data-s="-1" aria-label="Един комплект по-малко">${ICON.minus}</button>
-        <output aria-label="Брой комплекти">1</output>
-        <button type="button" data-s="1" aria-label="Още един комплект">${ICON.plus}</button>
-      </div>
-      <p class="bx-sets-max" hidden>В една поръчка влизат до ${MAX_SETS} комплекта. За повече се обади на <a href="tel:${CONTACT.tel}">${CONTACT.phone}</a>.</p>
-    </div>
     ${BOOK ? `<label class="bx-book">
       <input type="checkbox"><span class="bx-book-tick" aria-hidden="true">${ICON.check}</span>
       <img src="${media}${BOOK.img.replace(".webp", "-mini.webp")}" alt="" width="160" height="227" loading="lazy" decoding="async">
@@ -113,14 +103,16 @@ function mount(box) {
 
   const render = () => {
     const count = n(c);
-    const key = comboKey(c);
+    // the package the order starts from: the mix itself up to three decks, past three sets.js's
+    const key = baseOf(c);
     const trio = key === "trio";
-    // sets only of the three kinds; any other pick is one package again
-    if (!trio) sets = 1;
-    const many = sets > 1;
-    const p = key ? price(key, count) * sets : 0;
-    const was = regular(c) * sets;
-    // the book, when it is ticked: once, whatever the number of sets
+    const big = count > MAX_DECKS;
+    // whole sets of the three kinds, and the decks counted one by one past them (or past the first three)
+    const whole = trio ? setsOf(c) : 0;
+    const rest = big ? count - DECK_KEYS.length * Math.max(1, whole) : 0;
+    const p = !key ? 0 : big ? setsPrice(c, three(), EXTRA) : price(key, count);
+    const was = regular(c);
+    // the book, when it is ticked: once
     const add = BOOK && book && count ? BOOK.price : 0;
     const total = p + add;
     if (BOOK) { $(".bx-book input").checked = book; $(".bx-book").classList.toggle("on", book); }
@@ -128,23 +120,14 @@ function mount(box) {
       const q = c[el.dataset.k];
       el.classList.toggle("on", q > 0);
       el.querySelector(".bx-pick").setAttribute("aria-pressed", String(q > 0));
-      el.querySelector("output").textContent = q * sets;
-      el.querySelector('[data-d="1"]').disabled = count >= MAX_DECKS;
-      // with two or more sets the number is set in the row below, not deck by deck
-      el.querySelector('[data-d="-1"]').disabled = many;
+      el.querySelector("output").textContent = q;
     }
-    const row = $(".bx-sets");
-    row.hidden = !trio;
-    row.querySelector("output").textContent = sets;
-    row.querySelector('[data-s="-1"]').disabled = sets <= 1;
-    row.querySelector('[data-s="1"]').disabled = sets >= MAX_SETS;
-    $(".bx-sets-max").hidden = sets < MAX_SETS;
     for (const li of box.querySelectorAll(".bx-tiers li")) {
       const i = Number(li.dataset.n);
-      li.classList.toggle("on", i === count);
-      li.classList.toggle("past", i < count);
+      li.classList.toggle("on", i > MAX_DECKS ? big : i === count);
+      li.classList.toggle("past", i <= MAX_DECKS && i < count);
     }
-    // what the next deck brings, or what the three bring
+    // what the next deck brings, what the three bring, or how the sum of more than three is made
     const tip = $(".bx-tip");
     if (note) tip.innerHTML = note;
     else if (!count) tip.textContent = "Избери поне едно тесте.";
@@ -155,53 +138,61 @@ function mount(box) {
       tip.innerHTML = missing.length === 1
         ? `Добави ${DECKS[missing[0]].short.toLowerCase()} само за <b>${eur(LADDER[3] - p)}</b> – безплатна доставка${giftNow() ? " и подарък" : ""}.`
         : `Третото тесте е само <b>${eur(LADDER[3] - p)}</b> – и доставката е безплатна.`;
-    } else tip.innerHTML = `${ICON.check}<span><b>Най-изгодно.</b> Безплатна доставка${trio && giftNow() ? " и подарък: 100 въпроса и задачи (интерактивен PDF)" : ""}.</span>`;
+    } else if (!big) tip.innerHTML = `${ICON.check}<span><b>Най-изгодно.</b> Безплатна доставка${trio && giftNow() ? " и подарък: 100 въпроса и задачи (интерактивен PDF)" : ""}.</span>`;
+    else if (whole > 1) tip.innerHTML = `<b>${whole} цели комплекта</b> от трите вида по ${eur(three())}${rest ? `, още ${rest} × ${eur(EXTRA)}` : ""}.`;
+    else tip.innerHTML = `Първите три тестета са ${eur(three())}, всяко следващо – <b>${eur(EXTRA)}</b>.`;
     tip.classList.toggle("best", count === MAX_DECKS && !note);
     tip.classList.toggle("warn", Boolean(note));
     // the sum
     const names = DECK_KEYS.filter((k) => c[k]).map((k) => (c[k] > 1 ? `${c[k]} × ${DECKS[k].short}` : DECKS[k].short));
-    $(".bx-names").textContent = count ? `${many ? `${sets} комплекта: ` : ""}${names.join(" + ")} · ${DECK_KEYS.reduce((s, k) => s + c[k] * cards(k), 0) * sets} карти${add ? " + книжката" : ""}` : "";
+    $(".bx-names").textContent = count ? `${names.join(" + ")} · ${DECK_KEYS.reduce((s, k) => s + c[k] * cards(k), 0)} карти${add ? " + книжката" : ""}` : "";
     $(".bx-price b").textContent = count ? eur(total) : "";
     $(".bx-price s").textContent = was > p ? eur(was + add) : "";
     $(".bx-save").textContent = was > p ? `Спестяваш ${eur(was - p)}` : "";
     $(".bx-save").hidden = !(was > p);
     const free = count && freeFrom && total >= freeFrom;
     $(".bx-ship").innerHTML = count ? `${ICON.truck}<span>${free ? "<b>Безплатна доставка</b>" : `Доставка от ${eur(delivery)}`} · преглед преди плащане</span>` : "";
-    // the gifts
+    // the gifts: with exactly the three kinds the line above already names the trio's gift
     const gift = $(".bx-gift");
-    const gifts = [orderGift && "пробен изпит по БЕЛ", c.mat > 0 && "решенията на задачите по математика"].filter(Boolean);
+    const gifts = [big && trio && giftNow() && "100 въпроса и задачи", orderGift && "пробен изпит по БЕЛ", c.mat > 0 && "решенията на задачите по математика"].filter(Boolean);
     gift.hidden = !count || !gifts.length;
-    if (!gift.hidden) gift.innerHTML = `${ICON.gift}<span><b>${trio && giftNow() ? "Още подаръци" : gifts.length > 1 ? "Подаръци" : "Подарък"}:</b> ${gifts.join(" и ")} (PDF)</span>`;
+    if (!gift.hidden) gift.innerHTML = `${ICON.gift}<span><b>${!big && trio && giftNow() ? "Още подаръци" : gifts.length > 1 ? "Подаръци" : "Подарък"}:</b> ${gifts.length > 2 ? `${gifts.slice(0, -1).join(", ")} и ${gifts.at(-1)}` : gifts.join(" и ")} (PDF)</span>`;
     // the button
     $(".bx-go-l").textContent = count ? `Поръчай – ${eur(total)}` : "Избери тесте";
     if (key) {
-      go.href = add ? kasaLink(kasa, key, sets, ["dos"]) : many ? `${kasa}?${setsQuery(Object.fromEntries(DECK_KEYS.map((k) => [k, sets])))}` : goOf(key);
+      go.href = big ? `${kasa}?${setsQuery(c)}${add ? "&x=dos" : ""}` : add ? kasaLink(kasa, key, 1, ["dos"]) : goOf(key);
       go.removeAttribute("aria-disabled");
     }
     else { go.removeAttribute("href"); go.setAttribute("aria-disabled", "true"); }
     box.dataset.key = key || "";
-    // "count" is one set's decks; "sets" says how many such sets, "price" is for all of them
-    box.dispatchEvent(new CustomEvent("eb-bundle-change", { bubbles: true, detail: { key, count: { ...c }, price: p, sets, book: Boolean(add), total } }));
+    // For the rest of the page (the bar at the bottom): whole sets of the three kinds and nothing else are
+    // said as before – "count" is one set's decks and "sets" how many; any other pick is "count" as it is.
+    const even = whole > 1 && !rest ? whole : 1;
+    box.dispatchEvent(new CustomEvent("eb-bundle-change", { bubbles: true, detail: { key, count: even > 1 ? Object.fromEntries(DECK_KEYS.map((k) => [k, 1])) : { ...c }, price: p, sets: even, book: Boolean(add), total } }));
   };
 
   const full = () => {
-    note = `Над ${MAX_DECKS} тестета стават като комплекти от трите вида: избери по едно от всяко и после броя комплекти. Или се обади на <a href="tel:${CONTACT.tel}">${CONTACT.phone}</a>.`;
+    note = `В една поръчка влизат до ${CART_MAX} тестета. За повече се обади на <a href="tel:${CONTACT.tel}">${CONTACT.phone}</a>.`;
     box.classList.remove("bx-shake"); void box.offsetWidth; box.classList.add("bx-shake");
   };
   // another part of the page sets the pick ("eb-bundle", detail {set: {lit, ezik, mat}} or {add: "lit"}),
-  // e.g. the "what happens at home" question or the "add to the set" buttons of the home page
+  // e.g. the "what happens at home" question or the "add to the set" buttons of the home page;
+  // "sets" (from before 20.12.2026) says that many of the set
   document.addEventListener("eb-bundle", (e) => {
     const d = e.detail || {};
     if (d.from === box) return;
     note = "";
-    if (d.set) for (const k of DECK_KEYS) c[k] = Math.max(0, Math.min(MAX_DECKS, d.set[k] || 0));
-    sets = d.set ? Math.max(1, Math.min(MAX_SETS, Math.floor(d.sets) || 1)) : 1;
+    if (d.set) {
+      const times = Math.max(1, Math.floor(d.sets) || 1);
+      let room = CART_MAX;
+      for (const k of DECK_KEYS) { c[k] = Math.max(0, Math.min(room, Math.floor(Number(d.set[k]) || 0) * times)); room -= c[k]; }
+    }
     if ("book" in d) book = Boolean(d.book);
-    if (d.add && d.add in c && !c[d.add]) { if (n(c) >= MAX_DECKS) full(); else c[d.add] = 1; }
+    if (d.add && d.add in c && !c[d.add]) { if (n(c) >= CART_MAX) full(); else c[d.add] = 1; }
     if (d.remove && d.remove in c) c[d.remove] = 0;
     render();
   });
-  const tell = () => document.dispatchEvent(new CustomEvent("eb-bundle", { detail: { set: { ...c }, sets, book, from: box } }));
+  const tell = () => document.dispatchEvent(new CustomEvent("eb-bundle", { detail: { set: { ...c }, sets: 1, book, from: box } }));
   box.addEventListener("change", (e) => {
     if (!e.target.closest(".bx-book")) return;
     book = e.target.checked;
@@ -209,29 +200,22 @@ function mount(box) {
     tell();
   });
   box.addEventListener("click", (e) => {
-    // one set more or less
-    const s = e.target.closest("[data-s]");
-    if (s) {
-      note = "";
-      sets = Math.max(1, Math.min(MAX_SETS, sets + Number(s.dataset.s)));
-      render();
-      tell();
-      return;
-    }
     const deck = e.target.closest(".bx-deck");
     if (!deck) return;
     const k = deck.dataset.k;
     const d = e.target.closest("[data-d]");
-    note = "";
     if (d) {
       const step = Number(d.dataset.d);
-      if (step > 0 && n(c) >= MAX_DECKS) full();
+      note = "";
+      if (step > 0 && n(c) >= CART_MAX) full();
       else c[k] = Math.max(0, c[k] + step);
-    } else if (e.target.closest(".bx-pick, .bx-add")) {
-      if (c[k]) c[k] = 0;
-      else if (n(c) >= MAX_DECKS) full();
+    } else if (e.target.closest(".bx-pick")) {
+      // the box and the name add the first deck; a deck already picked is taken away only with −
+      if (c[k]) return;
+      note = "";
+      if (n(c) >= CART_MAX) full();
       else c[k] = 1;
-    }
+    } else return;
     render();
     // the other pickers on the page show the same
     tell();
