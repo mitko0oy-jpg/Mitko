@@ -2497,8 +2497,17 @@ function ghkMarkup(){return `<div id="zn60">
 <p data-step="8"><strong>А за ръцете?</strong> Ако през деня все отмиваш крема, докато миеш чиниите, опитай вечер след последното миене. Така балсамът остава по-дълго върху кожата.</p>
 <a class="line" href="#price">Виж колко излиза едно бурканче</a></div>
 </div></section>
-<section id="price" class="shell prices" data-step="9">
-<div class="shopgrid">
+<section id="price" class="prices" data-step="9">
+<div class="ghk-tide" aria-hidden="true">
+<svg viewBox="0 0 1440 1050" preserveAspectRatio="none" focusable="false" fill="none">
+<path d="M-50 150 Q250 90 560 340 T1500 170 V280 Q1000 610 530 370 T-50 330Z" fill="#ffffff" opacity=".55"/>
+<path d="M-50 176 Q240 100 550 350 T1500 195" stroke="#fff" stroke-width="2.5"/>
+<path d="M-50 197 Q245 92 550 368 T1500 204" stroke="#d3a454" stroke-opacity=".62" stroke-width="1.25" vector-effect="non-scaling-stroke"/>
+<path d="M-50 735 C350 1070 870 360 1500 680 V809 C900 460 350 1230 -50 770Z" fill="#cae6ff" opacity=".52"/>
+<path d="M-50 720 C350 1070 890 360 1500 680" stroke="white" stroke-width="3"/>
+<path d="M-50 734 C350 1100 890 370 1500 712" stroke="#8ebfe7" stroke-width="1.2"/>
+</svg></div>
+<div class="shopgrid shell">
 <div class="packColumn">
 <div class="packPic">
 <img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/pack-ghk-3.webp" class="selectedPack" alt="Комплект от три балсама" width="900" height="900" loading="lazy">
@@ -2512,15 +2521,15 @@ function ghkMarkup(){return `<div id="zn60">
 <p class="pickHelp">Вземи три за <strong>37,90 € с безплатна доставка.</strong> Спестяваш 15,80 € спрямо три единични бурканчета по 17,90 €.</p>
 <fieldset class="options"><legend class="sr">Брой балсами</legend><label><input name="zp" type="radio" value="1" >
 <img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/scene-ghk-600.webp" width="72" height="72" alt="" loading="lazy">
-<span class="packtext"><span class="q">1 балсам</span><span class="per">60 г</span><span class="tag">За проба</span></span>
+<span class="packtext"><span class="q">1 балсам</span><span class="per">60 г</span><span class="ghk-pack-note">За проба</span></span>
 <span class="packprice"><del>24,90 €</del><strong>17,90 €</strong></span></label>
 <label><input name="zp" type="radio" value="2" >
 <img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/pack-ghk-2.webp" width="72" height="72" alt="" loading="lazy">
-<span class="packtext"><span class="q">2 балсама</span><span class="per">120 г · 13,95 €/бр.</span><span class="tag">За вкъщи и в чантата</span></span>
+<span class="packtext"><span class="q">2 балсама</span><span class="per">120 г · 13,95 €/бр.</span><span class="ghk-pack-note">За вкъщи и в чантата</span></span>
 <span class="packprice"><del>49,80 €</del><strong>27,90 €</strong></span></label>
 <label><input name="zp" type="radio" value="3" checked>
 <img src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@a457aae587442b40612b8f5bad2e2a5e15dc31c1/landing/zdravets/ghk-premium/media/pack-ghk-3.webp" width="72" height="72" alt="" loading="lazy">
-<span class="packtext"><span class="q">3 балсама</span><span class="per">180 г · 12,63 €/бр.</span><span class="tag">Безплатна доставка</span></span>
+<span class="packtext"><span class="q">3 балсама</span><span class="per">180 г · 12,63 €/бр.</span><span class="ghk-pack-note">Безплатна доставка</span></span>
 <span class="packprice"><del>74,70 €</del><strong>37,90 €</strong></span></label>
 </fieldset>
 <small class="benchmark">Сравнението е с 24,90 € за един балсам. Цената за брой е закръглена до цент.</small>
