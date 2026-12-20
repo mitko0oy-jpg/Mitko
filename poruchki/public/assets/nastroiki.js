@@ -645,6 +645,15 @@ $("dupForm").onsubmit = async (e) => {
 api("/api/settings/duplicates").then(renderDup).catch((e) => say(e.message, false));
 
 // ---- Връзка с Claude (MCP), only the owner ----
+if (isAdmin && me.owner && me.plan.level === 4) {
+  const section = document.createElement("section");
+  section.className = "card stack";
+  section.id = "dot";
+  section.innerHTML = `<div class="row spread"><h2>ChatGPT dot</h2>
+    <a class="btn" href="/dot/">Управлявай връзката</a></div>
+    <p class="muted small" style="margin:0">Обобщени справки за продажбите, рекламите и склада. Без достъп до клиентски профили и без право на промени.</p>`;
+  $("mcpCard").before(section);
+}
 let mcpData = null;
 function renderMcp(d) {
   mcpData = d;

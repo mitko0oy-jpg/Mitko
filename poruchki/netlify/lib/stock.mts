@@ -112,9 +112,9 @@ async function linksOf(company: number) {
 const ITEM_COLS = "id, name, grp, unit_cost, counted_qty, counted_at, min_days, position, archived, note";
 
 /** The warehouse page: every item with its quantity, value and days left, plus sold products with no link. */
-export async function overview() {
+export async function overview(options: {skipSeed?: boolean} = {}) {
   const company = companyId();
-  await seedOnce();
+  if (!options.skipSeed) await seedOnce();
   const [items, calc, links, unlinked, ignored] = await Promise.all([
     q<any>(`SELECT ${ITEM_COLS} FROM stock_items WHERE company_id = $1 ORDER BY archived, grp, position, name`, [company]),
     movement(company),
