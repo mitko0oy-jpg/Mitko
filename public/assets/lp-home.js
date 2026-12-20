@@ -145,7 +145,8 @@ const follow = (box, count, price, sets = 1) => {
   if (finL) finL.textContent = n ? `Поръчай – ${eur(price)}` : "Избери тестетата";
   if (finN && n) finN.firstChild.textContent = `${names} · `;
 };
-document.addEventListener("eb-bundle-change", (e) => follow(e.target, e.detail.count, e.detail.price, e.detail.sets));
+// the sum with the ticked extras (the book-game), as the picker's own button shows it
+document.addEventListener("eb-bundle-change", (e) => follow(e.target, e.detail.count, e.detail.total ?? e.detail.price, e.detail.sets));
 // the pickers were built before this ran: take what they show now
 const firstBox = $(".bx[data-key]");
 if (firstBox) {
