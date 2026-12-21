@@ -499,13 +499,12 @@ function renderFooter() {
     <div><span>💶</span><b>Плащаш при получаване</b><small>Без карта и без предплащане</small></div>
     <div><span>🚚</span><b>Доставка 1–2 работни дни</b><small>Еконт и Спиди${FREE_FROM ? ` · до офис безплатно от ${fmt(FREE_FROM)}` : ''}</small></div>
     <div><span>🛡️</span><b>${CONFIG.guaranteeDays} дни гаранция</b><small>Не си доволен – връщаме парите</small></div>
-    <div><span>📞</span><b>Обади се денонощно</b><small>${CONFIG.phone} · без почивен ден. Отговаря ${esc(CONFIG.phoneBot)} – приема поръчки и проверява поръчка.</small></div>
   </div></section>
   <footer class="sp-footer"><div class="wrap">
     <div class="sp-footer__cols">
       <div class="sp-footer__brand"><a class="sp-footer__logo" href="${L.home}"><img src="${LIFESTYLE.logo}" alt="Здравец Натура" width="170" height="73"></a>
         <p>Натурална козметика и пластири с пчелна отрова и билки – за ставите, кожата и уморените крака. 🇧🇬 Произведено за България.</p>
-        <a class="sp-footer__phone" href="tel:${CONFIG.phoneHref}">📞 ${CONFIG.phone}</a><small>${esc(CONFIG.hours)}</small></div>
+        <a class="sp-footer__phone" href="tel:${CONFIG.phoneHref}">📞 ${CONFIG.phone}</a></div>
       <div><h4>Магазин</h4><ul>${CATEGORIES.map(c => `<li><a href="${L.products}?cat=${c.id}">${esc(c.name)}</a></li>`).join('')}<li><a href="${L.products}">Всички продукти</a></li>${bfOn() ? `<li><a href="${L.bf}">★ Черен петък</a></li>` : ''}</ul></div>
       <div><h4>Помощ</h4><ul><li><a href="${L.delivery}">Доставка и плащане</a></li><li><a href="${L.delivery}#vrashtane">Връщане и гаранция</a></li><li><a href="${L.contacts}">Контакти</a></li><li><a href="${L.terms}">Общи условия</a></li><li><a href="${L.privacy}">Поверителност</a></li><li><a href="https://kzp.bg" rel="noopener">КЗП</a></li></ul></div>
       <div><h4>Най-поръчвани</h4><ul>${PRODUCTS.filter(p => p.bestseller).slice(0, 5).map(p => `<li><a href="${productUrl(p.id)}">${esc(p.shortName)}</a></li>`).join('')}</ul></div>

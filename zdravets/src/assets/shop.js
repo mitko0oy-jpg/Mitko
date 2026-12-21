@@ -210,7 +210,6 @@ function shopPanels() {
     </nav>
     <div class="sp-menu__foot">
       <a class="bv-btn sp-wide" href="tel:${CONFIG.phoneHref}">📞 ${CONFIG.phone}</a>
-      <p>${esc(CONFIG.hours)}</p>
       <div class="fs-tools" aria-label="Размер на текста"><span>Размер на текста:</span><button type="button" data-fs="-" aria-label="По-малък текст">A−</button><button type="button" data-fs="+" aria-label="По-голям текст">A+</button></div>
     </div>
   </aside>`;

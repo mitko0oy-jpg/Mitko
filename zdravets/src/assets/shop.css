@@ -288,7 +288,7 @@ body{padding-bottom:0}
 
 /* ---------- лентата с предимства и долната част ---------- */
 .sp-perks{background:#fff;border-top:1px solid var(--sp-line)}
-.sp-perks__in{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;padding-top:30px;padding-bottom:30px}
+.sp-perks__in{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding-top:30px;padding-bottom:30px}
 .sp-perks__in div{display:grid;grid-template-columns:52px 1fr;column-gap:12px;align-items:center}
 .sp-perks__in span{grid-row:span 2;width:52px;height:52px;border-radius:16px;background:var(--sp-soft);display:grid;place-items:center;font-size:1.5rem}
 .sp-perks__in b{font-size:.95rem;line-height:1.2}
@@ -308,8 +308,9 @@ body{padding-bottom:0}
 .sp-footer__pay span{padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);font-size:.82rem;font-weight:700;color:#FBEBD2}
 .sp-footer__legal{margin-top:20px;font-size:.78rem;opacity:.8}
 .sp-footer__legal p{font-size:.78rem}
-@media(max-width:900px){.sp-perks__in{grid-template-columns:1fr 1fr}.sp-footer__cols{grid-template-columns:1fr 1fr}}
-@media(max-width:520px){.sp-perks__in{grid-template-columns:1fr}.sp-footer__cols{grid-template-columns:1fr}}
+@media(max-width:700px){.sp-perks__in{grid-template-columns:1fr}}
+@media(max-width:900px){.sp-footer__cols{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.sp-footer__cols{grid-template-columns:1fr}}
 
 /* ---------- страницата на продукта: горната част ---------- */
 .sp-top{padding:26px 0 46px;background:radial-gradient(50% 70% at 20% 30%,var(--honey-100,#FFEDC8) 0%,rgba(255,255,255,0) 70%),var(--cream,#FFFBF3)}
