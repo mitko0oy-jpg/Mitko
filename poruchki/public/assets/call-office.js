@@ -76,10 +76,15 @@ function settings(s){
     ${row("Обратна връзка и уговорени разговори",fb.paused?"Спрени. При пускане остават същите списъци.":(s.paused?"Обща пауза. ":"")+"Чакащи · "+num(fb.waiting)+". Подготвените списъци се одобряват отделно.",link("#kampanii","Списъци")+(fb.paused?(s.paused?"":button("startFb","Възобнови")):button("stopFb","Спри")))}
     </section><div class="co-note">${s.orderPaused?"Потвържденията по телефон остават спрени от Netlify. ":""}По време на пауза линията приема входящи разговори. Можеш ръчно да пуснеш учебен разговор с примерни данни само към записания тестов номер. Телефонните услуги се предоставят от Zadarma и ElevenLabs.</div>`;
 }
-function queue(s) {
+function singleOrder(s) {
+  if(s.singleRelease!==true||s.paused!==true||s.orderPaused!==true)return null;
+  return s.queues.find(p=>p.kind==="confirm"&&p.order==="1826"&&p.state==="waiting"&&p.manual===true&&p.attempts===0);
+}
+function queue(s,singlePosted) {
+  const selected=singlePosted?null:singleOrder(s);
   return `<section class="co-panel"><h3>Уговорени разговори</h3>${s.promises.map(p=>row("Поръчка № "+(p.label||"—"),date(p.when),esc(labels[p.status]))).join("")||'<p class="co-muted">Няма уговорени разговори.</p>'}</section>
   <section class="co-panel"><div class="co-row"><h3>Опашка</h3>${button("refresh","Обнови")}</div>
-    ${s.queues.map(p=>row(labels[p.kind]+" · № "+(p.order||"—"),date(p.at)+" · опити "+p.attempts+(p.manual?" · ръчно заявено":""),esc(labels[p.state]))).join("")||'<p class="co-muted">Няма чакащи обаждания.</p>'}
+    ${s.queues.map(p=>row(labels[p.kind]+" · № "+(p.order||"—"),date(p.at)+" · опити "+p.attempts+(p.manual?" · ръчно заявено":""),esc(labels[p.state])+(p===selected?button("singlePreview","Преглед на обаждането за №1826"):""))).join("")||'<p class="co-muted">Няма чакащи обаждания.</p>'}
     ${s.more?'<p class="co-muted">Във всеки списък се показват до 50 записа.</p>':""}
     ${s.partial?'<p class="co-error">Не успях да заредя всички записи.</p>':""}</section>`;
 }
@@ -154,7 +159,7 @@ function command(s,k,panel){
 }
 
 export function officeController(el,{go,attention,refreshAttention}){
-  let generation=0,timer,sending=false;
+  let generation=0,timer,sending=false,singlePosted=false;
   const hide=()=>{clearTimeout(timer);generation++;el.hidden=true;el.replaceChildren()};
   async function show(tab,message="",background=false){
     clearTimeout(timer);
@@ -189,12 +194,39 @@ export function officeController(el,{go,attention,refreshAttention}){
         background&&tab==="rabota"?refreshAttention():null
       ]);
       if(!valid())return;
-      root.innerHTML=tab==="izvestia"?notifications(box):tab==="opashka"?queue(s):tab==="nastroyki"?settings(s):home(s,box,attention());
+      root.innerHTML=tab==="izvestia"?notifications(box):tab==="opashka"?queue(s,singlePosted):tab==="nastroyki"?settings(s):home(s,box,attention());
       root.onclick=async event=>{
         const target=event.target.closest("[data-cmd],[data-read]");
         if(!target||!valid()||sending)return;
         const k=target.dataset.cmd;
         if(k==="refresh")return show(tab);
+        if(k==="singlePreview"){
+          if(tab!=="opashka"||singlePosted||target.disabled||!singleOrder(s))return;
+          target.disabled=true;sending=true;
+          const revision=s.revision;
+          try{
+            const preview=await request({action:"singlePreview",revision});
+            if(!valid())return;
+            if(typeof preview?.summary!=="string"||!preview.summary.trim()||
+               typeof preview.permit!=="string"||!/^[a-f0-9]{64}$/.test(preview.permit))
+              throw Error("Невалиден преглед. Обаждането не е заявено.");
+            if(!await ask(preview.summary,"Позвъни само веднъж за №1826")||!valid())return;
+            singlePosted=true;
+            flash.textContent="Заявявам едно обаждане към клиента за №1826…";
+            const result=await request({action:"singleConfirm",revision,permit:preview.permit,confirmed:true});
+            if(result?.started!==true)throw Error("Няма потвърждение от оператора.");
+            if(valid())await show(tab,"Започна набиране за №1826. Другите обаждания остават на пауза.");
+          }catch(e){
+            if(valid()){
+              flash.innerHTML=err(e)+(singlePosted?" Провери статуса на №1826. Няма автоматично повторение.":"");
+              flash.scrollIntoView({block:"nearest"});
+            }
+          }finally{
+            sending=false;
+            if(valid()&&!singlePosted)target.disabled=false;
+          }
+          return;
+        }
         let b;
         if(target.dataset.read)b={action:"inboxRead",id:target.dataset.read};
         else if(k==="copy"){
