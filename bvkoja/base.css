@@ -1,6 +1,0 @@
-/* Основата, която в zdravets.eu идва от style.css на сайта (преди стиловете на страницата). */
-*{box-sizing:border-box}
-img{max-width:100%;display:block}
-h1,h2,h3{line-height:1.2;margin:0 0 .5em}
-p{margin:0 0 1em}
-:focus-visible{outline:3px solid #F5A800;outline-offset:3px}
