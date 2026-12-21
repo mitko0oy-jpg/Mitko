@@ -46,9 +46,11 @@ function verifyOrder(o, rec, config) {
       rec.attempts!==0 || rec.callingSince || rec.answeredAt || rec.conversationIds?.length ||
       !digits(o.phone) || digits(o.phone)!==rec.phone || digits(o.phone)===digits(config.testPhone) ||
       !clean(o.name) || clean(o.name)!==clean(rec.name)) fail(changed);
-  if (o.total!==14.8 || o.shipping!==4.9 || rec.shipping!==o.shipping ||
-      !/^до офис на Еконт „Пловдив Търговска зона“$/iu.test(clean(o.deliveryText)) ||
-      clean(o.deliveryText)!==clean(rec.deliveryText)) fail("Провери сумата, куриера и офиса. Не е набрано.");
+  if(o.total!==14.8 || o.shipping!==4.9 || rec.shipping!==o.shipping || o.currency!=="EUR")
+    fail("Провери общата сума и доставката. Не е набрано.");
+  if(o.deliveryType!=="office" || o.deliveryCourier!=="econt" || o.officeId!=="4036")
+    fail("Липсва потвърден офис на Еконт с код 4036. Не е набрано.");
+  if(clean(o.deliveryText)!==clean(rec.deliveryText)) fail("Офисът се е променил след заявката. Не е набрано.");
   const items=o.items || [];
   if (items.length!==3 || !items.every(i=>i.qty===1) ||
       !items.some(i=>clean(i.name)==="Как да си купиш кола (книга + приложение)" && i.price===9.9) ||

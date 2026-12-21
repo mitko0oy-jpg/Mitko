@@ -15,7 +15,8 @@ async function fixture(){
   const store=memoryStore();
   const o={id:193834,site:"carcheck",orderNo:"1826",name:"Ivan Ivanov",phone:"+359888000000",
     createdAt:"2026-12-21T10:18:45.000Z",requestedAt:"2026-12-21T10:22:35.000Z",stage:"new",
-    siteLabel:"CarCheck 6X",total:14.8,shipping:4.9,deliveryText:"до офис на Еконт „Пловдив Търговска зона“",
+    siteLabel:"CarCheck 6X",total:14.8,shipping:4.9,currency:"EUR",deliveryText:"до офис на Еконт „Пловдив Търговска зона“",
+    deliveryCourier:"econt",deliveryType:"office",officeId:"4036",
     items:[{qty:1,name:"Как да си купиш кола (книга + приложение)",price:9.9},
       {qty:1,name:"Дигитални PRO Скриптове за преговори",price:0},{qty:1,name:"Дигитален чеклист 110 контролни точки",price:0}],
     requested:true,stillToCall:true};
@@ -62,7 +63,8 @@ test("single order approval uses the correct voice and no automatic fulfillment"
 });
 test("reject altered request, recipient, time, order, pause and opt out",async()=>{
   for(const change of [f=>f.o.phone="+359888000001", f=>f.o.total=15, f=>f.o.id=123, f=>f.o.stage="sent", f=>f.o.stillToCall=false,
-      f=>f.o.deliveryText="друг офис", f=>f.o.requested=false, f=>f.dial.permit="a".repeat(64), f=>f.dial.to=f.o.phone,
+      f=>f.o.deliveryText="друг офис", f=>f.o.officeId="0000", f=>f.o.deliveryCourier="speedy", f=>f.o.currency="BGN",
+      f=>f.o.requested=false, f=>f.dial.permit="a".repeat(64), f=>f.dial.to=f.o.phone,
       f=>f.deps.config.singleRelease="",f=>f.deps.config.pausedByEnv=false, f=>f.dial.confirmed=false,
       f=>f.store.setJSON("meta/settings",{...settings,paused:false}),
       f=>rememberCalled(f.store,{phone:f.o.phone,doNotCall:true},now)]){
