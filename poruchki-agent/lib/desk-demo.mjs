@@ -9,6 +9,7 @@ import { ALEKSANDRA_VOICES, NIKOLAY_VOICE, PERSONAS, renamePersona } from "./per
 import { privatePickupTest } from "./calls-push.mjs";
 import { lineBusy, testLineKey } from "./line.mjs";
 import { getSettings } from "./store.mjs";
+import { carCheckSample } from "./carcheck-demo.mjs";
 
 const json = { type: "json" };
 const permitTTL = 4 * 60_000;
@@ -24,6 +25,7 @@ export const ownerPhone = value => {
 };
 
 function sample(scenario, voice, now) {
+  if (scenario === "carcheck") return carCheckSample();
   const variant = ALEKSANDRA_VOICES.find(v => v.key === voice);
   const persona = variant ? "aleksandra" : voice;
   const variables = scenario === "confirm" ? {
@@ -81,8 +83,9 @@ export async function deskDemo(deps, input, clock = () => new Date()) {
   const dial = action === "voiceDial";
   if ((!dial && action !== "voicePreview") ||
       Object.keys(input).sort().join(",") !== (dial ? "action,permit,scenario,voice" : "action,scenario,voice") ||
-      !["confirm","feedback"].includes(scenario) ||
-      !(scenario === "confirm" ? ["elena","alexandra","monica","milena"] : ["elena","nikolay"]).includes(voice) ||
+      !["confirm","feedback","carcheck"].includes(scenario) ||
+      !(scenario === "carcheck" ? ["alexandra"] :
+        scenario === "confirm" ? ["elena","alexandra","monica","milena"] : ["elena","nikolay"]).includes(voice) ||
       (dial && (typeof permit !== "string" || !/^[a-f0-9]{64}$/.test(permit)))) fail(invalid, 400);
 
   const { store, config } = deps;

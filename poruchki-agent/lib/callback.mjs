@@ -10,6 +10,7 @@
 //    sentence. A caller with no pending call gets the normal incoming line:
 //    Стела with the zdravets.eu catalogue (agent/inbound-zdravets*), filled in per call.
 import {sofiaNow} from "./format.mjs";
+import { carCheckRehearsal } from "./carcheck-demo.mjs";
 import {catalog,shortZ,eduGuide,inboundEdu,eduConfirmation,education} from "./catalog.mjs";
 import {readNight,rulesFor} from "./night-state.mjs";
 import { requestCallback } from "./zadarma.mjs";
@@ -125,6 +126,7 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
 
   // One callback = one conversation: a second call from the same number is a real incoming call.
   await store.delete(key);
+  if (pending.script === "carcheck-demo") return carCheckRehearsal(pending) ?? inbound;
   const orderKey = pending.variables?.order_key || null;
   const edu=education(pending.variables||{});
   const confirmEdu=edu&&!pending.script&&!pending.agentId;
