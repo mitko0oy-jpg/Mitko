@@ -46,6 +46,11 @@ test("owner CarCheck rehearsal is single-use, private and separate from the cust
   assert.equal(agent.first_message, view.first);
   assert.equal(tts.voice_id, ALEKSANDRA_VOICES.find(v => v.key === "alexandra").id);
   assert.match(agent.prompt.prompt, /Как да си купиш кола.*четиринайсет евро и осемдесет цента.*Еконт.*Пловдив Търговска зона/);
+  const closing = "Благодаря Ви! Днес ще изпратим поръчката Ви. Очаквайте я утре в офиса на Еконт. Хубав и успешен ден Ви желая и весело посрещане на коледните и новогодишните празници!";
+  assert.ok(view.description.includes(closing));
+  assert.equal(agent.prompt.prompt.split(closing).length, 2);
+  assert.match(agent.prompt.prompt, /Първото „да“ е само за името.*без благодарност[\s\S]*Потвърждавате ли поръчката\?[\s\S]*Само след изрично потвърждение на поръчката[\s\S]*Днес ще изпратим/);
+  assert.doesNotMatch(agent.prompt.prompt, /Не обещавай срок|Благодаря Ви за потвърждението|Благодаря Ви! Хубав ден!/);
   assert.doesNotMatch(agent.prompt.prompt, /пчелна|Еду БЕЛ|Здравец|unrelated|\{\{/i);
   const result = await handleWebhook(d, { type:"post_call_transcription",
     data: { conversation_initiation_client_data: response } }, clock());
