@@ -45,6 +45,13 @@ test("owner CarCheck rehearsal is single-use, private and separate from the cust
   const { agent, tts } = response.conversation_config_override;
   assert.equal(agent.first_message, view.first);
   assert.equal(tts.voice_id, ALEKSANDRA_VOICES.find(v => v.key === "alexandra").id);
+  const opening = "Обаждам се във връзка с поръчката Ви на книгата „Как да си купиш кола“ с приложението.";
+  assert.ok(view.description.includes(opening));
+  assert.ok(agent.prompt.prompt.includes(opening));
+  const access = "На предпоследната страница на книгата ще видите как да влезете в приложението. След като получите книгата, ще Ви изпратим бонусите по имейл.";
+  assert.ok(view.description.includes(opening + " " + access));
+  assert.ok(agent.prompt.prompt.includes(opening + " " + access + " С доставката сумата е"));
+  assert.doesNotMatch(agent.prompt.prompt, /Обаждам се за поръчката/i);
   assert.match(agent.prompt.prompt, /Как да си купиш кола.*четиринайсет евро и осемдесет цента.*Еконт.*Пловдив Търговска зона/);
   const closing = "Благодаря Ви! Днес ще изпратим поръчката Ви. Очаквайте я утре в офиса на Еконт. Хубав и успешен ден Ви желая и весело посрещане на коледните и новогодишните празници!";
   assert.ok(view.description.includes(closing));
