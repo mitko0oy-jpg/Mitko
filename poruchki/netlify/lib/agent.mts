@@ -117,7 +117,10 @@ export async function orderForAgent(id: number) {
   if (!order.stillToCall) return order;
   // The phone agent repeats this eligibility check before each queued attempt.
   const [check] = await screenForDial([o]);
-  return { ...order, stillToCall:!check.hold, phoneStatus:check.status };
+  // An office can have a different display name in the store and the courier directory.
+  return { ...order, stillToCall:!check.hold, phoneStatus:check.status,
+    deliveryType:o.delivery?.type || "", deliveryCourier:o.delivery?.courier || "",
+    officeId:String(o.delivery?.officeId || ""), currency:o.currency || "" };
 }
 
 export async function ordersByPhone(phone: string, days = 45) {
