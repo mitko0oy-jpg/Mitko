@@ -92,6 +92,7 @@ function storeInfo(id) {
 function announceHtml() {
   const msgs = [];
   const item = page === 'product' && (productFromPath() || P(($('#product') || { dataset: {} }).dataset.p));
+  if (item && item.id === 'spray') return '';
   if (decOffer(item)) msgs.push('🎄 <b>Коледни цени до 31.12.</b> <a href="#dec-packs">Виж пакетите →</a>');
   else if (!bfOn() && giftOn()) msgs.push(`🎄 <b>${decemberOn() ? 'КОЛЕДНА ОФЕРТА' : esc(PROMO.toUpperCase())}</b> 7 гела + ${12 * giftPacks(B('bf7'))} пластира подарък за ${fmt(B('bf7').price)} + безплатна доставка до офис · само ${fmt(B('bf7').price / 7)} за гел · <a href="${productUrl('gel')}?pack=bf7">Виж офертата →</a>`);
   if (bfOn()) msgs.push(`⚫ <b>ЧЕРЕН ПЕТЪК:</b> 5 гела + ${12 * giftPacks(B('bf5'))} пластира за ${fmt(B('bf5').price)} + безплатна доставка до офис · остават <span class="cd-mini" data-cd-mini></span> · <a href="${L.bf}">Виж офертите →</a>`);

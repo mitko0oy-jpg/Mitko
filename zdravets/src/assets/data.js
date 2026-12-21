@@ -124,7 +124,7 @@ const PRODUCTS = [
     shortName: 'Спрей за стави BeeVenom',
     use: 'За гръб и рамене · напръскваш без разтриване',
     size: '100 ml',
-    price: 16.90,
+    price: 14.90,
     img: zImg('ChatGPT_Image_Jul_15_2026_10_08_12_AM-4099320.png'),
     short: 'Спрей 100 ml с пчелна отрова за кръста, раменете, врата и ставите. Напръскваш от около 10 см, без да цапаш ръцете – до 3 пъти на ден.',
     bullets: [
@@ -842,7 +842,7 @@ const PACKS = {
     { key: 'plastiri5', label: '4 + 1 плика', n: 5, plus: 1, store: 97, price: 27.90, was: 39.86, tag: '−30% допълнително', ribbon: 'Най-изгодно' }
   ],
   spray: [
-    { key: 'spray1', label: '1 спрей', sub: 'За да опиташ', store: 5, price: 16.90, beforeDec: 19.90, low30: 17.90 },
+    { key: 'spray1', label: '1 спрей', sub: 'За да опиташ', store: 5, price: 14.90, beforeDec: 16.90, low30: 16.90 },
     { key: 'spray2', label: '2 спрея', sub: '12,95\u00a0€ за спрей', store: 44, price: 25.90, beforeDec: 29.90, low30: 27.90, formerNoGift: true, gift: 1 },
     { key: 'spray3', label: '3 спрея', sub: '11,97\u00a0€ за спрей · най-изгодно', store: 45, price: 35.90, beforeDec: 37.90, low30: 34.90, formerNoGift: true, featured: true, gift: 2 }
   ],

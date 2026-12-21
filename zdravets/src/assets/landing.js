@@ -700,6 +700,7 @@ function renderSmile(p, s) {
 }
 
 function renderLanding(p) {
+  if(p.id==='spray') return renderSpray(p);
   if(p.id==='ghk' && mountGhkWinter(p)) return;
   if (p.id !== 'ghk' && typeof SMILE === 'object' && SMILE[p.id]) return renderSmile(p, SMILE[p.id]);
   const d = LANDING[p.id] || {};
@@ -2518,4 +2519,129 @@ begin=()=>{pick(3);route(true);renderCart()}
   product.replaceChildren()
   return false
  }
+}
+
+/* Dedicated spray panel 2026-12. */
+function renderSpray(p) {
+  const box = $('#product');
+  const opts = PACKS.spray;
+  const requested = new URLSearchParams(location.search).get('pack');
+  let chosen = opts.find(k => k.key === requested) || opts.find(k => k.key === 'spray2') || opts[0];
+  const gift = k => hasGift(k.store) ? ` + ${12 * giftPacksFor(k.store)} пластира подарък` : '';
+  const row = k => {
+    const best = k.key === 'spray2', free = freeShipFor(k.price);
+    const diff = money(k.price - opts[0].price);
+    const unit = best ? `Вторият за ${fmt(diff).replace(',00', '')}` : k.key === 'spray3' ? `${fmt(k.price / 3)} за брой` : '100 мл';
+    return `<label class="srp-row${best ? ' srp-pair' : ''}">
+      <input type="radio" name="zn-spray-pack" value="${k.key}" ${chosen===k?'checked':''}>
+      <span class="srp-lbl"><b>${esc(k.label)}</b><small>${unit}${free ? ' · безплатно до офис' : ''}</small>
+        ${gift(k) ? `<strong>${gift(k).trim()}</strong>` : ''}</span>
+      <span class="srp-nums">${decWas(k)?`<s>${fmt(decWas(k))}</s>`:''}<b>${fmt(k.price)}</b></span>
+    </label>`;
+  };
+  const promo = decOffer(p);
+  const scene = productLook(p);
+  const photo = k => PACK_IMG[k.key] ? znM(PACK_IMG[k.key]) : scene.img;
+  box.innerHTML = `<div class="srp">
+    <section class="srp-hero" id="sp-top">
+      <div class="srp-photos">
+        <img class="srp-shot" src="${photo(chosen)}" width="600" height="600" fetchpriority="high" alt="BeeVenom спрей с пчелна отрова, 100 мл">
+        <p>Плащаш при получаване · ${CONFIG.guaranteeDays} дни гаранция</p>
+      </div>
+      <div class="srp-about">
+        <p class="srp-brand">BeeVenom <span>· 100 мл</span></p>
+        <h1>Спрей за стави с пчелна отрова</h1>
+        <p class="srp-hook">Напръскай кръста и раменете сам, без втриване.</p>
+      </div>
+      <div class="srp-pick" id="dec-packs">
+        <fieldset><legend>Избери пакет</legend>
+          ${opts.map(row).join('')}
+        </fieldset>
+        <div class="srp-total" aria-live="polite">
+          <div><span>Общо до офис</span><strong data-srp-sum></strong></div>
+          <small data-srp-detail></small>
+        </div>
+        <button type="button" class="srp-buy" data-srp-buy></button>
+        <p class="srp-cod">Плащаш при получаване · Еконт или Спиди</p>
+        <div class="srp-tools"><a href="tel:${CONFIG.phoneHref}" data-srp-call>Обади се на ${CONFIG.phone}</a>
+        <button type="button" data-srp-cart>Добави в количката</button></div>
+        <details class="srp-mail"><summary>Заявка само с име и телефон по имейл</summary>
+          <p>Избери пакет и попълни името и телефона си. Изпрати готовото писмо от твоята поща до ${esc(CONFIG.email)}, за да уточним доставката по телефона.</p>
+          <form data-srp-form class="clarity-mask" data-clarity-mask="true">
+            <label>Име<input autocomplete="name" required minlength="2" maxlength="70"></label>
+            <label>Телефон<input type="tel" inputmode="tel" autocomplete="tel" required maxlength="20"></label>
+            <p data-srp-mailpack></p><button class="srp-buy" type="submit">Отвори писмото за изпращане</button>
+            <small role="status"></small>
+          </form>
+        </details>
+        ${promo ? `<div class="srp-xmas" data-dec-deal><p>Коледна оферта до 31.12.2026 г. или до изчерпване на наличностите.</p><time data-dec-clock role="timer"></time></div>
+          <div class="srp-ref">${opts.filter(k=>k.low30).map(k=>`<div>${esc(k.label)} · Най-ниска цена за предходните 30 дни ${fmt(k.low30)}${k.formerNoGift?' без подарък':''}.</div>`).join('')}</div>` : ''}
+      </div>
+    </section>
+    <section class="srp-how" id="sprey-video">
+      <video playsinline muted controls preload="metadata" width="480" height="600" poster="${znM('life-spray.webp')}" aria-label="Как да нанесеш спрея на кръста си, кратка демонстрация"><source src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@af0bb1000de24afb91dd8aea2eb7e009176e1c86/landing/zdravets/media/sprey-demo-bg.mp4" type="video/mp4"></video>
+      <div><p class="srp-brand">Виж как се използва</p>
+      <h2>За кръста, раменете и врата</h2>
+      <ol><li>Разклати флакона.</li><li>Насочи го към мястото от около 10 см.</li><li>Напръскай и остави да попие. Ръцете ти остават чисти.</li></ol>
+      <p>Използвай до 3 пъти дневно според указанията върху опаковката.</p>
+      <a class="srp-back" href="#dec-packs">Виж пакетите ↑</a></div>
+    </section>
+    <section class="srp-faq">
+      <h2>Преди да поръчаш</h2>
+      <details><summary>Какво съдържа спреят?</summary><p>${p.ingredients.map(t=>esc(t[0])).join(', ')}. Пълният състав е върху опаковката.</p></details>
+      <details><summary>Какво да очаквам след нанасяне?</summary><p>Ментолът оставя освежаващо усещане. Спреят е козметичен продукт за външна употреба. Не замества лечение.</p></details>
+      <details><summary>Кога да не използвам спрея?</summary><p>Не използвай при алергия към пчелни продукти или друга съставка. Избягвай очите и наранената кожа. Следвай указанията на етикета.</p></details>
+      <details><summary>Кога пристига и колко струва доставката?</summary><p>Обикновено за 1–2 работни дни. До офис на Еконт или Спиди доставката е ${fmt(SHIP_FROM)}, а при поръчка от ${fmt(FREE_FROM)} е безплатна. До адрес е ${fmt(ADDR_PRICE)}. Плащаш на куриера.</p></details>
+      <details><summary>Как да върна продукта?</summary><p>Имаш ${CONFIG.guaranteeDays} дни гаранция. Обади се на <a href="tel:${CONFIG.phoneHref}">${CONFIG.phone}</a> или виж <a href="${L.terms || '/obshti-usloviya'}">общите условия</a>.</p></details>
+      <a href="#dec-packs" class="srp-buy" data-srp-return></a>
+    </section>
+    <div class="srp-float" hidden><a href="#dec-packs" data-srp-caption></a><button type="button" class="srp-buy" data-srp-buy>Поръчай</button></div>
+    </div><script type="application/json" class="sp-opts-data">${JSON.stringify({opts,sel:chosen.key}).replace(/</g,'\\u003c')}<\/script>`;
+  const call = $('[data-srp-call]',box), buttons = $$('[data-srp-buy]',box);
+  const form = $('[data-srp-form]',box);
+  const summary = () => `${chosen.label}${gift(chosen)} за ${fmt(chosen.price)}`;
+  const update = () => {
+    const d = delivered(chosen.price);
+    const shot = $('.srp-shot',box);
+    shot.src = photo(chosen);
+    shot.alt = chosen.label + ' BeeVenom с пчелна отрова, 100 мл';
+    $('[data-srp-sum]',box).textContent = fmt(d.office);
+    $('[data-srp-detail]',box).textContent = (d.ship ? `Вкл. доставка ${fmt(d.ship)}` : 'Безплатно до офис') + ` · До адрес ${fmt(d.address)}`;
+    buttons[0].textContent = `Поръчай ${chosen.label} →`;
+    $('[data-srp-caption]',box).textContent = `${chosen.label} · ${fmt(d.office)} до офис`;
+    $('[data-srp-return]',box).textContent = `Избери ${summary()}`;
+    $('[data-srp-mailpack]',box).textContent = summary();
+  };
+  update();
+  $$('.srp-row input',box).forEach(input=>input.addEventListener('change',()=>{
+    chosen = opts.find(k=>k.key===input.value);
+    update();
+    mark('package_' + chosen.key);
+  }));
+  function buy(btn,go) {
+    if (busy) return;
+    mark('spray_' + (go?'checkout_click_':'cart_click_') + chosen.key);
+    return addFlow({store:chosen.store,qty:1,btn,go,value:chosen.price,contentId:chosen.key});
+  }
+  buttons.forEach(btn=>btn.addEventListener('click',()=>buy(btn,true)));
+  const cart = $('[data-srp-cart]',box);
+  cart.addEventListener('click',()=>buy(cart,false));
+  call.addEventListener('click',()=>mark('spray_call_' + chosen.key));
+  $('video',box).addEventListener('play',()=>mark('spray_video_play'),{once:true});
+  form.addEventListener('submit',e=>{
+    e.preventDefault();
+    const [name,phone]=form.querySelectorAll('input');
+    const number=phone.value.replace(/[\s()-]/g,'');
+    phone.setCustomValidity(/^(?:0|(?:\+|00)359)[1-9]\d{7,8}$/.test(number)?'':'Въведи български телефонен номер с 0 или +359.');
+    name.setCustomValidity(name.value.trim().length<2?'Напиши името си.':'');
+    if (!form.reportValidity()) return;
+    const message = `Здравейте, моля, обадете ми се за ${summary()} (BeeVenom за стави) плюс доставка според избрания начин.\r\n${name.value.trim()}\r\n${number}`;
+    $('small',form).textContent = `За да получим заявката, изпрати писмото. Ако пощата не се отвори, обади се на ${CONFIG.phone}.`;
+    location.href = `mailto:${CONFIG.email}?subject=${encodeURIComponent('Заявка за спрей BeeVenom')}&body=${encodeURIComponent(message)}`;
+  });
+  form.addEventListener('input',e=>e.target.setCustomValidity(''));
+  const floating = $('.srp-float',box);
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry])=>{floating.hidden=entry.boundingClientRect.bottom>0;}).observe(buttons[0]);
+  }
 }

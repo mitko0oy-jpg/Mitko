@@ -189,6 +189,7 @@ Object.values(PACKS).forEach(l => l.forEach(k => {
   if (k.gift > 1) GIFT_PACKS[k.store] = k.gift;
 }));
 // пакетите на един продукт, които носят подаръка, и от колко броя нагоре е той (гел – 3, спрей – 2)
+const containsSpray = items => (items || []).some(i => PACKS.spray.some(k => k.store === +i.productId));
 const giftPacksOf = p => (p && p.packs && PACKS[p.packs] || []).filter(k => hasGift(k.store));
 const giftFromOf = p => { const l = giftPacksOf(p).map(k => unitsOf(k.store)); return l.length ? Math.min(...l) : GIFT_FROM; };
 // носи ли този продукт от магазина подаръка (пластирите за стави)
@@ -379,9 +380,11 @@ async function syncGiftNow() {
   const o = await Cart.get();
   const items = o.items || [];
   const gift = items.find(isGift), others = giftEarned(items), need = giftQty(items);
-  if (giftOn() && others && !gift) await Cart.add(CONFIG.giftStoreId, need);
+  // A gift is not a second paid AddToCart for a spray package.
+  const quietGift = containsSpray(items);
+  if (giftOn() && others && !gift) await Cart.add(CONFIG.giftStoreId, need, quietGift);
   else if (gift && (!others || !giftOn())) await Cart.remove(CONFIG.giftStoreId);
-  else if (gift && (gift.quantity || 1) !== need) { await Cart.remove(CONFIG.giftStoreId); await Cart.add(CONFIG.giftStoreId, need); }
+  else if (gift && (gift.quantity || 1) !== need) { await Cart.remove(CONFIG.giftStoreId); await Cart.add(CONFIG.giftStoreId, need, quietGift); }
 }
 
 let countNow = 0;
@@ -764,7 +767,7 @@ function renderProduct() {
     const initial = $('.sp-opts-data');
     const config = initial && JSON.parse(initial.textContent);
     const selected = config && config.opts.find(o => o.key === config.sel);
-    track('ViewContent', {content_ids:[p.id], content_type:'product', value:selected ? selected.price : p.price, currency:'EUR', content_name:p.shortName, variant:selected ? selected.key : p.id});
+    track('ViewContent', {content_ids:[p.id === 'spray' && selected ? String(selected.store) : p.id], content_type:'product', value:selected ? selected.price : p.price, currency:'EUR', content_name:p.shortName, variant:selected ? selected.key : p.id});
     return;
   }
   const cat = CATEGORIES.find(c => c.id === p.cat);
@@ -911,6 +914,9 @@ function renderCheckoutHelper() {
     const items = o.items || [];
     const ids = items.map(i => i.productId);
     const main = items.filter(i => !isGift(i));
+    const sprayOrder = containsSpray(main);
+    const announcement = $('.sp-announce');
+    if (announcement) announcement.hidden = sprayOrder;
     if (!main.length) {
       drawBumps([]);
       box.innerHTML = `<div class="box empty"><h2>Количката е празна</h2><p class="lead">Избери продукт или комплект — поръчката отнема по-малко от минута.</p>
@@ -930,7 +936,7 @@ function renderCheckoutHelper() {
         <p>Вместо ${esc(from.title.replace(' за стави', ''))} за ${fmt(from.price)} вземи <b>3 гела</b> — само <b>+${fmt(b3.price - from.price)}</b>, около 6 седмици грижа без прекъсване.</p></div>
         <button class="btn btn-primary" type="button" data-swap="${from.store}">Да, искам 3 гела</button></div>`;
     }
-    const dm = dealsMsg(items);
+    const dm = sprayOrder ? null : dealsMsg(items);
     box.innerHTML = `
       ${dm ? `<div class="ship-progress${dm.done ? ' is-done' : ''}">${dm.done ? '🎉 ' : '🚚 '}${dm.text}${dm.done ? '' : `<div class="bar"><i style="width:${dm.pct}%"></i></div>`}</div>` : ''}
       ${halfNote ? `<p class="halfnote">${esc(halfNote)}</p>` : ''}
@@ -961,7 +967,7 @@ function renderCheckoutHelper() {
     const halfList = unlocked ? PRODUCTS.filter(p => HALF[p.id] && ids.includes(HALF[p.id]) && !ids.includes(p.store))
       .concat(halfOffers(items).filter(p => !noBump.includes(p.id))).slice(0, 3).map(p => ({ id: p.id, store: HALF[p.id], price: halfPriceOf(p), title: p.shortName, text: p.short, half: true })) : [];
     const list = (unlocked ? BUMPS.filter(b => ids.includes(b.store)) : BUMPS.filter(b => (!b.off || ids.includes(b.store)) && !inBundles.includes(b.id) && !ids.includes(P(b.id).store))).concat(halfList);
-    if (!btns || !items.some(i => !isGift(i)) || !list.length) { if (host) host.remove(); return; }
+    if (containsSpray(items) || !btns || !items.some(i => !isGift(i)) || !list.length) { if (host) host.remove(); return; }
     if (!host || host.nextElementSibling !== btns) {
       if (host) host.remove();
       host = document.createElement('div');
@@ -1165,7 +1171,10 @@ function renderCheckoutHelper() {
     markGiftRow();
     const o = await Cart.get();
     noteMenu(o);
-    if ((o.items || []).some(i => !isGift(i) && !inComboOf(i.productId))) track('InitiateCheckout', { value: (o.items || []).reduce((s, i) => s + (+i.price || 0), 0), currency: 'EUR', num_items: countOf(o) }); // цената на реда е вече по броя
+    // ConvertBuilder already sends InitiateCheckout with its event ID and the amount including shipping.
+    // Leave the native pixel / CAPI pair intact. Clarity still needs its separate funnel step.
+    if (containsSpray(o.items)) mark('checkout');
+    else if ((o.items || []).some(i => !isGift(i) && !inComboOf(i.productId))) track('InitiateCheckout', { value: (o.items || []).reduce((s, i) => s + (+i.price || 0), 0), currency: 'EUR', num_items: countOf(o) }); // цената на реда е вече по броя
   }
   start();
 }
