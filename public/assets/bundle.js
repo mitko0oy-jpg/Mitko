@@ -16,6 +16,7 @@ import {
   DECKS, DECK_KEYS, LADDER, PRICES, CHECKOUT, KASA, DELIVERY_FROM, FREE_SHIP_FROM, MAX_DECKS, CART_MAX, EXTRA_DECK, TRIO_GIFT, ORDER_GIFT, CONTACT, EXTRAS,
 } from "/assets/store-config.js";
 import { baseOf, setsOf, setsPrice, setsQuery, kasaLink } from "/assets/sets.js";
+import { hideNextStep } from "/assets/next-step.js";
 
 const L = window.EB_LANDING || {};
 const set = L.store || {};
@@ -223,4 +224,6 @@ function mount(box) {
   render();
 }
 
-for (const box of (ROOT || document).querySelectorAll("[data-bundle]")) mount(box);
+const boxes = (ROOT || document).querySelectorAll("[data-bundle]");
+if (boxes.length) hideNextStep();
+for (const box of boxes) mount(box);

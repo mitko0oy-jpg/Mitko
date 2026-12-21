@@ -138,5 +138,12 @@
   .bx-qty{gap:2px}
   .bx-qty button{width:40px;height:40px}
   .bx-qty output{min-width:24px;font-size:18px}
+  /* the book: its price goes under the words, not over them */
+  .bx-book{grid-template-columns:24px 30px minmax(0,1fr)}
+  .bx-book-p{grid-column:3;flex-direction:row;align-items:baseline;gap:8px}
+}
+/* the narrowest phones (320px) inside the order card: without the box, so the name is not under the buttons */
+@container (max-width:265px){
+  .bx-img{display:none}
 }
 @media (max-width:370px){.bx{padding:13px}}

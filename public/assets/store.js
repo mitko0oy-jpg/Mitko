@@ -11,6 +11,7 @@ import * as CFG from "/assets/store-config.js";
 import { baseOf, setsOf, setsPrice, setsQuery } from "/assets/sets.js";
 import { ROOT } from "/assets/eb-root.js";
 import { payInApp } from "/assets/trn-pay.js";
+import { hideNextStep } from "/assets/next-step.js";
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -495,6 +496,7 @@ payInApp(TRN_BTNS, Object.fromEntries(TRN_BTNS.map(([, k]) => [k, DIG[`trn-${k}`
 /* ---------- product page: gallery, package options, add / buy now ---------- */
 for (const pdp of $$("[data-pdp]")) {
   const opts = $$('input[name="pkg"]', pdp);
+  if (opts.length) hideNextStep();
   // each option shows its boxes; its "Безплатна доставка" flag follows the free-delivery threshold
   for (const o of opts) {
     const p = PACKAGES[o.value];
