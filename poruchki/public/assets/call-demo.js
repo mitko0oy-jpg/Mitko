@@ -1,5 +1,6 @@
 // The server supplies a one-use preview permit, never a recipient field.
 const voices = {
+  carcheck: [["alexandra","Александра"]],
   confirm: [["elena","Елена"],["alexandra","Александра"],["monica","Александра · глас Моника"],["milena","Александра · глас Милена"]],
   feedback: [["elena","Елена"],["nikolay","Николай"]],
 };
@@ -11,6 +12,7 @@ export function mountDemo(root, { request, esc, refresh }) {
     <div class="co-row">
       <label>Сценарий <select data-scenario>
         <option value="confirm">Потвърждение на поръчка</option>
+        <option value="carcheck">CarCheck · Как да си купиш кола</option>
         <option value="feedback">Обратна връзка</option>
       </select></label>
       <label>Глас <select data-voice></select></label>
