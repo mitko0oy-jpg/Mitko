@@ -11,6 +11,7 @@
 //    Стела with the zdravets.eu catalogue (agent/inbound-zdravets*), filled in per call.
 import {sofiaNow} from "./format.mjs";
 import { carCheckRehearsal } from "./carcheck-demo.mjs";
+import { carCheckConfirmation } from "./carcheck-confirm.mjs";
 import {catalog,shortZ,eduGuide,inboundEdu,eduConfirmation,education} from "./catalog.mjs";
 import {readNight,rulesFor} from "./night-state.mjs";
 import { requestCallback } from "./zadarma.mjs";
@@ -128,6 +129,14 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
   await store.delete(key);
   if (pending.script === "carcheck-demo") return carCheckRehearsal(pending) ?? inbound;
   const orderKey = pending.variables?.order_key || null;
+  if (pending.script === "carcheck-confirm") {
+    const live = carCheckConfirmation(pending);
+    if (!live || now - new Date(pending.at) > 180000) return inbound;
+    const call = await store.get(orderKey, { type:"json" });
+    if (!call?.singleConfirmation || call.state !== "calling" || call.attempts !== 1 ||
+        call.answeredAt || call.platformId !== 193834) return inbound;
+    return recordAnswer(store, orderKey, body, now, live.response);
+  }
   const edu=education(pending.variables||{});
   const confirmEdu=edu&&!pending.script&&!pending.agentId;
   const single=pending.script==="feedback"&&pending.variables?.desk_offer==="gel3";
@@ -190,6 +199,10 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
   if (persona !== "elena" && variables.voice_id) {
     response.conversation_config_override = { ...(response.conversation_config_override || {}), tts: { voice_id: variables.voice_id } };
   }
+  return recordAnswer(store, orderKey, body, now, response);
+}
+
+async function recordAnswer(store, orderKey, body, now, response) {
   // Remember the conversation and that the customer answered.
   if (orderKey && orderKey !== "test") {
     const conversationId = body?.conversation_id || null;

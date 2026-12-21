@@ -366,7 +366,7 @@ async function routeWebhook(deps, payload, now, ctx) {
   const announcement = /only possible within the country/i.test(call?.transcript || "");
   const silentShort = call && (call.durationSecs ?? 99) <= 8 && (announcement || !/^Клиент:/m.test(call.transcript || ""));
   // (Not for Zadarma callbacks: the agent is only connected after the customer answered.)
-  if (silentShort && rec.route !== "zadarma" && deps.ringSecs && (rec.lineFaults || 0) < MAX_LINE_FAULTS) {
+  if (silentShort && !rec.singleConfirmation && rec.route !== "zadarma" && deps.ringSecs && (rec.lineFaults || 0) < MAX_LINE_FAULTS) {
     const ring = await deps.ringSecs(conversationId).catch(() => null);
     if (ring != null && ring < 5) {
       const next = {
@@ -384,6 +384,10 @@ async function routeWebhook(deps, payload, now, ctx) {
     }
   }
 
+  if (rec.singleConfirmation) {
+    const once = await store.setJSON("single-result/"+rec.platformId, { at: now.toISOString() }, { onlyIfNew:true });
+    if (!once.modified) { ctx.skip=true; return {ignored:"already reported"}; }
+  }
   const r = applyOutcome(rec, { outcome }, now);
   ctx.outcome = r.rec.lastOutcome;
   if (call) r.rec.lastSummary = call.summary;

@@ -25,6 +25,7 @@ export function platform({ env, fetchImpl = fetch }) {
 
   return {
     enabled,
+    currentOrder: id => call(`orders/${Number(id)}`),
     /** Orders to call: new ones of `sites`, and any order sent for "AI потвърждение". */
     async fetchNewOrders({ since, sites }) {
       const d = await call(`orders?shops=${encodeURIComponent(sites.join(","))}&since=${encodeURIComponent(since)}`);
@@ -93,6 +94,14 @@ export function upsellEdit(rec, upsell, pl = priceList) {
 
 /** What the platform needs to know about one call. */
 export function reportBody(rec, next, call, outcome) {
+  // One-off calls are for verification. A transcription cannot authorize
+  // a shipment, an edit, a retry, an upsell or a cancellation.
+  if (rec.singleConfirmation) {
+    const result = next.state === "gave_up" ? "без проведен разговор" :
+      ({confirmed:"устно потвърждение", canceled:"отказ", change_requested:"поискана промяна"})[outcome] || "нужна проверка";
+    return {outcome:"еднократен разговор", final:true, attempt:1, edit:null,
+      summary:("CarCheck · "+result+". "+(call?.summary || "")).trim().slice(0,570)};
+  }
   const confirmed = outcome === "confirmed";
   return {
     outcome,

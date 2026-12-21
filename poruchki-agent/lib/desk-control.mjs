@@ -6,8 +6,10 @@ import {deskInbox} from "./desk-inbox.mjs";
 import {deskLearning} from "./desk-learning.mjs";
 import {deskDemo,ownerPhone} from "./desk-demo.mjs";
 import {ALEKSANDRA_VOICES} from "./persona.mjs";
+import {singleEnabled,singleOrder} from "./single-confirmation.mjs";
 
 const fields={
+  singlePreview:["revision"],singleConfirm:["revision","permit","confirmed"],
   status:[],inbox:[],inboxCopy:["enabled"],inboxRead:["id"],learning:[],
   learningChange:["kind","id","version"],voicePreview:["scenario","voice"],
   voiceDial:["scenario","voice","permit"],change:["control","value","revision","confirmed"]
@@ -73,7 +75,13 @@ export async function deskControl(deps,b,clock=()=>new Date()) {
       const entry=await read(deps.store);
       const data=await deskStatus(deps,clock());
       if((await read(deps.store))?.etag!==entry?.etag)conflict();
-      return {...data,revision:rev(entry,deps.config),linked:!!deps.platform?.enabled};
+      const singleRelease=singleEnabled(deps.config,entry?.data,clock()) && !!deps.platform?.enabled;
+      return {...data,singleRelease,revision:rev(entry,deps.config),linked:!!deps.platform?.enabled};
+    }
+    case "singlePreview":case "singleConfirm":{
+      const settings=await read(deps.store);
+      if (!settings?.data || b.revision!==rev(settings,deps.config)) conflict();
+      return singleOrder(deps,b,clock,settings);
     }
     case "change":return change(deps,b,clock());
     case "learning":case "learningChange":return deskLearning(deps,b);

@@ -37,7 +37,7 @@ export function applyOutcome(rec, result, now = new Date()) {
   next.history = [...(rec.history || []), { at: now.toISOString(), event: "result", outcome: next.lastOutcome }];
 
   if (RETRY_OUTCOMES.has(outcome)) {
-    if ((rec.attempts || 0) < MAX_ATTEMPTS) {
+    if (!rec.singleConfirmation && (rec.attempts || 0) < MAX_ATTEMPTS) {
       const delay = RETRY_DELAYS_MIN[Math.min((rec.attempts || 1) - 1, RETRY_DELAYS_MIN.length - 1)];
       next.state = "queued";
       next.nextAttemptAt = new Date(now.getTime() + delay * 60_000).toISOString();
