@@ -26,8 +26,7 @@ const kasa = set.kasa || KASA;
 const delivery = set.delivery > 0 ? Math.round(set.delivery * 100) : DELIVERY_FROM;
 const freeFrom = set.freeFrom > 0 ? Math.round(set.freeFrom * 100) : FREE_SHIP_FROM || 0;
 const giftNow = () => Boolean(TRIO_GIFT && Date.now() <= Date.parse(TRIO_GIFT.until));
-// what comes free with every order (ORDER_GIFT: the mock exam in Bulgarian, a PDF) and with the math deck
-// (the store adds the PDF with the solutions of its problems by itself) – said before the button
+// what comes free with every order (ORDER_GIFT) – said before the button, while there is something
 const orderGift = Array.isArray(ORDER_GIFT) && ORDER_GIFT.length > 0;
 
 const eur = (c) => `${(c / 100).toFixed(2).replace(".", ",")} €`;
@@ -155,7 +154,7 @@ function mount(box) {
     $(".bx-ship").innerHTML = count ? `${ICON.truck}<span>${free ? "<b>Безплатна доставка</b>" : `Доставка от ${eur(delivery)}`} · преглед преди плащане</span>` : "";
     // the gifts: with exactly the three kinds the line above already names the trio's gift
     const gift = $(".bx-gift");
-    const gifts = [big && trio && giftNow() && "100 въпроса и задачи", orderGift && "пробен изпит по БЕЛ", c.mat > 0 && "решенията на задачите по математика"].filter(Boolean);
+    const gifts = [big && trio && giftNow() && "100 въпроса и задачи", orderGift && "пробен изпит по БЕЛ"].filter(Boolean);
     gift.hidden = !count || !gifts.length;
     if (!gift.hidden) gift.innerHTML = `${ICON.gift}<span><b>${!big && trio && giftNow() ? "Още подаръци" : gifts.length > 1 ? "Подаръци" : "Подарък"}:</b> ${gifts.length > 2 ? `${gifts.slice(0, -1).join(", ")} и ${gifts.at(-1)}` : gifts.join(" и ")} (PDF)</span>`;
     // the button

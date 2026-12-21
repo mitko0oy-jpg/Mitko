@@ -178,10 +178,10 @@ export const MAX_DECKS = 3;
 // then each extra deck as its own product in the store (EXTRA_DECK.store, "Допълнително тесте: …", 14,90 €).
 export const CART_MAX = 10;
 export const EXTRA_DECK = { price: 1490, store: { lit: 62, ezik: 63, mat: 64 } };
-// The gift with the three kinds (trio) until a moment: from 3.12.2026 the PDF „100 въпроса и задачи“
-// (product 69, 0 €), with no end. The trio's own checkout lists its gift products
-// by itself; in the cart checkout (trio + extra decks) they are added after the package until then.
-export const TRIO_GIFT = { until: "2099-12-31T23:59:59+02:00", store: [69] };
-// The gift with every order: the PDF „Пробен изпит по БЕЛ – ноември“ (product 44, 0 €). The checkouts
-// of their own list it by themselves; the cart checkout adds it last.
-export const ORDER_GIFT = [44];
+// Gifts with the cards. None since 21.12.2026 (Митко): the cards come only with their own keys – the answers of the
+// language deck and the solutions of the math deck. Before: TRIO_GIFT = { until: "…", store: [69] } – the PDF „100 въпроса
+// и задачи“ with the three kinds; ORDER_GIFT = [44] – the PDF „Пробен изпит по БЕЛ – ноември“ with every order.
+// The picker names them and the cart checkout adds them only while they are set here; the checkouts of their own
+// list their gift products in ConvertBuilder.
+export const TRIO_GIFT = null;
+export const ORDER_GIFT = [];

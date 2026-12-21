@@ -48,9 +48,11 @@ test("the bar says the offer and until when – not what the deck cost before", 
     const bar = barOf(fs.readFileSync(new URL(`../public/magazin/${p}/index.html`, import.meta.url), "utf8"));
     assert.ok(bar, `${p}: no offer bar`);
     // until 20.12.2026 (Митко, 17.12: two days more than the first 18.12)
-    assert.match(bar, /Допълнително намаление до 20\.12/, p);
+    // the home page has its own words for it (16.12, put by hand in the live block; in the source since 21.12)
+    const home = p.includes("nachalo");
+    assert.match(bar, home ? /Промоционалните оферти важат/ : /Допълнително намаление до 20\.12/, p);
     assert.match(bar, /data-promo-until="2026-12-20T23:59:59\+02:00"/, p);
-    assert.match(bar, /24,90/, p);
+    if (!home) assert.match(bar, /24,90/, p);
     assert.doesNotMatch(bar, /pb-was|Тестето беше|39,90|27,90/, p);
   }
   assert.doesNotMatch(fs.readFileSync(new URL("../public/assets/promo-bar.css", import.meta.url), "utf8"), /pb-was/);
@@ -62,4 +64,14 @@ test("the built blocks carry the same bar", () => {
     assert.ok(bar, `${b}: no offer bar in the built block`);
     assert.doesNotMatch(bar, /pb-was|Тестето беше|39,90|27,90/, b);
   }
+});
+
+test("no gifts are promised with the cards (Митко, 21.12.2026)", async () => {
+  const { TRIO_GIFT, ORDER_GIFT } = await import("../public/assets/store-config.js");
+  assert.equal(TRIO_GIFT, null);
+  assert.deepEqual(ORDER_GIFT, []);
+  // „Подарък с полза за Коледа“ is about the cards as a present, not a gift with them
+  const said = (t) => t.replace(/<(style|script)[^>]*>[\s\S]*?<\/\1>/g, "").replace(/<!--[\s\S]*?-->/g, "").replace(/<b>Подарък с полза<\/b>/g, "");
+  for (const b of ["literatura", "balgarski-ezik", "matematika", "nachalo", "komplekt", "produkti"])
+    assert.doesNotMatch(said(fs.readFileSync(new URL(`../landing/edubel-bg/${b}.html`, import.meta.url), "utf8")), /подарък|подаръц|100 въпроса|пробен изпит/i, b);
 });
