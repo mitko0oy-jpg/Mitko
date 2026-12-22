@@ -30,9 +30,10 @@ function sample(scenario, voice, now) {
   const persona = variant ? "aleksandra" : voice;
   const variables = scenario === "confirm" ? {
     shop_name: "Еду БЕЛ", customer_name: "госпожа Примерова",
-    order_items: "комплект карти по БЕЛ за седми клас",
+    order_items: "три комплекта образователни карти по български език, литература и математика за седми клас",
     delivery_text: "до офис на Спиди „София Център“",
-    order_total: "двайсет и четири евро и деветдесет цента",
+    order_total: "четиресет и девет евро и осемдесет цента",
+    delivery_days: "един до два дни",
   } : feedbackVariables({
     label: "demo", name: "Мария Примерова", city: "София",
     deliveredAt: new Date(now.getTime() - 21 * 86400000).toISOString(),
@@ -51,7 +52,7 @@ function sample(scenario, voice, now) {
   const first = renamePersona((script ? FEEDBACK_SCRIPT : eduConfirmation).firstMessage, persona)
     .replace(/\{\{(\w+)\}\}/g, (_, key) => variables[key] || "");
   const description = scenario === "confirm"
-    ? "EDU BEL · Карти по БЕЛ за 7. клас, офис на Спиди, общо 24,90 €."
+    ? "EDU BEL · Три комплекта по български език, литература и математика за 7. клас, офис на Спиди, примерна сума 49,80 €."
     : "Покупка преди три седмици. При интерес след положителна оценка агентът предлага три гела за 15,90 € плюс доставка.";
   return { variables, script, first, description };
 }
@@ -98,7 +99,7 @@ export async function deskDemo(deps, input, clock = () => new Date()) {
   // A change to either pause still invalidates an outstanding preview.
   const stops=async()=>[!!config.pausedByEnv,!!(await getSettings(store)).paused].join("/");
   const policy=await stops();
-  const bind = token => digest([token, scenario, voice, to, script, first, variables,policy]);
+  const bind = token => digest([token, scenario, voice, to, script, first, variables,policy,scenario === "confirm" ? eduConfirmation.prompt : ""]);
   const fresh = () => prior?.data?.until > clock().getTime() && /^[a-f0-9]{64}$/.test(prior.data.digest || "") &&
     timingSafeEqual(bind(permit), Buffer.from(prior.data.digest, "hex"));
   if (dial && !fresh()) fail(expired);
