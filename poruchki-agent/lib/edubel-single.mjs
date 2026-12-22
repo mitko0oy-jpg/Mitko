@@ -5,10 +5,11 @@ export function eduSingleConfirmation(pending){
   const v=pending?.variables;
   if(pending?.script!=="edubel-confirm"||pending.agentId||v?.test!=="no"||v.private_voice_test||v.campaign||
     !/^\d{1,7}$/.test(v.order_number||"")||!/^\d{1,8}$/.test(v.edu_id||"")||!/^order\/[a-z0-9][a-z0-9_.:-]{0,100}\/\d{1,7}$/i.test(v.order_key||"")||v.order_key.split("/").at(-1)!==v.order_number||!/^\d{1,5}\.\d{2}$/.test(v.edu_total||"")||!/^\d{1,5}\.\d{2}$/.test(v.edu_shipping||"")||!v.edu_items||!v.edu_delivery||v.persona!=="aleksandra"||v.voice_id!==voice.id||
-    !/^госпожа [А-Я][а-я]{1,39}(?:-[А-Я][а-я]{1,39})?$/u.test(v.customer_name||""))return null;
+    !/^(?:госпожа|господин) [А-Я][а-я]{1,39}(?:-[А-Я][а-я]{1,39})?$/u.test(v.customer_name||""))return null;
   const first=`Здравейте, обажда се Александра, дигиталният асистент на Еду БЕЛ. С ${v.customer_name} ли разговарям?`;
   const sayTotal=v.edu_total.replace(".",",");
-  const items=v.order_number==="317"?"образователни карти по български език, литература и математика":v.edu_items;
+  const bundle=v.edu_items.split("; ").at(0)==="Литература + Български език + Математика";
+  const items=bundle?"образователни карти по български език, литература и математика":v.edu_items;
   const price=v.order_number==="317"?"четиресет и девет евро и осемдесет цента":sayTotal+" евро";
   const delivery=v.order_number==="317"?"до офис на Спиди, София, Люлин осем":v.edu_delivery;
   const digital=v.edu_digital==="yes"?"Ако и двата отговора са ясни, уточни че включените дигитални материали ще бъдат получени на електронната поща. Назови само записаните материали при въпрос.":"Не споменавай дигитални материали, ако не са включени.";
