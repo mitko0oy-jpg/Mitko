@@ -127,8 +127,8 @@ export const STORE_ID = { "lit-1": 3, "lit-2": 4, "ezik-1": 5, "ezik-2": 6, duo:
 // in the card checkouts in ConvertBuilder. "with": the decks an extra goes with (the cart in the menu).
 // "card": the small cover; "add", "pages", "why" and "short": the words of the pair in the picker.
 export const EXTRAS = {
-  // the printed workbook for the 7th grade; on its own it is product 71 (14,90 €), with the cards – this one
-  izpiti: { title: "Помагало „10 пробни изпита по БЕЛ“", sub: "7. клас · 118 стр., А4 · с ключ и критерии", price: 990, was: 1490, img: "pomagala/10-probni-izpita-card.webp", card: "pomagala/10-probni-izpita-card.webp", store: 0, with: ["lit", "ezik", "mat"], isNew: true,
+  // the printed workbook for the 7th grade; on its own it is product 71 (14,90 €), with the cards – product 72 (9,90 €)
+  izpiti: { title: "Помагало „10 пробни изпита по БЕЛ“", sub: "7. клас · 118 стр., А4 · с ключ и критерии", price: 990, was: 1490, img: "pomagala/10-probni-izpita-card.webp", card: "pomagala/10-probni-izpita-card.webp", store: 72, with: ["lit", "ezik", "mat"], isNew: true,
     add: "10 пробни изпита по БЕЛ", pages: "118 страници · А4", why: "Виж къде детето губи точки – преди НВО.", short: "10 пробни изпита" },
   dos: { title: "Книгата-игра „Литературни досиета“", sub: "68 стр. · цветна корица, черно-бели страници · спирала", price: 990, was: 1490, img: "dosieta/knizhka-korica.webp", card: "dosieta/knizhka-korica-card.webp", store: 60, with: ["lit", "ezik", "mat"],
     add: "Литературни досиета", pages: "68 страници · спирала", why: "Детето преговаря 22-те творби, докато играе на детектив.", short: "Литературни досиета" },

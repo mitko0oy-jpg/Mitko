@@ -172,8 +172,8 @@ function mount(box) {
       // two different decks: the missing one by name, it makes the three with the gift
       const missing = DECK_KEYS.filter((k) => !c[k]);
       tip.innerHTML = missing.length === 1
-        ? `Добави ${DECKS[missing[0]].short.toLowerCase()} само за <b>${eur(LADDER[3] - p)}</b> – безплатна доставка${giftNow() ? " и подарък" : ""}.`
-        : `Третото тесте е само <b>${eur(LADDER[3] - p)}</b> – и доставката е безплатна.`;
+        ? `Добави ${DECKS[missing[0]].short.toLowerCase()} само за <b>${eur(LADDER[3] - p)}</b>${total < freeFrom ? ` – безплатна доставка${giftNow() ? " и подарък" : ""}` : ` – трите са ${eur(LADDER[3])}`}.`
+        : `Третото тесте е само <b>${eur(LADDER[3] - p)}</b>${total < freeFrom ? " – и доставката е безплатна" : ` – трите са ${eur(LADDER[3])}`}.`;
     } else if (!big) tip.innerHTML = `${ICON.check}<span><b>Най-изгодно.</b> Безплатна доставка${trio && giftNow() ? " и подарък: 100 въпроса и задачи (интерактивен PDF)" : ""}.</span>`;
     else if (whole > 1) tip.innerHTML = `<b>${whole} цели комплекта</b> от трите вида по ${eur(three())}${rest ? `, още ${rest} × ${eur(EXTRA)}` : ""}.`;
     else tip.innerHTML = `Първите три тестета са ${eur(three())}, всяко следващо – <b>${eur(EXTRA)}</b>.`;
