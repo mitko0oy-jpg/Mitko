@@ -15,7 +15,8 @@ const DSTORE = { ...(CFG.EXTRA_DECK?.store || {}), ...(SET.extraDeckStore || {})
 // the trio's gift (until its moment): with extra decks the order comes here, not to the trio's own checkout
 const giftNow = () => Boolean(CFG.TRIO_GIFT && Date.now() <= Date.parse(CFG.TRIO_GIFT.until));
 const KEY_ID = Number(SET.kasaKey || CFG.KASA_KEY) || 0;
-const withKey = (pkg) => pkg === "trio" || pkg.includes("ezik");
+// "duo" is literature + language: it has no "ezik" in its name (22.12.2026: the key was missing there)
+const withKey = (pkg) => pkg === "trio" || pkg === "duo" || pkg.includes("ezik");
 const MATH_KEY_ID = Number(SET.kasaMathKey || CFG.KASA_MATH_KEY) || 0;
 const withMathKey = (pkg) => pkg === "trio" || pkg.includes("mat");
 
