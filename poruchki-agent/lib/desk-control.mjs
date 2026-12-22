@@ -6,7 +6,7 @@ import {deskInbox} from "./desk-inbox.mjs";
 import {deskLearning} from "./desk-learning.mjs";
 import {deskDemo,ownerPhone} from "./desk-demo.mjs";
 import {ALEKSANDRA_VOICES} from "./persona.mjs";
-import {singleEnabled,singleOrder} from "./single-confirmation.mjs";
+import {singleEnabled,singleOrder,singleOrderNo} from "./single-confirmation.mjs";
 
 const fields={
   singlePreview:["revision"],singleConfirm:["revision","permit","confirmed"],
@@ -76,7 +76,7 @@ export async function deskControl(deps,b,clock=()=>new Date()) {
       const data=await deskStatus(deps,clock());
       if((await read(deps.store))?.etag!==entry?.etag)conflict();
       const singleRelease=singleEnabled(deps.config,entry?.data,clock()) && !!deps.platform?.enabled;
-      return {...data,singleRelease,revision:rev(entry,deps.config),linked:!!deps.platform?.enabled};
+      return {...data,singleRelease,...(singleRelease?{singleOrderNo:singleOrderNo(deps.config)}:{}),revision:rev(entry,deps.config),linked:!!deps.platform?.enabled};
     }
     case "singlePreview":case "singleConfirm":{
       const settings=await read(deps.store);

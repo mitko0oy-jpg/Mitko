@@ -12,6 +12,7 @@
 import {sofiaNow} from "./format.mjs";
 import { carCheckRehearsal } from "./carcheck-demo.mjs";
 import { carCheckConfirmation } from "./carcheck-confirm.mjs";
+import { eduSingleConfirmation } from "./edubel-single.mjs";
 import {catalog,shortZ,eduGuide,inboundEdu,eduConfirmation,education} from "./catalog.mjs";
 import {readNight,rulesFor} from "./night-state.mjs";
 import { requestCallback } from "./zadarma.mjs";
@@ -129,12 +130,13 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
   await store.delete(key);
   if (pending.script === "carcheck-demo") return carCheckRehearsal(pending) ?? inbound;
   const orderKey = pending.variables?.order_key || null;
-  if (pending.script === "carcheck-confirm") {
-    const live = carCheckConfirmation(pending);
+  if (pending.script === "carcheck-confirm" || pending.script === "edubel-confirm") {
+    const edu=pending.script==="edubel-confirm";
+    const live = edu?eduSingleConfirmation(pending):carCheckConfirmation(pending);
     if (!live || now - new Date(pending.at) > 180000) return inbound;
     const call = await store.get(orderKey, { type:"json" });
     if (!call?.singleConfirmation || call.state !== "calling" || call.attempts !== 1 ||
-        call.answeredAt || call.platformId !== 193834) return inbound;
+        call.answeredAt || call.platformId !== (edu?202498:193834) || (edu&&call.singleScope!=="edubel")) return inbound;
     return recordAnswer(store, orderKey, body, now, live.response);
   }
   const edu=education(pending.variables||{});

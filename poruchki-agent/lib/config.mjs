@@ -26,7 +26,7 @@ export function readConfig() {
     pausedByEnv: env("CALLS_PAUSED") === "1",
     // Independent, expiring operator grant for a single owner-selected order.
     // This never resumes the scheduler or changes its pause flags.
-    singleRelease: env("CARCHECK_SINGLE_CONFIRMATION"),
+    singleRelease: env("EDUBEL_SINGLE_CONFIRMATION") || env("CARCHECK_SINGLE_CONFIRMATION"),
     // "zadarma": Zadarma rings the customer and connects them to the agent (see lib/callback.mjs).
     // "elevenlabs": ElevenLabs calls out itself (blocked by Zadarma for Bulgarian numbers).
     callRoute: callRoute(),

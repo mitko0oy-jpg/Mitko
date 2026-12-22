@@ -2,16 +2,19 @@
 // Both the Netlify operator and the authenticated OrderDesk owner must opt in.
 // No endpoint accepts a phone number, a script, an order identifier or a time.
 import { createHash, randomBytes } from "node:crypto";
-import { inCallingHours, BG_HOURS, normalizePhoneBG } from "./format.mjs";
+import { inCallingHours, BG_HOURS, normalizePhoneBG, formalNameBG } from "./format.mjs";
 import { orderKey } from "./store.mjs";
 import { alreadyCalled } from "./feedback-callbacks.mjs";
 import { lineBusy, testLineKey } from "./line.mjs";
 import { ALEKSANDRA_VOICES } from "./persona.mjs";
 import { carCheckConfirmation } from "./carcheck-confirm.mjs";
+import { eduSingleConfirmation } from "./edubel-single.mjs";
 
 const id = 193834, number = "1826";
 const release = "2026-12-21/193834/1826";
-const sentKey = "single-confirmation/" + release;
+const eduRelease = "2026-12-22/202498/317";
+const eduId = 202498, eduNumber = "317";
+export const singleOrderNo = config => config.singleRelease===eduRelease ? eduNumber : number;
 const json = {type:"json"};
 const fail = message => {throw Object.assign(new Error(message), {status:409});};
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -23,10 +26,11 @@ const digits = s => normalizePhoneBG(s);
 const clean = s => String(s || "").trim().replace(/\s+/gu," ");
 
 export function singleEnabled(config, settings, now) {
-  return config.singleRelease === release && config.callRoute === "zadarma" && config.ready === true &&
+  const edu=config.singleRelease===eduRelease;
+  return (edu || config.singleRelease === release) && config.callRoute === "zadarma" && config.ready === true &&
     config.pausedByEnv === true && settings?.paused === true && !settings.datedOnly &&
     (settings.mode || config.mode) === "off" &&
-    now >= new Date("2026-12-21T11:16:00Z") && now < new Date("2026-12-21T13:00:00Z") &&
+    now >= new Date(edu ? "2026-12-22T09:00:00Z" : "2026-12-21T11:16:00Z") && now < new Date(edu ? "2026-12-22T10:00:00Z" : "2026-12-21T13:00:00Z") &&
     inCallingHours(BG_HOURS, now) && inCallingHours(config.hours, now);
 }
 
@@ -58,8 +62,23 @@ function verifyOrder(o, rec, config) {
       !items.some(i=>/Дигитални PRO Скриптове/i.test(i.name) && i.price===0)) fail("Провери книгата и бонусите. Не е набрано.");
 }
 
+function verifyEduOrder(o, rec, config) {
+  if(o?.id!==eduId || String(o.orderNo)!==eduNumber || !o.stillToCall || o.confirmed || o.trackingNo || o.stage!=="new" || !o.requested || !o.requestedAt ||
+    o.requestedAt!==rec?.requestedAt || o.requestedAt.slice(0,16)!=="2026-12-22T09:00" || o.createdAt?.slice(0,16)!=="2026-12-22T08:26" ||
+    rec.platformId!==eduId || rec.site!==o.site || clean(o.siteLabel)!=="EduBel (edubel.bg)" || String(rec.orderNo)!==eduNumber ||
+    rec.manual!==true || rec.state!=="queued" || rec.attempts!==0 || rec.callingSince || rec.answeredAt || rec.conversationIds?.length ||
+    !digits(o.phone) || digits(o.phone)!==rec.phone || digits(o.phone)===digits(config.testPhone) || !clean(o.name)||clean(o.name)!==clean(rec.name)||!formalNameBG(o.name))fail(changed);
+  if(o.total!==49.8||o.shipping!==0||rec.shipping!==0||o.currency!=="EUR"||o.deliveryType!=="office"||o.deliveryCourier!=="speedy"||o.officeId!=="138"||clean(o.deliveryText)!==clean(rec.deliveryText))fail("Провери сумата и офиса на Спиди. Не е набрано.");
+  const items=o.items||[];
+  const expected=["Литература + Български език + Математика","Ключ с верните отговори","Решения на задачите по математика (PDF)","Подарък: 100 въпроса и задачи – интерактивен PDF (математика, БЕЛ)","Подарък: Пробен изпит по БЕЛ – ноември (PDF)"];
+  if(items.length!==expected.length||!items.every(i=>i.qty===1)||!expected.every((name,i)=>items.some(x=>clean(x.name)===name&&x.price===(i===0?49.8:0))))fail("Съдържанието е променено. Не е набрано.");
+}
 export async function singleOrder(deps,input,clock,settingsEntry) {
   const {store,platform,config,mw} = deps;
+  const edu=config.singleRelease===eduRelease;
+  const id=edu?eduId:193834, number=edu?eduNumber:"1826", release=edu?eduRelease:"2026-12-21/193834/1826";
+  const sentKey="single-confirmation/"+release;
+  const verify=edu?verifyEduOrder:verifyOrder;
   const valid = () => singleEnabled(config,settingsEntry.data,clock()) && platform?.enabled;
   if (!valid()) fail(closed);
   const dialing = input.action==="singleConfirm";
@@ -70,18 +89,18 @@ export async function singleOrder(deps,input,clock,settingsEntry) {
   const key = orderKey(o.site,number);
   const entry = await store.getWithMetadata(key,json);
   const rec=entry?.data;
-  verifyOrder(o,rec,config);
-  const variables={test:"no", order_key:key, order_number:number, customer_name:greeting(o.name),
+  verify(o,rec,config);
+  const variables={test:"no", order_key:key, order_number:number, customer_name:edu?formalNameBG(o.name):greeting(o.name),
     persona:"aleksandra",voice_id:ALEKSANDRA_VOICES.find(v=>v.key==="alexandra").id};
-  const args={to:rec.phone, script:"carcheck-confirm", variables};
-  const script=carCheckConfirmation(args);
+  const args={to:rec.phone, script:edu?"edubel-confirm":"carcheck-confirm", variables};
+  const script=edu?eduSingleConfirmation(args):carCheckConfirmation(args);
   if (!script) fail("Невалиден сценарий. Не е набрано.");
   const binding=hash([input.revision,release,entry.etag,rec.phone,o.name,o.requestedAt,script]);
   const permitKey="single-preview/"+id;
   if (!dialing) {
     const permit=randomBytes(32).toString("hex");
     await store.setJSON(permitKey,{digest:hash([binding,permit]),until:+clock()+240000});
-    return {permit,summary:"Реално обаждане само за CarCheck №1826 към ••• "+rec.phone.slice(-3)+
+    return {permit,summary:edu?"Реално обаждане само за EDU BEL №317 към ••• "+rec.phone.slice(-3)+". Три комплекта, 49,80 евро, офис на Спиди №138. Включени дигитални подаръци. Един опит без повторение. Всички други обаждания остават на пауза.":"Реално обаждане само за CarCheck №1826 към ••• "+rec.phone.slice(-3)+
       ". "+script.response.conversation_config_override.agent.first_message+
       " Книга с приложение и бонуси по имейл след получаване. Общо 14,80 € с доставка до Еконт „Пловдив Търговска зона“. Един опит без повторение. Всички други обаждания остават на пауза."};
   }
@@ -100,14 +119,14 @@ export async function singleOrder(deps,input,clock,settingsEntry) {
     if(row?.state==="calling" || row?.phone===rec.phone) fail(busy);
   }
   const [latest,settings,optOut]=await Promise.all([platform.currentOrder(id),store.getWithMetadata("meta/settings",json),alreadyCalled(store,null,rec.phone)]);
-  verifyOrder(latest,rec,config);
+  verify(latest,rec,config);
   if (optOut?.doNotCall || settings?.etag!==settingsEntry.etag || !valid() || !fresh()) fail(closed);
   const locked=await store.setJSON(testLineKey,{until:+clock()+300000},line?{onlyIfMatch:line.etag}:{onlyIfNew:true});
   if (!locked.modified) fail(busy);
   const at=clock().toISOString();
   if (!(await store.setJSON(permitKey,{used:true},{onlyIfMatch:grant.etag})).modified) fail(closed);
   if (!(await store.setJSON(sentKey,{at,phase:"reserved"},{onlyIfNew:true})).modified) fail(used);
-  const claimed={...rec,state:"calling",route:"zadarma",singleConfirmation:true,attempts:1,
+  const claimed={...rec,state:"calling",route:"zadarma",singleConfirmation:true,...(edu?{singleScope:"edubel"}:{}),attempts:1,
     callingSince:at,upsell:null,persona:"aleksandra",history:[...(rec.history||[]),{at,event:"single owner confirmation"}]};
   if (!(await store.setJSON(key,claimed,{onlyIfMatch:entry.etag})).modified) fail(changed);
   if (!valid() || (await store.getWithMetadata("meta/settings",json))?.etag!==settingsEntry.etag) fail(closed);

@@ -100,7 +100,7 @@ export function reportBody(rec, next, call, outcome) {
     const result = next.state === "gave_up" ? "без проведен разговор" :
       ({confirmed:"устно потвърждение", canceled:"отказ", change_requested:"поискана промяна"})[outcome] || "нужна проверка";
     return {outcome:"еднократен разговор", final:true, attempt:1, edit:null,
-      summary:("CarCheck · "+result+". "+(call?.summary || "")).trim().slice(0,570)};
+      summary:((rec.singleScope==="edubel"?"EDU BEL":"CarCheck")+" · "+result+". "+(call?.summary || "")).trim().slice(0,570)};
   }
   const confirmed = outcome === "confirmed";
   return {
