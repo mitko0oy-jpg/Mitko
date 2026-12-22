@@ -174,7 +174,7 @@ function mount(box) {
       tip.innerHTML = missing.length === 1
         ? `Добави ${DECKS[missing[0]].short.toLowerCase()} само за <b>${eur(LADDER[3] - p)}</b>${total < freeFrom ? ` – безплатна доставка${giftNow() ? " и подарък" : ""}` : ` – трите са ${eur(LADDER[3])}`}.`
         : `Третото тесте е само <b>${eur(LADDER[3] - p)}</b>${total < freeFrom ? " – и доставката е безплатна" : ` – трите са ${eur(LADDER[3])}`}.`;
-    } else if (!big) tip.innerHTML = `${ICON.check}<span><b>Най-изгодно.</b> Безплатна доставка${trio && giftNow() ? " и подарък: 100 въпроса и задачи (интерактивен PDF)" : ""}.</span>`;
+    } else if (!big) tip.innerHTML = `${ICON.check}<span><b>Най-изгодно.</b> Безплатна доставка${trio && giftNow() ? " и подарък: 600 въпроса и задачи (интерактивен PDF)" : ""}.</span>`;
     else if (whole > 1) tip.innerHTML = `<b>${whole} цели комплекта</b> от трите вида по ${eur(three())}${rest ? `, още ${rest} × ${eur(EXTRA)}` : ""}.`;
     else tip.innerHTML = `Първите три тестета са ${eur(three())}, всяко следващо – <b>${eur(EXTRA)}</b>.`;
     tip.classList.toggle("best", count === MAX_DECKS && !note);
@@ -192,7 +192,7 @@ function mount(box) {
     $(".bx-ship").innerHTML = count ? `${ICON.truck}<span>${free ? "<b>Безплатна доставка</b>" : `Доставка от ${eur(delivery)}`} · преглед преди плащане</span>` : "";
     // the gifts: with exactly the three kinds the line above already names the trio's gift
     const gift = $(".bx-gift");
-    const gifts = [big && trio && giftNow() && "100 въпроса и задачи", orderGift && "пробен изпит по БЕЛ"].filter(Boolean);
+    const gifts = [big && trio && giftNow() && "600 въпроса и задачи", orderGift && "пробен изпит по БЕЛ"].filter(Boolean);
     gift.hidden = !count || !gifts.length;
     if (!gift.hidden) gift.innerHTML = `${ICON.gift}<span><b>${!big && trio && giftNow() ? "Още подаръци" : gifts.length > 1 ? "Подаръци" : "Подарък"}:</b> ${gifts.length > 2 ? `${gifts.slice(0, -1).join(", ")} и ${gifts.at(-1)}` : gifts.join(" и ")} (PDF)</span>`;
     // the button

@@ -66,12 +66,20 @@ test("the built blocks carry the same bar", () => {
   }
 });
 
-test("no gifts are promised with the cards (Митко, 21.12.2026)", async () => {
+// „Подарък с полза за Коледа“ is about the cards as a present, not a gift with them
+const said = (b) => fs.readFileSync(new URL(`../landing/edubel-bg/${b}.html`, import.meta.url), "utf8")
+  .replace(/<(style|script)[^>]*>[\s\S]*?<\/\1>/g, "").replace(/<!--[\s\S]*?-->/g, "").replace(/<b>Подарък с полза<\/b>/g, "");
+const CARD_PAGES = ["literatura", "balgarski-ezik", "matematika", "nachalo", "komplekt", "produkti"];
+
+test("the one gift is the 600 questions, with the three kinds (Митко, 22.12.2026)", async () => {
   const { TRIO_GIFT, ORDER_GIFT } = await import("../public/assets/store-config.js");
-  assert.equal(TRIO_GIFT, null);
   assert.deepEqual(ORDER_GIFT, []);
-  // „Подарък с полза за Коледа“ is about the cards as a present, not a gift with them
-  const said = (t) => t.replace(/<(style|script)[^>]*>[\s\S]*?<\/\1>/g, "").replace(/<!--[\s\S]*?-->/g, "").replace(/<b>Подарък с полза<\/b>/g, "");
-  for (const b of ["literatura", "balgarski-ezik", "matematika", "nachalo", "komplekt", "produkti"])
-    assert.doesNotMatch(said(fs.readFileSync(new URL(`../landing/edubel-bg/${b}.html`, import.meta.url), "utf8")), /подарък|подаръц|100 въпроса|пробен изпит/i, b);
+  // its own product for 0 €: 67 is the paid one, 69 and 44 are the old gifts
+  assert.equal(TRIO_GIFT.store.length, 1, "the 0 € product of the gift is not made in ConvertBuilder yet");
+  assert.ok(![67, 69, 44].includes(TRIO_GIFT.store[0]));
+  for (const b of CARD_PAGES) assert.match(said(b), /600 въпроса/, b);
+});
+
+test("no page of the cards promises an older gift", () => {
+  for (const b of CARD_PAGES) assert.doesNotMatch(said(b), /100 въпроса|подаръци|пробен изпит –/i, b);
 });

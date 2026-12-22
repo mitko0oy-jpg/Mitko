@@ -102,12 +102,17 @@ function marks() {
 // The checkout's old order bump „Пробна матура“ (a PDF, 9,90 €) is not offered any more: from 22.12.2026 its place is
 // taken by the printed „10 пробни изпита“ at the same price, which the pages offer before the order. In a cart
 // checkout ConvertBuilder's editor does not show the bumps, so this one is hidden here.
+// With the trio the 600 questions are a gift in the cart, so no questions are sold next to it either.
 function bumps() {
-  for (const b of document.querySelectorAll(".payment-step-wrapper .bump-wrapper"))
-    if (/пробна матура/i.test(b.querySelector(".bump-title")?.textContent || "") && !b.classList.contains("eb-off")) {
-      b.classList.add("eb-off");
-      b.style.setProperty("display", "none", "important");
-    }
+  const gift = [...document.querySelectorAll(".payment-step-wrapper .cart-row h4")].some((h) => /подарък: 600 въпроса/i.test(h.textContent));
+  for (const b of document.querySelectorAll(".payment-step-wrapper .bump-wrapper")) {
+    const title = b.querySelector(".bump-title")?.textContent || "";
+    const off = /пробна матура/i.test(title) || (gift && /[26]00 въпроса/i.test(title));
+    if (off === b.classList.contains("eb-off")) continue;
+    b.classList.toggle("eb-off", off);
+    if (off) b.style.setProperty("display", "none", "important");
+    else b.style.removeProperty("display");
+  }
 }
 new MutationObserver(bumps).observe(document.documentElement, { childList: true, subtree: true });
 bumps();

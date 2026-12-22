@@ -265,5 +265,5 @@
   .hm-mini,.hm-flip-in{transition:none}
 }
 /* the Christmas title of the first screen is put by a code element in ConvertBuilder (until 25.12.2026); its last line
-   promises a gift with the three decks – there are none since 21.12.2026 (TRIO_GIFT in store-config.js) */
+   names an old gift („100 въпроса“) – the gift with the three decks is „600 въпроса и задачи“ since 22.12.2026 */
 .hm-hero .gift26-extra{display:none!important}
