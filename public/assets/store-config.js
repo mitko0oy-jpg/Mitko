@@ -15,6 +15,8 @@ export const LINKS = {
   shkoli: "/#uchilishta",
   // the separate landings
   dosieta: "/igra-literaturni-dosieta",
+  // the printed workbook „10 пробни изпита по БЕЛ“: a page made in ConvertBuilder on its own (not a block of ours)
+  izpiti: "/10-probni-izpita",
   app: "/prilozhenie-trenazhor-za-nvo",
   trenazhor: "/prilozhenie-trenazhor-za-nvo/nvo-trenazhor",
   // the math cards (the page of the deck; "matematika" is the older name of the same link)
@@ -36,6 +38,7 @@ export const LOCAL = {
   produkti: "/magazin/produkti/", shkoli: "/magazin/#uchilishta", mat: "/magazin/matematika/", matematika: "/magazin/matematika/",
   dosieta: "/dosieta/", app: "/prilozhenie/", trenazhor: "/trenazhor/", digitalni: "/magazin/digitalni/",
   dzi: "/magazin/dzi-literatura/",
+  izpiti: "/10-probni-izpita",
 };
 
 // The digital products (the page LINKS.digitalni). Each one has its own checkout in ConvertBuilder,
