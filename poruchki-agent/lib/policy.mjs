@@ -23,6 +23,9 @@ const LABELS = {
   gave_up: "📵 Не вдига",
   bad_phone: "☎️ Невалиден телефон",
   call_error: "⚠️ Грешка при обаждането",
+  result_unknown: "⚠️ Няма надежден резултат – за оператор",
+  busy: "☎️ Заето",
+  "no-answer": "📵 Не вдига",
 };
 
 /**
@@ -45,7 +48,7 @@ export function applyOutcome(rec, result, now = new Date()) {
     }
     next.state = "gave_up";
     next.finishedAt = now.toISOString();
-    return { rec: next, notify: true, label: LABELS.gave_up };
+    return { rec: next, notify: true, label: LABELS[outcome] || LABELS.gave_up };
   }
 
   next.state = outcome === "confirmed" || outcome === "canceled" ? "done" : "needs_mitko";

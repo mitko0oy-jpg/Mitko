@@ -97,8 +97,7 @@ export function reportBody(rec, next, call, outcome) {
   // One-off calls are for verification. A transcription cannot authorize
   // a shipment, an edit, a retry, an upsell or a cancellation.
   if (rec.singleConfirmation) {
-    const result = next.state === "gave_up" ? "без проведен разговор" :
-      ({confirmed:"устно потвърждение", canceled:"отказ", change_requested:"поискана промяна"})[outcome] || "нужна проверка";
+    const result = ({confirmed:"устно потвърждение", canceled:"отказ", change_requested:"поискана промяна", "no-answer":"не вдига", busy:"заето", call_error:"техническа грешка", wrong_number:"грешен номер", result_unknown:"липсва надежден резултат – нужна проверка"})[outcome] || "нужна проверка";
     return {outcome:"еднократен разговор", final:true, attempt:1, edit:null,
       summary:((rec.singleScope==="edubel"?"EDU BEL":"CarCheck")+" · "+result+". "+(call?.summary || "")).trim().slice(0,570)};
   }

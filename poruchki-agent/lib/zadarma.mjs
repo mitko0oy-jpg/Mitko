@@ -78,3 +78,30 @@ export function requestCallback({ key, secret, from, to, sip, predicted = 1, fet
     fetchImpl,
   });
 }
+
+// The callback response only confirms a request, never whether a customer picked up.
+// Reconcile with Zadarma's own CDR, matching the exact destination and a narrow
+// time window in the account's timezone. Missing/ambiguous statistics are not
+// evidence of no-answer. Never infer confirmation of the order from a CDR.
+export async function callbackDisposition({key, secret, sip, phone, startedAt, fetchImpl=fetch}) {
+  const started=Date.parse(startedAt);
+  const target=String(phone||"").replace(/\D/g,"");
+  if(!Number.isFinite(started)||!/^359[0-9]{8,9}$/.test(target))return null;
+  const tz=await zadarmaGet({key,secret,path:"/v1/info/timezone/",fetchImpl});
+  const local=Date.parse(String(tz.datetime||"").replace(" ","T")+"Z");
+  const utc=Number(tz.unixtime)*1000;
+  const offset=local-utc;
+  if(!Number.isFinite(offset)||Math.abs(offset)>14*3600000||offset%60000!==0)return null;
+  const stamp=t=>new Date(t+offset).toISOString().slice(0,19).replace("T"," ");
+  const from=started-10000,to=started+120000;
+  const stats=await zadarmaGet({key,secret,path:"/v1/statistics/",params:{start:stamp(from),end:stamp(to),limit:1000,...(sip?{sip}:{})},fetchImpl});
+  if(!Array.isArray(stats.stats)||stats.stats.length>=1000)return null;
+  const matches=stats.stats.filter(r=>{
+    const t=Date.parse(String(r.callstart||"").replace(" ","T")+"Z")-offset;
+    return String(r.to||"").replace(/\D/g,"")===target&&Number.isFinite(t)&&t>=from&&t<=to;
+  });
+  if(matches.length!==1||!matches[0].id)return null;
+  const row=matches[0], disposition=String(row.disposition||"").toLowerCase().trim();
+  const outcome=({"no answer":"no-answer",busy:"busy",answered:"answered","unallocated number":"wrong_number","call failed":"call_error",failed:"call_error",cancel:"call_error","no money":"call_error","no limit":"call_error","no day limit":"call_error","line limit":"call_error","no money, no limit":"call_error"})[disposition];
+  return outcome?{outcome,id:String(row.id),seconds:Math.max(0,Number(row.billseconds)||0)}:null;
+}

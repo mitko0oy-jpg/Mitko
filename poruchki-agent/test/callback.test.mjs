@@ -160,8 +160,9 @@ function setupEngine() {
   return { deps, store, orders, calls, messages, order };
 }
 
-test("Zadarma: not answered within a few minutes → retry later, Mitko not bothered", async () => {
+test("Zadarma: provider confirms no answer → retry later, Mitko not bothered", async () => {
   const { deps, store, orders, calls, order } = setupEngine();
+  deps.callbackDisposition=async()=>({outcome:"no-answer",id:"123",seconds:0});
   await syncOrders(deps, T0);
   orders.push(order(5));
   await syncOrders(deps, min(2));

@@ -148,6 +148,7 @@ test("the webhook sends the call to OrderDesk; a Zadarma callback nobody answere
   // A callback through Zadarma that nobody answered: "na:<order>:<attempt>".
   orders.push({ site: "bg", orderNo: 1704, platformId: 78, createdAt: min(5).toISOString(), name: "Петър", phone: "0888 123 457", items: [], total: 20 });
   deps.call = async () => ({ conversationId: null, route: "zadarma" });
+  deps.callbackDisposition=async()=>({outcome:"no-answer",id:"123",seconds:0});
   await syncOrders(deps, min(6));
   await runDueCalls(deps, min(6));
   await runDueCalls(deps, min(16));

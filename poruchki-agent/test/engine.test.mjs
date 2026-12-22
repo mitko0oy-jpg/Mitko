@@ -116,7 +116,7 @@ test("no answer → retries after 1h and 3h, then tells Mitko", async () => {
   assert.equal(messages.length, 0);
   await handleWebhook(deps, { type: "call_initiation_failure", data: { conversation_id: "conv_3", failure_reason: "busy" } }, min(64 + 21 * 60 + 2));
   assert.equal(messages.length, 1);
-  assert.match(messages[0], /Не вдига/);
+  assert.match(messages[0], /Заето/);
 });
 
 test("outside calling hours, paused, test mode and handled orders", async () => {
@@ -343,5 +343,29 @@ test("orderCallInProgress: a ringing or talking order call keeps the line busy",
   assert.equal(await orderCallInProgress(store, min(40)), false, "stale after half an hour");
   await store.setJSON("order/bg/70", { state: "calling", callingSince: min(0).toISOString(), route: "zadarma", answeredAt: null });
   assert.equal(await orderCallInProgress(store, min(2)), true);
-  assert.equal(await orderCallInProgress(store, min(8)), false, "a Zadarma callback nobody answered is over");
+  assert.equal(await orderCallInProgress(store, min(8)), true, "missing provider evidence is not proof the line is free");
+});
+
+test("Zadarma results reconcile under pause across stores, without new calls", async () => {
+  for (const [site,outcome,expected] of [["edubel","no-answer","gave_up"],["bg","busy","gave_up"],["carcheck","call_error","needs_mitko"],["zdravets",null,"needs_mitko"]]) {
+    const {deps,store,calls}=setup({mode:"off"});
+    const reports=[],records=[];
+    deps.platform={enabled:true,report:async(r,b)=>reports.push(b),pushCalls:async(rows)=>records.push(...rows)};
+    deps.callbackDisposition=async()=>outcome?{outcome,id:"123",seconds:0}:null;
+    await store.setJSON("meta/settings",{paused:true,mode:"off"});
+    const key="order/"+site+"/319";
+    await store.setJSON(key,{site,orderNo:319,platformId:123,manual:true,phone:"+359888123456",singleConfirmation:true,attempts:1,state:"calling",route:"zadarma",callingSince:min(0).toISOString(),history:[]});
+    await runDueCalls(deps,min(6));
+    if(!outcome){assert.equal((await store.get(key,{type:"json"})).state,"calling");assert.equal(reports.length,0);await runDueCalls(deps,min(31));}
+    const result=await store.get(key.replace("order/","done/"),{type:"json"});
+    assert.equal(result.state,expected);
+    assert.equal(result.lastOutcome,outcome||"result_unknown");
+    assert.equal(reports.length,1);
+    assert.equal(reports[0].final,true);
+    assert.equal(reports[0].edit,null);
+    assert.equal(records.length,outcome?1:0);
+    await runDueCalls(deps,min(40));
+    assert.equal(reports.length,1);
+    assert.equal(calls.length,0);
+  }
 });

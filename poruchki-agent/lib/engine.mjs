@@ -153,8 +153,7 @@ export async function orderCallInProgress(store, now = new Date()) {
     if (rec?.state !== "calling" || !rec.callingSince) continue;
     const sinceMin = (now - new Date(rec.callingSince)) / 60_000;
     // A Zadarma callback nobody answered is over (the next run counts it as "no answer").
-    const unanswered = rec.route === "zadarma" && !rec.answeredAt && sinceMin > NO_ANSWER_MIN;
-    if (!unanswered && sinceMin < STALE_CALL_MIN) return true;
+    if (sinceMin < STALE_CALL_MIN) return true;
   }
   return false;
 }
@@ -175,18 +174,35 @@ export async function runDueCalls(/** @type {Deps} */ deps, now = new Date()) {
     const entry = await store.getWithMetadata(key, { type: "json" });
     if (entry === null) continue;
     const rec = entry.data;
-    // A Zadarma callback the customer did not answer never reaches ElevenLabs:
-    // if the agent was not connected within a few minutes, count it as "no answer".
+    // A missing agent webhook alone cannot distinguish busy, no answer, or a
+    // broken bridge. Reconcile only the actual provider record; no new calls.
     const sinceMin = rec.callingSince ? (now - new Date(rec.callingSince)) / 60_000 : 0;
-    const unanswered = rec.route === "zadarma" && !rec.answeredAt && sinceMin > NO_ANSWER_MIN;
-    // A call that never reported back: count it as "no conversation".
+    const zadarma = rec.route === "zadarma";
+    const unanswered = zadarma && !rec.answeredAt && sinceMin > NO_ANSWER_MIN;
     if (rec.state === "calling" && rec.callingSince && (unanswered || sinceMin > STALE_CALL_MIN)) {
-      const r = applyOutcome(rec, { outcome: unanswered ? "no-answer" : "no_conversation" }, now);
-      await save(store, key, r.rec, { onlyIfMatch: entry.etag });
+      let outcome = "no_conversation", evidence = null;
+      if (zadarma) {
+        if (!rec.answeredAt && !asTest(rec) && deps.callbackDisposition) {
+          evidence = await deps.callbackDisposition(rec).catch(() => null);
+        }
+        // If a customer picked up but our agent or webhook failed, the
+        // commercial result is unknown. Don't retry on ambiguous evidence.
+        if (evidence && evidence.outcome !== "answered") outcome = evidence.outcome;
+        else {
+          if (sinceMin <= STALE_CALL_MIN) continue;
+          outcome = "result_unknown";
+        }
+      }
+      const r = applyOutcome(rec, { outcome }, now);
+      if (evidence) r.rec.providerResult = evidence;
+      // Claim terminal/queued state before publishing: a late conversation
+      // callback must not concurrently produce a second result.
+      const claim = await store.setJSON(key, r.rec, { onlyIfMatch: entry.etag });
+      if (!claim.modified) continue;
+      await save(store, key, r.rec, { onlyIfMatch: claim.etag });
       if (!asTest(rec)) await toPlatform(deps, "report", rec, reportBody(rec, r.rec, null, r.rec.lastOutcome));
-      // Кол център: a callback nobody answered never reaches ElevenLabs – only we know it happened.
-      if (unanswered && !asTest(rec)) {
-        await pushCalls(deps, [noAnswerRecord({ key, kind: "confirm", order: rec, orderId: rec.platformId, attempt: rec.attempts, startedAt: rec.callingSince, persona: rec.manual ? "aleksandra" : rec.persona || "" })]);
+      if (evidence && ["no-answer", "busy", "call_error", "wrong_number"].includes(outcome) && !asTest(rec)) {
+        await pushCalls(deps, [noAnswerRecord({ key, kind: "confirm", order: rec, orderId: rec.platformId, attempt: rec.attempts, startedAt: rec.callingSince, outcome, persona: rec.manual ? "aleksandra" : rec.persona || "" })]);
       }
       if (r.notify) await notify(buildMessage(r.rec, r.label, null, { testMode: asTest(rec) }));
       report.stale++;

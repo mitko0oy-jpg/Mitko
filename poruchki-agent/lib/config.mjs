@@ -8,6 +8,7 @@ import { convertBuilder } from "./convertbuilder.mjs";
 import { middleware } from "./middleware.mjs";
 import { startCallbackCall } from "./callback.mjs";
 import { platform } from "./platform.mjs";
+import { callbackDisposition } from "./zadarma.mjs";
 
 const env = (k, d = "") => (globalThis.Netlify?.env.get(k) ?? process.env[k] ?? d);
 
@@ -122,6 +123,7 @@ export function realDeps() {
       : // Call only if the order is still pending in ConvertBuilder AND nobody confirmed or shipped it in Middleware.
         { ...shop, isStillPending: async (rec) => (await shop.isStillPending(rec)) && (await mw.stillOpen(rec)) },
     call: realCall(store),
+    callbackDisposition: (rec) => callbackDisposition({...zadarmaConfig(),phone:rec.phone,startedAt:rec.callingSince}),
     ringSecs: (conversationId) => ringSeconds({ apiKey: env("ELEVENLABS_API_KEY"), conversationId }),
     conversationState: (conversationId) => conversationState({ apiKey: env("ELEVENLABS_API_KEY"), conversationId }),
     notify: telegramNotify(store),
