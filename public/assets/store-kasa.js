@@ -98,6 +98,18 @@ function marks() {
     } else if (q <= 1 && old) old.remove();
   }
 }
+// The checkout's old order bump „Пробна матура“ (a PDF, 9,90 €) is not offered any more: from 22.12.2026 its place is
+// taken by the printed „10 пробни изпита“ at the same price, which the pages offer before the order. In a cart
+// checkout ConvertBuilder's editor does not show the bumps, so this one is hidden here.
+function bumps() {
+  for (const b of document.querySelectorAll(".payment-step-wrapper .bump-wrapper"))
+    if (/пробна матура/i.test(b.querySelector(".bump-title")?.textContent || "") && !b.classList.contains("eb-off")) {
+      b.classList.add("eb-off");
+      b.style.setProperty("display", "none", "important");
+    }
+}
+new MutationObserver(bumps).observe(document.documentElement, { childList: true, subtree: true });
+bumps();
 new MutationObserver(marks).observe(document.documentElement, { childList: true, subtree: true });
 marks();
 
