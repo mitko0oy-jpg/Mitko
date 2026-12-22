@@ -78,13 +78,15 @@ function settings(s){
 }
 function singleOrder(s) {
   if(s.singleRelease!==true||s.paused!==true||s.orderPaused!==true)return null;
-  return s.queues.find(p=>p.kind==="confirm"&&p.order==="1826"&&p.state==="waiting"&&p.manual===true&&p.attempts===0);
+  const n=String(s.singleOrderNo||"1826");
+  if(!/^(?:1826|317)$/.test(n))return null;
+  return s.queues.find(p=>p.kind==="confirm"&&p.order===n&&p.state==="waiting"&&p.manual===true&&p.attempts===0);
 }
 function queue(s,singlePosted) {
   const selected=singlePosted?null:singleOrder(s);
   return `<section class="co-panel"><h3>Уговорени разговори</h3>${s.promises.map(p=>row("Поръчка № "+(p.label||"—"),date(p.when),esc(labels[p.status]))).join("")||'<p class="co-muted">Няма уговорени разговори.</p>'}</section>
   <section class="co-panel"><div class="co-row"><h3>Опашка</h3>${button("refresh","Обнови")}</div>
-    ${s.queues.map(p=>row(labels[p.kind]+" · № "+(p.order||"—"),date(p.at)+" · опити "+p.attempts+(p.manual?" · ръчно заявено":""),esc(labels[p.state])+(p===selected?button("singlePreview","Преглед на обаждането за №1826"):""))).join("")||'<p class="co-muted">Няма чакащи обаждания.</p>'}
+    ${s.queues.map(p=>row(labels[p.kind]+" · № "+(p.order||"—"),date(p.at)+" · опити "+p.attempts+(p.manual?" · ръчно заявено":""),esc(labels[p.state])+(p===selected?button("singlePreview","Преглед на обаждането за №"+selected.order):""))).join("")||'<p class="co-muted">Няма чакащи обаждания.</p>'}
     ${s.more?'<p class="co-muted">Във всеки списък се показват до 50 записа.</p>':""}
     ${s.partial?'<p class="co-error">Не успях да заредя всички записи.</p>':""}</section>`;
 }
@@ -203,22 +205,22 @@ export function officeController(el,{go,attention,refreshAttention}){
         if(k==="singlePreview"){
           if(tab!=="opashka"||singlePosted||target.disabled||!singleOrder(s))return;
           target.disabled=true;sending=true;
-          const revision=s.revision;
+          const revision=s.revision, order=singleOrder(s).order;
           try{
             const preview=await request({action:"singlePreview",revision});
             if(!valid())return;
             if(typeof preview?.summary!=="string"||!preview.summary.trim()||
                typeof preview.permit!=="string"||!/^[a-f0-9]{64}$/.test(preview.permit))
               throw Error("Невалиден преглед. Обаждането не е заявено.");
-            if(!await ask(preview.summary,"Позвъни само веднъж за №1826")||!valid())return;
+            if(!await ask(preview.summary,"Позвъни само веднъж за №"+order)||!valid())return;
             singlePosted=true;
-            flash.textContent="Заявявам едно обаждане към клиента за №1826…";
+            flash.textContent="Заявявам едно обаждане към клиента за №"+order+"…";
             const result=await request({action:"singleConfirm",revision,permit:preview.permit,confirmed:true});
             if(result?.started!==true)throw Error("Няма потвърждение от оператора.");
-            if(valid())await show(tab,"Започна набиране за №1826. Другите обаждания остават на пауза.");
+            if(valid())await show(tab,"Започна набиране за №"+order+". Другите обаждания остават на пауза.");
           }catch(e){
             if(valid()){
-              flash.innerHTML=err(e)+(singlePosted?" Провери статуса на №1826. Няма автоматично повторение.":"");
+              flash.innerHTML=err(e)+(singlePosted?" Провери статуса на №"+order+". Няма автоматично повторение.":"");
               flash.scrollIntoView({block:"nearest"});
             }
           }finally{
