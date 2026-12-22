@@ -322,17 +322,26 @@ export type NewAd = {
 export function newAdTags(link:string,template:string){
   const base=(link||"").split("#")[0];
   const qs=new URLSearchParams(base.includes("?")?base.slice(base.indexOf("?")+1):"");
-  const parts=(template||"").replace(/^[?&]/,"").split("&").filter(x=>x && !qs.has(x.split("=")[0]));
-  const params=new URLSearchParams(parts.join("&"));
-  const has=(k:string)=>params.has(k)||qs.has(k);
-  // Do not publish a new ad with an old ad's identifier, including
-  // a fixed one in the link when the template also carries a macro.
-  for(const key of ["od_ad","ad_id","utm_id","utm_source","utm_medium","utm_content","utm_term","utm_campaign"]){
-    const values=[...qs.getAll(key),...params.getAll(key)].map(v=>v.trim());
-    if(new Set(values).size>1)throw new MetaError("Различни стойности за "+key+". Провери адреса на рекламата.");
-    if((key==="od_ad"||key==="ad_id")&&values.length&&values[0]!=="{{ad.id}}")
+  const raw=(template||"").replace(/^[?&]/,"");
+  const original=new URLSearchParams(raw);
+  const keys=["od_ad","ad_id","utm_id","utm_source","utm_medium","utm_content","utm_term","utm_campaign"];
+  // Check each side before removing duplicate parameters from the template.
+  // Other UTM values may intentionally prefer the destination's own value
+  // (e.g. utm_id is a campaign ID and the ad ID gets the od_ad fallback).
+  // Explicit ad IDs, unlike generic UTM values, must never be fixed.
+  for(const key of keys){
+    const linkValues=qs.getAll(key).map(v=>v.trim());
+    const templateValues=original.getAll(key).map(v=>v.trim());
+    if(new Set(linkValues).size>1||new Set(templateValues).size>1)
+      throw new MetaError("Различни стойности за "+key+". Провери адреса на рекламата.");
+    if((key==="od_ad"||key==="ad_id")&&[...linkValues,...templateValues].some(v=>v!=="{{ad.id}}"))
       throw new MetaError("Адресът съдържа фиксиран "+key+". Използвай чист адрес за новата реклама.");
   }
+  // Decode the parameter name for the comparison, but keep the raw template
+  // (including Meta macros and custom parameters) when sending it to Meta.
+  const parts=raw.split("&").filter(x=>x && ![...new URLSearchParams(x).keys()].some(key=>qs.has(key)));
+  const params=new URLSearchParams(parts.join("&"));
+  const has=(k:string)=>params.has(k)||qs.has(k);
   if(!has("utm_source"))parts.push("utm_source=facebook");
   if(!has("utm_medium")&&!has("utm_id"))parts.push("utm_medium=paid");
   if(!["od_ad","ad_id","utm_id","utm_term","utm_content","utm_campaign"].some(k=>(qs.get(k)||params.get(k))==="{{ad.id}}")){

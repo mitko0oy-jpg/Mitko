@@ -69,6 +69,22 @@ test('new ad must not copy a fixed ad ID or contradict a link parameter',()=>{
   assert.doesNotMatch(tags,/od_ad/);
   assert.equal(adTag("309",link,tags),"ad_id");
 });
+test('new ad tag validation checks the raw template before link overrides',()=>{
+  const macro='{{ad.id}}';
+  assert.throws(()=>newAdTags(`https://shop.test/?od_ad=${macro}`, 'od_ad=309'), /od_ad/);
+  assert.throws(()=>newAdTags(`https://shop.test/?ad_id=${macro}`, `ad_id=${macro}&ad_id=309`), /ad_id/);
+  assert.throws(()=>newAdTags('https://shop.test/?utm_id=405','utm_id=a&utm_id=b'), /utm_id/);
+  assert.throws(()=>newAdTags('https://shop.test/?utm_source=fb','utm_source=facebook&utm_source=google'), /utm_source/);
+  // Preserve the established campaign-ID and source override, with exact macro fallback.
+  const link='https://shop.test/?utm_id=405&utm_source=fb';
+  const tags=newAdTags(link,`%75tm_id=${macro}&utm_source=facebook&utm_medium=paid&ref=blue`);
+  assert.equal(tags,`utm_medium=paid&ref=blue&od_ad=${macro}`);
+  assert.equal(newAdTags(link,tags),tags);
+  assert.equal(adTag('309',link,tags),'od_ad');
+  // Identical explicit macros are safe and deduplicate, including encoded key names.
+  const explicit=`https://shop.test/?od_ad=${macro}`;
+  assert.equal(newAdTags(explicit,`%6fd_ad=${macro}`),'utm_source=facebook&utm_medium=paid');
+});
 test('diagnostic rendering escapes ad names, limits hidden results and handles unavailable data',async()=>{
   globalThis.addEventListener=()=>{};
   const {auditPanel,auditRow,auditSummary,reviewSummary}=await import('../public/assets/ad-diagnostics.js');
