@@ -136,7 +136,7 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
     if (!live || now - new Date(pending.at) > 180000) return inbound;
     const call = await store.get(orderKey, { type:"json" });
     if (!call?.singleConfirmation || call.state !== "calling" || call.attempts !== 1 ||
-        call.answeredAt || call.platformId !== (edu?202498:193834) || (edu&&call.singleScope!=="edubel")) return inbound;
+        call.answeredAt || call.platformId !== (edu?Number(pending.variables?.edu_id):193834) || (edu&&call.singleScope!=="edubel")) return inbound;
     return recordAnswer(store, orderKey, body, now, live.response);
   }
   const edu=education(pending.variables||{});

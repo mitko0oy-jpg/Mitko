@@ -42,3 +42,14 @@ test('EDU single rejects already confirmed, wrong office, wrong order or busy li
   const f=await fixture();await change(f);await assert.rejects(deskControl(f.d,f.dial,clock));assert.equal(f.calls.length,0);
  }
 });
+
+test('new explicit grant only dials #316 DZI cards, exact total and COD, no digital extras',async()=>{
+ const store=memoryStore(),calls=[];const key316='order/edubel-bg/316';const cl=()=>new Date('2026-12-22T09:18:00Z');
+ const o={id:201708,site:'edubel-bg',orderNo:'316',name:'Мария Примерова',phone:'+359888000000',createdAt:'2026-12-22T05:45:33Z',requestedAt:'2026-12-22T09:13:15Z',stage:'new',siteLabel:'EduBel (edubel.bg)',total:29.8,shipping:4.9,currency:'EUR',deliveryText:'до офис на Спиди „Бургас - Изгрев (жк), Бл. 94“',deliveryCourier:'speedy',deliveryType:'office',officeId:'390',items:[{name:'Карти по литература за ДЗИ – 12. клас',price:24.9,qty:1}],requested:true,stillToCall:true};
+ await store.setJSON(key316,{...o,platformId:o.id,attempts:0,manual:true,state:'queued',history:[],nextAttemptAt:o.requestedAt});await store.setJSON('meta/settings',settings);
+ const d={store,config:{mode:'off',ready:true,callRoute:'zadarma',pausedByEnv:true,singleRelease:'2026-12-22/201708/316/09:13/05:45/10:00'},platform:{enabled:true,currentOrder:async()=>o,calling:async()=>{}},mw:{stillOpen:async()=>true},call:async args=>{calls.push(args);return {route:'zadarma'}}};
+ const status=await deskControl(d,{action:'status'},cl);assert.equal(status.singleOrderNo,'316');const pre=await deskControl(d,{action:'singlePreview',revision:status.revision},cl);assert.match(pre.summary,/№316.*ДЗИ.*29,80.*Бургас/);
+ const req={action:'singleConfirm',revision:status.revision,permit:pre.permit,confirmed:true};await deskControl(d,req,cl);await assert.rejects(deskControl(d,req,cl));assert.equal(calls.length,1);
+ await store.setJSON('pending/359888000000',{...calls[0],at:cl().toISOString()});const {response}=await initiationData({store,body:{caller_id:o.phone,conversation_id:'single316'},now:cl()});
+ const p=response.conversation_config_override.agent.prompt.prompt;assert.match(p,/ДЗИ – 12. клас.*29,80 евро.*плащате при получаване/);assert.match(p,/Бургас - Изгрев/);assert.doesNotMatch(p,/четиресет и девет|София, Люлин осем|Кар Чек/);assert.match(p,/Не споменавай дигитални материали/);
+});
