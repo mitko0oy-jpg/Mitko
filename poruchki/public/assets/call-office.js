@@ -79,7 +79,7 @@ function settings(s){
 function singleOrder(s) {
   if(s.singleRelease!==true||s.paused!==true||s.orderPaused!==true)return null;
   const n=String(s.singleOrderNo||"1826");
-  if(!/^(?:1826|317)$/.test(n))return null;
+  if(!/^\d{1,7}$/.test(n))return null;
   return s.queues.find(p=>p.kind==="confirm"&&p.order===n&&p.state==="waiting"&&p.manual===true&&p.attempts===0);
 }
 function queue(s,singlePosted) {
