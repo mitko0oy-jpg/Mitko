@@ -90,7 +90,7 @@ export function callRecord(payload, ctx = {}, now = new Date()) {
   if (call.failedChecks?.length) flags.failed_checks = call.failedChecks;
   if (ctx.callbackDue) flags.callback_due = ctx.callbackDue;
   const sale = kind === "feedback" && outcome === "reorder" ? feedbackSale(call.fields, FEEDBACK_OFFER, v) : null;
-  const upsell = call.upsell || "";
+  const upsell = order.singleScope==="bookpeek"?"":call.upsell || "";
   const phone = String(order.phone || order.rawPhone || (kind === "inbound" ? v.system__caller_id : "") || v.system__called_number || "");
   return {
     ext_id: call.conversationId || data.conversation_id,

@@ -81,7 +81,7 @@ export function platform({ env, fetchImpl = fetch }) {
 /** The extra box(es) of herbal plasters as a correction of the order (prices from the price list, never from the AI). */
 import {education} from "./catalog.mjs";
 export function upsellEdit(rec, upsell, pl = priceList) {
-  if(education(rec)||rec.site==="zdravets")return null;
+  if(education(rec)||rec.site==="zdravets"||rec.site==="bookpeek")return null;
   const u = pl.upsell;
   const n = upsell === "one_box" ? 1 : upsell === "two_boxes" ? 2 : 0;
   if (!u || !n || !rec.items?.length) return null;
@@ -99,7 +99,7 @@ export function reportBody(rec, next, call, outcome) {
   if (rec.singleConfirmation) {
     const result = ({confirmed:"устно потвърждение", canceled:"отказ", change_requested:"поискана промяна", "no-answer":"не вдига", busy:"заето", call_error:"техническа грешка", wrong_number:"грешен номер", result_unknown:"липсва надежден резултат – нужна проверка"})[outcome] || "нужна проверка";
     return {outcome:"еднократен разговор", final:true, attempt:1, edit:null,
-      summary:((rec.singleScope==="edubel"?"EDU BEL":"CarCheck")+" · "+result+". "+(call?.summary || "")).trim().slice(0,570)};
+      summary:((rec.singleScope==="bookpeek"?"BookPeek":rec.singleScope==="edubel"?"EDU BEL":"CarCheck")+" · "+result+". "+(call?.summary || "")).trim().slice(0,570)};
   }
   const confirmed = outcome === "confirmed";
   return {

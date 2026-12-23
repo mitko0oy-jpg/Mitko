@@ -7,9 +7,11 @@ import {deskLearning} from "./desk-learning.mjs";
 import {deskDemo,ownerPhone} from "./desk-demo.mjs";
 import {ALEKSANDRA_VOICES} from "./persona.mjs";
 import {singleEnabled,singleOrder,singleOrderNo} from "./single-confirmation.mjs";
+import {bookpeekStatus,bookpeekControl} from "./bookpeek-batch.mjs";
 
 const fields={
   singlePreview:["revision"],singleConfirm:["revision","permit","confirmed"],
+  bookpeekPreview:["revision"],bookpeekConfirm:["revision","permit","confirmed","dispatchConfirmed"],bookpeekStop:["revision","confirmed"],
   status:[],inbox:[],inboxCopy:["enabled"],inboxRead:["id"],learning:[],
   learningChange:["kind","id","version"],voicePreview:["scenario","voice"],
   voiceDial:["scenario","voice","permit"],change:["control","value","revision","confirmed"]
@@ -76,12 +78,18 @@ export async function deskControl(deps,b,clock=()=>new Date()) {
       const data=await deskStatus(deps,clock());
       if((await read(deps.store))?.etag!==entry?.etag)conflict();
       const singleRelease=singleEnabled(deps.config,entry?.data,clock()) && !!deps.platform?.enabled;
-      return {...data,singleRelease,...(singleRelease?{singleOrderNo:singleOrderNo(deps.config)}:{}),revision:rev(entry,deps.config),linked:!!deps.platform?.enabled};
+      const bookpeek=await bookpeekStatus(deps,entry?.data,clock());
+      return {...data,singleRelease,...(singleRelease?{singleOrderNo:singleOrderNo(deps.config)}:{}),...(bookpeek?{bookpeek}:{}),revision:rev(entry,deps.config),linked:!!deps.platform?.enabled};
     }
     case "singlePreview":case "singleConfirm":{
       const settings=await read(deps.store);
       if (!settings?.data || b.revision!==rev(settings,deps.config)) conflict();
       return singleOrder(deps,b,clock,settings);
+    }
+    case "bookpeekPreview":case "bookpeekConfirm":case "bookpeekStop":{
+      const settings=await read(deps.store);
+      if(!settings?.data||b.revision!==rev(settings,deps.config))conflict();
+      return bookpeekControl(deps,b,clock,settings);
     }
     case "change":return change(deps,b,clock());
     case "learning":case "learningChange":return deskLearning(deps,b);

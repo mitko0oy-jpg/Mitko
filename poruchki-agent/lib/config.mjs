@@ -28,6 +28,7 @@ export function readConfig() {
     // Independent, expiring operator grant for a single owner-selected order.
     // This never resumes the scheduler or changes its pause flags.
     singleRelease: env("EDUBEL_SINGLE_CONFIRMATION") || env("CARCHECK_SINGLE_CONFIRMATION"),
+    bookpeekRelease: env("BOOKPEEK_NOTIFY_BATCH"),
     // "zadarma": Zadarma rings the customer and connects them to the agent (see lib/callback.mjs).
     // "elevenlabs": ElevenLabs calls out itself (blocked by Zadarma for Bulgarian numbers).
     callRoute: callRoute(),

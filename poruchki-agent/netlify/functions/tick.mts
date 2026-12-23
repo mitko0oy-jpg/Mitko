@@ -3,6 +3,7 @@ import type { Config, Context } from "@netlify/functions";
 import { realDeps, env } from "../../lib/config.mjs";
 import { ensureTelegramWebhook } from "../../lib/telegram.mjs";
 import { syncOrders, runDueCalls, purgeOld } from "../../lib/engine.mjs";
+import { runBookpeekBatch } from "../../lib/bookpeek-batch.mjs";
 import { runFeedbackQueue } from "../../lib/feedback-queue.mjs";
 import { runPickupQueue } from "../../lib/pickup-calls.mjs";
 import { sofiaNow } from "../../lib/format.mjs";
@@ -23,6 +24,7 @@ export default async (_req: Request, context: Context) => {
   }).catch((e) => `error: ${e.message}`);
   const added = await syncOrders(deps, now);
   const report = await runDueCalls(deps, now);
+  const bookpeek = await runBookpeekBatch(deps, now).catch(() => ({bookpeek:"error"}));
   // Feedback calls Mitko started from Telegram (/obratna_start): one at a time, after the order calls.
   const feedback = await runFeedbackQueue(deps, now).catch((e) => ({ feedback: `error: ${e.message}` }));
   // „Невзета пратка“ calls (/nevzeti_start): when the line is free.
@@ -49,7 +51,7 @@ export default async (_req: Request, context: Context) => {
       digest = text ? "sent" : "no calls";
     }
   }
-  console.log(JSON.stringify({ added, ...report, ...feedback, ...pickup, purged, telegram, reviews, sales, digest }));
+  console.log(JSON.stringify({ added, ...report, ...bookpeek, ...feedback, ...pickup, purged, telegram, reviews, sales, digest }));
 };
 
 export const config: Config = {

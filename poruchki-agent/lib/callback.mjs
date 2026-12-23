@@ -10,6 +10,8 @@
 //    sentence. A caller with no pending call gets the normal incoming line:
 //    Стела with the zdravets.eu catalogue (agent/inbound-zdravets*), filled in per call.
 import {sofiaNow} from "./format.mjs";
+import {createHash} from "node:crypto";
+import {bookpeekConfirmation,bookpeekDemo} from "./bookpeek-confirm.mjs";
 import { carCheckRehearsal } from "./carcheck-demo.mjs";
 import { carCheckConfirmation } from "./carcheck-confirm.mjs";
 import { eduSingleConfirmation } from "./edubel-single.mjs";
@@ -47,6 +49,15 @@ export function phoneDigits(raw) {
 }
 
 const pendingKey = (digits) => `pending/${digits}`;
+const restrictedKey=digits=>`restricted-callback/${digits}`;
+const restricted=p=>["carcheck-confirm","edubel-confirm","bookpeek-notify","bookpeek-demo"].includes(p?.script);
+const hash=v=>createHash("sha256").update(JSON.stringify(v)).digest("hex");
+// If a restricted callback cannot be positively bound, don't fall through to a
+// different store's greeting, expose order details, or invoke the inbound tools.
+export const neutralCallback=()=>({response:{type:"conversation_initiation_client_data",dynamic_variables:{},
+  conversation_config_override:{agent:{first_message:"Извинете, в момента има технически проблем с връзката. Приятен ден!",language:"bg",
+    prompt:{prompt:"Технически проблем с връзката. Не споменавай магазин, клиент или поръчка. Не разкривай данни, не използвай никакви инструменти, не задавай въпроси и приключи учтиво."}}}},orderKey:null});
+
 
 /** Every dynamic variable value must be a string (or number/boolean) for ElevenLabs. */
 function cleanVariables(vars) {
@@ -70,7 +81,16 @@ export async function startCallbackCall({ store, zadarma, to, variables, agentId
   }
   // agentId: whose script the agent follows on this call (empty = the order-confirmation agent);
   // script: a script bundled in the code instead ("feedback").
-  await store.setJSON(pendingKey(digits), { variables: cleanVariables(variables), agentId, script, at: now.toISOString() });
+  const p={variables:cleanVariables(variables),agentId,script,at:now.toISOString()};
+  if(restricted(p)){
+    // Preserve a tombstone so late or duplicate callbacks do not get Стела.
+    await store.setJSON(restrictedKey(digits),{at:now.toISOString()});
+    const old=await store.getWithMetadata(pendingKey(digits),{type:"json"});
+    if(old?.data&&now-new Date(old.data.at)<PENDING_TTL_MIN*60_000)
+      throw Object.assign(new Error("Обаждане вече се свързва."),{status:409});
+    if(!(await store.setJSON(pendingKey(digits),p,old?{onlyIfMatch:old.etag}:{onlyIfNew:true})).modified)
+      throw Object.assign(new Error("Обаждане вече се свързва."),{status:409});
+  }else await store.setJSON(pendingKey(digits),p);
   try{beforeDial?.()}catch(err){await store.delete(pendingKey(digits));throw err}
   await requestCallback({ ...zadarma, to: digits, fetchImpl });
   return { conversationId: null, route: "zadarma" };
@@ -111,6 +131,9 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
   const digits = phoneDigits(body?.caller_id);
   let key = digits ? pendingKey(digits) : null;
   let pending = key ? await store.get(key, { type: "json" }) : null;
+  let exact=!!pending;
+  const at=digits?await store.get(restrictedKey(digits),{type:"json"}):null;
+  if(!pending&&at&&now-new Date(at.at)<30*60_000)return neutralCallback();
   // Zadarma connects the callback with its own number, not the customer's: our
   // number, none, or a foreign line (seen: +44 20 4577 5777). Bulgarian
   // customers call from 359… numbers, so anything else right after a callback
@@ -120,25 +143,18 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
     let newest = null;
     for (const { key: k } of (await store.list({ prefix: "pending/" })).blobs) {
       const p = await store.get(k, { type: "json" });
+      if(restricted(p)&&now-new Date(p.at)<PENDING_TTL_MIN*60_000)return neutralCallback();
       if (p && now - new Date(p.at) < 3 * 60_000 && (!newest || p.at > newest.p.at)) newest = { k, p };
     }
     if (newest) ({ k: key, p: pending } = newest);
   }
+  if(restricted(pending))return bindRestricted({store,key,pending,body,now,digits,exact,lineSide});
   if (!pending || now - new Date(pending.at) > PENDING_TTL_MIN * 60_000) return inbound;
 
   // One callback = one conversation: a second call from the same number is a real incoming call.
   await store.delete(key);
   if (pending.script === "carcheck-demo") return carCheckRehearsal(pending) ?? inbound;
   const orderKey = pending.variables?.order_key || null;
-  if (pending.script === "carcheck-confirm" || pending.script === "edubel-confirm") {
-    const edu=pending.script==="edubel-confirm";
-    const live = edu?eduSingleConfirmation(pending):carCheckConfirmation(pending);
-    if (!live || now - new Date(pending.at) > 180000) return inbound;
-    const call = await store.get(orderKey, { type:"json" });
-    if (!call?.singleConfirmation || call.state !== "calling" || call.attempts !== 1 ||
-        call.answeredAt || call.platformId !== (edu?Number(pending.variables?.edu_id):193834) || (edu&&call.singleScope!=="edubel")) return inbound;
-    return recordAnswer(store, orderKey, body, now, live.response);
-  }
   const edu=education(pending.variables||{});
   const confirmEdu=edu&&!pending.script&&!pending.agentId;
   const single=pending.script==="feedback"&&pending.variables?.desk_offer==="gel3";
@@ -202,6 +218,42 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
     response.conversation_config_override = { ...(response.conversation_config_override || {}), tts: { voice_id: variables.voice_id } };
   }
   return recordAnswer(store, orderKey, body, now, response);
+}
+
+async function bindRestricted({store,key,pending,body,now,digits,exact,lineSide}){
+  const age=now-new Date(pending.at);
+  if(pending.consumed||!exact||lineSide||!Number.isFinite(age)||age<0||age>PENDING_TTL_MIN*60_000||
+     !body?.conversation_id||typeof body.conversation_id!=="string")return neutralCallback();
+  if(pending.script==="bookpeek-demo"){
+    const demo=bookpeekDemo(pending), current=await store.getWithMetadata(key,{type:"json"});
+    if(!demo||!current||hash(current.data)!==hash(pending))return neutralCallback();
+    if(!(await store.setJSON(key,{...pending,consumed:true},{onlyIfMatch:current.etag})).modified)return neutralCallback();
+    await store.setJSON(restrictedKey(digits),{at:now.toISOString()});
+    await store.delete(key);
+    return demo;
+  }
+  const v=pending.variables||{},orderKey=v.order_key;
+  const edu=pending.script==="edubel-confirm",book=pending.script==="bookpeek-notify";
+  const intended=book?bookpeekConfirmation(pending):edu?eduSingleConfirmation(pending):carCheckConfirmation(pending);
+  if(!intended)return neutralCallback();
+  const id=book?Number(v.bookpeek_id):edu?Number(v.edu_id):193834;
+  const row=await store.getWithMetadata(orderKey,{type:"json"});
+  const call=row?.data;
+  if(!call?.singleConfirmation||call.state!=="calling"||call.attempts!==1||call.answeredAt||
+     call.platformId!==id||phoneDigits(call.phone)!==digits||edu&&call.singleScope!=="edubel"||
+     book&&(call.singleScope!=="bookpeek"||call.site!=="bookpeek"||
+      call.bookpeekVariablesHash!==hash(v)))return neutralCallback();
+  // Callback claims the exact record atomically before revealing any data.
+  // Concurrent/late terminal results cannot attach another conversation.
+  const currentPending=await store.getWithMetadata(key,{type:"json"});
+  if(!currentPending||hash(currentPending.data)!==hash(pending))return neutralCallback();
+  const answered={...call,answeredAt:now.toISOString(),conversationIds:[body.conversation_id],
+    history:[...(call.history||[]),{at:now.toISOString(),event:"answered",conversationId:body.conversation_id}]};
+  if(!(await store.setJSON(orderKey,answered,{onlyIfMatch:row.etag})).modified)return neutralCallback();
+  await store.setJSON(restrictedKey(digits),{at:now.toISOString()});
+  await store.setJSON("conv/"+body.conversation_id,{key:orderKey});
+  await store.delete(key);
+  return {response:intended.response,orderKey};
 }
 
 async function recordAnswer(store, orderKey, body, now, response) {

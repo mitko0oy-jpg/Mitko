@@ -10,6 +10,7 @@ import { privatePickupTest } from "./calls-push.mjs";
 import { lineBusy, testLineKey } from "./line.mjs";
 import { getSettings } from "./store.mjs";
 import { carCheckSample } from "./carcheck-demo.mjs";
+import { bookpeekDemoSample } from "./bookpeek-confirm.mjs";
 
 const json = { type: "json" };
 const permitTTL = 4 * 60_000;
@@ -26,6 +27,7 @@ export const ownerPhone = value => {
 
 function sample(scenario, voice, now) {
   if (scenario === "carcheck") return carCheckSample();
+  if (scenario === "bookpeek") return bookpeekDemoSample();
   const variant = ALEKSANDRA_VOICES.find(v => v.key === voice);
   const persona = variant ? "aleksandra" : voice;
   const variables = scenario === "confirm" ? {
@@ -84,8 +86,8 @@ export async function deskDemo(deps, input, clock = () => new Date()) {
   const dial = action === "voiceDial";
   if ((!dial && action !== "voicePreview") ||
       Object.keys(input).sort().join(",") !== (dial ? "action,permit,scenario,voice" : "action,scenario,voice") ||
-      !["confirm","feedback","carcheck"].includes(scenario) ||
-      !(scenario === "carcheck" ? ["alexandra"] :
+      !["confirm","feedback","carcheck","bookpeek"].includes(scenario) ||
+      !(["carcheck","bookpeek"].includes(scenario) ? ["alexandra"] :
         scenario === "confirm" ? ["elena","alexandra","monica","milena"] : ["elena","nikolay"]).includes(voice) ||
       (dial && (typeof permit !== "string" || !/^[a-f0-9]{64}$/.test(permit)))) fail(invalid, 400);
 
@@ -99,7 +101,13 @@ export async function deskDemo(deps, input, clock = () => new Date()) {
   // A change to either pause still invalidates an outstanding preview.
   const stops=async()=>[!!config.pausedByEnv,!!(await getSettings(store)).paused].join("/");
   const policy=await stops();
-  const bind = token => digest([token, scenario, voice, to, script, first, variables,policy,scenario === "confirm" ? eduConfirmation.prompt : ""]);
+  const bookpeekSafe=async()=>scenario!=="bookpeek"||(
+    config.pausedByEnv===true&&(await getSettings(store)).paused===true&&
+    ((await getSettings(store)).mode||config.mode)==="off"&&
+    new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Sofia"}).format(clock())==="2026-12-23");
+  if(!await bookpeekSafe())fail("BookPeek тестът е само на 23.12 при обща пауза и изключени автоматични обаждания.");
+
+  const bind = token => digest([token, scenario, voice, to, script, first, variables,policy,scenario === "confirm" ? eduConfirmation.prompt : scenario==="bookpeek" ? bookpeekDemoSample().response.conversation_config_override.agent.prompt.prompt : ""]);
   const fresh = () => prior?.data?.until > clock().getTime() && /^[a-f0-9]{64}$/.test(prior.data.digest || "") &&
     timingSafeEqual(bind(permit), Buffer.from(prior.data.digest, "hex"));
   if (dial && !fresh()) fail(expired);
@@ -120,9 +128,10 @@ export async function deskDemo(deps, input, clock = () => new Date()) {
       line ? { onlyIfMatch:line.etag } : { onlyIfNew:true })).modified) fail(busy);
   const stopped = await stopReason(deps, to, clock, true);
   if (stopped) fail(stopped);
-  if (policy!==await stops() || !fresh() || !(await store.setJSON(key, { used:true }, { onlyIfMatch:prior.etag })).modified) fail(expired);
+  if (policy!==await stops() || !await bookpeekSafe() || !fresh() || !(await store.setJSON(key, { used:true }, { onlyIfMatch:prior.etag })).modified) fail(expired);
   // Never retry after an indeterminate response or release the shared line early.
   try {
+    if(scenario==="bookpeek")await store.setJSON("bookpeek-private-test",{until:clock().getTime()+15*60_000});
     const result = await deps.call({ to, variables, script });
     if (result?.route === "zadarma") return { started:true };
   } catch { /* No provider details or phone numbers in user-visible errors. */ }

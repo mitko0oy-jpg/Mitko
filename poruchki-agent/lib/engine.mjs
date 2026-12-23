@@ -1,6 +1,6 @@
 // The calling loop: pick up new orders, call when due, apply results.
 // All I/O comes in through arguments, so this file is testable with fakes.
-import { purgeCalled } from "./feedback-callbacks.mjs";
+import { purgeCalled,declinedCalls,rememberCalled } from "./feedback-callbacks.mjs";
 import { saveReview, purgeReviews } from "./coach.mjs";
 import { normalizePhoneBG, moneyBG, itemsTextBG, inCallingHours, sofiaNow, formalNameBG } from "./format.mjs";
 import { applyOutcome, buildMessage, labelFor, STALE_CALL_MIN, MAX_LINE_FAULTS, LINE_FAULT_RETRY_MIN } from "./policy.mjs";
@@ -103,7 +103,7 @@ export async function syncOrders(/** @type {Deps} */ deps, now = new Date()) {
       phone,
       itemsText: itemsTextBG(o.items),
       totalText: moneyBG(o.total),
-      upsell: education(o)||o.site==="zdravets"?null:upsellFor(o),
+      upsell: education(o)||o.site==="zdravets"||o.site==="bookpeek"?null:upsellFor(o),
       deliveryText: o.deliveryText || "",
       // For OrderDesk: its id, and the lines and delivery so an extra box can be added to the order.
       platformId: o.platformId ?? null,
@@ -217,7 +217,7 @@ export async function runDueCalls(/** @type {Deps} */ deps, now = new Date()) {
       report.skipped++;
       continue;
     }
-    if (rec.state === "queued" && new Date(rec.nextAttemptAt) <= now) due.push({ key, rec, etag: entry.etag });
+    if (rec.site !== "bookpeek" && rec.state === "queued" && new Date(rec.nextAttemptAt) <= now) due.push({ key, rec, etag: entry.etag });
   }
 
   // With the order calls switched off (or a test without a test number), only the calls Mitko asked for go out.
@@ -294,8 +294,11 @@ export async function runDueCalls(/** @type {Deps} */ deps, now = new Date()) {
 /** Handle one ElevenLabs webhook (already signature-checked); then the call goes to Кол център in OrderDesk. */
 export async function handleWebhook(/** @type {Deps} */ deps, payload, now = new Date()) {
   // Test recordings never reach the order, Telegram, the CRM or the coach.
-  if (privatePickupTest(payload?.data?.conversation_initiation_client_data?.dynamic_variables))
+  if (privatePickupTest(payload?.data?.conversation_initiation_client_data?.dynamic_variables)){
+    if(payload.data.conversation_initiation_client_data.dynamic_variables.bookpeek_demo==="yes")
+      await deps.store.delete("bookpeek-private-test");
     return { pickup: "private test" };
+  }
   const ctx = {};
   const result = await routeWebhook(deps, payload, now, ctx);
   await pushWebhookCall(deps, payload, ctx, now).catch((err) => console.error("push call", err.message));
@@ -400,6 +403,13 @@ async function routeWebhook(deps, payload, now, ctx) {
     }
   }
 
+  if (rec.singleScope === "bookpeek") {
+    if (!conversationId || !rec.conversationIds?.includes(conversationId)) {
+      ctx.skip=true;
+      return {ignored:"unbound BookPeek result"};
+    }
+    if (call && declinedCalls(call.transcript)) await rememberCalled(store,{phone:rec.phone,outcome:"do_not_call",doNotCall:true},now);
+  }
   if (rec.singleConfirmation) {
     const once = await store.setJSON("single-result/"+rec.platformId, { at: now.toISOString() }, { onlyIfNew:true });
     if (!once.modified) { ctx.skip=true; return {ignored:"already reported"}; }
@@ -407,7 +417,11 @@ async function routeWebhook(deps, payload, now, ctx) {
   const r = applyOutcome(rec, { outcome }, now);
   ctx.outcome = r.rec.lastOutcome;
   if (call) r.rec.lastSummary = call.summary;
-  await save(store, key, r.rec, { onlyIfMatch: entry.etag });
+  if(rec.singleScope==="bookpeek"){
+    const claim=await store.setJSON(key,r.rec,{onlyIfMatch:entry.etag});
+    if(!claim.modified){ctx.skip=true;return {ignored:"already reconciled"};}
+    await save(store,key,r.rec,{onlyIfMatch:claim.etag});
+  }else await save(store, key, r.rec, { onlyIfMatch: entry.etag });
   // OrderDesk writes the comment, confirms, adds the extra box and makes the waybill.
   const pr = testMode ? null : await toPlatform(deps, "report", rec, reportBody(rec, r.rec, call, r.rec.lastOutcome));
   if (r.notify) {
@@ -456,6 +470,11 @@ export async function purgeOld(store, now = new Date(), days = 14) {
   }
   // Call transcripts for the review: kept 60 days.
   n += await purgeReviews(store, now);
+  // Short-lived exact-number tombstones prevent stale restricted callbacks.
+  for(const {key} of (await store.list({prefix:"restricted-callback/"})).blobs){
+    const row=await store.get(key,{type:"json"});
+    if(!row||now-new Date(row.at)>86400000)await store.delete(key);
+  }
   // "seen" markers hold no personal data; they only need to outlive the 7-day order window.
   for (const { key } of (await store.list({ prefix: "seen/" })).blobs) {
     const m = await store.get(key, { type: "json" });

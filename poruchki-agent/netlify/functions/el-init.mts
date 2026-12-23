@@ -8,7 +8,7 @@
 import type { Config, Context } from "@netlify/functions";
 import { env } from "../../lib/config.mjs";
 import { openStore, getSettings } from "../../lib/store.mjs";
-import { initiationData, outboundScriptLoader } from "../../lib/callback.mjs";
+import { initiationData, outboundScriptLoader, neutralCallback } from "../../lib/callback.mjs";
 import { INBOUND_SCRIPT } from "../../lib/scripts.generated.mjs";
 import { getLessons } from "../../lib/coach.mjs";
 import { getFbRules } from "../../lib/sales-coach.mjs";
@@ -48,9 +48,9 @@ export default async (req: Request, context: Context) => {
     }));
     return Response.json(response);
   } catch (err) {
-    // Never block the call: without data it is answered as the normal incoming line.
+    // A technical failure must not select a different shop or reveal client data.
     console.error("el-init", err);
-    return Response.json({ type: "conversation_initiation_client_data", dynamic_variables: {} });
+    return Response.json(neutralCallback().response);
   }
 };
 
