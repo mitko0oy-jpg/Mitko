@@ -1,3 +1,4 @@
+import {verifiedOwnerDirect,verifyBookpeekDirectResult} from "./bookpeek-direct.mjs";
 // The calling loop: pick up new orders, call when due, apply results.
 // All I/O comes in through arguments, so this file is testable with fakes.
 import { createHash } from "node:crypto";
@@ -297,6 +298,13 @@ export async function handleWebhook(/** @type {Deps} */ deps, payload, now = new
   // Test recordings never reach the order, Telegram, the CRM or the coach.
   if (privatePickupTest(payload?.data?.conversation_initiation_client_data?.dynamic_variables)){
     if(payload.data.conversation_initiation_client_data.dynamic_variables.bookpeek_demo==="yes"){
+      const native=await deps.store.getWithMetadata("bookpeek-native-owner",{type:"json"});
+      if(native?.data?.state==="accepted"&&native.data.binding?.conversationId===payload.data.conversation_id){
+        const passed=verifiedOwnerDirect(native.data.binding,payload);
+        await deps.store.setJSON("bookpeek-native-owner",{...native.data,state:passed?"passed":"held"},{onlyIfMatch:native.etag});
+        return {pickup:"private native test"};
+      }
+
       const m=await deps.store.getWithMetadata("bookpeek-private-test",{type:"json"});
       const conversationHash=createHash("sha256").update(String(payload.data.conversation_id||"")).digest("hex");
       if(m?.data?.state==="connected"&&m.data.conversationHash===conversationHash)
@@ -383,6 +391,7 @@ async function routeWebhook(deps, payload, now, ctx) {
   Object.assign(ctx, { key, order: rec, orderId: rec.platformId ?? null, attempt: rec.attempts || null });
   // Ignore duplicates and results for an older attempt.
   if (rec.state !== "calling" || (conversationId && rec.conversationIds?.length && rec.conversationIds.at(-1) !== conversationId)) {
+    if(rec.route==="bookpeek-native")ctx.skip=true;
     return { ignored: "not waiting for this call" };
   }
   // The line "answered" and dropped before the customer could pick up: try again soon.
@@ -409,6 +418,7 @@ async function routeWebhook(deps, payload, now, ctx) {
   }
 
   if (rec.singleScope === "bookpeek") {
+    if(rec.route==="bookpeek-native"&&!verifyBookpeekDirectResult(rec,payload)){ctx.skip=true;return {ignored:"unbound native BookPeek result"};}
     if (!conversationId || !rec.conversationIds?.includes(conversationId)) {
       ctx.skip=true;
       return {ignored:"unbound BookPeek result"};

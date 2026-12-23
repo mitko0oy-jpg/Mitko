@@ -100,7 +100,9 @@ export async function deskDemo(deps, input, clock = () => new Date()) {
   // Owner-only manual practice is independent of customer queue settings.
   // A change to either pause still invalidates an outstanding preview.
   const stops=async()=>[!!config.pausedByEnv,!!(await getSettings(store)).paused].join("/");
-  const policy=await stops();
+  const nativeOwner=scenario==="bookpeek"&&config.bookpeekNativeOwner===true;
+  const policy=(await stops())+"/"+nativeOwner;
+  if(nativeOwner&&(!config.bookpeekNativeReady||!deps.bookpeekOwnerDirect))fail("Няма потвърден SIP маршрут за пробата.");
   const bookpeekSafe=async()=>scenario!=="bookpeek"||(
     config.pausedByEnv===true&&(await getSettings(store)).paused===true&&
     ((await getSettings(store)).mode||config.mode)==="off"&&
@@ -113,7 +115,7 @@ export async function deskDemo(deps, input, clock = () => new Date()) {
   if (dial && !fresh()) fail(expired);
   const reason = await stopReason(deps, to, clock);
   if (!dial) {
-    const preview = { first, description, phoneLast4: to?.slice(-4) || null, reason, canDial: !reason };
+    const preview = { first, description:description+(nativeOwner?" · Директен SIP тест, без резервен маршрут.":""), phoneLast4: to?.slice(-4) || null, reason, canDial: !reason };
     if (reason) return preview;
     const token = randomBytes(32).toString("hex");
     const result = await store.setJSON(key, { digest: bind(token).toString("hex"), until: clock().getTime()+permitTTL },
@@ -128,9 +130,20 @@ export async function deskDemo(deps, input, clock = () => new Date()) {
       line ? { onlyIfMatch:line.etag } : { onlyIfNew:true })).modified) fail(busy);
   const stopped = await stopReason(deps, to, clock, true);
   if (stopped) fail(stopped);
-  if (policy!==await stops() || !await bookpeekSafe() || !fresh() || !(await store.setJSON(key, { used:true }, { onlyIfMatch:prior.etag })).modified) fail(expired);
+  if (policy!==(await stops())+"/"+nativeOwner || !await bookpeekSafe() || !fresh() || !(await store.setJSON(key, { used:true }, { onlyIfMatch:prior.etag })).modified) fail(expired);
   // Never retry after an indeterminate response or release the shared line early.
   try {
+    if(nativeOwner){
+      const mark={state:"reserved",at:clock().toISOString(),until:clock().getTime()+15*60_000};
+      const old=await store.getWithMetadata("bookpeek-native-owner",json);
+      if(old?.data?.until>clock().getTime())fail(busy);
+      const claim=await store.setJSON("bookpeek-native-owner",mark,old?{onlyIfMatch:old.etag}:{onlyIfNew:true});
+      if(!claim.modified)fail(busy);
+      const result=await deps.bookpeekOwnerDirect({to});
+      if(result?.route!=="bookpeek-native"||!result.conversationId||!result.sipCallId)fail("Непотвърдена SIP заявка.");
+      if(!(await store.setJSON("bookpeek-native-owner",{...mark,state:"accepted",binding:result},{onlyIfMatch:claim.etag})).modified)fail("Непотвърдена SIP заявка.");
+      return {started:true};
+    }
     if(scenario==="bookpeek"){
       const startedAt=clock().getTime();
       await store.setJSON("bookpeek-private-test",{startedAt,until:startedAt+15*60_000,state:"ready",

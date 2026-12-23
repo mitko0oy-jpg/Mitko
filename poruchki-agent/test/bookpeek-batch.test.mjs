@@ -163,3 +163,39 @@ test("BookPeek says романа for one title and романите for multiple
   const v=bookpeekVars(o,bookpeekDetails(o));v.bookpeek_items="„неизвестен роман“";
   assert.equal(bookpeekConfirmation({script:"bookpeek-notify",variables:v}),null);
 });
+
+test("native pilot requires passed private proof, exact 31, one reservation and no callback fallback",async()=>{
+  const f=await fixture();
+  f.items[0].orderNo="31";
+  f.deps.config.bookpeekRelease=JSON.stringify({day:"2026-12-23",ids:[210700],from:"2026-12-23T08:00:00Z",until:"2026-12-23T16:00:00Z"});
+  f.deps.config.bookpeekNativeReady=true;
+  f.deps.config.bookpeekNativePilot=JSON.stringify({id:210700,ownerConversationId:"conv_owner",ownerSipCallId:"sip_owner"});
+  f.deps.call=()=>assert.fail("never fallback to Zadarma");
+  let native=0;
+  f.deps.bookpeekDirectCall=async args=>{native++;assert.equal(args.record.platformId,210700);assert.equal(args.record.orderNo,"31");assert.equal(args.record.route,"bookpeek-native");return {route:"bookpeek-native",conversationId:"conv_order",sipCallId:"sip_order",target:args.to,agentId:"agent_demo",phoneNumberId:"phone_demo",variablesHash:"test-hash"};};
+  assert.equal((await runBookpeekBatch(f.deps,now,clock)).bookpeek,"off");
+  const bad=await deskControl(f.deps,{action:"status"},clock);
+  await assert.rejects(deskControl(f.deps,{action:"bookpeekPreview",revision:bad.revision},clock));
+  await f.store.setJSON("bookpeek-native-owner",{state:"passed",binding:{route:"bookpeek-native",target:f.deps.config.testPhone,conversationId:"conv_owner",sipCallId:"sip_owner"}});
+  const status=await deskControl(f.deps,{action:"status"},clock);
+  const preview=await deskControl(f.deps,{action:"bookpeekPreview",revision:status.revision},clock);
+  assert.equal(preview.eligible,1);
+  await deskControl(f.deps,{action:"bookpeekConfirm",revision:status.revision,permit:preview.permit,confirmed:true,dispatchConfirmed:true},clock);
+  assert.equal((await runBookpeekBatch(f.deps,now,clock)).bookpeek,"started");assert.equal(native,1);
+  const stored=await f.store.get("order/bookpeek/31",{type:"json"});assert.equal(stored.nativeBinding.sipCallId,"sip_order");assert.deepEqual(stored.conversationIds,["conv_order"]);
+  await runBookpeekBatch(f.deps,now,clock);assert.equal(native,1);
+  f.deps.config.bookpeekNativePilot="";assert.equal((await runBookpeekBatch(f.deps,now,clock)).bookpeek,"off");assert.equal(native,1);assert.deepEqual(await f.store.get("meta/settings",{type:"json"}),settings);
+});
+
+test("explicit native owner-only mode does not start callbacks or approve orders",async()=>{
+ const f=await fixture(false);f.deps.config.bookpeekNativeOwner=true;f.deps.config.bookpeekNativeReady=true;
+ f.deps.call=()=>assert.fail("never fallback");let n=0;
+ f.deps.bookpeekOwnerDirect=async({to})=>{n++;assert.equal(to,f.deps.config.testPhone);return {route:"bookpeek-native",conversationId:"conv_owner",sipCallId:"sip_owner",target:to};};
+ const s={scenario:"bookpeek",voice:"alexandra"};const p=await deskControl(f.deps,{action:"voicePreview",...s},clock);
+ assert.equal(p.canDial,true);assert.match(p.description,/Директен SIP тест/);
+ const req={action:"voiceDial",...s,permit:p.permit};assert.equal((await deskControl(f.deps,req,clock)).started,true);
+ await assert.rejects(deskControl(f.deps,req,clock));assert.equal(n,1);
+ assert.equal((await f.store.get("bookpeek-native-owner",{type:"json"})).state,"accepted");
+ assert.equal((await runBookpeekBatch(f.deps,now,clock)).bookpeek,"off");assert.equal(f.reports.length,0);
+ assert.equal((await f.store.list({prefix:"pending/"})).blobs.length,0);assert.deepEqual(await f.store.get("meta/settings",{type:"json"}),settings);
+});

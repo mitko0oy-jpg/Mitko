@@ -6,6 +6,7 @@ import {inCallingHours,BG_HOURS,normalizePhoneBG} from "./format.mjs";
 import {alreadyCalled} from "./feedback-callbacks.mjs";
 import {bookpeekDetails,bookpeekVars,bookpeekConfirmation} from "./bookpeek-confirm.mjs";
 import {lineBusy,testLineKey} from "./line.mjs";
+import {BOOKPEEK_PILOT_ID,BOOKPEEK_PILOT_NO} from "./bookpeek-direct.mjs";
 import {singleEnabled} from "./single-confirmation.mjs";
 
 export const BOOKPEEK_IDS=Object.freeze([210700,210431,209593,197664,196622,196287,196281,195847,195688,194648,193985,193009,186466,183263,179955,175727,175405,175067,172732,170102,169697,169509,168919,168556,166838,164125,163799]);
@@ -32,9 +33,26 @@ export function parseBookpeekGrant(config){
     return {...g,from:start,until:end,release:hash(g)};
   }catch{return null}
 }
+function nativePilot(config,g){
+  if(!config.bookpeekNativePilot)return null;
+  try{
+    const p=JSON.parse(config.bookpeekNativePilot);
+    if(config.bookpeekNativeReady!==true||!p||Object.keys(p).sort().join(",")!=="id,ownerConversationId,ownerSipCallId"||p.id!==BOOKPEEK_PILOT_ID||
+      g?.ids?.length!==1||g.ids[0]!==BOOKPEEK_PILOT_ID||!/^conv_[\w-]{5,100}$/.test(p.ownerConversationId)||!/^[\w-]{5,100}$/.test(p.ownerSipCallId))return false;
+    return p;
+  }catch{return false;}
+}
+async function nativeProof(deps,g){
+  const p=nativePilot(deps.config,g);
+  if(p===null)return false;
+  if(p===false||!deps.bookpeekDirectCall)return false;
+  const m=await deps.store.get("bookpeek-native-owner",json);
+  return m?.state==="passed"&&m.binding?.conversationId===p.ownerConversationId&&m.binding?.sipCallId===p.ownerSipCallId&&
+    m.binding?.target===normalizePhoneBG(deps.config.testPhone)&&m.binding?.route==="bookpeek-native";
+}
 export function bookpeekEnabled(config,settings,now){
   const g=parseBookpeekGrant(config);
-  return !!g&&config.callRoute==="zadarma"&&config.ready===true&&config.pausedByEnv===true&&
+  return !!g&&(!config.bookpeekNativeOwner||!!config.bookpeekNativePilot)&&nativePilot(config,g)!==false&&config.callRoute==="zadarma"&&config.ready===true&&config.pausedByEnv===true&&
     settings?.paused===true&&!settings.datedOnly&&(settings.mode||config.mode)==="off"&&
     !singleEnabled(config,settings,now)&&+now>=g.from&&+now<g.until&&
     inCallingHours(BG_HOURS,now)&&inCallingHours(config.hours||BG_HOURS,now);
@@ -90,6 +108,7 @@ export async function bookpeekStatus(deps,settings,now){
   const {config,store,platform}=deps;
   if(!bookpeekEnabled(config,settings,now)||!platform?.enabled)return null;
   const g=parseBookpeekGrant(config);
+  if(config.bookpeekNativePilot&&!await nativeProof(deps,g))return null;
   const batch=await store.get(batchKey,json);
   const attempts=await store.list({prefix:key+"/attempt/"});
   return {count:g.ids.length,approved:!!batch,stopped:batch?.stopped===true,attempted:attempts.blobs.length};
@@ -98,6 +117,7 @@ export async function bookpeekControl(deps,input,clock,settingsEntry){
   const {store,platform,config}=deps;
   if(!bookpeekEnabled(config,settingsEntry.data,clock())||!platform?.enabled)fail(closed);
   const g=parseBookpeekGrant(config);
+  if(config.bookpeekNativePilot&&!await nativeProof(deps,g))fail("Няма потвърден собствен SIP тест.");
   const existing=await store.getWithMetadata(batchKey,json);
   if(input.action==="bookpeekStop"){
     if(input.confirmed!==true||!existing||existing.data.stopped)fail(closed);
@@ -121,7 +141,7 @@ export async function bookpeekControl(deps,input,clock,settingsEntry){
   if(!permit||permit.data.digest!==hash([all,input.permit])||permit.data.until<=+clock())fail(changed);
   if((await readSettings(store))?.etag!==settingsEntry.etag||!bookpeekEnabled(config,settingsEntry.data,clock()))fail(changed);
   if(!(await store.setJSON(previewKey,{used:true},{onlyIfMatch:permit.etag})).modified)fail(used);
-  const mark={release:g.release,settingsETag:settingsEntry.etag,at:clock().toISOString(),dispatchConfirmed:true,
+  const mark={release:g.release,nativePilot:!!config.bookpeekNativePilot,settingsETag:settingsEntry.etag,at:clock().toISOString(),dispatchConfirmed:true,
     orders:accepted.map(({id,no,digest})=>({id,no,digest}))};
   if(!(await store.setJSON(batchKey,mark,{onlyIfNew:true})).modified)fail(used);
   // Start one call on the next scheduled pass; no second real request from the dashboard.
@@ -144,15 +164,17 @@ export async function runBookpeekBatch(deps,now=new Date(),freshClock=()=>new Da
   const {store,platform,config}=deps;
   const settings=await readSettings(store), entry=await store.getWithMetadata(batchKey,json);
   const g=parseBookpeekGrant(config);
+  const direct=!!config.bookpeekNativePilot;
+  if(direct&&!await nativeProof(deps,g))return {bookpeek:"off"};
   const valid=()=>bookpeekEnabled(config,settings?.data,freshClock())&&platform?.enabled&&
-    entry?.data?.dispatchConfirmed&&entry.data.release===g?.release&&entry.data.settingsETag===settings?.etag&&!entry.data.stopped;
+    entry?.data?.dispatchConfirmed&&!!entry.data.nativePilot===direct&&entry.data.release===g?.release&&entry.data.settingsETag===settings?.etag&&!entry.data.stopped;
   if(!valid())return {bookpeek:"off"};
   for(const approved of entry.data.orders){
     if(!g.ids.includes(approved.id))continue;
     if(await store.get(attemptKey(approved.id),json))continue;
     let o,d;
     try{o=await platform.currentOrder(approved.id);d=validOrder(o,approved.id,config)}catch{return {bookpeek:"order unavailable"}}
-    if(!d||approved.digest!==fingerprint(o,d)||await history(store,orderKey(o))||
+    if(!d||(direct&&(o.id!==BOOKPEEK_PILOT_ID||String(o.orderNo)!==BOOKPEEK_PILOT_NO))||approved.digest!==fingerprint(o,d)||await history(store,orderKey(o))||
       (await alreadyCalled(store,null,phone(o)))?.doNotCall){
       await store.setJSON(attemptKey(approved.id),{status:"held",at:now.toISOString()},{onlyIfNew:true});
       continue;
@@ -166,7 +188,7 @@ export async function runBookpeekBatch(deps,now=new Date(),freshClock=()=>new Da
     if(!bookpeekConfirmation(args))return {bookpeek:"script invalid"};
     const rec={site:o.site,siteLabel:"BookPeek",orderNo:o.orderNo,platformId:o.id,createdAt:o.createdAt,manual:true,
       name:o.name,phone:phone(o),items:o.items,itemsText:d.items,totalText:d.total+" евро",deliveryText:d.delivery,
-      shipping:o.shipping,state:"calling",route:"zadarma",singleConfirmation:true,singleScope:"bookpeek",attempts:1,
+      shipping:o.shipping,state:"calling",route:direct?"bookpeek-native":"zadarma",singleConfirmation:true,singleScope:"bookpeek",attempts:1,
       bookpeekVariablesHash:hash(variables),callingSince:now.toISOString(),conversationIds:[],history:[{at:now.toISOString(),event:"owner approved BookPeek dispatch notification"}]};
     if(deps.mw?.stillOpen&&!(await deps.mw.stillOpen(rec))){
       await store.setJSON(attemptKey(approved.id),{status:"held",at:now.toISOString()},{onlyIfNew:true});continue;
@@ -189,8 +211,18 @@ export async function runBookpeekBatch(deps,now=new Date(),freshClock=()=>new Da
       await platform.calling(rec);
       if(!valid()||(await store.getWithMetadata(batchKey,json))?.etag!==entry.etag||
         (await readSettings(store))?.etag!==settings.etag)return {bookpeek:"held"};
-      const r=await deps.call(args);
-      if(r?.route!=="zadarma")return {bookpeek:"unknown"};
+      if(direct){
+        if(!await nativeProof(deps,g))return {bookpeek:"held"};
+        const r=await deps.bookpeekDirectCall({...args,record:rec});
+        if(r?.route!=="bookpeek-native"||!r.conversationId||!r.sipCallId||r.target!==rec.phone)return {bookpeek:"unknown"};
+        const waiting=await store.getWithMetadata(order,json);
+        if(!waiting||waiting.data.state!=="calling"||waiting.data.attempts!==1||waiting.data.bookpeekVariablesHash!==rec.bookpeekVariablesHash)return {bookpeek:"unknown"};
+        if(!(await store.setJSON(order,{...waiting.data,conversationIds:[r.conversationId],nativeBinding:r},{onlyIfMatch:waiting.etag})).modified)return {bookpeek:"unknown"};
+        await store.setJSON("conv/"+r.conversationId,{key:order});
+      }else{
+        const r=await deps.call(args);
+        if(r?.route!=="zadarma")return {bookpeek:"unknown"};
+      }
       await store.setJSON(attemptKey(approved.id),{at:now.toISOString(),status:"accepted"});
       return {bookpeek:"started"};
     }catch{return {bookpeek:"unknown"}}

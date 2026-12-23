@@ -8,6 +8,7 @@ import { convertBuilder } from "./convertbuilder.mjs";
 import { middleware } from "./middleware.mjs";
 import { startCallbackCall } from "./callback.mjs";
 import { platform } from "./platform.mjs";
+import {startBookpeekDirect,startBookpeekOwnerDirect} from "./bookpeek-direct.mjs";
 import { callbackDisposition } from "./zadarma.mjs";
 
 const env = (k, d = "") => (globalThis.Netlify?.env.get(k) ?? process.env[k] ?? d);
@@ -29,6 +30,9 @@ export function readConfig() {
     // This never resumes the scheduler or changes its pause flags.
     singleRelease: env("EDUBEL_SINGLE_CONFIRMATION") || env("CARCHECK_SINGLE_CONFIRMATION"),
     bookpeekRelease: env("BOOKPEEK_NOTIFY_BATCH"),
+    bookpeekNativeOwner:env("BOOKPEEK_NATIVE_OWNER") === "1",
+    bookpeekNativePilot:env("BOOKPEEK_NATIVE_PILOT"),
+    bookpeekNativeReady:Boolean(env("ELEVENLABS_API_KEY")&&env("EL_INBOUND_AGENT_ID")&&env("EL_PHONE_NUMBER_ID")),
     // "zadarma": Zadarma rings the customer and connects them to the agent (see lib/callback.mjs).
     // "elevenlabs": ElevenLabs calls out itself (blocked by Zadarma for Bulgarian numbers).
     callRoute: callRoute(),
@@ -124,6 +128,8 @@ export function realDeps() {
       : // Call only if the order is still pending in ConvertBuilder AND nobody confirmed or shipped it in Middleware.
         { ...shop, isStillPending: async (rec) => (await shop.isStillPending(rec)) && (await mw.stillOpen(rec)) },
     call: realCall(store),
+    bookpeekOwnerDirect:args=>startBookpeekOwnerDirect({...args,apiKey:env("ELEVENLABS_API_KEY"),agentId:env("EL_INBOUND_AGENT_ID"),phoneNumberId:env("EL_PHONE_NUMBER_ID"),ownerPhone:config.testPhone}),
+    bookpeekDirectCall:args=>startBookpeekDirect({...args,apiKey:env("ELEVENLABS_API_KEY"),agentId:env("EL_INBOUND_AGENT_ID"),phoneNumberId:env("EL_PHONE_NUMBER_ID")}),
     callbackDisposition: (rec) => callbackDisposition({...zadarmaConfig(),phone:rec.phone,startedAt:rec.callingSince}),
     ringSecs: (conversationId) => ringSeconds({ apiKey: env("ELEVENLABS_API_KEY"), conversationId }),
     conversationState: (conversationId) => conversationState({ apiKey: env("ELEVENLABS_API_KEY"), conversationId }),
