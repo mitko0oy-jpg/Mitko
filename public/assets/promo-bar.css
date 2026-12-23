@@ -16,3 +16,16 @@
 /* inside a page's column (the store pages, whose menu is fixed over the top): a card, not an edge-to-edge bar */
 .pb-in{margin:0 0 18px;border-radius:16px}
 @media (min-width:900px){.pb{gap:6px 28px;padding:9px 20px}.pb-t{font-size:17px}}
+/* the offer with a gift: the bar on top is a link down to the choice, the card over the choice says what the gift is */
+a.pb{color:#fff!important;text-decoration:none!important}
+.pb-gift .pb-t{display:flex;align-items:center;gap:10px;text-align:left}
+.pb-gift .pb-t svg{flex:none;width:26px;height:26px;color:#FFE9A8}
+.pb-gift .pb-now{white-space:normal}
+.pb-card{padding:16px 16px 14px;gap:10px 22px;text-align:left}
+.pb-card .pb-t,.pb-card .pb-s{flex:1 1 100%}
+.pb-card .pb-t{align-items:flex-start;font-size:18px}
+.pb-s{font-size:15.5px;font-weight:500;line-height:1.45;color:#FBEFF0}
+.pb-s b{color:#fff}
+.pb-card .pb-timer{margin-right:auto}
+.pb-in,.ln-order-card>.pb{min-width:0;max-width:100%}
+@media (max-width:359px){.pb-timer{gap:4px}.pb-timer i{font-size:13px;margin-right:0}.pb-timer span{min-width:38px;padding:4px 3px 3px;font-size:17px}.pb-card{padding:14px 12px 12px}.pb-card .pb-t{font-size:17px}}

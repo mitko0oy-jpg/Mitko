@@ -1,7 +1,7 @@
 // The countdown of a dated offer (the bar on top of the card pages). Run: node --test test/promo.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { timeLeft, cells } from "../public/assets/promo-time.js";
+import { timeLeft, cells, dayOf } from "../public/assets/promo-time.js";
 
 const UNTIL = "2026-12-18T23:59:59+02:00";
 const at = (s) => Date.parse(s);
@@ -38,31 +38,51 @@ test("one day and one hour are said in the singular", () => {
   assert.deepEqual(cells({ days: 0, hours: 2, minutes: 0, seconds: 0 })[0], ["00", "дни"]);
 });
 
-// 11.12.2026, Митко: „махни това“ – реда „Тестето беше 39,90 €, после 27,90 €“. Лентата казва офертата и колко остава.
+// From 23.12.2026 the bar is the offer with the three decks: the gift „600 въпроса и задачи“ and free delivery (Митко:
+// „подарък въпросите и безплатна доставка, офертата е валидна до края на седмицата“). Its moment is TRIO_GIFT.until.
 import fs from "node:fs";
-const PAGES = ["lit-nova", "ezik-nova", "mat-nova", "nachalo-nova", "komplekt"];
-const barOf = (html) => (html.match(/<div class="pb[^>]*data-promo-until[\s\S]*?<div class="pb-timer"[^>]*><\/div>\s*<\/div>/) || [""])[0];
+const DECKS = ["lit-nova", "ezik-nova", "mat-nova", "nachalo-nova"];
+const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const barsOf = (html) => html.match(/<(a|div) class="pb[^>]*data-promo-until[\s\S]*?<div class="pb-timer"[^>]*><\/div>\s*<\/\1>/g) || [];
 
-test("the bar says the offer and until when – not what the deck cost before", () => {
-  for (const p of PAGES) {
-    const bar = barOf(fs.readFileSync(new URL(`../public/magazin/${p}/index.html`, import.meta.url), "utf8"));
-    assert.ok(bar, `${p}: no offer bar`);
-    // until 20.12.2026 (Митко, 17.12: two days more than the first 18.12)
-    // the home page has its own words for it (16.12, put by hand in the live block; in the source since 21.12)
-    const home = p.includes("nachalo");
-    assert.match(bar, home ? /Промоционалните оферти важат/ : /Допълнително намаление до 20\.12/, p);
-    assert.match(bar, /data-promo-until="2026-12-20T23:59:59\+02:00"/, p);
-    if (!home) assert.match(bar, /24,90/, p);
-    assert.doesNotMatch(bar, /pb-was|Тестето беше|39,90|27,90/, p);
+test("the last day of an offer is said by the clock in Bulgaria", () => {
+  assert.equal(dayOf("2026-12-27T23:59:59+02:00"), "неделя, 27.12");
+  assert.equal(dayOf("2027-01-03T22:30:00Z"), "понеделник, 04.01");
+});
+
+test("the bar says the offer, the gift and until when, and counts down to the end of the gift", async () => {
+  const { TRIO_GIFT } = await import("../public/assets/store-config.js");
+  const day = dayOf(TRIO_GIFT.until);
+  for (const p of [...DECKS, "komplekt", "produkti"]) {
+    const bars = barsOf(read(`public/magazin/${p}/index.html`));
+    // the deck pages and the home page: a line on top and a card over the choice; the others only the card
+    assert.equal(bars.length, DECKS.includes(p) ? 2 : 1, p);
+    for (const bar of bars) {
+      assert.match(bar, /data-promo-until="gift"/, p);
+      assert.match(bar, /подарък 600 въпроса и задачи/, p);
+      assert.match(bar, /безплатна доставка/, p);
+      assert.ok(bar.includes(`<span data-gift-day>${day}</span>`), `${p}: the written day is not the day of TRIO_GIFT.until (${day})`);
+    }
+    assert.match(bars.at(-1), /Какъв е подаръкът/, p);
   }
-  assert.doesNotMatch(fs.readFileSync(new URL("../public/assets/promo-bar.css", import.meta.url), "utf8"), /pb-was/);
+});
+
+test("every other word about the gift goes away with it", async () => {
+  const { TRIO_GIFT } = await import("../public/assets/store-config.js");
+  for (const p of [...DECKS, "komplekt", "produkti"]) {
+    let html = read(`public/magazin/${p}/index.html`);
+    for (const bar of barsOf(html)) html = html.replace(bar, "");
+    // each line with the 600 questions is inside an element with data-until="gift"
+    for (const line of html.split("\n").filter((l) => /600 въпроса/.test(l))) assert.match(line, /data-until="gift"[^\n]*600 въпроса/, `${p}: ${line.trim().slice(0, 120)}`);
+    assert.ok(!html.includes("data-gift-day") || html.includes(`<span data-gift-day>${dayOf(TRIO_GIFT.until)}</span>`), p);
+  }
 });
 
 test("the built blocks carry the same bar", () => {
-  for (const b of ["literatura", "balgarski-ezik", "matematika", "nachalo", "komplekt"]) {
-    const bar = barOf(fs.readFileSync(new URL(`../landing/edubel-bg/${b}.html`, import.meta.url), "utf8"));
-    assert.ok(bar, `${b}: no offer bar in the built block`);
-    assert.doesNotMatch(bar, /pb-was|Тестето беше|39,90|27,90/, b);
+  for (const b of ["literatura", "balgarski-ezik", "matematika", "nachalo", "komplekt", "produkti"]) {
+    const bars = barsOf(read(`landing/edubel-bg/${b}.html`));
+    assert.ok(bars.length, `${b}: no offer bar in the built block`);
+    for (const bar of bars) assert.match(bar, /подарък 600 въпроса и задачи/, b);
   }
 });
 

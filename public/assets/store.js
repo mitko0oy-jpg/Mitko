@@ -12,6 +12,7 @@ import { baseOf, setsOf, setsPrice, setsQuery } from "/assets/sets.js";
 import { ROOT } from "/assets/eb-root.js";
 import { payInApp } from "/assets/trn-pay.js";
 import { hideNextStep } from "/assets/next-step.js";
+import { applyUntil } from "/assets/until.js";
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -475,7 +476,7 @@ for (const a of $$("[data-store]")) a.href = href(a.dataset.store, a.hash || "")
 // a button straight to a package's own order page (no cart, no choosing again): <a data-checkout="trio">
 for (const a of $$("a[data-checkout]")) if (CHECKOUT[a.dataset.checkout]) a.href = CHECKOUT[a.dataset.checkout];
 // a line of a limited offer: <p data-until="2026-11-29T23:59:59+02:00"> is gone after that moment
-for (const el of $$("[data-until]")) if (Date.now() > Date.parse(el.dataset.until)) el.remove();
+applyUntil(ROOT || document);
 
 // Texts that follow the free-delivery threshold: <span data-free="или">2 или 3</span> gets the deck counts,
 // [data-free-duo] is about free delivery with two decks – without it the text in the attribute stays, or nothing.

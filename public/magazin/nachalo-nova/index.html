@@ -47,19 +47,19 @@
 
 <!-- the bar on top: the offer and the main promises -->
 <!-- the dated offer: gone by itself after data-promo-until (promo-bar.js) -->
-<div class="pb pb-top" data-promo-until="2026-12-20T23:59:59+02:00">
-<p class="pb-t">Промоционалните оферти важат <b class="pb-now">до 20.12.</b></p>
+<a class="pb pb-gift" href="#poruchka" data-pick-trio data-promo-until="gift">
+<p class="pb-t"><svg><use href="#i-gift"/></svg><span><b>До <span data-gift-day>неделя, 27.12</span>:</b> трите тестета + <b class="pb-now">подарък 600 въпроса и задачи</b> + безплатна доставка</span></p>
 <div class="pb-timer" data-promo-timer aria-hidden="true"></div>
-</div>
+</a>
 <div class="ln-ann" aria-label="Условия">
   <div class="ln-ann-track">
-    <span><svg><use href="#i-gift"/></svg><b>Трите тестета с −33%</b> + подарък 600 въпроса</span>
+    <span><svg><use href="#i-gift"/></svg><b>Трите тестета с −33%</b> <i data-until="gift" data-then="и безплатна доставка">+ подарък 600 въпроса</i></span>
     <span data-until="2026-12-25T23:59:59+02:00"><svg><use href="#i-gift"/></svg><b>Подарък с полза</b> за Коледа</span>
     <span><svg><use href="#i-cash"/></svg>Плащане при получаване</span>
     <span><svg><use href="#i-eye"/></svg>Преглед преди плащане</span>
     <span><svg><use href="#i-shield"/></svg>30 дни гаранция</span>
     <span><svg><use href="#i-truck"/></svg>Изпращаме до 1–2 работни дни</span>
-    <span aria-hidden="true"><svg><use href="#i-gift"/></svg><b>Трите тестета с −33%</b> + подарък 600 въпроса</span>
+    <span aria-hidden="true"><svg><use href="#i-gift"/></svg><b>Трите тестета с −33%</b> <i data-until="gift" data-then="и безплатна доставка">+ подарък 600 въпроса</i></span>
     <span aria-hidden="true" data-until="2026-12-25T23:59:59+02:00"><svg><use href="#i-gift"/></svg><b>Подарък с полза</b> за Коледа</span>
     <span aria-hidden="true"><svg><use href="#i-cash"/></svg>Плащане при получаване</span>
     <span aria-hidden="true"><svg><use href="#i-eye"/></svg>Преглед преди плащане</span>
@@ -121,7 +121,7 @@
       </div>
       <a class="ln-btn" href="#poruchka" data-first><span class="ln-btn-t"><span>Вземи сега</span><small>плащаш при получаване</small></span><svg><use href="#i-arrow"/></svg></a>
       <p class="ln-guar"><svg><use href="#i-shield"/></svg><span><b>Имаш 30 дни гаранция:</b> ако картите не помогнат на детето, връщаш ги и ние ти връщаме цената им.</span></p>
-      <a class="ln-offer-link" href="#poruchka" data-pick-trio><svg><use href="#i-gift"/></svg><span><b>Трите тестета с −33%</b>, безплатна доставка и подарък 600 въпроса</span><svg class="ln-go"><use href="#i-arrow"/></svg></a>
+      <a class="ln-offer-link" href="#poruchka" data-pick-trio><svg><use href="#i-gift"/></svg><span data-until="gift" data-then="&lt;b&gt;Трите тестета с −33%&lt;/b&gt; и безплатна доставка"><b>Трите тестета с −33%</b>, безплатна доставка и подарък 600 въпроса</span><svg class="ln-go"><use href="#i-arrow"/></svg></a>
     </div>
 
     <div class="ln-hero-more">
@@ -400,9 +400,10 @@
   <div class="ln-wrap">
     <p class="hm-badge hm-c hm-badge-dark"><span>7</span>Твоят комплект</p>
     <h2 class="ln-h2">Да започнем – <em>избери тестетата за детето.</em></h2>
-    <p class="ln-lede">Можеш да вземеш само това, което му трябва. Колкото повече тестета вземеш, толкова по-изгодно излиза, а с трите доставката е безплатна и получаваш подарък – 600 въпроса и задачи.</p>
-<div class="pb pb-in gift26-single" data-promo-until="2026-12-20T23:59:59+02:00">
-<p class="pb-t">Промоционалните оферти важат <b class="pb-now">до 20.12.</b></p>
+    <p class="ln-lede">Можеш да вземеш само това, което му трябва. Колкото повече тестета вземеш, толкова по-изгодно излиза, а с трите доставката е безплатна<span data-until="gift" data-then="."> и получаваш подарък – 600 въпроса и задачи.</span></p>
+<div class="pb pb-in pb-gift pb-card" data-promo-until="gift">
+<p class="pb-t"><svg><use href="#i-gift"/></svg><span><b>Оферта до <span data-gift-day>неделя, 27.12</span>:</b> с трите тестета за <span data-p="trio">49,80&nbsp;€</span> получаваш <b class="pb-now">подарък 600 въпроса и задачи</b> и безплатна доставка.</span></p>
+<p class="pb-s"><b>Какъв е подаръкът:</b> по 200 въпроса и задачи по математика, литература и български език в PDF за телефона. Детето докосва отговора и веднага разбира дали е верен. Отделно струва 9,90&nbsp;€.</p>
 <div class="pb-timer" data-promo-timer aria-hidden="true"></div>
 </div>
     <div class="hm-order-grid">
@@ -412,7 +413,6 @@
       <div class="hm-safe">
         <h3>Купуваш спокойно</h3>
         <ul>
-          <li><svg><use href="#i-gift"/></svg><span><b>С трите тестета получаваш подарък:</b> 600 въпроса и задачи – по 200 по математика, литература и български език (интерактивен PDF за телефона, отделно 9,90&nbsp;€).</span></li>
           <li><svg><use href="#i-eye"/></svg><span><b>Плащаш след преглед.</b> Отваряш пратката, разглеждаш картите и едва тогава плащаш на куриера.</span></li>
           <li><svg><use href="#i-shield"/></svg><span><b>Имаш 30 дни гаранция.</b> Ако до 30 дни картите не помогнат на детето, връщаш ги и ние ти връщаме цената им.</span></li>
           <li><svg><use href="#i-truck"/></svg><span><b>Изпращаме до 1–2 работни дни</b> с Еконт или Спиди – до офис или до адрес.</span></li>

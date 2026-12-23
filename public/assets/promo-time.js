@@ -17,3 +17,11 @@ export const cells = (t) => [
   [two(t.minutes), "мин"],
   [two(t.seconds), "сек"],
 ];
+
+// The last day of an offer, said for the parents: „неделя, 27.12“ (by the clock in Bulgaria).
+export function dayOf(until) {
+  const d = new Date(until);
+  const part = (o) => new Intl.DateTimeFormat("bg-BG", { timeZone: "Europe/Sofia", ...o }).formatToParts(d);
+  const get = (type) => part({ day: "2-digit", month: "2-digit" }).find((p) => p.type === type).value;
+  return `${part({ weekday: "long" }).find((p) => p.type === "weekday").value}, ${get("day")}.${get("month")}`;
+}

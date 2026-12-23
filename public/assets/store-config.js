@@ -190,6 +190,8 @@ export const EXTRA_DECK = { price: 1490, store: { lit: 62, ezik: 63, mat: 64 } }
 // The one gift with the cards (Митко, 22.12.2026): the interactive PDF „600 въпроса и задачи“ with the three kinds (trio).
 // Its own product in the store costs 0 €; the same PDF is sold alone for 9,90 € (product 67) – never list 67 here.
 // The trio's own checkout lists the gift by itself; the cart checkout (trio + books or extra decks) adds it from here.
+// It ends on Sunday, 27.12.2026 (Митко, 23.12): the pages say it with a countdown (until.js, promo-bar.js) and stop by
+// themselves; the trio's own checkout lists the gift in ConvertBuilder – there it is taken out by hand.
 // The two older gifts are gone: „100 въпроса и задачи“ (69) and „Пробен изпит по БЕЛ – ноември“ (44).
-export const TRIO_GIFT = { until: "2099-12-31T23:59:59+02:00", store: [] };
+export const TRIO_GIFT = { until: "2026-12-27T23:59:59+02:00", store: [73] };
 export const ORDER_GIFT = [];

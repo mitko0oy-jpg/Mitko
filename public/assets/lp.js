@@ -16,6 +16,7 @@ import { motion } from "/assets/lp-motion.js";
 import "/assets/bundle.js";
 // the dated offer on top (with its countdown), where a page has one
 import "/assets/promo-bar.js";
+import { applyUntil } from "/assets/until.js";
 import { CHECKOUT, KASA, LADDER, PRICES, DELIVERY_FROM, FREE_SHIP_FROM } from "/assets/store-config.js";
 
 const scope = ROOT || document;
@@ -24,7 +25,7 @@ const $ = (s, r = scope) => r.querySelector(s);
 const $$ = (s, r = scope) => [...r.querySelectorAll(s)];
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // what is shown only until a date (data-until, e.g. the line for Christmas in the top strip) goes away after it
-for (const el of $$("[data-until]")) if (Date.now() > Date.parse(el.dataset.until)) el.remove();
+applyUntil(scope);
 const L = window.EB_LANDING || {};
 const set = L.store || {};
 const own = L.prices || {};
