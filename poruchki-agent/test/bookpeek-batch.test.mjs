@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {deskControl} from "../lib/desk-control.mjs";
 import {memoryStore} from "../lib/store.mjs";
-import {bookpeekDetails,bookpeekVars,bookpeekConfirmation,BOOKPEEK_TITLES} from "../lib/bookpeek-confirm.mjs";
+import {bookpeekDetails,bookpeekVars,bookpeekConfirmation,BOOKPEEK_TITLES,bookpeekDemoSample} from "../lib/bookpeek-confirm.mjs";
 import {BOOKPEEK_IDS,runBookpeekBatch} from "../lib/bookpeek-batch.mjs";
 import {initiationData} from "../lib/callback.mjs";
 import {runDueCalls,handleWebhook} from "../lib/engine.mjs";
@@ -146,4 +146,20 @@ test("destination and exact FAQ differ for home vs office, unknown SKU held",()=
   assert.match(text,/безплатна/);assert.match(text,/Не прави промени/);
   o.items=[{name:"неизвестен продукт",qty:1,price:19.9}];
   assert.equal(bookpeekDetails(o),null);
+});
+
+test("BookPeek says романа for one title and романите for multiple exact titles",()=>{
+  const o=order(ids[0],0);
+  const phr=()=>bookpeekConfirmation({script:"bookpeek-notify",variables:bookpeekVars(o,bookpeekDetails(o))}).response.conversation_config_override.agent.prompt.prompt;
+  assert.ok(phr().includes(`поръчката Ви на романа „${BOOKPEEK_TITLES[0]}“. Общата`));
+  o.items[0].qty=2;
+  assert.ok(phr().includes(`поръчката Ви на 2 броя от романа „${BOOKPEEK_TITLES[0]}“. Общата`));
+  o.items[0].name=BOOKPEEK_TITLES.slice(0,2).join(" + ");o.items[0].qty=1;
+  assert.ok(phr().includes(`поръчката Ви на романите „${BOOKPEEK_TITLES[0]}“ и „${BOOKPEEK_TITLES[1]}“. Общата`));
+  o.items[0].qty=2;
+  assert.ok(phr().includes(`поръчката Ви на романите „${BOOKPEEK_TITLES[0]}“ (2 броя) и „${BOOKPEEK_TITLES[1]}“ (2 броя). Общата`));
+  const demo=bookpeekDemoSample().response.conversation_config_override.agent.prompt.prompt;
+  assert.ok(demo.includes(`поръчката Ви на романите „${BOOKPEEK_TITLES[0]}“, „${BOOKPEEK_TITLES[1]}“ и „${BOOKPEEK_TITLES[2]}“. Общата`));
+  const v=bookpeekVars(o,bookpeekDetails(o));v.bookpeek_items="„неизвестен роман“";
+  assert.equal(bookpeekConfirmation({script:"bookpeek-notify",variables:v}),null);
 });
