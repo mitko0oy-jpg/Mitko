@@ -120,7 +120,8 @@ export async function orderForAgent(id: number) {
   // An office can have a different display name in the store and the courier directory.
   return { ...order, stillToCall:!check.hold, phoneStatus:check.status,
     deliveryType:o.delivery?.type || "", deliveryCourier:o.delivery?.courier || "",
-    officeId:String(o.delivery?.officeId || ""), currency:o.currency || "" };
+    officeId:String(o.delivery?.officeId || ""), currency:o.currency || "",
+    ...(o.shop==="bookpeek"?{callState:String(o.call?.state||""),callAttempts:Number(o.call?.attempts)||0}:{}) };
 }
 
 export async function ordersByPhone(phone: string, days = 45) {

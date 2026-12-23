@@ -1,7 +1,7 @@
 import {agentReady} from "./calls.mts";
 import {bad,env,forbidden,HttpError} from "./http.mts";
 
-const singleActions=new Set(["singlePreview","singleConfirm"]);
+const singleActions=new Set(["singlePreview","singleConfirm","bookpeekPreview","bookpeekConfirm","bookpeekStop"]);
 const operations=new Set(["status","change","inbox","inboxRead","inboxCopy","learning","learningChange","voicePreview","voiceDial",...singleActions]);
 export async function callControl(user:{role:string},input:any,send=fetch){
   if(user.role!=="admin" || !agentReady())throw forbidden("Управлението е само за собственик на фирма със свързан агент.");
@@ -14,7 +14,7 @@ export async function callControl(user:{role:string},input:any,send=fetch){
   const data=await res?.json().catch(()=>null);
   if(!res?.ok || !data?.result || typeof data.result!=="object"){
     if(res && [409,400].includes(res.status) && typeof data?.message==="string")throw new HttpError(res.status,"control",data.message.slice(0,240));
-    throw new HttpError(503,"control",input.action==="voiceDial"||input.action==="singleConfirm"?"Няма потвърждение за набиране. Изчакай, без да повтаряш заявката.":"Няма потвърден отговор от агента. Обнови таблото, за да провериш състоянието.");
+    throw new HttpError(503,"control",input.action==="voiceDial"||input.action==="singleConfirm"||input.action==="bookpeekConfirm"?"Няма потвърждение за набиране. Изчакай, без да повтаряш заявката.":"Няма потвърден отговор от агента. Обнови таблото, за да провериш състоянието.");
   }
   return data.result;
 }

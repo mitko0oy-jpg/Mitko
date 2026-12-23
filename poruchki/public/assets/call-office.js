@@ -84,7 +84,9 @@ function singleOrder(s) {
 }
 function queue(s,singlePosted) {
   const selected=singlePosted?null:singleOrder(s);
-  return `<section class="co-panel"><h3>Уговорени разговори</h3>${s.promises.map(p=>row("Поръчка № "+(p.label||"—"),date(p.when),esc(labels[p.status]))).join("")||'<p class="co-muted">Няма уговорени разговори.</p>'}</section>
+  const bp=s.bookpeek;
+  const bookpeek=bp? `<section class="co-panel"><h3>BookPeek · уведомяване за изпращане на 23.12</h3><p class="co-muted">Само предварително разрешените поръчки (${Number(bp.count)}). Запазени опити: ${Number(bp.attempted)}. Другите обаждания остават на пауза.</p>${bp.approved?(bp.stopped?"Спряно.":button("bookpeekStop","Спри оставащите уведомления")):button("bookpeekPreview","Преглед на уведомленията")}</section>`:"";
+  return bookpeek+`<section class="co-panel"><h3>Уговорени разговори</h3>${s.promises.map(p=>row("Поръчка № "+(p.label||"—"),date(p.when),esc(labels[p.status]))).join("")||'<p class="co-muted">Няма уговорени разговори.</p>'}</section>
   <section class="co-panel"><div class="co-row"><h3>Опашка</h3>${button("refresh","Обнови")}</div>
     ${s.queues.map(p=>row(labels[p.kind]+" · № "+(p.order||"—"),date(p.at)+" · опити "+p.attempts+(p.manual?" · ръчно заявено":""),esc(labels[p.state])+(p===selected?button("singlePreview","Преглед на обаждането за №"+selected.order):""))).join("")||'<p class="co-muted">Няма чакащи обаждания.</p>'}
     ${s.more?'<p class="co-muted">Във всеки списък се показват до 50 записа.</p>':""}
@@ -202,6 +204,30 @@ export function officeController(el,{go,attention,refreshAttention}){
         if(!target||!valid()||sending)return;
         const k=target.dataset.cmd;
         if(k==="refresh")return show(tab);
+        if(k==="bookpeekPreview"||k==="bookpeekStop"){
+          if(tab!=="opashka"||!s.bookpeek||target.disabled)return;
+          target.disabled=true;sending=true;
+          try{
+            const revision=s.revision;
+            if(k==="bookpeekStop"){
+              if(!await ask("Спиране на оставащите телефонни уведомления на BookPeek. Текущият разговор може да продължи.","Спри уведомленията")||!valid())return;
+              const result=await request({action:"bookpeekStop",revision,confirmed:true});
+              if(result?.changed!==true)throw Error("Няма потвърдено спиране. Обнови таблото.");
+              if(valid())await show(tab,"Оставащите уведомления са спрени.");
+            }else{
+              const preview=await request({action:"bookpeekPreview",revision});
+              if(!valid())return;
+              if(!preview?.eligible||typeof preview.summary!=="string"||!/^[a-f0-9]{64}$/.test(preview.permit||""))throw Error("Невалиден преглед. Не е започнато.");
+              if(!await ask(preview.summary,"Потвърждавам наличност и изпращане днес; разрешавам един опит")||!valid())return;
+              flash.textContent="Записвам разрешението. Не повтаряй заявката.";
+              const result=await request({action:"bookpeekConfirm",revision,permit:preview.permit,confirmed:true,dispatchConfirmed:true});
+              if(result?.approved!==true)throw Error("Няма потвърдено разрешение. Обнови таблото, без да повтаряш заявката.");
+              if(valid())await show(tab,"Разрешени са "+result.eligible+" уведомления на BookPeek. Един опит на поръчка; другите магазини остават спрени.");
+            }
+          }catch(e){if(valid()){flash.innerHTML=err(e);flash.scrollIntoView({block:"nearest"})}}
+          finally{sending=false;if(valid())target.disabled=false}
+          return;
+        }
         if(k==="singlePreview"){
           if(tab!=="opashka"||singlePosted||target.disabled||!singleOrder(s))return;
           target.disabled=true;sending=true;
