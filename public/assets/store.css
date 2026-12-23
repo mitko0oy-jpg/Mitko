@@ -396,8 +396,14 @@ img.logo{width:auto;max-width:none}
 .snav-phone svg{flex:none;width:34px;height:34px;padding:7px;border-radius:50%;background:rgba(255,255,255,.22)}
 .snav-phone small{display:block;font-size:11.5px;font-weight:700;opacity:.9;letter-spacing:.02em}
 .icon-btn .ib-label{display:none}
-@media (max-width:1600px){.snav .nav-links a{padding:10px 6px;font-size:14.5px}}
-@media (max-width:1240px){.snav .nav-links{display:none}.menu-btn{display:inline-grid}.snav .brand{margin-right:auto}}
+/* nine links, the phone and the cart on one row: the row is wider than the page, on laptops the links are smaller and
+   without „хит“/„ново“, and below 1300px there is the menu button – the phone and the cart never leave the screen */
+.snav .snav-row{width:min(1700px,100% - 32px);max-width:none}
+.snav .nav-links a{white-space:nowrap}
+.snav .nav-cta{flex:none}
+@media (max-width:1760px){.snav .nav-links a{padding:10px 6px;font-size:14.5px}}
+@media (max-width:1480px){.snav .nav-links .nav-hit{display:none}}
+@media (max-width:1300px){.snav .nav-links{display:none}.menu-btn{display:inline-grid}.snav .brand{margin-right:auto}}
 @media (max-width:760px){
   .snav-phone{padding:0;width:46px;height:46px;justify-content:center;box-shadow:none}
   .snav-phone span{display:none}

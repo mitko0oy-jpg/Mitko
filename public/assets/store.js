@@ -160,7 +160,7 @@ const NAV = [
   ["izpiti", "Пробни изпити", "new"],
   ["dosieta", "Досиета"],
   ["trenazhor", "Тренажор"],
-  ["dzi", "ДЗИ"],
+  ["dzi", "ДЗИ 12. клас"],
   ["shkoli", "За училища"],
 ];
 const href = (key, hash = "") => esc((LINKS[key] || "/") + hash);
