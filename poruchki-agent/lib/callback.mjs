@@ -54,9 +54,9 @@ const restricted=p=>["carcheck-confirm","edubel-confirm","bookpeek-notify","book
 const hash=v=>createHash("sha256").update(JSON.stringify(v)).digest("hex");
 // If a restricted callback cannot be positively bound, don't fall through to a
 // different store's greeting, expose order details, or invoke the inbound tools.
-export const neutralCallback=()=>({response:{type:"conversation_initiation_client_data",dynamic_variables:{},
+export const neutralCallback=(diagnostic="restricted-neutral")=>({response:{type:"conversation_initiation_client_data",dynamic_variables:{},
   conversation_config_override:{agent:{first_message:"Извинете, в момента има технически проблем с връзката. Приятен ден!",language:"bg",
-    prompt:{prompt:"Технически проблем с връзката. Не споменавай магазин, клиент или поръчка. Не разкривай данни, не използвай никакви инструменти, не задавай въпроси и приключи учтиво."}}}},orderKey:null});
+    prompt:{prompt:"Технически проблем с връзката. Не споменавай магазин, клиент или поръчка. Не разкривай данни, не използвай никакви инструменти, не задавай въпроси и приключи учтиво."}}}},orderKey:null,diagnostic});
 
 
 /** Every dynamic variable value must be a string (or number/boolean) for ElevenLabs. */
@@ -141,11 +141,20 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
   const lineSide = !digits || digits === phoneDigits(ownNumber) || !digits.startsWith("359");
   if (!pending && lineSide) {
     let newest = null;
+    const active=[];
     for (const { key: k } of (await store.list({ prefix: "pending/" })).blobs) {
       const p = await store.get(k, { type: "json" });
-      if(restricted(p)&&now-new Date(p.at)<PENDING_TTL_MIN*60_000)return neutralCallback();
-      if (p && now - new Date(p.at) < 3 * 60_000 && (!newest || p.at > newest.p.at)) newest = { k, p };
+      const age=p?now-new Date(p.at):Infinity;
+      if(p&&Number.isFinite(age)&&age>=0&&age<PENDING_TTL_MIN*60_000)active.push({k,p});
+      if (p && Number.isFinite(age)&&age>=0&&age<3*60_000 && (!newest || p.at > newest.p.at)) newest = { k, p };
     }
+    const test=await store.get("bookpeek-private-test",{type:"json"});
+    // Only the fixed synthetic owner rehearsal may bind to a unique recent bridge.
+    // No customer order can use this fallback.
+    if(active.length===1&&active[0].p.script==="bookpeek-demo")
+      return bindRestricted({store,key:active[0].k,pending:active[0].p,body,now,digits,exact:false,lineSide,demoBridge:true});
+    if(active.some(({p})=>restricted(p)))return neutralCallback("restricted-ambiguous-bridge");
+    if(test?.until>+now)return neutralCallback("bookpeek-demo-bridge-already-used-or-missing");
     if (newest) ({ k: key, p: pending } = newest);
   }
   if(restricted(pending))return bindRestricted({store,key,pending,body,now,digits,exact,lineSide});
@@ -220,18 +229,46 @@ export async function initiationData({ store, body, outboundScript, ownNumber = 
   return recordAnswer(store, orderKey, body, now, response);
 }
 
-async function bindRestricted({store,key,pending,body,now,digits,exact,lineSide}){
+const stable=value=>value&&typeof value==="object"
+  ? Array.isArray(value)?value.map(stable):Object.fromEntries(Object.keys(value).sort().map(k=>[k,stable(value[k])]))
+  : value;
+const canonical=value=>JSON.stringify(stable(value));
+const digestText=text=>createHash("sha256").update(String(text)).digest("hex");
+
+async function bindRestricted({store,key,pending,body,now,digits,exact,lineSide,demoBridge=false}){
   const age=now-new Date(pending.at);
-  if(pending.consumed||!exact||lineSide||!Number.isFinite(age)||age<0||age>PENDING_TTL_MIN*60_000||
-     !body?.conversation_id||typeof body.conversation_id!=="string")return neutralCallback();
+  if(pending.consumed||!Number.isFinite(age)||age<0||age>PENDING_TTL_MIN*60_000||
+     !body?.conversation_id||typeof body.conversation_id!=="string")return neutralCallback("restricted-invalid-age-or-conversation");
   if(pending.script==="bookpeek-demo"){
-    const demo=bookpeekDemo(pending), current=await store.getWithMetadata(key,{type:"json"});
-    if(!demo||!current||hash(current.data)!==hash(pending))return neutralCallback();
-    if(!(await store.setJSON(key,{...pending,consumed:true},{onlyIfMatch:current.etag})).modified)return neutralCallback();
-    await store.setJSON(restrictedKey(digits),{at:now.toISOString()});
+    const demo=bookpeekDemo(pending);
+    if(!demo)return neutralCallback("bookpeek-demo-invalid-fixed-sample");
+    const direct=exact&&key===pendingKey(digits);
+    const bridge=demoBridge&&!exact&&lineSide;
+    if(!direct&&!bridge)return neutralCallback("bookpeek-demo-no-match");
+    const ownerDigits=String(key).match(/^pending\/(359\d{8,9})$/)?.[1];
+    const [current,marker,settings]=await Promise.all([
+      store.getWithMetadata(key,{type:"json"}),
+      store.getWithMetadata("bookpeek-private-test",{type:"json"}),
+      store.get("meta/settings",{type:"json"})]);
+    const m=marker?.data;
+    if(!ownerDigits||!m||m.state!=="ready"||m.recipientHash!==digestText(ownerDigits)||
+       !Number.isFinite(m.startedAt)||!Number.isFinite(m.until)||m.startedAt>+now||m.until<=+now||
+       age>5*60_000||+now-m.startedAt>5*60_000||
+       +new Date(pending.at)<m.startedAt||+new Date(pending.at)-m.startedAt>60000||
+       settings?.paused!==true||m.verifiedMode!=="off"||(settings.mode||"")!==m.settingsMode)
+      return neutralCallback("bookpeek-demo-owner-marker-or-pause");
+    if(!current||canonical(current.data)!==canonical(pending))
+      return neutralCallback("bookpeek-demo-pending-changed");
+    if(!(await store.setJSON(key,{...pending,consumed:true},{onlyIfMatch:current.etag})).modified)
+      return neutralCallback("bookpeek-demo-already-consumed");
+    if(!(await store.setJSON("bookpeek-private-test",{...m,state:"connected",conversationHash:digestText(body.conversation_id)},
+      {onlyIfMatch:marker.etag})).modified)return neutralCallback("bookpeek-demo-marker-changed");
+    await store.setJSON(restrictedKey(ownerDigits),{at:now.toISOString()});
     await store.delete(key);
-    return demo;
+    return {...demo,diagnostic:bridge?"bookpeek-demo-bridge-bound":"bookpeek-demo-exact-bound"};
   }
+  // Real orders never rely on the caller-ID fallback, including BookPeek.
+  if(!exact||lineSide)return neutralCallback("restricted-real-order-exact-required");
   const v=pending.variables||{},orderKey=v.order_key;
   const edu=pending.script==="edubel-confirm",book=pending.script==="bookpeek-notify";
   const intended=book?bookpeekConfirmation(pending):edu?eduSingleConfirmation(pending):carCheckConfirmation(pending);

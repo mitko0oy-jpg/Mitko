@@ -40,7 +40,7 @@ async function approve(f){
   return body;
 }
 
-test("owner demo has no real order, exact caller only, no CRM/result",async()=>{
+test("owner demo uses a unique recent synthetic bridge, reordered fields, no CRM/result",async()=>{
   const f=await fixture(false);
   const s={scenario:"bookpeek",voice:"alexandra"};
   const preview=await deskControl(f.deps,{action:"voicePreview",...s},clock);
@@ -50,16 +50,47 @@ test("owner demo has no real order, exact caller only, no CRM/result",async()=>{
   assert.equal(r.started,true);assert.equal(f.calls[0].to,f.deps.config.testPhone);
   await assert.rejects(deskControl(f.deps,request,clock));
   const digits=f.calls[0].to.slice(1);
-  await f.store.setJSON("pending/"+digits,{...f.calls[0],at:now.toISOString()});
-  const wrong=await initiationData({store:f.store,body:{caller_id:"+442045775777",conversation_id:"bad"},now});
-  assert.equal(wrong.orderKey,null);assert.doesNotMatch(wrong.response.conversation_config_override.agent.first_message,/Здравец|BookPeek/);
-  const res=await initiationData({store:f.store,body:{caller_id:f.calls[0].to,conversation_id:"demo"},now:new Date(+now+4*60000)});
+  const reordered=Object.fromEntries(Object.entries(f.calls[0].variables).reverse());
+  await f.store.setJSON("pending/"+digits,{...f.calls[0],variables:reordered,at:now.toISOString()});
+  const wrong=await initiationData({store:f.store,body:{caller_id:"+359877000001",conversation_id:"bad"},now});
+  assert.equal(wrong.orderKey,null);assert.doesNotMatch(wrong.response.conversation_config_override.agent.first_message,/BookPeek/);
+  const res=await initiationData({store:f.store,body:{caller_id:"+442045775777",conversation_id:"demo"},now:new Date(+now+33000)});
+  assert.equal(res.diagnostic,"bookpeek-demo-bridge-bound");
   assert.equal(res.orderKey,"test"); assert.equal(res.response.dynamic_variables.private_voice_test,"yes");
   assert.match(res.response.conversation_config_override.agent.prompt.prompt,/24 декември.*ако графикът позволява/);
   await handleWebhook(f.deps,{type:"post_call_transcription",data:{conversation_id:"demo",conversation_initiation_client_data:res.response}},now);
   assert.equal(f.reports.length,0);
-  assert.equal(await f.store.get("bookpeek-private-test",{type:"json"}),null);
+  assert.equal((await f.store.get("bookpeek-private-test",{type:"json"})).state,"finished");
+  const duplicate=await initiationData({store:f.store,body:{caller_id:"+442045775777",conversation_id:"late"},now:new Date(+now+60000)});
+  assert.equal(duplicate.orderKey,null);assert.equal(duplicate.diagnostic,"bookpeek-demo-bridge-already-used-or-missing");
   assert.deepEqual(await f.store.get("meta/settings",{type:"json"}),settings);
+});
+test("owner demo rejects stale, ambiguous, altered or unapproved bridge; exact owner still works",async()=>{
+  async function demoFixture(){
+    const f=await fixture(false),s={scenario:"bookpeek",voice:"alexandra"};
+    const p=await deskControl(f.deps,{action:"voicePreview",...s},clock);
+    await deskControl(f.deps,{action:"voiceDial",...s,permit:p.permit},clock);
+    const digits=f.calls[0].to.slice(1);
+    await f.store.setJSON("pending/"+digits,{...f.calls[0],at:now.toISOString()});
+    return {...f,digits};
+  }
+  for(const change of [
+    f=>f.store.setJSON("pending/359888111111",{script:"feedback",at:now.toISOString()}),
+    f=>f.store.delete("bookpeek-private-test"),
+    async f=>{const m=await f.store.get("bookpeek-private-test",{type:"json"});await f.store.setJSON("bookpeek-private-test",{...m,recipientHash:"wrong"})},
+    async f=>{const p=await f.store.get("pending/"+f.digits,{type:"json"});p.variables.bookpeek_total="42.00";await f.store.setJSON("pending/"+f.digits,p)},
+    f=>f.store.setJSON("meta/settings",{paused:false,mode:"off"})
+  ]){
+    const f=await demoFixture();await change(f);
+    const r=await initiationData({store:f.store,body:{caller_id:"+442045775777",conversation_id:"bad"},now:new Date(+now+33000)});
+    assert.equal(r.orderKey,null);assert.doesNotMatch(r.response.conversation_config_override.agent.first_message,/BookPeek|Здравец/);
+  }
+  const f=await demoFixture();
+  const stale=await initiationData({store:f.store,body:{caller_id:"+442045775777",conversation_id:"stale"},now:new Date(+now+6*60000)});
+  assert.equal(stale.orderKey,null);
+  const g=await demoFixture();
+  const res=await initiationData({store:g.store,body:{caller_id:g.calls[0].to,conversation_id:"owner"},now:new Date(+now+4*60000)});
+  assert.equal(res.orderKey,"test");assert.equal(res.diagnostic,"bookpeek-demo-exact-bound");
 });
 test("no release or approval means no dial; approval allows only allowlisted once",async()=>{
   const f=await fixture();

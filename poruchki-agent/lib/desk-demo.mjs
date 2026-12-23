@@ -131,7 +131,12 @@ export async function deskDemo(deps, input, clock = () => new Date()) {
   if (policy!==await stops() || !await bookpeekSafe() || !fresh() || !(await store.setJSON(key, { used:true }, { onlyIfMatch:prior.etag })).modified) fail(expired);
   // Never retry after an indeterminate response or release the shared line early.
   try {
-    if(scenario==="bookpeek")await store.setJSON("bookpeek-private-test",{until:clock().getTime()+15*60_000});
+    if(scenario==="bookpeek"){
+      const startedAt=clock().getTime();
+      await store.setJSON("bookpeek-private-test",{startedAt,until:startedAt+15*60_000,state:"ready",
+        recipientHash:createHash("sha256").update(to.replace(/\D/g,"")).digest("hex"),
+        settingsMode:(await getSettings(store)).mode||"", verifiedMode:"off"});
+    }
     const result = await deps.call({ to, variables, script });
     if (result?.route === "zadarma") return { started:true };
   } catch { /* No provider details or phone numbers in user-visible errors. */ }

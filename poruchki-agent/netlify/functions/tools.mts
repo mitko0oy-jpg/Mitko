@@ -17,7 +17,8 @@ export default async (req: Request, context: Context) => {
   try {
     // The agents share a phone line and tool URLs. The BookPeek dispatch script
     // must not read other orders, quote the health catalogue or create any order.
-    if((await deps.store.get("bookpeek-private-test",{type:"json"}))?.until>Date.now())
+    const privateBookpeek=await deps.store.get("bookpeek-private-test",{type:"json"});
+    if(privateBookpeek?.until>Date.now()&&privateBookpeek?.state!=="finished")
       return Response.json({ok:false,error:"Инструментите не са разрешени при учебен разговор на BookPeek."});
     for(const {key} of (await deps.store.list({prefix:"order/bookpeek/"})).blobs){
       const o=await deps.store.get(key,{type:"json"});

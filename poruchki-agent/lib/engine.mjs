@@ -1,5 +1,6 @@
 // The calling loop: pick up new orders, call when due, apply results.
 // All I/O comes in through arguments, so this file is testable with fakes.
+import { createHash } from "node:crypto";
 import { purgeCalled,declinedCalls,rememberCalled } from "./feedback-callbacks.mjs";
 import { saveReview, purgeReviews } from "./coach.mjs";
 import { normalizePhoneBG, moneyBG, itemsTextBG, inCallingHours, sofiaNow, formalNameBG } from "./format.mjs";
@@ -295,8 +296,12 @@ export async function runDueCalls(/** @type {Deps} */ deps, now = new Date()) {
 export async function handleWebhook(/** @type {Deps} */ deps, payload, now = new Date()) {
   // Test recordings never reach the order, Telegram, the CRM or the coach.
   if (privatePickupTest(payload?.data?.conversation_initiation_client_data?.dynamic_variables)){
-    if(payload.data.conversation_initiation_client_data.dynamic_variables.bookpeek_demo==="yes")
-      await deps.store.delete("bookpeek-private-test");
+    if(payload.data.conversation_initiation_client_data.dynamic_variables.bookpeek_demo==="yes"){
+      const m=await deps.store.getWithMetadata("bookpeek-private-test",{type:"json"});
+      const conversationHash=createHash("sha256").update(String(payload.data.conversation_id||"")).digest("hex");
+      if(m?.data?.state==="connected"&&m.data.conversationHash===conversationHash)
+        await deps.store.setJSON("bookpeek-private-test",{...m.data,state:"finished"},{onlyIfMatch:m.etag});
+    }
     return { pickup: "private test" };
   }
   const ctx = {};

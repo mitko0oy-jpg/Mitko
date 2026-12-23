@@ -25,7 +25,7 @@ export default async (req: Request, context: Context) => {
     const lessons = await getLessons(store).catch(() => []);
     const feedbackRules = await getFbRules(store).catch(() => []);
     const settings = await getSettings(store).catch(() => ({}));
-    const { response, orderKey } = await initiationData({
+    const { response, orderKey, diagnostic } = await initiationData({
       store,
       body,
       outboundScript: loader,
@@ -43,13 +43,13 @@ export default async (req: Request, context: Context) => {
       persona: response.dynamic_variables?.persona || null,
       lessons: lessons.length,
       orderKey,
-      from: String(body?.caller_id || "").replace(/\d{4}$/, "****"), // which line Zadarma shows, without the full number
+      ...(diagnostic ? { diagnostic } : {}), // reason only, no caller identifier
       conversation: body?.conversation_id || null,
     }));
     return Response.json(response);
   } catch (err) {
     // A technical failure must not select a different shop or reveal client data.
-    console.error("el-init", err);
+    console.error("el-init technical error, neutral response");
     return Response.json(neutralCallback().response);
   }
 };

@@ -87,9 +87,10 @@ export function bookpeekDemoSample(){
   const {first_message:first}=intended.response.conversation_config_override.agent;
   return {variables,script:"bookpeek-demo",first,description:"BookPeek · Примерен комплект от трите романа, офис на Спиди, безплатна доставка, общо 39,90 €. Само към тестовия номер, без клиентски данни, без SMS, без товарителница.",response:{...intended.response,dynamic_variables:variables}};
 }
+const sortedFields=vars=>JSON.stringify(Object.entries(vars||{}).sort(([a],[b])=>a.localeCompare(b)));
 export function bookpeekDemo(pending){
   const sample=bookpeekDemoSample();
   if(pending?.script!==sample.script||pending.agentId||
-     JSON.stringify(pending.variables)!==JSON.stringify(sample.variables))return null;
+     sortedFields(pending.variables)!==sortedFields(sample.variables))return null;
   return {orderKey:"test",response:sample.response};
 }
