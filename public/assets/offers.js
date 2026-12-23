@@ -94,7 +94,7 @@ function build(box, i) {
         <span class="of-flag">Най-изгодно</span>
         <label class="of-main">${radio(3)}${pic([DECK, ...others])}
           <span class="of-t"><b>Трите тестета <i class="of-off">−${off(3)}%</i></b><small>${all} · ${total} карти</small>
-            <span class="of-perks"><span>${ICON.truck}Безплатна доставка</span>${giftNow() ? `<span>${ICON.gift}Подарък: 600 въпроса и задачи (PDF)</span>` : ""}</span>
+            <span class="of-perks"><span>${ICON.truck}Безплатна доставка</span>${giftNow() ? `<span>${ICON.gift}Подарък: интерактивно приложение с 600 въпроса</span>` : ""}</span>
           </span>
           <span class="of-p"><b>${eur(LADDER[3])}</b><s>${eur(3 * one)}</s></span>
         </label>

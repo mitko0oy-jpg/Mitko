@@ -59,7 +59,6 @@ svg{flex:none}
 .ln-ann-track{display:flex;width:max-content;animation:ln-marq 46s linear infinite}
 .ln-ann span{display:flex;align-items:center;gap:8px;padding:11px 22px;white-space:nowrap;color:var(--cr-2)}
 .ln-ann b{color:var(--gold-xl)}
-.ln-ann i{font-style:normal}
 .ln-ann svg{width:17px;height:17px;color:var(--gold-l)}
 @keyframes ln-marq{to{transform:translateX(-50%)}}
 @media (min-width:1100px){.ln-ann-track{width:100%;justify-content:center;animation:none}.ln-ann span[aria-hidden]{display:none}}

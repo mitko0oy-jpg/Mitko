@@ -104,7 +104,7 @@ function marks() {
 // checkout ConvertBuilder's editor does not show the bumps, so this one is hidden here.
 // With the trio the 600 questions are a gift in the cart, so no questions are sold next to it either.
 function bumps() {
-  const gift = [...document.querySelectorAll(".payment-step-wrapper .cart-row h4")].some((h) => /подарък: 600 въпроса/i.test(h.textContent));
+  const gift = [...document.querySelectorAll(".payment-step-wrapper .cart-row h4")].some((h) => /^\s*подарък.*600 въпроса/i.test(h.textContent));
   for (const b of document.querySelectorAll(".payment-step-wrapper .bump-wrapper")) {
     const title = b.querySelector(".bump-title")?.textContent || "";
     const off = /пробна матура/i.test(title) || (gift && /[26]00 въпроса/i.test(title));

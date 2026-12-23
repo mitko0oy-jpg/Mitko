@@ -59,11 +59,11 @@ test("the bar says the offer, the gift and until when, and counts down to the en
     assert.equal(bars.length, DECKS.includes(p) ? 2 : 1, p);
     for (const bar of bars) {
       assert.match(bar, /data-promo-until="gift"/, p);
-      assert.match(bar, /подарък 600 въпроса и задачи/, p);
+      assert.match(bar, /подарък интерактивно приложение<\/b> с 600 въпроса/, p);
       assert.match(bar, /безплатна доставка/, p);
       assert.ok(bar.includes(`<span data-gift-day>${day}</span>`), `${p}: the written day is not the day of TRIO_GIFT.until (${day})`);
     }
-    assert.match(bars.at(-1), /Какъв е подаръкът/, p);
+    assert.match(bars.at(-1), /Какво има в приложението.*PDF файл/, p);
   }
 });
 
@@ -73,7 +73,7 @@ test("every other word about the gift goes away with it", async () => {
     let html = read(`public/magazin/${p}/index.html`);
     for (const bar of barsOf(html)) html = html.replace(bar, "");
     // each line with the 600 questions is inside an element with data-until="gift"
-    for (const line of html.split("\n").filter((l) => /600 въпроса/.test(l))) assert.match(line, /data-until="gift"[^\n]*600 въпроса/, `${p}: ${line.trim().slice(0, 120)}`);
+    for (const line of html.split("\n").filter((l) => /600 въпроса|подарък интерактивно/i.test(l))) assert.match(line, /data-until="gift"[^\n]*(600 въпроса|интерактивно)/, `${p}: ${line.trim().slice(0, 120)}`);
     assert.ok(!html.includes("data-gift-day") || html.includes(`<span data-gift-day>${dayOf(TRIO_GIFT.until)}</span>`), p);
   }
 });
@@ -82,7 +82,7 @@ test("the built blocks carry the same bar", () => {
   for (const b of ["literatura", "balgarski-ezik", "matematika", "nachalo", "komplekt", "produkti"]) {
     const bars = barsOf(read(`landing/edubel-bg/${b}.html`));
     assert.ok(bars.length, `${b}: no offer bar in the built block`);
-    for (const bar of bars) assert.match(bar, /подарък 600 въпроса и задачи/, b);
+    for (const bar of bars) assert.match(bar, /подарък интерактивно приложение<\/b> с 600 въпроса/, b);
   }
 });
 
