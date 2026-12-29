@@ -1,11 +1,11 @@
 {
- "sk": {"title": "Ďakujeme za objednávku", "h1": "Ďakujeme za <em>vašu objednávku!</em>", "sub": "Objednávku sme prijali. Čoskoro vám zavoláme, aby sme ju potvrdili.",
+ "sk": {"title": "Ďakujeme za objednávku", "h1": "Ďakujeme za <em>vašu objednávku!</em>", "sub": "Objednávku sme prijali. Balík vám čoskoro odošleme.",
   "tl": [["Prijatá", "práve teraz"], ["Balíme", "a odosielame"], ["Kuriér doručí", "do 3–5 pracovných dní"], ["Platíte", "až pri prevzatí"]],
   "h2": "Kým balík príde: ako krém používať",
   "li": ["Miesto umyte a osušte – krém sa nanáša na čistú a suchú pokožku.", "Stačí množstvo veľkosti hrášku. Naneste tenkú vrstvu.", "Jemne vmasírujte krúživými pohybmi, ráno a večer."],
   "note": "Pred prvým použitím krém vyskúšajte na malej ploche a počkajte 24 hodín. Len na vonkajšie použitie. Pri alergii na včelie produkty sa najprv poraďte s lekárom. Nenanášajte na poranenú pokožku ani do okolia očí.",
   "mail": "Máte otázku? Napíšte nám na", "foot": "© 2026 BeeVenom · Kozmetický prípravok. Nie je liek."},
- "cs": {"title": "Děkujeme za objednávku", "h1": "Děkujeme za <em>vaši objednávku!</em>", "sub": "Objednávku jsme přijali. Brzy vám zavoláme, abychom ji potvrdili.",
+ "cs": {"title": "Děkujeme za objednávku", "h1": "Děkujeme za <em>vaši objednávku!</em>", "sub": "Objednávku jsme přijali. Balíček vám brzy odešleme.",
   "tl": [["Přijatá", "právě teď"], ["Balíme", "a odesíláme"], ["Kurýr doručí", "do 3–5 pracovních dnů"], ["Platíte", "až při převzetí"]],
   "h2": "Než balík dorazí: jak krém používat",
   "li": ["Místo umyjte a osušte – krém se nanáší na čistou a suchou pokožku.", "Stačí množství velikosti hrášku. Naneste tenkou vrstvu.", "Jemně vmasírujte krouživými pohyby, ráno a večer."],
