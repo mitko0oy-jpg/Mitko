@@ -2918,6 +2918,20 @@ if (page === 'upsell' || page === 'downsell') renderUpsell();
 if (page === 'koja') track('ViewContent', { content_ids: ['skin'], content_type: 'product', value: P('skin').price, currency: 'EUR', content_name: P('skin').shortName });
 bindAddButtons();
 tickCountdowns(); setInterval(tickCountdowns, 1000);
+// Долната лента с „Поръчай“ на телефон (гелът и другите продукти – .sp-sticky, спреят – .srp-float) стои над съобщението за
+// бисквитки на ConvertBuilder (#cookie-disclaimer-box): при първо влизане то я закриваше цялата (29.12.2026).
+// Щом го затворят, лентата слиза на мястото си. Страницата на крема за кожа има същото в koja.js.
+if (page === 'product' || document.querySelector('.srp-float')) (() => {
+  let seen = false, tries = 0;
+  const id = setInterval(() => {
+    const box = document.getElementById('cookie-disclaimer-box');
+    let h = box && getComputedStyle(box).visibility !== 'hidden' ? Math.max(0, Math.round(innerHeight - box.getBoundingClientRect().top)) : 0;
+    if (h > innerHeight / 2) h = 0;
+    document.querySelectorAll('.sp-sticky, .srp-float').forEach(b => { b.style.bottom = h ? h + 'px' : ''; });
+    if (h) seen = true;
+    else if (seen || ++tries > 50) clearInterval(id);
+  }, 400);
+})();
 // броят в количката (магазинът се зарежда малко след страницата)
 (function count(n) {
   if (cbReady()) Cart.get().then(o => { updateCount(o); refreshMobileBar(); });
