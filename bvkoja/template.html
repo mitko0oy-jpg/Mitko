@@ -2,8 +2,8 @@
 <div class="kj-call"><a href="#kj-oferti">{{strip}}</a><span aria-hidden="true" class="kj-call__bar"></span></div>
 
 <section class="kj-hero">
-<div aria-hidden="true" class="kj-garland" data-kj-xmas=""><i></i><i></i></div>
-<div aria-hidden="true" class="kj-snow" data-kj-xmas=""><i style="--x:4%;--y:9%;--s:6px;--d:14s;--t:-1s;--w:16px"></i><i style="--x:11%;--y:31%;--s:4px;--d:18s;--t:-9s;--w:-12px"></i><i style="--x:19%;--y:5%;--s:5px;--d:16s;--t:-5s;--w:22px"></i><i style="--x:27%;--y:44%;--s:7px;--d:13s;--t:-11s;--w:-18px"></i><i style="--x:36%;--y:14%;--s:4px;--d:19s;--t:-3s;--w:10px"></i><i style="--x:44%;--y:58%;--s:6px;--d:15s;--t:-7s;--w:-8px"></i><i style="--x:53%;--y:3%;--s:5px;--d:17s;--t:-12s;--w:20px"></i><i style="--x:61%;--y:37%;--s:4px;--d:20s;--t:-2s;--w:-14px"></i><i style="--x:69%;--y:12%;--s:7px;--d:14s;--t:-8s;--w:12px"></i><i style="--x:77%;--y:51%;--s:5px;--d:16s;--t:-4s;--w:-20px"></i><i style="--x:84%;--y:22%;--s:4px;--d:18s;--t:-13s;--w:16px"></i><i style="--x:91%;--y:6%;--s:6px;--d:15s;--t:-6s;--w:-10px"></i><i style="--x:96%;--y:40%;--s:5px;--d:19s;--t:-10s;--w:8px"></i><i style="--x:15%;--y:66%;--s:4px;--d:17s;--t:-14s;--w:14px"></i></div>
+
+
 <div aria-hidden="true" class="kj-hero__glow kj-hero__glow--a"></div>
 <div aria-hidden="true" class="kj-hero__glow kj-hero__glow--b"></div>
 <div aria-hidden="true" class="kj-hero__comb"></div>
@@ -36,12 +36,42 @@
 <li>{{t017}}</li>
 <li>{{t018}}</li>
 </ul>
-<p class="kj-xmas" data-kj-xmas=""><b>{{t019}}</b><span>{{t020}}</span></p>
 <div class="kj-btns kj-btns--one">
 
-<a class="kj-btn" href="#kj-oferti">{{t021}}</a>
+<a class="kj-btn" href="#kj-oferti">{{t019}}</a>
 </div>
-<p class="kj-hero__facts"><span>{{t022}}</span><span>{{t023}}</span><span>{{t024}}</span></p>
+<p class="kj-hero__facts"><span>{{t020}}</span><span>{{t021}}</span><span>{{t022}}</span></p>
+</div>
+</div>
+</section>
+
+<section class="kj-offers kj-sheet" id="kj-oferti">
+<div class="kj-wrap">
+<h2>{{t023}}</h2>
+<div class="kj-pick" data-kj-pick="">
+<div class="kj-pick__stage">
+<img alt="{{t024}}" data-kj-shot="p1" height="720" loading="lazy" src="{{cfg:img_p1}}" width="1200"/>
+<img alt="{{t025}}" class="on" data-kj-shot="p2" height="720" src="{{cfg:img_p2}}" width="1200"/>
+<img alt="{{t026}}" data-kj-shot="p3" height="720" loading="lazy" src="{{cfg:img_p3}}" width="1200"/>
+<img alt="{{t027}}" data-kj-shot="p4" height="720" loading="lazy" src="{{cfg:img_p4}}" width="1200"/>
+</div>
+<div>
+<div aria-label="{{t028}}" class="kj-pick__rows" role="radiogroup">
+<label class="kj-pick__row"><input data-kj-label="{{t029}}" data-kj-price="{{t030}}" data-kj-to="{{cfg:url_order}}?p=1" name="kj-pack" type="radio" value="p1"/><span aria-hidden="true" class="kj-pick__dot"></span><span><span class="kj-pick__name">{{t031}}</span><span class="kj-pick__sub">{{t032}}</span></span><span class="kj-pick__price"><b>{{t033}}</b></span></label>
+<label class="kj-pick__row kj-pick__row--top"><span class="kj-pick__flag">{{t034}}</span><input checked="" data-kj-label="{{t035}}" data-kj-price="{{t036}}" data-kj-to="{{cfg:url_order}}?p=2" name="kj-pack" type="radio" value="p2"/><span aria-hidden="true" class="kj-pick__dot"></span><span><span class="kj-pick__name">{{t037}}</span><span class="kj-pick__sub">{{t038}}</span></span><span class="kj-pick__price"><b>{{t039}}</b><s>{{t040}}</s></span></label>
+<label class="kj-pick__row"><input data-kj-label="{{t041}}" data-kj-price="{{t042}}" data-kj-to="{{cfg:url_order}}?p=3" name="kj-pack" type="radio" value="p3"/><span aria-hidden="true" class="kj-pick__dot"></span><span><span class="kj-pick__name">{{t043}}</span><span class="kj-pick__sub">{{t044}}</span></span><span class="kj-pick__price"><b>{{t045}}</b><s>{{t046}}</s></span><span class="kj-pick__perks"><span>{{t047}}</span></span></label>
+<label class="kj-pick__row"><input data-kj-label="{{t048}}" data-kj-price="{{t049}}" data-kj-to="{{cfg:url_order}}?p=4" name="kj-pack" type="radio" value="p4"/><span aria-hidden="true" class="kj-pick__dot"></span><span><span class="kj-pick__name">{{t050}}</span><span class="kj-pick__sub">{{t051}}</span></span><span class="kj-pick__price"><b>{{t052}}</b><s>{{t053}}</s></span><span class="kj-pick__perks"><span>{{t054}}</span></span></label>
+</div>
+<div class="kj-pick__buy">
+<button class="kj-btn kj-btn--block" data-kj-buy="" type="button">{{t055}}</button>
+<p class="kj-pick__ship">{{t056}}</p>
+
+</div>
+<div class="kj-gift">
+<img alt="{{t057}}" height="640" loading="lazy" src="{{cfg:img_gift}}" width="640"/>
+<p>{{t058}}</p>
+</div>
+</div>
 </div>
 </div>
 </section>
@@ -49,30 +79,30 @@
 <section class="kj-story">
 <div class="kj-wrap">
 <div class="kj-tools" data-kj-tools="">
-<span>{{t025}}</span>
-<button aria-label="{{t026}}" data-kj-fs="-1" type="button">{{t027}}</button>
-<button aria-label="{{t028}}" data-kj-fs="1" type="button">{{t029}}</button>
-<button aria-pressed="false" data-kj-still="" type="button">{{t030}}</button>
+<span>{{t059}}</span>
+<button aria-label="{{t060}}" data-kj-fs="-1" type="button">{{t061}}</button>
+<button aria-label="{{t062}}" data-kj-fs="1" type="button">{{t063}}</button>
+<button aria-pressed="false" data-kj-still="" type="button">{{t064}}</button>
 </div>
-<h2>{{t031}}</h2>
-<p class="kj-story__lead">{{t032}}</p>
+<h2>{{t065}}</h2>
+<p class="kj-story__lead">{{t066}}</p>
 <ul class="kj-know">
-<li><div class="kj-hexa"><img alt="{{t033}}" height="640" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@3dcfe3db591c9f07ef17b661b9fb7408afd4823d/landing/zdravets/media/know-skin-bradavici.webp" width="640"/></div><h3>{{t034}}</h3><p>{{t035}}</p></li>
-<li><div class="kj-hexa"><img alt="{{t036}}" height="640" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@3dcfe3db591c9f07ef17b661b9fb7408afd4823d/landing/zdravets/media/know-skin-papilomi.webp" width="640"/></div><h3>{{t037}}</h3><p>{{t038}}</p></li>
-<li><div class="kj-hexa"><img alt="{{t039}}" height="640" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@3dcfe3db591c9f07ef17b661b9fb7408afd4823d/landing/zdravets/media/know-skin-petna.webp" width="640"/></div><h3>{{t040}}</h3><p>{{t041}}</p></li>
-<li><div class="kj-hexa"><img alt="{{t042}}" height="640" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@3dcfe3db591c9f07ef17b661b9fb7408afd4823d/landing/zdravets/media/know-skin-kokoshi-tran.webp" width="640"/></div><h3>{{t043}}</h3><p>{{t044}}</p></li>
+<li><div class="kj-hexa"><img alt="{{t067}}" height="640" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@3dcfe3db591c9f07ef17b661b9fb7408afd4823d/landing/zdravets/media/know-skin-bradavici.webp" width="640"/></div><h3>{{t068}}</h3><p>{{t069}}</p></li>
+<li><div class="kj-hexa"><img alt="{{t070}}" height="640" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@3dcfe3db591c9f07ef17b661b9fb7408afd4823d/landing/zdravets/media/know-skin-papilomi.webp" width="640"/></div><h3>{{t071}}</h3><p>{{t072}}</p></li>
+<li><div class="kj-hexa"><img alt="{{t073}}" height="640" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@3dcfe3db591c9f07ef17b661b9fb7408afd4823d/landing/zdravets/media/know-skin-petna.webp" width="640"/></div><h3>{{t074}}</h3><p>{{t075}}</p></li>
+<li><div class="kj-hexa"><img alt="{{t076}}" height="640" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@3dcfe3db591c9f07ef17b661b9fb7408afd4823d/landing/zdravets/media/know-skin-kokoshi-tran.webp" width="640"/></div><h3>{{t077}}</h3><p>{{t078}}</p></li>
 </ul>
 <div class="kj-lines">
-<p>{{t045}}</p>
-<p>{{t046}}</p>
-<p>{{t047}}</p>
-<p>{{t048}}</p>
-<p class="kj-gap">{{t049}}</p>
-<p>{{t050}}</p>
-<p class="kj-gap">{{t051}}</p>
-<p>{{t052}}</p>
-<p class="kj-gap kj-honey">{{t053}}</p>
-<p class="kj-honey">{{t054}}</p>
+<p>{{t079}}</p>
+<p>{{t080}}</p>
+<p>{{t081}}</p>
+<p>{{t082}}</p>
+<p class="kj-gap">{{t083}}</p>
+<p>{{t084}}</p>
+<p class="kj-gap">{{t085}}</p>
+<p>{{t086}}</p>
+<p class="kj-gap kj-honey">{{t087}}</p>
+<p class="kj-honey">{{t088}}</p>
 </div>
 </div>
 </section>
@@ -81,162 +111,126 @@
 <div class="kj-wrap">
 <div class="kj-care__grid">
 <div>
-<h2>{{t055}}</h2>
-<p class="kj-lead">{{t056}}</p>
-<p class="kj-lead">{{t057}}</p>
+<h2>{{t089}}</h2>
+<p class="kj-lead">{{t090}}</p>
+<p class="kj-lead">{{t091}}</p>
 </div>
 <div class="kj-care__img">
-<img alt="{{t058}}" height="600" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4f8698271a63613e6fad040de272dd00b07497f5/landing/zdravets/media/life-skin-600.webp" width="600"/>
-<div class="kj-care__tag">{{t059}}</div>
+<img alt="{{t092}}" height="600" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4f8698271a63613e6fad040de272dd00b07497f5/landing/zdravets/media/life-skin-600.webp" width="600"/>
+<div class="kj-care__tag">{{t093}}</div>
 </div>
 </div>
-<h3 style="margin-top:56px">{{t060}}</h3>
+<h3 style="margin-top:56px">{{t094}}</h3>
 <div class="kj-ings">
-<div class="kj-ing"><div class="kj-hexa"><img alt="{{t061}}" height="480" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@724358570562e83ad9dd2ec729cb4e671d01a62b/landing/beevenom/media/ing-pchela.jpg" width="600"/></div><h3>{{t062}}</h3><i>{{t063}}</i><p>{{t064}}</p></div>
-<div class="kj-ing"><div class="kj-hexa"><img alt="{{t065}}" height="480" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4f8698271a63613e6fad040de272dd00b07497f5/landing/zdravets/media/ing-chaeno.webp" width="600"/></div><h3>{{t066}}</h3><i>{{t067}}</i><p>{{t068}}</p></div>
-<div class="kj-ing"><div class="kj-hexa"><img alt="{{t069}}" height="480" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4f8698271a63613e6fad040de272dd00b07497f5/landing/zdravets/media/ing-arnika.webp" width="600"/></div><h3>{{t070}}</h3><i>{{t071}}</i><p>{{t072}}</p></div>
-<div class="kj-ing"><div class="kj-hexa"><img alt="{{t073}}" height="480" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4f8698271a63613e6fad040de272dd00b07497f5/landing/zdravets/media/ing-biota.webp" width="600"/></div><h3>{{t074}}</h3><i>{{t075}}</i><p>{{t076}}</p></div>
+<div class="kj-ing"><div class="kj-hexa"><img alt="{{t095}}" height="480" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@724358570562e83ad9dd2ec729cb4e671d01a62b/landing/beevenom/media/ing-pchela.jpg" width="600"/></div><h3>{{t096}}</h3><i>{{t097}}</i><p>{{t098}}</p></div>
+<div class="kj-ing"><div class="kj-hexa"><img alt="{{t099}}" height="480" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4f8698271a63613e6fad040de272dd00b07497f5/landing/zdravets/media/ing-chaeno.webp" width="600"/></div><h3>{{t100}}</h3><i>{{t101}}</i><p>{{t102}}</p></div>
+<div class="kj-ing"><div class="kj-hexa"><img alt="{{t103}}" height="480" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4f8698271a63613e6fad040de272dd00b07497f5/landing/zdravets/media/ing-arnika.webp" width="600"/></div><h3>{{t104}}</h3><i>{{t105}}</i><p>{{t106}}</p></div>
+<div class="kj-ing"><div class="kj-hexa"><img alt="{{t107}}" height="480" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4f8698271a63613e6fad040de272dd00b07497f5/landing/zdravets/media/ing-biota.webp" width="600"/></div><h3>{{t108}}</h3><i>{{t109}}</i><p>{{t110}}</p></div>
 </div>
 <div class="kj-for">
-<h3>{{t077}}</h3>
+<h3>{{t111}}</h3>
 <ul>
-<li>{{t078}}</li>
-<li>{{t079}}</li>
-<li>{{t080}}</li>
-<li>{{t081}}</li>
-<li>{{t082}}</li>
-<li>{{t083}}</li>
-<li>{{t084}}</li>
-<li>{{t085}}</li>
+<li>{{t112}}</li>
+<li>{{t113}}</li>
+<li>{{t114}}</li>
+<li>{{t115}}</li>
+<li>{{t116}}</li>
+<li>{{t117}}</li>
+<li>{{t118}}</li>
+<li>{{t119}}</li>
 </ul>
-<p class="kj-small">{{t086}}</p>
+<p class="kj-small">{{t120}}</p>
 </div>
 <ul class="kj-facts">
-<li><b>{{t087}}</b><span>{{t088}}</span></li>
-<li><b>{{t089}}</b><span>{{t090}}</span></li>
-<li><b>{{t091}}</b><span>{{t092}}</span></li>
-<li><b>{{t093}}</b><span>{{t094}}</span></li>
+<li><b>{{t121}}</b><span>{{t122}}</span></li>
+<li><b>{{t123}}</b><span>{{t124}}</span></li>
+<li><b>{{t125}}</b><span>{{t126}}</span></li>
+<li><b>{{t127}}</b><span>{{t128}}</span></li>
 </ul>
 <div class="kj-go"><div class="kj-btns kj-btns--one">
 
-<a class="kj-btn" href="#kj-oferti">{{t095}}</a>
+<a class="kj-btn" href="#kj-oferti">{{t129}}</a>
 </div></div>
 </div>
 </section>
 
 <section class="kj-sec kj-path-sec">
 <div class="kj-wrap kj-col">
-<h2>{{t096}}</h2>
-<p class="kj-lead">{{t097}}</p>
+<h2>{{t130}}</h2>
+<p class="kj-lead">{{t131}}</p>
 <div class="kj-path">
 <span aria-hidden="true" class="kj-path__rail"></span><span aria-hidden="true" class="kj-path__fill"></span>
-<div class="kj-node" data-n="1"><div class="kj-node__card"><img alt="" height="600" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4f8698271a63613e6fad040de272dd00b07497f5/landing/zdravets/media/how-skin-1.webp" width="600"/><div><h3>{{t098}}</h3><p>{{t099}}</p></div></div></div>
-<div class="kj-node" data-n="2"><div class="kj-node__card"><img alt="" height="600" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4f8698271a63613e6fad040de272dd00b07497f5/landing/zdravets/media/how-skin-2.webp" width="600"/><div><h3>{{t100}}</h3><p>{{t101}}</p></div></div></div>
-<div class="kj-node" data-n="3"><div class="kj-node__card"><img alt="" height="600" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4f8698271a63613e6fad040de272dd00b07497f5/landing/zdravets/media/how-skin-3.webp" width="600"/><div><h3>{{t102}}</h3><p>{{t103}}</p></div></div></div>
-<div class="kj-node" data-n="4"><div class="kj-node__card"><img alt="" height="600" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4f8698271a63613e6fad040de272dd00b07497f5/landing/zdravets/media/how-skin-4.webp" width="600"/><div><h3>{{t104}}</h3><p>{{t105}}</p></div></div></div>
-<p class="kj-path__mid">{{t106}}</p>
-<div class="kj-node kj-node--when"><span class="kj-node__when">{{t107}}</span><h3>{{t108}}</h3><p>{{t109}}</p></div>
-<div class="kj-node kj-node--when"><span class="kj-node__when">{{t110}}</span><h3>{{t111}}</h3><p>{{t112}}</p></div>
-<div class="kj-node kj-node--when"><span class="kj-node__when">{{t113}}</span><h3>{{t114}}</h3><p>{{t115}}</p></div>
-<div class="kj-node kj-node--when"><span class="kj-node__when">{{t116}}</span><h3>{{t117}}</h3><p>{{t118}}</p></div>
+<div class="kj-node" data-n="1"><div class="kj-node__card"><img alt="" height="600" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4f8698271a63613e6fad040de272dd00b07497f5/landing/zdravets/media/how-skin-1.webp" width="600"/><div><h3>{{t132}}</h3><p>{{t133}}</p></div></div></div>
+<div class="kj-node" data-n="2"><div class="kj-node__card"><img alt="" height="600" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4f8698271a63613e6fad040de272dd00b07497f5/landing/zdravets/media/how-skin-2.webp" width="600"/><div><h3>{{t134}}</h3><p>{{t135}}</p></div></div></div>
+<div class="kj-node" data-n="3"><div class="kj-node__card"><img alt="" height="600" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4f8698271a63613e6fad040de272dd00b07497f5/landing/zdravets/media/how-skin-3.webp" width="600"/><div><h3>{{t136}}</h3><p>{{t137}}</p></div></div></div>
+<div class="kj-node" data-n="4"><div class="kj-node__card"><img alt="" height="600" loading="lazy" src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@4f8698271a63613e6fad040de272dd00b07497f5/landing/zdravets/media/how-skin-4.webp" width="600"/><div><h3>{{t138}}</h3><p>{{t139}}</p></div></div></div>
+<p class="kj-path__mid">{{t140}}</p>
+<div class="kj-node kj-node--when"><span class="kj-node__when">{{t141}}</span><h3>{{t142}}</h3><p>{{t143}}</p></div>
+<div class="kj-node kj-node--when"><span class="kj-node__when">{{t144}}</span><h3>{{t145}}</h3><p>{{t146}}</p></div>
+<div class="kj-node kj-node--when"><span class="kj-node__when">{{t147}}</span><h3>{{t148}}</h3><p>{{t149}}</p></div>
+<div class="kj-node kj-node--when"><span class="kj-node__when">{{t150}}</span><h3>{{t151}}</h3><p>{{t152}}</p></div>
 </div>
-<p class="kj-note">{{t119}}</p>
-<p class="kj-small" style="margin-top:14px">{{t120}}</p>
+<p class="kj-note">{{t153}}</p>
+<p class="kj-small" style="margin-top:14px">{{t154}}</p>
 <div class="kj-end">
-<h3>{{t121}}</h3>
-<p>{{t122}}</p>
+<h3>{{t155}}</h3>
+<p>{{t156}}</p>
 </div>
 </div>
 </section>
 
 <section class="kj-sec kj-home">
 <div class="kj-wrap">
-<h2>{{t123}}</h2>
-<p class="kj-lead">{{t124}}</p>
+<h2>{{t157}}</h2>
+<p class="kj-lead">{{t158}}</p>
 <div class="kj-vs">
 <div class="kj-vs__col kj-vs__col--them">
-<h3>{{t125}}</h3>
+<h3>{{t159}}</h3>
 <ul>
-<li>{{t126}}</li>
-<li>{{t127}}</li>
-<li>{{t128}}</li>
-<li>{{t129}}</li>
+<li>{{t160}}</li>
+<li>{{t161}}</li>
+<li>{{t162}}</li>
+<li>{{t163}}</li>
 </ul>
 </div>
 <div class="kj-vs__col kj-vs__col--us">
-<h3>{{t130}}</h3>
+<h3>{{t164}}</h3>
 <ul>
-<li>{{t131}}</li>
-<li>{{t132}}</li>
-<li>{{t133}}</li>
-<li>{{t134}}</li>
+<li>{{t165}}</li>
+<li>{{t166}}</li>
+<li>{{t167}}</li>
+<li>{{t168}}</li>
 </ul>
 </div>
 </div>
 <ul class="kj-trust">
-<li><b>{{trust1}}</b><span>{{t135}}</span></li>
-<li><b>{{t136}}</b><span>{{t137}}</span></li>
-<li><b>{{t138}}</b><span>{{t139}}</span></li>
-<li><b>{{t140}}</b><span>{{t141}}</span></li>
+<li><b>{{trust1}}</b><span>{{t169}}</span></li>
+<li><b>{{t170}}</b><span>{{t171}}</span></li>
+<li><b>{{t172}}</b><span>{{t173}}</span></li>
+<li><b>{{t174}}</b><span>{{t175}}</span></li>
 </ul>
-<p class="kj-small">{{t142}}</p>
+<p class="kj-small">{{t176}}</p>
 </div>
 </section>
 
 
-
-<section class="kj-offers kj-sheet" id="kj-oferti">
-<div aria-hidden="true" class="kj-garland" data-kj-xmas=""><i></i><i></i></div>
-<div class="kj-wrap">
-<h2><span data-kj-xmas="">{{t143}}</span><span data-kj-after="">{{t144}}</span></h2>
-<p class="kj-lead">{{t145}}</p>
-<div aria-label="{{t146}}" class="kj-timer" data-kj-xmas="" role="timer">
-<p class="kj-timer__lbl">{{t147}}</p>
-<div class="kj-timer__grid"><span><b data-kj-t="d">00</b><small>{{t148}}</small></span><span><b data-kj-t="h">00</b><small>{{t149}}</small></span><span><b data-kj-t="m">00</b><small>{{t150}}</small></span><span><b data-kj-t="s">00</b><small>{{t151}}</small></span></div>
-</div>
-<div class="kj-pick" data-kj-pick="">
-<div class="kj-pick__stage">
-<img alt="{{t152}}" data-kj-shot="p11" height="900" loading="lazy" src="{{cfg:img_p11}}" width="900"/>
-<img alt="{{t153}}" class="on" data-kj-shot="p21" height="900" loading="lazy" src="{{cfg:img_p21}}" width="900"/>
-<img alt="{{t154}}" data-kj-shot="p31" height="900" loading="lazy" src="{{cfg:img_p31}}" width="900"/>
-<div aria-live="polite" class="kj-pick__sum"><span><span data-kj-sum-name="">{{t155}}</span><small data-kj-sum-sub="">{{t156}}</small></span><b data-kj-sum-price="">{{t157}}</b></div>
-</div>
-<div>
-<div aria-label="{{t158}}" class="kj-pick__rows" role="radiogroup">
-<label class="kj-pick__row"><input data-kj-label="{{t160}}" data-kj-name="{{t159}}" data-kj-price="{{t162}}" data-kj-sub="{{t161}}" data-kj-to="{{cfg:url_p11}}" name="kj-pack" type="radio" value="p11"/><span aria-hidden="true" class="kj-pick__dot"></span><span><span class="kj-pick__name">{{t163}}</span><span class="kj-pick__sub">{{t164}}</span></span><span class="kj-pick__price"><b>{{t165}}</b></span></label>
-<label class="kj-pick__row kj-pick__row--top"><span class="kj-pick__flag">{{t166}}</span><input checked="" data-kj-label="{{t168}}" data-kj-name="{{t167}}" data-kj-price="{{t170}}" data-kj-sub="{{t169}}" data-kj-to="{{cfg:url_p21}}" name="kj-pack" type="radio" value="p21"/><span aria-hidden="true" class="kj-pick__dot"></span><span><span class="kj-pick__name">{{t171}}</span><span class="kj-pick__sub">{{t172}}</span><span class="kj-pick__perks"><span>{{t173}}</span></span></span><span class="kj-pick__price"><b>{{t174}}</b></span></label>
-<label class="kj-pick__row"><span class="kj-pick__flag">{{t175}}</span><input data-kj-label="{{t177}}" data-kj-name="{{t176}}" data-kj-price="{{t179}}" data-kj-sub="{{t178}}" data-kj-to="{{cfg:url_p31}}" name="kj-pack" type="radio" value="p31"/><span aria-hidden="true" class="kj-pick__dot"></span><span><span class="kj-pick__name">{{t180}}</span><span class="kj-pick__sub">{{t181}}</span><span class="kj-pick__perks"><span>{{t182}}</span><span class="kj-ship">{{t183}}</span></span></span><span class="kj-pick__price"><b>{{t184}}</b></span></label>
-</div>
-<div class="kj-gift">
-<img alt="{{t185}}" height="640" loading="lazy" src="{{cfg:img_gift}}" width="640"/>
-<p>{{t186}}</p>
-</div>
-<div class="kj-pick__buy">
-<button class="kj-btn kj-btn--block" data-kj-buy="" type="button">{{t187}}</button>
-
-<p class="kj-pick__ship">{{t188}}</p>
-</div>
-</div>
-</div>
-</div>
-</section>
 
 <section class="kj-sec kj-faq">
 <div class="kj-wrap kj-col">
-<h2>{{t189}}</h2>
+<h2>{{t177}}</h2>
 <div class="kj-faq__list">
-<details open=""><summary>{{t190}}</summary><div class="kj-ans">{{t191}}</div></details>
+<details open=""><summary>{{t178}}</summary><div class="kj-ans">{{t179}}</div></details>
+<details><summary>{{t180}}</summary><div class="kj-ans">{{t181}}</div></details>
+<details><summary>{{t182}}</summary><div class="kj-ans">{{t183}}</div></details>
+<details><summary>{{t184}}</summary><div class="kj-ans">{{t185}}</div></details>
+<details><summary>{{t186}}</summary><div class="kj-ans">{{t187}}</div></details>
+<details><summary>{{t188}}</summary><div class="kj-ans">{{t189}}</div></details>
+<details><summary>{{t190}}</summary><div class="kj-ans">{{t191}}</div></details>
 <details><summary>{{t192}}</summary><div class="kj-ans">{{t193}}</div></details>
 <details><summary>{{t194}}</summary><div class="kj-ans">{{t195}}</div></details>
 <details><summary>{{t196}}</summary><div class="kj-ans">{{t197}}</div></details>
 <details><summary>{{t198}}</summary><div class="kj-ans">{{t199}}</div></details>
 <details><summary>{{t200}}</summary><div class="kj-ans">{{t201}}</div></details>
-<details><summary>{{t202}}</summary><div class="kj-ans">{{t203}}</div></details>
-<details><summary>{{t204}}</summary><div class="kj-ans">{{t205}}</div></details>
-<details><summary>{{t206}}</summary><div class="kj-ans">{{t207}}</div></details>
-<details><summary>{{t208}}</summary><div class="kj-ans">{{t209}}</div></details>
-<details><summary>{{t210}}</summary><div class="kj-ans">{{t211}}</div></details>
-<details><summary>{{t212}}</summary><div class="kj-ans">{{t213}}</div></details>
 </div>
 </div>
 </section>
@@ -245,19 +239,18 @@
 <div aria-hidden="true" class="kj-hero__glow kj-hero__glow--a"></div>
 <div aria-hidden="true" class="kj-hero__comb"></div>
 <div class="kj-wrap">
-<h2>{{t214}}</h2>
-<p class="kj-lead">{{t215}}</p>
-<p class="kj-xmas" data-kj-xmas=""><b>{{t216}}</b><span>{{t217}}</span></p>
+<h2>{{t202}}</h2>
+<p class="kj-lead">{{t203}}</p>
 <div class="kj-btns kj-btns--one">
-<a class="kj-btn" href="#kj-oferti">{{t218}}</a>
+<a class="kj-btn" href="#kj-oferti">{{t204}}</a>
 
 </div>
-<p class="kj-final__facts">{{t219}}</p>
-<p class="kj-small">{{t220}}</p>
+<p class="kj-final__facts">{{t205}}</p>
+<p class="kj-small">{{t206}}</p>
 </div>
 </section>
 <div class="kj-bar kj-bar--one">
 
-<a class="kj-btn" href="#kj-oferti">{{t221}}</a>
+<button class="kj-btn" data-kj-buy="" type="button"><span data-kj-buy-name="">{{t207}}</span> <b data-kj-buy-price="">{{t208}}</b></button>
 </div>
 </div>

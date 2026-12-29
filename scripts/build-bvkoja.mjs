@@ -72,9 +72,7 @@ async function script(js) {
     if (src.split(from).length !== 2) throw new Error(`koja.js е променен – не намирам точно веднъж: ${from}`);
     src = src.replace(from, to);
   };
-  swap("if (!root) return;", `if (!root) return;\n  var I18N = ${JSON.stringify(js)};\n  var dayWord = function (d) { for (var i = 0; i < I18N.days.length; i++) if (!I18N.days[i][0] || d <= I18N.days[i][0]) return I18N.days[i][1]; return ''; };`);
-  swap("var END = Date.UTC(2026, 11, 31, 21, 59, 59);", "var END = Date.UTC.apply(null, I18N.end);");
-  swap("(d > 0 ? d + (d === 1 ? ' ден ' : ' дни ') : '')", "(d > 0 ? d + ' ' + dayWord(d) + ' ' : '')");
+  swap("if (!root) return;", `if (!root) return;\n  var I18N = ${JSON.stringify(js)};`);
   swap("on ? 'Пусни движението' : 'Спри движението'", "on ? I18N.play : I18N.still");
   // коментарите на български не отиват в чуждите страници (в koja.js няма „//“ в текст)
   return noComments(src).replace(/^\s*\/\/.*$/gm, "").replace(/\n{2,}/g, "\n");

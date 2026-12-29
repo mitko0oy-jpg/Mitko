@@ -8,7 +8,7 @@
 страница е променена по подредба; преводите са в bvkoja/texts/<език>.json.
 
 Какво се маха за чужбина: телефонът (лентата горе, бутоните, долната лента), блокът за отзиви,
-зачеркнатите цени (в чужбина няма цена за една туба, с която да се сравнява)."""
+коледната украса и „Безплатна доставка до офис“ при 4 туби (прагът в магазините там е по-висок от цената на пакета)."""
 import json, re, pathlib
 from bs4 import BeautifulSoup, NavigableString, Comment
 
@@ -30,23 +30,25 @@ call["href"] = "#kj-oferti"
 call.clear()
 call.append("{{strip}}")
 soup.select_one("section[data-kj-reviews]").decompose()
-for s in soup.select(".kj-pick__price s"):
+for s in soup.select("[data-kj-xmas], .kj-pick__perks .kj-ship"):
     s.decompose()
 soup.find("link", rel="stylesheet").decompose()   # шрифтовете ги слага build-ът
 soup.select_one(".kj-trust li b").string = "{{trust1}}"   # „3 500+ поръчки“ е число на Здравец Натура – в чужбина е друго каре
 
-# пакетите: ключове p11, p21, p31; бутонът води към адреса на поръчката на избрания пакет
-PACK = {"skin2": "p11", "kj3": "p21", "kj4": "p31"}
+# пакетите: ключове p1–p4 (1–4 туби); „Купи“ води към страницата за поръчка с избрания пакет (?p=1…4, виж landing/bvkoja/kasa.js)
+PACK = {"skin1": "p1", "skin2": "p2", "kj3": "p3", "kj4": "p4"}
 for inp in soup.select('input[name="kj-pack"]'):
     k = PACK[inp["value"]]
     inp["value"] = k
-    inp["data-kj-to"] = "{{cfg:url_%s}}" % k
+    inp["data-kj-to"] = "{{cfg:url_order}}?p=%s" % k[1]
 for img in soup.select("[data-kj-shot]"):
     k = PACK[img["data-kj-shot"]]
     img["data-kj-shot"] = k
     img["src"] = "{{cfg:img_%s}}" % k
-buy = soup.select_one("[data-kj-buy]")
-del buy["data-pack"]; del buy["data-pack-to"]
+buys = soup.select("[data-kj-buy]")
+assert len(buys) == 2, "бутоните „Купи“ са под пакетите и в долната лента"
+for buy in buys:
+    del buy["data-pack"]; del buy["data-pack-to"]
 soup.select_one(".kj-gift img")["src"] = "{{cfg:img_gift}}"
 video = soup.select_one("video[data-kj-video]")
 video["poster"] = "{{cfg:hero_poster}}"
