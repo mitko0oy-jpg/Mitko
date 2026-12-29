@@ -2,7 +2,7 @@
    В блока „Код“ над формата стои един ред след оформлението ѝ:
      <script src="https://cdn.jsdelivr.net/gh/mitko0oy-jpg/Mitko@<commit>/landing/bvkoja/kasa.js" data-page="/krem-na-pokozku"></script>
    Какво прави: избира пакета от адреса (?p=1…4 – колко туби; без него – 2 туби), слага снимката на всеки пакет,
-   изписва броя туби по-едро и връща логото към страницата на крема (data-page).
+   изписва броя туби по-едро, чешките цени без „.00“ и връща логото към страницата на крема (data-page).
    Изборът, цените и поръчката са на самата форма: без този файл тя пак работи, само че с избрана 1 туба. */
 (function () {
   'use strict';
@@ -46,6 +46,17 @@
     var logo = document.querySelector('.bvck-logo');
     if (logo && back) logo.setAttribute('href', back);
   }
+  // чешките цени без стотинки: „1,197.00Kč“ → „1 197 Kč“ (както ги показва сайтът при поръчките на гела)
+  function koruny() {
+    var box = document.querySelector('.widget-checkout');
+    if (!box || box.textContent.indexOf('K\u010d') < 0) return;
+    var w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), n;
+    while ((n = w.nextNode())) {
+      var t = n.nodeValue;
+      if (!/\d\.00\s*K\u010d/.test(t)) continue;
+      n.nodeValue = t.replace(/(\d[\d,]*)\.00\s*K\u010d/g, function (m, x) { return x.replace(/,/g, '\u00a0') + '\u00a0K\u010d'; });
+    }
+  }
   // пакетът от адреса се избира веднъж, след като формата е готова; спира, щом клиентът избере сам
   function choose() {
     var list = rows();
@@ -67,7 +78,7 @@
     try { var u = new URL(location.href); u.searchParams.set('p', n); history.replaceState(history.state, '', u); } catch (x) {}
   }, true);
   var q = 0;
-  new MutationObserver(function () { if (!q) q = setTimeout(function () { q = 0; var l = rows(); if (l.length === 4) dress(l); }, 60); })
+  new MutationObserver(function () { if (!q) q = setTimeout(function () { q = 0; var l = rows(); if (l.length === 4) dress(l); koruny(); }, 60); })
     .observe(document.documentElement, { childList: true, subtree: true });
   choose();
 })();
