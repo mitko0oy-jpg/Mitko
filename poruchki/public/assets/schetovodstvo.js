@@ -378,8 +378,39 @@ async function banka() {
 }
 
 // ================= НАП и счетоводител =================
+function napDocument(file, card, reportMonth) {
+  const d = card.issued || {};
+  const v = (s) => esc(String(s || ""));
+  const f = open(`Документ за поръчка №${v(card.orderNo)}`,
+    `<p><b>${v(file.label)} · ${eur(card.gross, true)}</b></p>
+    <p class="muted small">Препиши данните от вече издадения документ по чл. 52о. Записът само попълва XML файла. Ако документ липсва, провери продажбата със счетоводителя.</p>
+    <div class="grid2">
+      <label>Номер на документа<input name="number" required inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="10 цифри" value="${v(d.number)}"></label>
+      <label>Дата на издаване<input name="date" type="date" required value="${v(d.date)}"></label>
+    </div>
+    <label>Референтен номер на плащането<input name="transaction" required maxlength="200" value="${v(d.transaction)}"></label>
+    ${card.paym === 4 ? `<label>Доставчик на плащането и идентификатор<input name="provider" required maxlength="200" placeholder="Име и регистрационен номер" value="${v(d.provider || meta?.settings?.procId)}"></label>` : ""}
+    <label>Номер на виртуалния ПОС${card.paym === 4 ? " (ако е известен)" : ""}<input name="pos" maxlength="200" ${card.paym === 2 ? "required" : ""} value="${v(d.pos || (card.paym === 2 ? meta?.settings?.posN : ""))}"></label>
+    <label class="row"><input type="checkbox" required> Сверих данните с издадения документ.</label>`,
+    '<button type="button" class="btn" data-close>Отказ</button><button type="submit" form="f" class="btn primary" id="save-nap">Запази в отчета</button>');
+  f.onsubmit = (ev) => {
+    ev.preventDefault();
+    if ($("save-nap").disabled || !f.reportValidity()) return;
+    busy($("save-nap"), async () => {
+      try {
+        await api("/api/acc/nap/document", { method: "POST", body: { ...formData(f), month: reportMonth, shop: file.shop,
+          id: card.id, orderNo: card.orderNo, gross: card.gross, paym: card.paym, revision: card.revision, confirmed: true } });
+        dlg.close();
+        await render();
+      } catch (e) { $("ferr").textContent = e.message; }
+    });
+  };
+}
+
 async function nap() {
+  const reportMonth = month;
   const d = await api(`/api/acc/nap?month=${month}`);
+  if (tab !== "nap" || month !== reportMonth) return;
   const a = d.accountant;
   const sent = d.log.filter((x) => x.shop === "*");
   view.innerHTML = `
@@ -410,14 +441,29 @@ async function nap() {
               .map(
                 (f) => `<tr><td><b>${esc(f.label)}</b><div class="sub muted small">№ ${esc(f.eShopN || "–")} · ${esc(f.url)}</div></td><td class="r">${num(f.orders)}</td><td class="r">${eur(f.gross, true)}</td>
                 <td class="small">${Object.entries(f.byPaym).map(([k, v]) => `${esc(PAYM[k] || k)}: ${num(v.orders)}`).join("<br>") || "–"}</td>
-                <td>${f.ready ? `<a class="btn sm" href="/api/acc/nap/xml?shop=${encodeURIComponent(f.shop)}&month=${month}">Свали XML</a>` : ""}
-                  ${[...f.errors.map((e) => `<div class="err small">${esc(e)}</div>`), ...f.warnings.map((w) => `<div class="muted small">${esc(w)}</div>`)].join("")}</td></tr>`,
+                <td>${f.ready || (f.draft && !f.errors.length) ? `<a class="btn sm" href="/api/acc/nap/xml?shop=${encodeURIComponent(f.shop)}&month=${reportMonth}">${f.draft ? "Свали чернова XML" : "Свали XML"}</a>` : ""}
+                  ${[...f.errors.map((e) => `<div class="err small">${esc(e)}</div>`), ...f.warnings.map((w) => `<div class="${f.draft ? "err" : "muted"} small">${esc(w)}</div>`)].join("")}</td></tr>`,
               )
               .join("")}</tbody></table></div>`
           : `<p class="muted small" style="margin:0">Нито един магазин не е отбелязан за одиторския файл. Ако магазините са регистрирани в НАП (уникален номер на е-магазина), включи ги в <a href="#nastroiki" data-go="nastroiki">Настройки</a>.</p>`
       }
       <p class="muted small" style="margin:8px 0 0">Във файла влизат всички поръчки, доставени през месеца, с код за начина на плащане, и върнатите на клиенти суми (въвеждат се в Разходи → „Върната сума“). Подава се през портала на НАП с КЕП до 15-о число.</p>
     </section>`;
+  d.files.forEach((file) => {
+    if (!file.cards?.length) return;
+    const section = document.createElement("section");
+    section.className = "card";
+    section.innerHTML = `<h2>Картови плащания · ${esc(file.label)}</h2>
+      <p class="muted small">Попълни данни само за вече издадени документи. Номерът на поръчката и датата на доставка не заместват документа.</p>
+      <div class="scroll"><table class="tbl"><thead><tr><th>Поръчка</th><th class="r">Платено</th><th>Документ по чл. 52о</th><th></th></tr></thead>
+      <tbody>${file.cards.map((c, i) => `<tr><td>№${esc(c.orderNo)}</td><td class="r">${eur(c.gross, true)}</td>
+        <td>${c.issued ? esc(c.issued.number) + " · " + day(c.issued.date) : '<span class="err">Липсват данни</span>'}</td>
+        <td><button class="btn sm" data-nap-card="${i}">${c.issued ? "Преглед" : "Въведи данни"}</button></td></tr>`).join("")}</tbody></table></div>`;
+    section.querySelectorAll("[data-nap-card]").forEach(b => {
+      b.onclick = () => napDocument(file, file.cards[Number(b.dataset.napCard)], reportMonth);
+    });
+    view.append(section);
+  });
   $("preview").onclick = async (ev) => {
     await busy(ev.target, async () => {
       const l = await api(`/api/acc/nap/letter?month=${month}`);
@@ -492,7 +538,7 @@ async function nastroiki() {
       <div class="grid2">${Object.entries(PAY)
         .map(([k, l]) => `<label>${esc(l)}<select name="p_${k}">${Object.entries(PAYM).map(([c, t]) => `<option value="${c}" ${Number(c) === Number(s.paym[k]) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`)
         .join("")}
-        <label>Доставчик на платежни услуги (за карти), напр. Stripe<input type="text" name="procId" maxlength="200" value="${v(s.procId)}"></label>
+        <label>Доставчик на платежни услуги за карти (име и идентификатор)<input type="text" name="procId" maxlength="200" value="${v(s.procId)}"></label>
         <label>Номер на виртуален ПОС (ако е на фирмата)<input type="text" name="posN" maxlength="200" value="${v(s.posN)}"></label>
       </div>
       <p class="muted small" style="margin:0">Еконт по договор с пощенски паричен превод = 3; Спиди с касова бележка от куриера = 6. Провери ги със счетоводителката.</p>

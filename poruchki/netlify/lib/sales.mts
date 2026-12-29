@@ -149,6 +149,7 @@ export type Line = {
   qty: number;
   kind: Kind;
   rate: number;
+  grossBefore: number; // с ДДС, преди отстъпката
   netBefore: number; // без ДДС, преди отстъпката
   gross: number; // с ДДС, след отстъпката
   vat: number;
@@ -242,7 +243,7 @@ export function splitOrder(o: any, set: AccSettings, shop: ShopRow): SaleOrder {
     const d = spread.includes(l) && spreadBase > 0 ? (discount * l.gross) / spreadBase : 0;
     const grossAfter = l.gross - d;
     const f = 1 + l.rate / 100;
-    return { name: l.name, qty: l.qty, kind: l.kind, rate: l.rate, netBefore: l.gross / f, gross: grossAfter, net: grossAfter / f, vat: grossAfter - grossAfter / f };
+    return { name: l.name, qty: l.qty, kind: l.kind, rate: l.rate, grossBefore: r2(l.gross), netBefore: l.gross / f, gross: grossAfter, net: grossAfter / f, vat: grossAfter - grossAfter / f };
   });
   // Rounded to cents, the lines add up to the order total: the rest goes to the biggest line.
   for (const l of lines) {

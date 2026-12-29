@@ -2447,7 +2447,7 @@ test("accounting: sales by country and shop (physical / digital VAT), NAP audit 
   assert.equal(sumParts, shop.gross, "the parts add up to the shop");
   for (const p of shop.parts) assert.equal(Math.round((p.net + p.vat) * 100) / 100, p.gross);
 
-  // The NAP file: valid by the schema, windows-1251, sums that add up, document numbers that stay.
+  // COD-only shop: never invent document numbers to satisfy the old XSD.
   const nap = (await api(`/api/acc/nap?month=${m}`)).data;
   const f = nap.files.find((x) => x.shop === "bg");
   assert.ok(f.ready, JSON.stringify(f));
@@ -2459,29 +2459,42 @@ test("accounting: sales by country and shop (physical / digital VAT), NAP audit 
   assert.match(xml, /<art_name>Карти НВО кутия<\/art_name>/);
   assert.match(xml, /<art_name>Доставка<\/art_name>/);
   assert.match(xml, /<e_shop_n>RF0000020<\/e_shop_n>/);
+  assert.doesNotMatch(xml, /<doc_(?:n|date)>/);
   const dir = mkdtempSync(path.join(os.tmpdir(), "nap-"));
   const file = path.join(dir, "nap.xml");
   writeFileSync(file, buf);
   try {
     execFileSync("xmllint", ["--noout", "--schema", path.join(root, "test/fixtures/nap-audit.xsd"), file], { stdio: "pipe" });
   } catch (e) {
-    if (e.code !== "ENOENT") assert.fail(`XSD: ${e.stderr}`);
+    if (e.code !== "ENOENT") {
+      // The bundled legacy XSD requires both elements even for COD. Reject ANY other error.
+      const messages = String(e.stderr).trim().split(/\r?\n/).filter(x => !x.endsWith("fails to validate"));
+      assert.equal(messages.length, xml.split("<orderenum>").length - 1, String(e.stderr));
+      for (const msg of messages)
+        assert.match(msg, /Element 'orderenum': Missing child element.*\( doc_n, doc_date[, )]/);
+    }
   }
   const num = (s, tag) => [...s.matchAll(new RegExp(`<${tag}>([^<]*)</${tag}>`, "g"))].map((x) => Number(x[1]));
   for (const oe of xml.split("<orderenum>").slice(1)) {
     const body = oe.split("</orderenum>")[0];
     const [t1] = num(body, "ord_total1"), [disc] = num(body, "ord_disc"), [vat] = num(body, "ord_vat"), [t2] = num(body, "ord_total2");
     const sums = num(body, "art_sum"), vats = num(body, "art_vat");
-    assert.equal(Math.round(sums.reduce((a, b) => a + b, 0) * 100) / 100, t2, body);
-    assert.equal(Math.round(vats.reduce((a, b) => a + b, 0) * 100) / 100, vat, body);
+    const cents = n => Math.round(n * 100);
+    const grossBefore = sums.reduce((a, b) => a + cents(b), 0);
+    const vatBefore = vats.reduce((a, b) => a + cents(b), 0);
+    assert.equal(grossBefore - vatBefore, cents(t1), body);
+    if (!disc) {
+      assert.equal(grossBefore, cents(t2), body);
+      assert.equal(vatBefore, cents(vat), body);
+    }
     assert.equal(Math.round((t1 - disc + vat) * 100) / 100, t2, body);
   }
   const o90 = xml.split("<orderenum>").find((x) => x.includes("<ord_n>5090</ord_n>"));
   assert.ok(o90 && /<ord_total2>60\.30<\/ord_total2>/.test(o90) && /<art_vat_rate>9<\/art_vat_rate>/.test(o90), o90);
-  const docs1 = num(xml, "doc_n");
-  assert.equal(new Set(docs1).size, docs1.length, "a document number once");
+  assert.deepEqual(num(o90, "art_sum"), [50, 12, 4.5], "lines are before the discount");
+  assert.deepEqual(num(o90, "art_vat"), [4.13, 2, 0.75], "the VAT uses the same base as each price");
   const xml2 = new TextDecoder("windows-1251").decode(Buffer.from(await (await fetch(B + `/api/acc/nap/xml?shop=bg&month=${m}`, { headers: { cookie } })).arrayBuffer()));
-  assert.deepEqual(num(xml2, "doc_n"), docs1, "the numbers stay the same");
+  assert.equal(xml2, xml, "reading the same report does not allocate new numbers");
   // A shop without its NAP number has no file.
   assert.ok(!(await api(`/api/acc/nap?month=${m}`)).data.files.some((x) => x.shop === "hu"));
 

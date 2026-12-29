@@ -8,7 +8,7 @@ import { sofiaDay } from "./dates.mts";
 import { emailSettings, sendEmail } from "./email.mts";
 import { cKey, companyId } from "./tenant.mts";
 import { accSettings, KIND_LABEL, monthSales, prevMonth, r2 } from "./sales.mts";
-import { napMonth, NapFile, PAYM_LABEL } from "./nap.mts";
+import { napMonth, type NapFile, PAYM_LABEL } from "./nap.mts";
 
 const MONTHS = ["януари", "февруари", "март", "април", "май", "юни", "юли", "август", "септември", "октомври", "ноември", "декември"];
 export const monthName = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
@@ -55,7 +55,10 @@ export type Pack = { month: string; sales: Sales; files: NapFile[]; csv: string;
 
 export async function monthPack(month: string): Promise<Pack> {
   const sales = await monthSales(month);
-  const files = await napMonth(month);
+  // Drafts stay downloadable in Accounting, outside outgoing attachments and the monthly package.
+  const files = (await napMonth(month)).map(f => f.draft
+    ? { ...f, bytes: null, xml: null, errors: [...f.errors, "Черновата за проверка не е приложена."] }
+    : f);
   const labels = new Map((await q<any>("SELECT id, label FROM shops WHERE company_id = $1", [companyId()])).map((s) => [s.id, s.label]));
   const csv = salesCsv(sales, labels);
   const refunds = await q<any>(

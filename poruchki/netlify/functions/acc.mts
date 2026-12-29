@@ -10,6 +10,7 @@ import {
   settingsView, updateBank, updateEntry,
 } from "../lib/acc.mts";
 import { accSettings, monthSales } from "../lib/sales.mts";
+import { saveIssuedCard } from "../lib/nap-documents.mts";
 import { napFile, napMonth } from "../lib/nap.mts";
 import { monthPack, packLetter, sendPack, sentLog } from "../lib/accmail.mts";
 
@@ -58,7 +59,7 @@ export default handle(async (req) => {
     if (a === "nap" && !b) {
       const m = monthOf(url);
       const [files, log, set] = await Promise.all([napMonth(m), sentLog(m), accSettings()]);
-      return json({ files: files.map((f) => ({ ...f, xml: undefined, bytes: undefined, ready: Boolean(f.bytes) })), log, accountant: set.accountant });
+      return json({ files: files.map((f) => ({ ...f, xml: undefined, bytes: undefined, ready: Boolean(f.bytes) && !f.draft })), log, accountant: set.accountant });
     }
     if (a === "nap" && b === "xml") {
       const f = await napFile(url.searchParams.get("shop") || "", monthOf(url)).catch(() => {
@@ -111,6 +112,10 @@ export default handle(async (req) => {
     else if (!c) await updateBank(id, data);
     else throw notFound();
     return json({ ok: true });
+  }
+  if (a === "nap" && b === "document" && !c) {
+    if (typeof data?.month !== "string" || !isMonth(data.month)) throw bad("month", "Избери месец.");
+    return json(await saveIssuedCard(data.month, data, who));
   }
   if (a === "nap" && b === "send") {
     const m = typeof data?.month === "string" ? data.month : "";

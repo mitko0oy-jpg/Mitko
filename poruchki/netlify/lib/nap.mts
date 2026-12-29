@@ -3,9 +3,11 @@
 // платени, всяка със своя код за плащане), и върнатите на клиенти суми. Файлът е XML в windows-1251,
 // като примера на НАП; схемата (XSD) е в test/fixtures/nap-audit.xsd и тестовете проверяват по нея.
 import { createHash } from "node:crypto";
-import { q, tx } from "./db.mts";
+import { q } from "./db.mts";
+import { confirmedCards } from "./nap-documents.mts";
+import { sofiaDay } from "./dates.mts";
 import { companyId } from "./tenant.mts";
-import { accSettings, AccSettings, companyShops, deliveredBetween, monthRange, r2, SaleOrder, ShopRow } from "./sales.mts";
+import { accSettings, type AccSettings, companyShops, deliveredBetween, monthRange, r2, type SaleOrder, type ShopRow } from "./sales.mts";
 
 export const PAYM_LABEL: Record<number, string> = {
   1: "1 – без пощенски паричен превод (напр. банков превод)",
@@ -56,30 +58,6 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const money = (n: number) => r2(n).toFixed(2);
 const qty = (n: number) => String(r2(n));
 
-/**
- * DOC_N: a whole number up to 10 digits, never twice in one shop. Every order gets its number the first time
- * it goes into a file (in the order of delivery) and keeps it for every later file and correction.
- */
-async function docNumbers(shop: string, orderIds: number[]): Promise<Map<number, number>> {
-  if (!orderIds.length) return new Map();
-  return tx(async (t) => {
-    await t("SELECT pg_advisory_xact_lock(hashtext($1))", [`nap_docs:${shop}`]);
-    const have = await t<any>("SELECT order_id, doc_n FROM nap_docs WHERE order_id = ANY($1::bigint[])", [orderIds]);
-    const map = new Map<number, number>(have.map((r: any) => [Number(r.order_id), Number(r.doc_n)]));
-    const missing = orderIds.filter((id) => !map.has(id));
-    if (missing.length) {
-      const top = await t<any>("SELECT coalesce(max(doc_n), 0)::bigint AS n FROM nap_docs WHERE shop = $1", [shop]);
-      let n = Number(top[0]?.n || 0);
-      for (const id of missing) {
-        n++;
-        await t("INSERT INTO nap_docs (order_id, shop, doc_n) VALUES ($1, $2, $3)", [id, shop, n]);
-        map.set(id, n);
-      }
-    }
-    return map;
-  });
-}
-
 export type NapFile = {
   shop: string;
   label: string;
@@ -93,6 +71,8 @@ export type NapFile = {
   refundTotal: number;
   byPaym: Record<string, { orders: number; gross: number }>;
   warnings: string[];
+  cards: Awaited<ReturnType<typeof confirmedCards>>;
+  draft: boolean;
   errors: string[];
   fileName: string;
   xml: string | null; // the text (for the screen and the tests)
@@ -130,8 +110,17 @@ export async function napFile(shopId: string, month: string, opts: { created?: s
   if (orders.some((o) => o.vatMissing)) errors.push("Няма зададена ставка на ДДС за магазина.");
   const guess = orders.filter((o) => o.dateGuess).length;
   if (guess) warnings.push(`${guess} поръчки нямат дата на доставка от куриера.`);
-  const cards = orders.filter((o) => [2, 4].includes(paymOf(o))).length;
-  if (cards && !set.procId && !set.posN) warnings.push(`${cards} поръчки са платени с карта, а не е зададен доставчикът на платежни услуги / ПОС.`);
+  const cards = await confirmedCards(orders, paymOf);
+  const pending = cards.filter(c => !c.issued);
+  const rounding = orders.filter(o => o.lines.some(l =>
+    Math.abs(r2(r2(l.netBefore / l.qty) * r2(l.qty)) - l.netBefore) > 0.010001));
+  const draft = pending.length > 0 || rounding.length > 0;
+  if (rounding.length) warnings.push("Провери разликата при закръгляване на единичната цена за " +
+    rounding.slice(0, 12).map(o => "№" + o.order_no).join(", ") + ".");
+  if (pending.length) {
+    const names = pending.slice(0, 12).map(c => "№" + c.orderNo).join(", ");
+    warnings.push(`Чернова за проверка. За ${names}${pending.length > 12 ? " и още " + (pending.length - 12) : ""} липсват данни от издаден документ по чл. 52о. Не подавай преди проверка със счетоводител.`);
+  }
   const fixed = orders.filter((o) => o.fixed).length;
   if (fixed) warnings.push(`${fixed} поръчки, при които редовете не дават сумата – поправени (виж поръчките).`);
 
@@ -147,8 +136,8 @@ export async function napFile(shopId: string, month: string, opts: { created?: s
     refunds: refunds.length,
     refundTotal: r2(refunds.reduce((a, r) => a + Number(r.amount), 0)),
     byPaym,
-    warnings,
-    fileName: `NAP_${(s.eShopN || shopId).replace(/[^\w-]/g, "")}_${month.replace("-", "_")}.xml`,
+    warnings, cards, draft,
+    fileName: `NAP_${(s.eShopN || shopId).replace(/[^\w-]/g, "")}_${month.replace("-", "_")}${draft ? "_ZA_PROVERKA" : ""}.xml`,
   };
   if (!orders.length) {
     warnings.push("Няма доставени поръчки през месеца – НАП не приема файл без поръчки.");
@@ -156,9 +145,9 @@ export async function napFile(shopId: string, month: string, opts: { created?: s
   }
   if (errors.length) return { ...base, errors, xml: null, bytes: null, sha: null };
 
-  const docs = await docNumbers(shopId, orders.map((o) => o.id));
+  const docs = new Map(cards.map(c => [c.id, c.issued]));
   const [y, m] = month.split("-");
-  const created = opts.created || new Date().toISOString().slice(0, 10);
+  const created = opts.created || sofiaDay(Date.now());
   const out: string[] = [];
   out.push('<?xml version="1.0" encoding="WINDOWS-1251"?>', "<audit>");
   out.push(`\t<eik>${esc(set.eik)}</eik>`, `\t<e_shop_n>${esc(String(s.eShopN).slice(0, 10))}</e_shop_n>`, `\t<domain_name>${esc(url)}</domain_name>`);
@@ -169,17 +158,22 @@ export async function napFile(shopId: string, month: string, opts: { created?: s
     const disc = Math.max(0, r2(total1 + o.vat - o.gross));
     out.push("\t\t<orderenum>");
     out.push(`\t\t\t<ord_n>${esc(o.order_no.slice(0, 300))}</ord_n>`, `\t\t\t<ord_d>${o.ordered}</ord_d>`);
-    out.push(`\t\t\t<doc_n>${docs.get(o.id)}</doc_n>`, `\t\t\t<doc_date>${o.delivered}</doc_date>`);
+    const doc = docs.get(o.id);
+    if (doc) out.push(`\t\t\t<doc_n>${doc.number}</doc_n>`, `\t\t\t<doc_date>${doc.date}</doc_date>`);
     out.push("\t\t\t<art>");
     for (const l of o.lines) {
+      // ART_PRICE, ART_VAT and ART_SUM describe the same pre-discount line.
+      // Keep the paid VAT and the discount on the order; do not change sales or receipts.
+      const grossBefore = o.discount ? l.grossBefore : l.gross;
+      const vatBefore = o.discount ? r2(grossBefore - l.netBefore) : l.vat;
       out.push(
         "\t\t\t\t<artenum>",
         `\t\t\t\t\t<art_name>${esc(l.name.slice(0, 200))}</art_name>`,
         `\t\t\t\t\t<art_quant>${qty(l.qty)}</art_quant>`,
         `\t\t\t\t\t<art_price>${money(l.netBefore / l.qty)}</art_price>`,
         `\t\t\t\t\t<art_vat_rate>${l.rate}</art_vat_rate>`,
-        `\t\t\t\t\t<art_vat>${money(l.vat)}</art_vat>`,
-        `\t\t\t\t\t<art_sum>${money(l.gross)}</art_sum>`,
+        `\t\t\t\t\t<art_vat>${money(vatBefore)}</art_vat>`,
+        `\t\t\t\t\t<art_sum>${money(grossBefore)}</art_sum>`,
         "\t\t\t\t</artenum>",
       );
     }
@@ -187,8 +181,11 @@ export async function napFile(shopId: string, month: string, opts: { created?: s
     out.push(`\t\t\t<ord_total1>${money(total1)}</ord_total1>`, `\t\t\t<ord_disc>${money(disc)}</ord_disc>`, `\t\t\t<ord_vat>${money(o.vat)}</ord_vat>`, `\t\t\t<ord_total2>${money(o.gross)}</ord_total2>`);
     const paym = paymOf(o);
     out.push(`\t\t\t<paym>${paym}</paym>`);
-    if (paym === 2 && set.posN) out.push(`\t\t\t<pos_n>${esc(set.posN.slice(0, 200))}</pos_n>`);
-    if (paym === 4 && set.procId) out.push(`\t\t\t<proc_id>${esc(set.procId.slice(0, 200))}</proc_id>`);
+    if (doc?.pos) out.push(`\t\t\t<pos_n>${esc(doc.pos)}</pos_n>`);
+    if (doc?.transaction) out.push(`\t\t\t<trans_n>${esc(doc.transaction)}</trans_n>`);
+    const provider = doc?.provider || (paym === 4 ? set.procId : "");
+    if (provider && /[0-9]/.test(provider) && /[a-zа-я]/i.test(provider))
+      out.push(`\t\t\t<proc_id>${esc(provider.slice(0, 200))}</proc_id>`);
     out.push("\t\t</orderenum>");
   }
   out.push("\t</order>");
