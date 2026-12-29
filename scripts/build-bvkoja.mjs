@@ -118,3 +118,53 @@ ${body.trim()}
   console.log(`landing/bvkoja/koja-${lang}.html  ${(Buffer.byteLength(out) / 1024).toFixed(0)} KB`);
 }
 await writeFile(path.join(OUT, "pages.json"), JSON.stringify(list, null, 2) + "\n");
+
+/* ---------- страницата „благодаря“ на крема: един блок без скрипт, копира се в елемента „Код“ на стъпката ---------- */
+const thanks = JSON.parse(await readFile(path.join(SRC, "texts/blagodaria.json"), "utf8"));
+const TY_CSS = `
+#bvkt{--ink:#24150A;font-family:'Fira Sans',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:var(--ink);background:#FFF4DC;margin:0 calc(50% - 50vw);padding:28px 16px 40px;font-size:17px;line-height:1.5;text-align:left}
+#bvkt *{box-sizing:border-box}
+#bvkt .c{max-width:760px;margin:0 auto;background:#fff;border-radius:26px;padding:34px 30px;box-shadow:0 24px 50px -28px rgba(60,30,0,.45)}
+#bvkt .ok{width:72px;height:72px;margin:0 auto 14px;border-radius:50%;background:#1F7A3E;color:#fff;display:grid;place-items:center;font-size:36px;font-weight:800}
+#bvkt h1{margin:0;text-align:center;font-size:34px;line-height:1.15;font-weight:800;color:var(--ink)}
+#bvkt h1 em{font-style:normal;color:#B25203}
+#bvkt .s{margin:10px 0 22px;text-align:center;color:#5B4632}
+#bvkt ol,#bvkt ul{list-style:none;margin:0;padding:0}
+#bvkt .t{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+#bvkt .t li{background:#FFF8EA;border:1px solid #F0DDB5;border-radius:16px;padding:14px 8px;text-align:center}
+#bvkt .t li:first-child{background:#EAF6EE;border-color:#BFE3CB}
+#bvkt .t i{display:block;font-style:normal;font-size:24px;line-height:1.2}
+#bvkt .t b{display:block;font-size:15px;line-height:1.25;margin-top:6px}
+#bvkt .t span{display:block;font-size:13px;line-height:1.3;color:#6B5540}
+#bvkt .u{margin-top:22px;display:grid;grid-template-columns:200px 1fr;gap:22px;align-items:center;background:#FFF8EA;border:1px solid #F0DDB5;border-radius:20px;padding:20px}
+#bvkt .u img{width:100%;height:auto;border-radius:14px;display:block}
+#bvkt h2{margin:0 0 12px;font-size:21px;line-height:1.25;font-weight:800;color:var(--ink)}
+#bvkt .u ol{display:grid;gap:10px;counter-reset:n}
+#bvkt .u ol li{counter-increment:n;position:relative;padding-left:36px}
+#bvkt .u ol li::before{content:counter(n);position:absolute;left:0;top:1px;width:25px;height:25px;border-radius:50%;background:var(--ink);color:#fff;font-size:14px;font-weight:800;display:grid;place-items:center}
+#bvkt .n{margin:18px 0 0;font-size:14.5px;color:#5B4632}
+#bvkt .m{margin:22px 0 0;text-align:center}
+#bvkt a{color:#B25203;font-weight:700}
+#bvkt .f{margin:18px 0 0;text-align:center;font-size:13.5px;color:#6B5540}
+@media(max-width:640px){#bvkt .c{padding:26px 16px;border-radius:22px}#bvkt h1{font-size:28px}#bvkt .t{grid-template-columns:1fr 1fr}#bvkt .u{grid-template-columns:1fr;padding:16px}#bvkt .u img{max-width:220px;margin:0 auto}}
+.page-layout:has(#bvkt){overflow:clip}`.trim().replace(/\n/g, "");
+for (const [lang, t] of Object.entries(thanks)) {
+  if (!cfg.pages[lang]) throw new Error(`blagodaria.json: непознат език ${lang}`);
+  const icons = ["✅", "📦", "🚚", "💶"];
+  const out = `<link rel="stylesheet" href="${FONTS}">
+<style>${TY_CSS}</style>
+<div id="bvkt" lang="${lang}"><div class="c">
+<div class="ok" aria-hidden="true">✓</div>
+<h1>${t.h1}</h1>
+<p class="s">${t.sub}</p>
+<ul class="t">${t.tl.map(([b, s], i) => `<li><i aria-hidden="true">${icons[i]}</i><b>${b}</b><span>${s}</span></li>`).join("")}</ul>
+<div class="u"><img src="${cfg.common.img_p1.replace("-1.webp", "-1-s.webp")}" alt="BeeVenom" width="240" height="240">
+<div><h2>${t.h2}</h2><ol>${t.li.map((x) => `<li>${x}</li>`).join("")}</ol></div></div>
+<p class="n">${t.note}</p>
+<p class="m">${t.mail} <a href="mailto:${cfg.common.email}">${cfg.common.email}</a></p>
+</div><p class="f">${t.foot}</p></div>
+`;
+  if (CYR.test(out)) throw new Error(`${lang}: кирилица в „благодаря“`);
+  await writeFile(path.join(OUT, `blagodaria-${lang}.html`), out);
+}
+console.log("landing/bvkoja/blagodaria-<език>.html  5 страници");

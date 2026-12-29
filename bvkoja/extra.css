@@ -10,3 +10,5 @@
 .kj-promise{font-size:calc(clamp(54px,16.6vw,132px)*var(--kj-ps,1))}
 @media(min-width:600px){.kj-promise{font-size:calc(clamp(96px,15vw,128px)*var(--kj-ps,1))}}
 @media(min-width:940px){.kj-promise{font-size:calc(clamp(76px,7.6vw,118px)*var(--kj-ps,1))}}
+/* „A GYÖKERÉNÉL!“, „U KOŘENE!“: ударенията над главните букви да се събират в жълтата лента */
+.kj-promise__hit:lang(hu),.kj-promise__hit:lang(cs){padding-top:.27em!important}
