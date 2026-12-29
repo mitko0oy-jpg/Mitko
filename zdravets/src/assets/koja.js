@@ -42,6 +42,24 @@
   };
   if (!xmasOff()) { var xmasId = setInterval(function () { if (xmasOff()) clearInterval(xmasId); }, 60000); }
 
+  /* ---- долната лента с „Купи“ стои над съобщението за бисквитки на ConvertBuilder (#cookie-disclaimer-box):
+          при първо влизане то я закриваше цялата. Щом го приемат, лентата слиза на мястото си. ---- */
+  var bar = root.querySelector('.kj-bar');
+  if (bar) {
+    var seen = false, tries = 0;
+    var lift = function () {
+      var box = document.getElementById('cookie-disclaimer-box'), h = 0;
+      if (box && getComputedStyle(box).visibility !== 'hidden') h = Math.max(0, Math.round(window.innerHeight - box.getBoundingClientRect().top));
+      if (h > window.innerHeight / 2) h = 0;
+      bar.style.bottom = h ? h + 'px' : '';
+      if (h) seen = true;
+      // спира, щом съобщението е затворено, или ако 20 сек. не се е появило
+      if (!h && (seen || ++tries > 50)) clearInterval(liftId);
+    };
+    var liftId = setInterval(lift, 400);
+    lift();
+  }
+
   /* ---- размер на текста (A− / A+) – помни се за следващото отваряне ---- */
   var SIZES = [17, 19, 21, 23];
   var at = SIZES.indexOf(parseInt(store.get('kj-fs'), 10));

@@ -360,6 +360,7 @@
 .kj-bar [data-kj-buy]{flex-wrap:wrap;gap:0 8px;line-height:1.1}
 .kj-bar [data-kj-buy] span,.kj-bar [data-kj-buy] b{white-space:nowrap}
 .kj-bar .kj-btn--call span{font-size:inherit}
+@media (prefers-reduced-motion:no-preference){.kj-bar{transition:bottom .25s ease}}
 @media(min-width:940px){.kj-bar{display:none}}
 @media(max-width:939px){.kj-sec{padding:56px 0}}
 
