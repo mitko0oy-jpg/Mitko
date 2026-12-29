@@ -1,5 +1,6 @@
-// Print station: waits for new waybills and prints their labels (Speedy together, Econt one by one).
+// Print station: waits for new waybills and prints their labels (Speedy and Econt together, in one PDF).
 import { api, COURIER, esc, shell, when } from "./app.js";
+import { MAX_LABELS } from "./waybill.js";
 
 const $ = (id) => document.getElementById(id);
 await shell("pechat");
@@ -54,17 +55,27 @@ async function fetchPdf(ids) {
   return URL.createObjectURL(await res.blob());
 }
 
+async function printGroup(g) {
+  await printPdf(await fetchPdf(g.map((o) => o.id)));
+  for (const o of g) $("done").insertAdjacentHTML("afterbegin", `<li>№ ${esc(o.order_no)} – ${esc(COURIER[o.courier] || o.courier)} ${esc(o.tracking_no)}<div class="muted small">${when(new Date().toISOString())}</div></li>`);
+}
+
 async function printBatch(list) {
-  const speedy = list.filter((o) => o.courier === "speedy");
-  const groups = [...(speedy.length ? [speedy] : []), ...list.filter((o) => o.courier !== "speedy").map((o) => [o])];
-  for (const g of groups) {
-    const ids = g.map((o) => o.id);
+  for (let i = 0; i < list.length; i += MAX_LABELS) {
+    const all = list.slice(i, i + MAX_LABELS);
     try {
-      const url = await fetchPdf(ids);
-      await printPdf(url);
-      for (const o of g) $("done").insertAdjacentHTML("afterbegin", `<li>№ ${esc(o.order_no)} – ${esc(COURIER[o.courier] || o.courier)} ${esc(o.tracking_no)}<div class="muted small">${when(new Date().toISOString())}</div></li>`);
-    } catch (e) {
-      for (const o of g) $("done").insertAdjacentHTML("afterbegin", `<li class="err">№ ${esc(o.order_no)} – ${esc(e.message)}</li>`);
+      await printGroup(all);
+      continue;
+    } catch {
+      /* one label does not come out: print the others without it, below */
+    }
+    const speedy = all.filter((o) => o.courier === "speedy");
+    for (const g of [...(speedy.length ? [speedy] : []), ...all.filter((o) => o.courier !== "speedy").map((o) => [o])]) {
+      try {
+        await printGroup(g);
+      } catch (e) {
+        for (const o of g) $("done").insertAdjacentHTML("afterbegin", `<li class="err">№ ${esc(o.order_no)} – ${esc(e.message)}</li>`);
+      }
     }
   }
 }

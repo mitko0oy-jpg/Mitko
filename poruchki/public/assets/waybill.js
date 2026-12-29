@@ -47,16 +47,18 @@ function toast(html, buttons = []) {
   later();
 }
 
-/** Opens the label PDF of one or more orders in a new tab. */
+/** The most labels in one print (the same as MAX_LABELS on the server). */
+export const MAX_LABELS = 40;
+
+/** Opens the labels of one or more orders in a new tab. One PDF for all: a browser lets one click open only one window. */
 export function openLabels(ids) {
+  if (ids.length > MAX_LABELS) return alert(`Наведнъж се печатат до ${MAX_LABELS} етикета, а са избрани ${ids.length}. Избери по-малко и отпечатай останалите след това.`);
   window.open(`/api/waybills/label?ids=${ids.join(",")}`, "_blank", "noopener");
 }
 
-/** Speedy labels go into one PDF; Econt gives one PDF per waybill. list = [{id, courier}] */
+/** Speedy's and Econt's labels together. list = [{id, courier}] */
 export function openLabelsFor(list) {
-  const speedy = list.filter((o) => o.courier === "speedy").map((o) => o.id);
-  if (speedy.length) openLabels(speedy);
-  for (const o of list.filter((x) => x.courier === "econt")) openLabels([o.id]);
+  openLabels(list.map((o) => o.id));
 }
 
 /**

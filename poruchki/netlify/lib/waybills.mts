@@ -15,6 +15,7 @@ import { cKey, companyId, ENV_COMPANY, inCompany } from "./tenant.mts";
 import { env, HttpError } from "./http.mts";
 import { loadCreds } from "./track.mts";
 import { addEvent } from "./edit.mts";
+import { mergeLabels } from "./label-pdf.mts";
 
 type Fetch = typeof fetch;
 let fetchImpl: Fetch = (...a) => fetch(...a);
@@ -791,35 +792,44 @@ export async function markPrintedPublic(ids: number[]) {
   await markPrinted(ids);
 }
 
-/** One PDF: Speedy labels together; an Econt label one at a time. */
+/** The label PDF of one Econt waybill, as Econt gives it. */
+async function econtLabelPdf(r: { tracking_no: string; waybill: any }): Promise<Uint8Array> {
+  const url = r.waybill?.number === r.tracking_no && r.waybill?.pdf ? r.waybill.pdf : await econtPdfUrl(await credsFor("econt"), String(r.tracking_no));
+  if (!url) throw fail("Еконт не даде етикет за тази пратка.");
+  // Econt gives http links; ask over https (except the local test courier).
+  const safe = /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url) ? url : url.replace(/^http:/, "https:");
+  const res = await fetchImpl(safe, { signal: AbortSignal.timeout(25000) });
+  if (!res.ok) throw fail(`Еконт: етикетът не се отвори (грешка ${res.status}).`);
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+/** One PDF with every label: Speedy's first, then Econt's. All or nothing – a label that fails says of which order it is. */
 export async function labelsFor(ids: number[]): Promise<Uint8Array> {
-  const rows = await q<any>(`SELECT id, courier, tracking_no, waybill FROM orders WHERE id = ANY($1) AND ${inCompany()} AND tracking_no IS NOT NULL`, [ids]);
+  const rows = await q<any>(`SELECT id, order_no, courier, tracking_no, waybill FROM orders WHERE id = ANY($1) AND ${inCompany()} AND tracking_no IS NOT NULL`, [ids]);
   if (!rows.length) throw fail("Няма товарителници за печат.");
   if (rows.some(o => o.waybill?.transferPending?.kind === "myspeedy" || o.waybill?.speedyTransfer))
     throw fail("Не печатай втори етикет за преизпращане през MySpeedy. Провери „Невзети пратки“.");
-  const couriers = new Set(rows.map((r) => r.courier));
-  if (couriers.size > 1) throw fail("Отпечатай етикетите на Спиди и Еконт поотделно.");
-  const courier = rows[0].courier;
-  if (courier === "speedy") {
-    const def = await getDefaults();
-    const pdf = await speedyLabels(await credsFor("speedy"), rows.map((r) => String(r.tracking_no)), def.speedy.paper);
-    await markPrinted(rows.map((r) => Number(r.id)));
-    return pdf;
-  }
-  if (courier === "econt") {
-    if (rows.length > 1) throw fail("Етикетите на Еконт се печатат по един.");
-    const r = rows[0];
-    const url = r.waybill?.number === r.tracking_no && r.waybill?.pdf ? r.waybill.pdf : await econtPdfUrl(await credsFor("econt"), String(r.tracking_no));
-    if (!url) throw fail("Еконт не даде етикет за тази пратка.");
-    // Econt gives http links; ask over https (except the local test courier).
-    const safe = /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url) ? url : url.replace(/^http:/, "https:");
-    const res = await fetchImpl(safe, { signal: AbortSignal.timeout(25000) });
-    if (!res.ok) throw fail(`Еконт: етикетът не се отвори (грешка ${res.status}).`);
-    const pdf = new Uint8Array(await res.arrayBuffer());
-    await markPrinted([Number(r.id)]);
-    return pdf;
-  }
-  throw fail("Етикет можем да отпечатаме само за Спиди и Еконт.");
+  if (rows.some((r) => r.courier !== "speedy" && r.courier !== "econt")) throw fail("Етикет можем да отпечатаме само за Спиди и Еконт.");
+  const at = (r: any) => ids.indexOf(Number(r.id));
+  rows.sort((a, b) => at(a) - at(b));
+  const speedyRows = rows.filter((r) => r.courier === "speedy");
+  const econtRows = rows.filter((r) => r.courier === "econt");
+  const { paper } = (await getDefaults()).speedy;
+  const fromSpeedy = async () => (speedyRows.length ? [await speedyLabels(await credsFor("speedy"), speedyRows.map((r) => String(r.tracking_no)), paper)] : []);
+  const fromEcont = async () => {
+    const out: Uint8Array[] = [];
+    // Econt gives them one by one; 8 at a time, so that 40 are ready within the function's time.
+    for (let i = 0; i < econtRows.length; i += 8)
+      out.push(...(await Promise.all(econtRows.slice(i, i + 8).map((r) =>
+        econtLabelPdf(r).catch((e) => {
+          throw rows.length > 1 ? fail(`№ ${r.order_no}: ${e instanceof HttpError ? e.message : "Еконт не отговори. Опитай пак."}`) : e;
+        })))));
+    return out;
+  };
+  const [speedyPdfs, econtPdfs] = await Promise.all([fromSpeedy(), fromEcont()]);
+  const pdf = await mergeLabels([...speedyPdfs, ...econtPdfs], paper);
+  await markPrinted(rows.map((r) => Number(r.id)));
+  return pdf;
 }
 
 const STOP = new Set(["офис", "офиса", "на", "до", "еконт", "econt", "спиди", "speedy", "ул", "бул", "гр", "град", "кв", "жк", "№", "и", "в", "с", "автомат", "офисът"]);

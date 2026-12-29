@@ -3,6 +3,7 @@ import { requireUser } from "../lib/auth.mts";
 import { courierInfo } from "../lib/track.mts";
 import { bad, body, handle, json, notFound, str, sub } from "../lib/http.mts";
 import { alternatives, transferRecipient, cancelFor, clientsFor, createFor, draftForOrder, getDefaults, labelsFor, markPrintedPublic, officesFor, priceFor, printQueue, redirectFor, redirectInfo, saveDefaults } from "../lib/waybills.mts";
+import { MAX_LABELS } from "../lib/label-pdf.mts";
 import { getAutomation, saveAutomation } from "../lib/agent.mts";
 
 const orderId = (v: unknown) => {
@@ -37,8 +38,9 @@ export default handle(async (req) => {
     if (what === "redirect") return json(await redirectInfo(orderId(u.get("order"))));
     if (what === "clients") return json({ clients: await clientsFor(str(u.get("courier"), 10)) });
     if (what === "label") {
-      const ids = String(u.get("ids") || "").split(",").map(Number).filter((n) => Number.isSafeInteger(n) && n > 0).slice(0, 40);
+      const ids = String(u.get("ids") || "").split(",").map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
       if (!ids.length) throw bad("ids", "Няма избрани поръчки.");
+      if (ids.length > MAX_LABELS) throw bad("ids", `Наведнъж се печатат до ${MAX_LABELS} етикета, а са избрани ${ids.length}.`);
       const pdf = await labelsFor(ids);
       return new Response(pdf, { headers: { "content-type": "application/pdf", "content-disposition": `inline; filename="etiketi-${ids.length}.pdf"`, "cache-control": "no-store" } });
     }

@@ -118,6 +118,7 @@ const sent = [];
 const econtStatus = new Map();
 let dropDueOnUpdate = false; // the redirect test: Econt "loses" the cash on delivery
 const FAKE_PDF = "%PDF-1.4 fake label";
+let realPdfs = null; // the test of printing both couriers together: { speedy(pages), econt } give real PDFs
 const clarityCalls = [];
 const CLARITY_TOKEN = "clarity-token-clarity-token-0001";
 // ---- fake GitHub (the code tools of the master link) ----
@@ -138,7 +139,10 @@ const courier = createServer((req, res) => {
     const f = GH_FILES[decodeURIComponent(u.pathname.slice("/gh-raw/mitko0oy-jpg/Mitko/claude/sklad-live/".length))];
     return f === undefined ? res.writeHead(404).end("404") : res.end(f);
   }
-  if (req.method === "GET" && u.pathname === "/econt/pdf/1") return res.writeHead(200, { "content-type": "application/pdf" }).end(FAKE_PDF);
+  if (req.method === "GET" && u.pathname === "/econt/pdf/1") {
+    if (realPdfs?.econtDown) return res.writeHead(503).end();
+    return res.writeHead(200, { "content-type": "application/pdf" }).end(realPdfs ? realPdfs.econt : FAKE_PDF);
+  }
   // Microsoft Clarity's Data Export API: the last 24 h, by the dimensions asked.
   if (req.method === "GET" && u.pathname === "/clarity/project-live-insights") {
     clarityCalls.push(Object.fromEntries(u.searchParams));
@@ -221,7 +225,7 @@ const courier = createServer((req, res) => {
       case "/speedy/shipment":
         return json({ id: "62000000099", parcels: [{ id: "62000000099", seqNo: 1 }], price: { total: 3.24, currency: "EUR" } });
       case "/speedy/print":
-        return res.writeHead(200, { "content-type": "application/pdf" }).end(FAKE_PDF);
+        return res.writeHead(200, { "content-type": "application/pdf" }).end(realPdfs ? realPdfs.speedy : FAKE_PDF);
       case "/speedy/shipment/cancel":
         return json({});
       case "/econt/Profile/ProfileService.getClientProfiles.json":
@@ -3461,4 +3465,48 @@ test("a corrected order keeps its PDFs digital: the book is on the Speedy waybil
   await db.query(readFileSync(path.join(here, "../netlify/database/migrations/20261211120000_edit_keeps_digital.sql"), "utf8"));
   assert.equal((await db.query("SELECT count(*)::int AS n FROM orders WHERE edit IS NULL AND items @> '[{\"digital\": true}]'::jsonb")).rows[0].n, other);
   await db.end();
+});
+
+test("Speedy and Econt labels print together in one PDF; when one label fails, nothing is taken for printed", async () => {
+  const { PDFDocument } = await import("pdf-lib");
+  const make = async (w, h) => {
+    const d = await PDFDocument.create();
+    d.addPage([w, h]).drawRectangle({ x: 20, y: h - 60, width: 40, height: 20 });
+    return Buffer.from(await d.save());
+  };
+  orders.push(
+    order(190, 0, "pending", { shippingAddress: { name: "", phone: "0888100190", city: "Пловдив", address: "До офис speedy[414]: ПЛОВДИВ - ВЕЛЕШКИ ул. Авксентий Велешки 31" }, shippingName: "Доставка до офис на Спиди" }),
+    order(191, 0, "pending", { shippingAddress: { name: "", phone: "0888100191", city: "София", address: "До офис econt[1234]: София Осогово" } }),
+  );
+  assert.equal((await api("/api/settings/sync", {})).status, 200);
+  const ids = [];
+  for (const [no, courierName] of [["5190", "speedy"], ["5191", "econt"]]) {
+    const o = (await api(`/api/orders?q=${no}&shop=bg`)).data.orders.find((x) => x.order_no === no);
+    const d = (await api(`/api/waybills/draft?order=${o.id}`)).data.draft;
+    assert.equal(d.courier, courierName);
+    const made = await api("/api/waybills/create", { orderId: o.id, draft: d });
+    assert.equal(made.status, 200, JSON.stringify(made.data));
+    ids.push(o.id);
+  }
+  const waiting = async () => (await api("/api/waybills/queue")).data.queue.map((x) => x.id).filter((id) => ids.includes(id)).sort();
+  const print = () => fetch(`${B}/api/waybills/label?ids=${ids.join(",")}`, { headers: { cookie } });
+  assert.deepEqual(await waiting(), [...ids].sort());
+
+  realPdfs = { speedy: await make(283, 417), econt: await make(841.89, 595.28), econtDown: true };
+  const bad = await print();
+  assert.equal(bad.status, 400);
+  assert.match((await bad.json()).message, /5191/, "says which order");
+  assert.deepEqual(await waiting(), [...ids].sort(), "both still wait");
+
+  realPdfs.econtDown = false;
+  const r = await print();
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("content-type"), "application/pdf");
+  const pages = (await PDFDocument.load(await r.arrayBuffer())).getPages();
+  assert.deepEqual(pages.map((p) => [p.getWidth(), p.getHeight()]), [[283, 417], [283, 417]]);
+  assert.deepEqual(await waiting(), [], "both are printed");
+  const many = await fetch(`${B}/api/waybills/label?ids=${Array.from({ length: 41 }, (_, i) => i + 1).join(",")}`, { headers: { cookie } });
+  assert.equal(many.status, 400);
+  realPdfs = null;
+  for (const id of ids) await api("/api/waybills/cancel", { orderId: id });
 });
