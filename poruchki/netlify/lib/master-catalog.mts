@@ -539,6 +539,40 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   ]
  },
  {
+  "fn": "page-public",
+  "paths": [
+   "/s/*"
+  ],
+  "about": "Публично: пуснатата страница от „Страници“. /s/<адрес> – цялата страница; /s/<адрес>.js – същата страница като един ред за страница в магазина (ConvertBuilder), където са пикселът и касата. Без вход, без бисквитки, без скриптове в самата страница. Показва се само публикуваното (не черновата).",
+  "routes": []
+ },
+ {
+  "fn": "pages",
+  "paths": [
+   "/api/pages",
+   "/api/pages/*"
+  ],
+  "about": "„Страници“ – конструкторът на продаващи страници за екипа: списъкът, новата страница (празна или с текстове от AI), редакторът (запази, преглед, версии, публикувай), снимките и асистентът.",
+  "routes": [
+   "/api/pages",
+   "/api/pages/:x",
+   "/api/pages/:x/archive",
+   "/api/pages/:x/assist",
+   "/api/pages/:x/confirm",
+   "/api/pages/:x/kick",
+   "/api/pages/:x/light",
+   "/api/pages/:x/publish",
+   "/api/pages/:x/rename",
+   "/api/pages/:x/restore",
+   "/api/pages/:x/save",
+   "/api/pages/:x/unpublish",
+   "/api/pages/:x/write",
+   "/api/pages/pictures",
+   "/api/pages/preview",
+   "/api/pages/upload"
+  ]
+ },
+ {
   "fn": "parcel-link",
   "paths": [
    "/t/*"

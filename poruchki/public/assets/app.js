@@ -309,6 +309,7 @@ function menuGroups(u) {
         ["/reklami/", "Реклами", "reklami", ICONS.chart, "Поръчки по реклама и страница"],
         ["/pat/", "Път на клиента", "pat", ICONS.route, "Откъде идват поръчките"],
         ["/laboratoriya/", "Лаборатория", "laboratoriya", ICONS.flask, "Идеи за нови книги и продукти"],
+        ["/stranici/", "Страници", "stranici", ICONS.guide, "Продаващи страници с AI и асистент"],
       ],
     },
     {

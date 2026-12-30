@@ -38,6 +38,7 @@ import { LANG_COUNTRY, cut, importMarket, libConf, marketView, removeMarket, sca
 import { finishLanding, runLpJob } from "./landing.mts";
 import { runLabJob } from "./lab.mts";
 import { finishLabTests, runLabCreate } from "./lab-test.mts";
+import { runPageJob } from "./pages.mts";
 import { LANG_EN as LANG_EN_ALL, LANG_NAMES, adsetLang } from "./countries.mts";
 
 // ---------- settings ----------
@@ -1124,6 +1125,12 @@ async function runJob(job: any) {
     // Лаборатория, „🚀 Създай“: Claude пише страницата и рекламите; снимките после идват в цикъла долу.
     if (job.kind === "lab_create") {
       const result = await runLabCreate(job);
+      await q("UPDATE ads_jobs SET status = 'done', result = $2, finished_at = now() WHERE id = $1", [job.id, JSON.stringify(result)]);
+      return { id: Number(job.id), ...result };
+    }
+    // „Страници“: текстовете на нова страница и задачите към асистента.
+    if (job.kind === "page_make" || job.kind === "page_assist") {
+      const result = await runPageJob(job);
       await q("UPDATE ads_jobs SET status = 'done', result = $2, finished_at = now() WHERE id = $1", [job.id, JSON.stringify(result)]);
       return { id: Number(job.id), ...result };
     }
