@@ -260,6 +260,9 @@ test("Страници: the wizard's model, AI texts without invented proof, dra
   const checked = (await api("/api/pages/preview", { doc: bad })).data.issues;
   assert.ok(checked.some((i) => i.level === "stop" && /го няма в „Доказателства“/.test(i.text)));
   assert.ok(checked.some((i) => i.level === "warn" && /здравно твърдение/.test(i.text)));
+  const denial = structuredClone(ownDoc);
+  denial.sections[0].text = "Гел за масаж. Не лекува и не замества лекарства.";
+  assert.ok(!(await api("/api/pages/preview", { doc: denial })).data.issues.some((i) => /здравно твърдение/.test(i.text)), "a disclaimer is not a claim");
 
   // Pictures; removing a page takes it off the public address too.
   const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(300, 7)]);

@@ -293,7 +293,8 @@ export const hasContent = (s: Section, doc: Doc) =>
   s.type === "offers" || s.type === "sticky" ? doc.offers.length > 0 : KIT[s.type].fields.some((f) => (f.t === "list" ? s[f.k].length > 0 : !!s[f.k]));
 
 export type Issue = { level: "stop" | "warn"; section: string | null; text: string };
-const CLAIMS = /(излекува\p{L}*|лекува\p{L}*|изцел\p{L}*|лечени\p{L}*|противовъзпал\p{L}*|възпалени\p{L}*|артрит\p{L}*|артроз\p{L}*|ишиас\p{L}*|дископат\p{L}*|диагноз\p{L}*|без болка|спри болката|премахва болк\p{L}*|облекчава болк\p{L}*|гарантиран\p{L}* резултат\p{L}*)/iu;
+// A denial („не лекува“, „не е лекарство“) is a disclaimer, not a claim – it is not flagged.
+const CLAIMS = /(?<!(?:^|[^\p{L}])не\s)(излекува\p{L}*|лекува\p{L}*|изцел\p{L}*|лечени\p{L}*|противовъзпал\p{L}*|възпалени\p{L}*|артрит\p{L}*|артроз\p{L}*|ишиас\p{L}*|дископат\p{L}*|диагноз\p{L}*|без болка|спри болката|премахва болк\p{L}*|облекчава болк\p{L}*|гарантиран\p{L}* резултат\p{L}*)/iu;
 const URGENCY = /(остават само|последни бройки|само днес|до полунощ|изтича след)/iu;
 const UNFINISHED = /(\[[^\]]{0,40}\]|ХХ+|XXX+|lorem ipsum|\.\.\.\s*$)/i;
 export const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
