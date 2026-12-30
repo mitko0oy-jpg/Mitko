@@ -1,0 +1,212 @@
+// Имейли до клиента: „Поръчката е изпратена“ и поканата за отзив. Навън не излиза нищо – Brevo е заместен.
+import test, { after, before, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { NetlifyDB } from "@netlify/database-dev";
+import { closeDatabase, one, q } from "../netlify/lib/db.mts";
+import { setEmailFetch, saveEmailSettings } from "../netlify/lib/email.mts";
+import { withCompany } from "../netlify/lib/tenant.mts";
+import * as M from "../netlify/lib/customer-mails.mts";
+
+const far = () => Date.now() + 60000;
+const mails = [];
+let refuse = "";
+let db;
+let n = 0;
+const inFirm = (fn) => withCompany(1, fn);
+const mailTo = (email) => mails.filter((m) => m.to[0].email === email);
+
+/** An order of a shop; `extra` overrides any column. */
+async function order(shop, extra = {}) {
+  n++;
+  const o = { shop, cb_id: n, order_no: String(500 + n), cb_status: "pending", customer_name: "Мария Петрова", phone: `0888${String(100000 + n)}`, email: `c${n}@example.test`, items: JSON.stringify([{ name: "Гел за масаж", qty: 2, total: 20 }, { name: "Крем", qty: 1, total: 9 }]), currency: "EUR", sub_total: 29, shipping: 4.9, discount: 0, total: 33.9, fx: 1, total_eur: 33.9, ...extra };
+  const keys = Object.keys(o);
+  const r = await one(`INSERT INTO orders (${keys.join(",")}, ordered_at, day) VALUES (${keys.map((_, i) => `$${i + 1}`).join(",")}, now() - interval '3 days', current_date) RETURNING id`, Object.values(o));
+  return { id: Number(r.id), ...o };
+}
+/** The courier took the parcel `hoursAgo`. */
+async function ship(o, hoursAgo = 0.5, x = {}) {
+  await q("UPDATE orders SET tracking_no = $2, courier = $3, tracking_url = $4, parcel_status = 'in_transit' WHERE id = $1", [o.id, x.no ?? `10516000${o.id}`, x.courier ?? "speedy", x.url ?? null]);
+  // The database stamps "sent now" on a new waybill; the test moves it back.
+  await q("UPDATE orders SET sent_at = now() - make_interval(mins => $2) WHERE id = $1", [o.id, Math.round(hoursAgo * 60)]);
+}
+/** Fresh settings of the firm, switched on an hour ago. */
+async function settings(s) {
+  return inFirm(async () => {
+    await q("DELETE FROM settings WHERE key = 'customer_mails@1'");
+    const out = await M.saveMailSettings(s);
+    await q(`UPDATE settings SET value = jsonb_set(jsonb_set(value, '{shipped,onAt}', to_jsonb((now() - interval '1 hour')::text)), '{review,onAt}', to_jsonb((now() - interval '1 hour')::text)) WHERE key = 'customer_mails@1'`);
+    return out;
+  });
+}
+const run = () => inFirm(() => M.runCustomerMails(far()));
+const log = async (o) => (await q("SELECT kind, tracking_no, ok FROM order_mails WHERE order_id = $1 ORDER BY id", [o.id])).map((r) => `${r.kind}:${r.tracking_no}:${r.ok}`);
+
+before(async () => {
+  db = new NetlifyDB({ logger: () => {} });
+  process.env.NETLIFY_DB_URL = await db.start();
+  process.env.SECRET_KEY = "a local test key which is long enough for encryption";
+  process.env.REMINDER_HOURS = "0-24";
+  process.env.URL = "https://od.test";
+  globalThis.Netlify = { env: { get: (k) => process.env[k] } };
+  setEmailFetch(async (url, init = {}) => {
+    if (String(url).endsWith("/account")) return Response.json({});
+    const b = JSON.parse(init.body);
+    if (refuse && b.to[0].email === refuse) return Response.json({ message: "bad address" }, { status: 400 });
+    mails.push(b);
+    return Response.json({ messageId: "m" });
+  });
+  await db.applyMigrations("netlify/database/migrations");
+  await q(`INSERT INTO companies (id, name) VALUES (2, 'Друга') ON CONFLICT DO NOTHING`);
+  await q(`INSERT INTO shops (id, label, domain, region, currency, company_id) VALUES ('bg','Гел BG','shop.test','bg','EUR',1), ('sk','Vcelijed SK','vcelijed.test','abroad','EUR',1), ('hu','Тест HU','hu.test','abroad','HUF',1), ('other','Чужд','other.test','bg','EUR',2)
+           ON CONFLICT (id) DO UPDATE SET label = EXCLUDED.label, domain = EXCLUDED.domain, region = EXCLUDED.region, currency = EXCLUDED.currency, company_id = EXCLUDED.company_id`);
+});
+beforeEach(async () => {
+  mails.length = 0;
+  refuse = "";
+  process.env.REMINDER_HOURS = "0-24";
+  await q("DELETE FROM orders");
+  await q("DELETE FROM settings WHERE key LIKE 'customer_mails@%' OR key LIKE 'email@%'");
+  await inFirm(() => saveEmailSettings({ key: "k", fromEmail: "shop@example.test", fromName: "Фирмата" }));
+});
+after(async () => {
+  setEmailFetch(null);
+  await closeDatabase();
+  await db.stop();
+});
+
+test("nothing goes until the owner switches a letter on for a shop", async () => {
+  const s = await inFirm(() => M.mailSettings());
+  const o = await order("bg");
+  await ship(o);
+  assert.deepEqual([s.shipped.on, s.review.on, s.review.days], [false, false, 7]);
+  assert.deepEqual(await run(), { skipped: "off" });
+  assert.equal(mails.length, 0);
+});
+
+test("switching on needs a connected e-mail and a shop of the firm", async () => {
+  await assert.rejects(() => settings({ shipped: { on: true, shops: ["other", "няма-такъв"] } }), /магазин/);
+  await q("DELETE FROM settings WHERE key LIKE 'email@%'");
+  await assert.rejects(() => settings({ shipped: { on: true, shops: ["bg"] } }), /имейл/);
+});
+
+test("the courier took the parcel: one letter with the products, the sum on delivery and where to follow it", async () => {
+  await settings({ shipped: { on: true, shops: ["bg"] } });
+  const o = await order("bg");
+  await ship(o, 0.5, { no: "1051600000017", courier: "speedy" });
+
+  assert.deepEqual(await run(), { shipped: 1, review: 0, failed: 0 });
+  assert.deepEqual(await run(), { shipped: 0, review: 0, failed: 0 });
+
+  const [m] = mailTo(o.email);
+  assert.equal(mailTo(o.email).length, 1);
+  assert.equal(m.sender.name, "shop.test", "the customer sees the shop, not the firm");
+  assert.equal(m.subject, "Поръчката Ви от shop.test е изпратена");
+  assert.match(m.textContent, /^Здравейте, Мария!\n/);
+  assert.match(m.textContent, /• Гел за масаж × 2\n• Крем × 1\n/);
+  assert.match(m.textContent, /При получаване плащате 33,90 €\./);
+  assert.match(m.textContent, /Товарителница: 1051600000017\n/);
+  assert.ok(m.textContent.includes("https://www.speedy.bg/bg/track-shipment?shipmentNumber=1051600000017"));
+  assert.ok(!m.textContent.includes("Петрова") && !m.textContent.includes("{"), "no family name, no unfilled field");
+  assert.deepEqual(await log(o), ["shipped:1051600000017:true"]);
+  const events = await q("SELECT kind, text FROM order_events WHERE order_id = $1", [o.id]);
+  assert.deepEqual(events.map((e) => [e.kind, e.text]), [["email", `Имейл „Поръчката е изпратена“ до ${o.email}`]], "the team sees it in the order's history");
+});
+
+test("a paid order is told it is paid, and a parcel abroad gets the fulfilment's own tracking page", async () => {
+  await settings({ shipped: { on: true, shops: ["bg", "sk"] } });
+  const paid = await order("bg", { paid: true });
+  const abroad = await order("sk", { customer_name: "Jana Nováková" });
+  await ship(paid);
+  await ship(abroad, 0.5, { no: "Z123456", courier: "packeta", url: "https://tracking.packeta.test/Z123456" });
+  await run();
+  assert.match(mailTo(paid.email)[0].textContent, /Поръчката е платена\./);
+  assert.ok(!mailTo(paid.email)[0].textContent.includes("33,90"));
+  const sk = mailTo(abroad.email)[0];
+  assert.equal(sk.subject, "Vaša objednávka z vcelijed.test je na ceste");
+  assert.match(sk.textContent, /^Dobrý deň, Jana!\n/);
+  assert.match(sk.textContent, /Packeta/);
+  assert.ok(sk.textContent.includes("https://tracking.packeta.test/Z123456"));
+});
+
+test("a new waybill for the same order is announced once more; the same one never twice", async () => {
+  await settings({ shipped: { on: true, shops: ["bg"] } });
+  const o = await order("bg");
+  await ship(o, 0.5, { no: "111111111" });
+  await run();
+  await ship(o, 0.1, { no: "222222222" });
+  await run();
+  await run();
+  assert.deepEqual(await log(o), ["shipped:111111111:true", "shipped:222222222:true"]);
+  assert.equal(mailTo(o.email).length, 2);
+});
+
+test("who never gets the letter", async () => {
+  await settings({ shipped: { on: true, shops: ["bg"] } });
+  const cases = {
+    "sent before it was switched on": await order("bg"),
+    "no real address": await order("bg", { email: "0888@no.email" }),
+    "a broken address": await order("bg", { email: "not-an-address" }),
+    "imported from Middleware": await order("bg", { source: "middleware" }),
+    "a blocked customer": await order("bg", { block_state: "blocked" }),
+    "a shop that is not chosen": await order("sk"),
+    "not taken by the courier yet": await order("bg"),
+  };
+  for (const [why, o] of Object.entries(cases)) if (why !== "not taken by the courier yet") await ship(o, why === "sent before it was switched on" ? 3 : 0.5);
+  const other = await order("other");
+  await ship(other);
+  assert.deepEqual(await run(), { shipped: 0, review: 0, failed: 0 });
+  assert.equal(mails.length, 0);
+});
+
+test("an address Brevo refuses is marked once and does not hold the others back", async () => {
+  await settings({ shipped: { on: true, shops: ["bg"] } });
+  const bad = await order("bg", { email: "bad@example.test" });
+  const good = await order("bg");
+  await ship(bad);
+  await ship(good);
+  refuse = "bad@example.test";
+  assert.deepEqual(await run(), { shipped: 1, review: 0, failed: 1 });
+  refuse = "";
+  assert.deepEqual(await run(), { shipped: 0, review: 0, failed: 0 });
+  assert.deepEqual(await log(bad), [`shipped:10516000${bad.id}:false`]);
+  assert.equal(mailTo(good.email).length, 1);
+});
+
+test("nothing goes at night; it goes in the morning", async () => {
+  await settings({ shipped: { on: true, shops: ["bg"] } });
+  const o = await order("bg");
+  await ship(o);
+  // Allowed hours that do not include the present one (Sofia time).
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Sofia", hour: "2-digit", hour12: false }).format(new Date())) % 24;
+  process.env.REMINDER_HOURS = `${(hour + 2) % 24}-${((hour + 2) % 24) + 1}`;
+  assert.deepEqual(await run(), { skipped: "night" });
+  process.env.REMINDER_HOURS = "0-24";
+  assert.equal((await run()).shipped, 1);
+});
+
+test("the owner's own wording wins over the ready text, per language", async () => {
+  await settings({ shipped: { on: true, shops: ["bg", "sk"] }, texts: { bg: { shippedSubject: "Тръгна: {товарителница}" }, sk: { shippedText: "Ide: {проследяване}" } } });
+  const bg = await order("bg");
+  const sk = await order("sk");
+  await ship(bg, 0.5, { no: "777" });
+  await ship(sk, 0.5, { no: "Z9", courier: "packeta", url: "https://t.test/Z9" });
+  await run();
+  assert.equal(mailTo(bg.email)[0].subject, "Тръгна: 777");
+  assert.match(mailTo(bg.email)[0].textContent, /^Здравейте, Мария!/, "the rest stays the ready text");
+  assert.equal(mailTo(sk.email)[0].textContent, "Ide: https://t.test/Z9");
+});
+
+test("wording that loses the tracking or the review link is refused", async () => {
+  await assert.rejects(() => settings({ texts: { bg: { shippedText: "Пратката тръгна." } } }), /\{проследяване\}/);
+  await assert.rejects(() => settings({ texts: { sk: { reviewText: "Ďakujeme." } } }), /словашки.*\{отзив\}/);
+});
+
+test("every language has ready letters with the tracking and the review link", () => {
+  for (const lang of ["bg", "sk", "sl", "hu", "cs", "pl", "ro", "el", "hr"]) {
+    const t = M.MAIL_TEXTS[lang];
+    assert.ok(t.shippedSubject.trim() && t.reviewSubject.trim(), `${lang}: subjects`);
+    assert.ok(t.shippedText.includes("{проследяване}") && t.shippedText.includes("{товарителница}") && t.shippedText.includes("{плащане}"), `${lang}: the parcel`);
+    assert.ok(t.reviewText.includes("{отзив}") && t.reviewText.includes("{указания}"), `${lang}: the review`);
+  }
+  assert.ok(!M.MAIL_TEXTS.hu.shippedText.includes("{име}") && !M.MAIL_TEXTS.hu.reviewSubject.includes("{име}"), "Hungarian greets without the name");
+});

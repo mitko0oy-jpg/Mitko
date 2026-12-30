@@ -74,7 +74,7 @@ const html = (text: string) =>
 export type Attachment = { name: string; content: string }; // content in base64
 
 // `pixel` – the address of a 1×1 picture added to the HTML of the letter (cart reminders: was the letter opened).
-export async function sendEmail(m: { to: string; name?: string; subject: string; text: string; footer?: string; html?: string; cc?: string[]; attachments?: Attachment[]; pixel?: string }) {
+export async function sendEmail(m: { to: string; name?: string; subject: string; text: string; footer?: string; html?: string; cc?: string[]; attachments?: Attachment[]; pixel?: string; fromName?: string }) {
   const cfg = await emailSettings();
   if (!cfg.configured) throw fail("Имейлът не е свързан. Добави ключ от Brevo и подател в Незавършени → Напомняния.");
   if (!validEmail(m.to)) throw fail("Невалиден имейл.");
@@ -82,7 +82,8 @@ export async function sendEmail(m: { to: string; name?: string; subject: string;
   const d = await call(cfg.key, "/smtp/email", {
     method: "POST",
     body: JSON.stringify({
-      sender: { email: cfg.fromEmail, ...(cfg.fromName ? { name: cfg.fromName } : {}) },
+      // `fromName` – the name the customer sees for this letter (the shop), instead of the firm's.
+      sender: { email: cfg.fromEmail, ...(m.fromName || cfg.fromName ? { name: (m.fromName || cfg.fromName).slice(0, 70) } : {}) },
       to: [{ email: m.to, ...(m.name ? { name: m.name } : {}) }],
       ...(m.cc && m.cc.filter((e) => validEmail(e) && e !== m.to).length ? { cc: [...new Set(m.cc.filter((e) => validEmail(e) && e !== m.to))].map((email) => ({ email })) } : {}),
       subject: m.subject.slice(0, 200),
