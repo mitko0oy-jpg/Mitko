@@ -1,5 +1,5 @@
 // Cart reminder dialogs and templates.
-import { api, esc } from "./app.js";
+import { api, esc, eur } from "./app.js";
 import { LANG_SHORT } from "./countries.js";
 
 const $ = (id) => document.getElementById(id);
@@ -103,9 +103,20 @@ const gsm = (t) =>
     }
     return ch.normalize("NFD").replace(/\p{M}/gu, "");
   });
+/** „За 30 дни: 3 изпратени · 50% отворени имейли · 1 поръчка за 24,50 €“ – какво е донесла една стъпка. */
+export function stepNumbers(st) {
+  if (!st || !st.sent) return "За 30 дни: още няма изпратени";
+  const parts = [st.sent === 1 ? "1 изпратено" : `${st.sent} изпратени`];
+  // Opened is known only for the letters that carry the picture (the SMS and the older letters do not).
+  if (st.tracked) parts.push(`${Math.round((st.opened / st.tracked) * 100)}% отворени имейли`);
+  parts.push(st.orders === 1 ? `1 поръчка за ${eur(st.sum, true)}` : st.orders ? `${st.orders} поръчки за ${eur(st.sum, true)}` : "0 поръчки");
+  if (st.failed) parts.push(st.failed === 1 ? "1 неуспешно" : `${st.failed} неуспешни`);
+  return `За 30 дни: ${parts.join(" · ")}`;
+}
 export async function openReminderSettings(isAdmin) {
   const r = await reminderInfo(true);
   const s = r.settings;
+  const nums = (step) => `<div class="remnum muted small" data-step="${step}">${esc(stepNumbers((r.stats?.steps || []).find((x) => x.step === step)))}</div>`;
   const d = $("dlg");
   const dis = isAdmin ? "" : "disabled";
   d.innerHTML = `<div class="mh"><h2>Напомняния за незавършени поръчки</h2><button class="iconbtn" data-x aria-label="Затвори">✕</button></div>
@@ -129,10 +140,18 @@ export async function openReminderSettings(isAdmin) {
         <div class="remstep"><b>1.</b> след <input type="number" name="a1" min="10" max="1440" value="${s.step1.after}" ${dis}> минути
           <label class="chk"><input type="checkbox" name="s1" ${s.step1.sms ? "checked" : ""} ${dis}> SMS</label>
           <label class="chk"><input type="checkbox" name="e1" ${s.step1.email ? "checked" : ""} ${dis}> Имейл</label></div>
+        ${nums("auto1")}
         <div class="remstep"><label class="chk"><input type="checkbox" name="on2" ${s.step2.on ? "checked" : ""} ${dis}> <b>2.</b></label> след <input type="number" name="a2" min="2" max="71" value="${s.step2.after}" ${dis}> часа
           <label class="chk"><input type="checkbox" name="s2" ${s.step2.sms ? "checked" : ""} ${dis}> SMS</label>
           <label class="chk"><input type="checkbox" name="e2" ${s.step2.email ? "checked" : ""} ${dis}> Имейл</label></div>
+        ${nums("auto2")}
+        <div class="remstep"><label class="chk"><input type="checkbox" name="on3" ${s.step3.on ? "checked" : ""} ${dis}> <b>3.</b></label> след <input type="number" name="a3" min="2" max="71" value="${s.step3.after}" ${dis}> часа
+          <label class="chk"><input type="checkbox" name="s3" ${s.step3.sms ? "checked" : ""} ${dis}> SMS</label>
+          <label class="chk"><input type="checkbox" name="e3" ${s.step3.email ? "checked" : ""} ${dis}> Имейл</label>
+          <span class="muted small">последно – със свой имейл (долу в „Текстове“)</span></div>
+        ${nums("auto3")}
         <p class="muted small">Не се праща, ако клиентът вече е поръчал, ако количката е скрита или ако се е отписал. Проверката е на всеки 30 минути.</p>
+        <p class="muted small">Поръчката се брои на последното напомняне преди нея. „Отворени“ е приблизително: брои се, когато пощата на клиента зареди малка картинка в писмото – някои пощи я зареждат сами, други я спират.</p>
       </fieldset>
       <fieldset class="form">
         <legend>Магазини</legend>
@@ -158,11 +177,13 @@ export async function openReminderSettings(isAdmin) {
             <div class="muted small smsn" data-for="sms_${k}"></div>
             <label>Тема на имейла<input type="text" name="emailSubject_${k}" value="${esc(t.emailSubject)}" ${dis}></label>
             <label>Имейл<textarea name="emailText_${k}" rows="8" ${dis}>${esc(t.emailText)}</textarea></label>
+            <label>Тема на последното (3-то) напомняне<input type="text" name="lastSubject_${k}" value="${esc(t.lastSubject)}" ${dis}></label>
+            <label>Имейл на последното (3-то) напомняне<textarea name="lastText_${k}" rows="8" ${dis}>${esc(t.lastText)}</textarea></label>
           </div>`;
         }).join("")}
         <p class="muted small">Може: {име}, {магазин}, {линк} (страницата, от която е поръчвал), {количка}, {сума}, а в SMS и {отписване} (къс линк за отписване – удължава SMS-а). В SMS-ите за чужбина буквите като č, š, ő стават c, s, o – така едно SMS побира 160 знака, а не 70.</p>
       </fieldset>
-      <p class="muted small">По закон (GDPR) рекламни SMS и имейли се пращат с основание: добре е във формата да има отметка за съгласие или поне изречението от „Как се включва на сайта“ в политиката за поверителност. Всеки имейл има линк за отписване.</p>
+      <p class="muted small">По закон (GDPR) рекламни SMS и имейли се пращат с основание: добре е във формата да има отметка за съгласие или поне изречението от „Как се включва на сайта“ в политиката за поверителност. Всеки имейл има линк за отписване. В политиката добави и че в имейлите има картинка, по която се вижда дали писмото е отворено.</p>
       <p class="err small" id="remErr"></p>
     </form>
     <div class="mf"><button class="btn" data-x>Затвори</button>${isAdmin ? `<button class="btn primary" id="remSave">Запази</button>` : ""}</div>`;
@@ -200,11 +221,17 @@ export async function openReminderSettings(isAdmin) {
           auto: f.auto.checked,
           step1: { after: Number(f.a1.value), sms: f.s1.checked, email: f.e1.checked },
           step2: { on: f.on2.checked, after: Number(f.a2.value), sms: f.s2.checked, email: f.e2.checked },
+          step3: { on: f.on3.checked, after: Number(f.a3.value), sms: f.s3.checked, email: f.e3.checked },
           sms: f.sms_bg.value,
           emailSubject: f.emailSubject_bg.value,
           emailText: f.emailText_bg.value,
+          lastSubject: f.lastSubject_bg.value,
+          lastText: f.lastText_bg.value,
           langs: Object.fromEntries(
-            LANGS.filter((k) => k !== "bg").map((k) => [k, { sms: f[`sms_${k}`].value, emailSubject: f[`emailSubject_${k}`].value, emailText: f[`emailText_${k}`].value }]),
+            LANGS.filter((k) => k !== "bg").map((k) => [
+              k,
+              { sms: f[`sms_${k}`].value, emailSubject: f[`emailSubject_${k}`].value, emailText: f[`emailText_${k}`].value, lastSubject: f[`lastSubject_${k}`].value, lastText: f[`lastText_${k}`].value },
+            ]),
           ),
           shops: Object.fromEntries([...d.querySelectorAll(".remshops tr[data-shop]")].map((tr) => [tr.dataset.shop, { sms: tr.querySelector(".shs").checked, email: tr.querySelector(".she").checked }])),
         },
