@@ -14,6 +14,7 @@ import { runTracking } from "../lib/track.mts";
 import { officeDetails } from "../lib/waybills.mts";
 import { addEvent, editOrder, resetOrder } from "../lib/edit.mts";
 import { releaseDuplicate } from "../lib/duplicates.mts";
+import { blockList, matches } from "../lib/blocked.mts";
 import { phoneChecks, screenForDial } from "../lib/phone-check.mts";
 import { askAgentToCall } from "../lib/agent.mts";
 import { importMwPage, importMwRows, updateMwPage } from "../lib/mw-import.mts";
@@ -473,6 +474,8 @@ async function detail(id: number, user: User) {
     dup_of: o.dup_of == null ? null : Number(o.dup_of),
     dup: dup ? { ...dup, id: Number(dup.id), total: Number(dup.total) } : null,
     lines,
+    // On the list of blocked customers (Настройки → „Блокирани клиенти“) – the button says so.
+    blocked: user.role === "partner" ? undefined : matches(await blockList(companyId()), { name: o.customer_name, phone: o.phone, email: o.email }).length > 0,
     courier_cost: o.courier_cost == null ? null : Number(o.courier_cost),
   };
 }

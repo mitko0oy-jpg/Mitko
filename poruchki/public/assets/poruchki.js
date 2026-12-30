@@ -5,6 +5,7 @@ import { openNotePop } from "./note-pop.js";
 import { openSms } from "./sms.js";
 import { openOrderForm } from "./order-form.js";
 import { panelHtml } from "./order-panel.js";
+import { openBlock } from "./blocked.js";
 import { openStageMenu } from "./stage-menu.js";
 import { openInvoice } from "./faktura.js";
 import { COUNTRY_NAMES, shopCountry } from "./countries.js";
@@ -251,6 +252,7 @@ function moreMenu(o) {
   items.push(["duplicate", "Дублирай"]);
   if (o.stage === "duplicate") items.unshift(["not-duplicate", "✓ Не е дубликат"]);
   items.push(o.archived_at ? ["unarchive", "Върни от архива"] : ["archive", "Архивирай"]);
+  items.push(["block", "Блокирай клиента"]);
   return items.map(([a, t]) => `<button type="button" data-act="${a}" data-id="${o.id}" role="menuitem">${t}</button>`).join("") + `<a href="/poruchka/?id=${o.id}">Отвори поръчката</a>`;
 }
 
@@ -533,6 +535,7 @@ async function act(what, id, btn) {
       return tr && toggleRow(tr);
     }
     if (LIMITED && !["more", "info", "confirm", "unconfirm", "note", "cancel-order", "uncancel-order"].includes(what)) return;
+    if (what === "block") return (await openBlock(id)) && load(true);
     if (what === "stage") return openStageMenu(o, btn, () => load(true));
     if (what === "edit") {
       // Like Middleware's ✎: name, phone and delivery right here; products and prices are one click away in the order.

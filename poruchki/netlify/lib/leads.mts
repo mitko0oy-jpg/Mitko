@@ -3,6 +3,7 @@
 // phone that comes later marks the lead as ordered (computed when listing, nothing to keep in sync).
 import { allSites } from "./cb.mts";
 import { one, q } from "./db.mts";
+import { hideBlockedCart } from "./blocked.mts";
 import { inCompany } from "./tenant.mts";
 import { cleanPath, cleanTrail, cleanUtm, sessionUtmSql, type Touch, type Utm } from "./visits.mts";
 
@@ -93,7 +94,7 @@ export async function saveLead(shop: string, l: Lead, client?: { ip?: string; ua
     );
     if (recent) return;
   }
-  await q(
+  const [row] = await q<any>(
     `INSERT INTO leads (shop, sid, name, phone, city, address, cart, total, page, known, email, utm, trail, path, mk, postal)
      VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12::jsonb, $13::jsonb, $14::jsonb, $15::jsonb, $16)
      ON CONFLICT (shop, sid) DO UPDATE SET
@@ -111,9 +112,11 @@ export async function saveLead(shop: string, l: Lead, client?: { ip?: string; ua
        cart = CASE WHEN jsonb_array_length(excluded.cart) > 0 THEN excluded.cart ELSE leads.cart END,
        total = CASE WHEN excluded.total <> '' THEN excluded.total ELSE leads.total END,
        page = excluded.page, hits = leads.hits + 1, last_at = now()
-     WHERE leads.hits < 300`,
+     WHERE leads.hits < 300
+     RETURNING id, name, phone, email, status`,
     [shop, l.sid, l.name, l.phone, l.city, l.address, JSON.stringify(l.cart), l.total, l.page, l.known, l.email, l.utm ? JSON.stringify(l.utm) : null, l.trail ? JSON.stringify(l.trail) : null, l.path ? JSON.stringify(l.path) : null, mkOf(l.mk, client), l.postal||""],
   );
+  if (row?.status === "open") await hideBlockedCart(shop, row).catch((e) => console.error("blocked cart", e.message));
 }
 
 // The first order with the same phone placed after the form was opened (30 min slack for clocks and retries).

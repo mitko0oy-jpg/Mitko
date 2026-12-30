@@ -20,6 +20,7 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
    "/api/acc/import",
    "/api/acc/nap",
    "/api/acc/nap/csv",
+   "/api/acc/nap/document",
    "/api/acc/nap/letter",
    "/api/acc/nap/send",
    "/api/acc/nap/xml",
@@ -158,6 +159,18 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   ]
  },
  {
+  "fn": "blocked",
+  "paths": [
+   "/api/blocked",
+   "/api/blocked/*"
+  ],
+  "about": "Блокирани клиенти: GET /api/blocked (the list; ?order=<id> – what can be blocked from that order), POST /api/blocked {items: [{kind: email|phone|name, value}]} or {order, kinds: [...]}, POST /api/blocked/remove {kind, value}.",
+  "routes": [
+   "/api/blocked",
+   "/api/blocked/remove"
+  ]
+ },
+ {
   "fn": "calls",
   "paths": [
    "/api/calls",
@@ -169,6 +182,7 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
    "/api/calls/:x",
    "/api/calls/:x/audio",
    "/api/calls/:x/handled",
+   "/api/calls/control",
    "/api/calls/history",
    "/api/calls/sms",
    "/api/calls/stats",
@@ -212,6 +226,21 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   "routes": [
    "/api/companies",
    "/api/companies/:x"
+  ]
+ },
+ {
+  "fn": "dot-bridge",
+  "paths": [
+   "/api/dot",
+   "/dot/token",
+   "/dot/mcp",
+   "/.well-known/oauth-authorization-server",
+   "/.well-known/oauth-protected-resource/dot/mcp",
+   "/.well-known/oauth-protected-resource"
+  ],
+  "about": "Separate surface for ChatGPT. Never use the master or ordinary MCP link here.",
+  "routes": [
+   "/api/dot"
   ]
  },
  {
@@ -490,6 +519,14 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   ]
  },
  {
+  "fn": "parcel-link",
+  "paths": [
+   "/t/*"
+  ],
+  "about": "",
+  "routes": []
+ },
+ {
   "fn": "pat",
   "paths": [
    "/api/pat",
@@ -499,6 +536,18 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   "routes": [
    "/api/pat",
    "/api/pat/clarity"
+  ]
+ },
+ {
+  "fn": "phone-check",
+  "paths": [
+   "/api/phone-check",
+   "/api/phone-check/*"
+  ],
+  "about": "",
+  "routes": [
+   "/api/phone-check",
+   "/api/phone-check/settings"
   ]
  },
  {
@@ -593,7 +642,13 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   "about": "SMS към клиент по поръчка и пробен SMS (SMSAPI).",
   "routes": [
    "/api/sms/draft",
+   "/api/sms/mobica-",
+   "/api/sms/mobica-status",
    "/api/sms/send",
+   "/api/sms/service-:x",
+   "/api/sms/service-provider",
+   "/api/sms/service-send",
+   "/api/sms/service-status",
    "/api/sms/settings",
    "/api/sms/test"
   ]

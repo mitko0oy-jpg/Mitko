@@ -4,6 +4,7 @@
 // visit. Paid ads apart from the rest (Meta: an ad = utm campaign/ad; fbclid alone is also on posts and groups).
 // Plus the people per channel (visit_days) for the conversion, when the orders come (hour, weekday) and, if a shop
 // is connected to Microsoft Clarity, how its landing pages are used (clarity_days).
+import { notBlocked } from "./blocked.mts";
 import { q } from "./db.mts";
 import { inCompany } from "./tenant.mts";
 import { fineOfSrc } from "./attribution.mts";
@@ -88,7 +89,7 @@ export async function journeyReport(from: string, to: string, shop = "") {
             extract(isodow FROM o.ordered_at AT TIME ZONE 'Europe/Sofia')::int AS dow
        FROM orders o JOIN shops s ON s.id = o.shop
       WHERE ${inCompany("o.shop")} AND (o.ordered_at AT TIME ZONE 'Europe/Sofia')::date BETWEEN $1::date AND $2::date
-        AND o.stage NOT IN ('abandoned', 'duplicate', 'archived')${shopSql}`,
+        AND o.stage NOT IN ('abandoned', 'duplicate', 'archived') AND ${notBlocked()}${shopSql}`,
     params,
   );
   const visits = await q<any>(

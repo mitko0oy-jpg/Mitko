@@ -1,4 +1,5 @@
 import { ago, api, esc, num, shell } from "./app.js";
+import { mountBlocked } from "./blocked.js";
 
 const $ = (id) => document.getElementById(id);
 const me = await shell("nastroiki");
@@ -643,6 +644,9 @@ $("dupForm").onsubmit = async (e) => {
   });
 };
 api("/api/settings/duplicates").then(renderDup).catch((e) => say(e.message, false));
+
+// Блокирани клиенти.
+mountBlocked($("blockCard"), say).catch((e) => say(e.message, false));
 
 // ---- Връзка с Claude (MCP), only the owner ----
 if (isAdmin && me.owner && me.plan.level === 4) {

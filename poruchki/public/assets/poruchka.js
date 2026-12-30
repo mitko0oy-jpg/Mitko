@@ -6,6 +6,7 @@ import { mountProducts, renderHistory } from "./order-edit.js";
 import { openSms } from "./sms.js";
 import { openOrderForm } from "./order-form.js";
 import { openStageMenu } from "./stage-menu.js";
+import { openBlock } from "./blocked.js";
 import { officeHtml, progress } from "./order-panel.js";
 import { invoicesCard, openInvoice } from "./faktura.js";
 
@@ -113,6 +114,7 @@ function render(o) {
         <button class="btn" id="dupBtn">Дублирай</button>
         ${o.canceled_at ? `<button class="btn" id="uncancelBtn" title="Поръчката не е отказана">Махни отказа</button>` : canRefuse(o) ? `<button class="btn danger" id="cancelOrderBtn" title="Клиентът не иска поръчката">✕ Откажи</button>` : ""}
         <button class="btn" id="archBtn">${o.archived_at ? "Върни от архива" : "Архивирай"}</button>
+        ${LIMITED ? "" : `<button class="btn" id="blockBtn" title="${o.blocked ? "Клиентът е в списъка с блокирани" : "Следващите му поръчки да се отказват сами"}">${o.blocked ? "Блокиран клиент" : "Блокирай клиента"}</button>`}
         <button class="btn" id="refresh">Провери пак</button></div>
     </div>
     ${progress(o)}
@@ -275,6 +277,14 @@ function render(o) {
     $("cancelOrderBtn").onclick = () => {
       const reason = prompt("Защо е отказана? (може и празно)", "");
       if (reason !== null) post("cancel-order", { reason });
+    };
+  if ($("blockBtn"))
+    $("blockBtn").onclick = async () => {
+      try {
+        if (await openBlock(id)) reloadNow();
+      } catch (e) {
+        alert(e.message);
+      }
     };
   if ($("uncancelBtn")) $("uncancelBtn").onclick = () => post("uncancel-order");
   $("dupBtn").onclick = async () => {

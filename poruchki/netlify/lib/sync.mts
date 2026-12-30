@@ -18,6 +18,7 @@ import { runOfficeReminders, runReorderReminders, runShippedSms } from "./auto-s
 import { attributeOrders, rollupVisits } from "./attribution.mts";
 import { runClarity } from "./clarity.mts";
 import { checkDuplicates } from "./duplicates.mts";
+import { applyBlocked } from "./blocked.mts";
 import { runRecovery } from "./recovery.mts";
 import { syncAbandoned } from "./abandoned.mts";
 import { runMonthlyMail } from "./accmail.mts";
@@ -111,6 +112,10 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
       await shopError(shop.id, e.message);
     }
   }
+
+  // 2a) Blocked customers: their open orders are refused and archived, their carts hidden (before the abandoned rows and reminders).
+  const blocked: Record<number, unknown> = {};
+  for (const company of new Set(shops.map((s) => Number(s.company_id)))) blocked[company] = await applyBlocked(company).catch((e) => ({ error: e.message }));
 
   // 2b) Duplicate orders: anything not looked at yet (the webhook and the import above already check their shop).
   const duplicates = await checkDuplicates().catch((e) => ({ error: e.message }));
@@ -210,7 +215,7 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
     await withCompany(Number(id), () => refreshManagerInboxes(deadline - 2000)).catch(() => {});
   }
 
-  const info = { ...c, shops: shops.length, errors, duplicates, mw, products, nekorekten, abandoned, sources, reminders, office, shopPush, accountant, ads };
+  const info = { ...c, shops: shops.length, errors, blocked, duplicates, mw, products, nekorekten, abandoned, sources, reminders, office, shopPush, accountant, ads };
   await logJob(opts.job || "sync", Object.keys(errors).length === 0 && !(mw as any).error, info);
   return info;
 }

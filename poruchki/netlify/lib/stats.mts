@@ -7,6 +7,7 @@ import { one, q } from "./db.mts";
 import { getRates, rateFor } from "./fx.mts";
 import { companyId } from "./tenant.mts";
 import { STAGES } from "./orders.mts";
+import { notBlocked } from "./blocked.mts";
 import { countOpenLeads } from "./leads.mts";
 import { printQueue } from "./waybills.mts";
 import { accSettings, companyShops, DELIVERED_AT, NOT_COD_SQL, shopAcc } from "./sales.mts";
@@ -63,7 +64,7 @@ const OPEN_SQL = "o.stage IN ('new', 'prepared', 'shipped', 'at_office')";
 function where(f: { from: string; to: string } & Scope) {
   const params: unknown[] = [f.from, f.to];
   // Abandoned carts are not orders: never in the numbers.
-  const parts = ["o.day BETWEEN $1 AND $2", ...scopeParts(f, params), "o.stage NOT IN ('abandoned', 'duplicate')"];
+  const parts = ["o.day BETWEEN $1 AND $2", ...scopeParts(f, params), "o.stage NOT IN ('abandoned', 'duplicate')", notBlocked()];
   return { sql: parts.join(" AND "), params };
 }
 
@@ -406,7 +407,7 @@ export async function summary(opts: { region?: string; shop?: string; courier?: 
   params.push(beforeStart);
   const row = await one<any>(
     `SELECT ${cols.join(", ")} FROM orders o JOIN shops s ON s.id = o.shop ${ITEMS_N}
-      WHERE ${parts.join(" AND ")} AND o.stage NOT IN ('abandoned', 'duplicate') AND o.day >= $${params.length}`,
+      WHERE ${parts.join(" AND ")} AND o.stage NOT IN ('abandoned', 'duplicate') AND ${notBlocked()} AND o.day >= $${params.length}`,
     params,
   );
   const out: Record<string, any> = {};

@@ -16,6 +16,7 @@
 import { createHash } from "node:crypto";
 import { allSites } from "./cb.mts";
 import { notifyTeam } from "./chat.mts";
+import { notBlocked } from "./blocked.mts";
 import { getSetting, q, setSetting } from "./db.mts";
 import { env } from "./http.mts";
 import { graph, MetaError, metaToken } from "./meta.mts";
@@ -395,7 +396,7 @@ export async function capiView() {
             max(o.capi->>'e') FILTER (WHERE o.capi->>'e' IS NOT NULL) AS err
        FROM orders o JOIN shops s ON s.id = o.shop
       WHERE s.company_id = $1 AND o.source IN ('shop', 'abandoned') AND o.ordered_at > now() - interval '7 days'
-        AND o.stage NOT IN ('duplicate', 'abandoned')
+        AND o.stage NOT IN ('duplicate', 'abandoned') AND ${notBlocked()}
       GROUP BY o.shop`,
     [companyId()],
   );
@@ -494,7 +495,7 @@ export async function capiCheck(force = false) {
        o AS (
          SELECT count(*) FILTER (WHERE day >= current_date - 3 AND day < current_date)::float AS o3,
                 count(*) FILTER (WHERE day >= current_date - 17 AND day < current_date - 3)::float AS o14
-           FROM orders WHERE shop = $3 AND source = 'shop' AND stage NOT IN ('duplicate', 'abandoned')
+           FROM orders WHERE shop = $3 AND source = 'shop' AND stage NOT IN ('duplicate', 'abandoned') AND ${notBlocked("block_state")}
             AND src->>'channel' = 'meta' AND day >= current_date - 17)
        SELECT * FROM m, o`,
       [companyId(), acc, conf.shop],

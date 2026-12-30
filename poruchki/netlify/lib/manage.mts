@@ -63,7 +63,14 @@ export async function cancelOrder(id: number, reason: string, userId: number | n
 }
 
 export async function uncancelOrder(id: number, userId: number | null, opts: { push?: boolean; who?: string | null } = {}) {
-  const r = await one<any>("UPDATE orders SET canceled_at = NULL, cancel_reason = NULL WHERE id = $1 AND canceled_at IS NOT NULL RETURNING lead_id, cb_status", [id]);
+  const r = await one<any>(
+    `UPDATE orders SET canceled_at = NULL, cancel_reason = NULL,
+            -- refused because of the list of blocked customers: back from the archive too, and never refused by it again
+            archived_at = CASE WHEN block_state = 'blocked' THEN NULL ELSE archived_at END,
+            block_state = CASE WHEN block_state = 'blocked' THEN 'released' ELSE block_state END
+      WHERE id = $1 AND canceled_at IS NOT NULL RETURNING lead_id, cb_status`,
+    [id],
+  );
   if (!r) return;
   if (r.lead_id && r.cb_status === "abandoned") await q("UPDATE leads SET status = 'open' WHERE id = $1", [r.lead_id]);
   await addEvent(id, "status", "Отказът е махнат", {}, userId, opts.who ?? null);

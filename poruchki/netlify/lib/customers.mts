@@ -1,6 +1,7 @@
 // Клиенти (like RevOrder's customers page): every person who ordered, grouped by phone (the last 9 digits), with
 // what they spent (taken parcels only), how many they took and sent back, a risk level and VIP / repeat marks.
 // Abandoned carts and held duplicates are not orders, so they are left out.
+import { notBlocked } from "./blocked.mts";
 import { one, q } from "./db.mts";
 import { companyId } from "./tenant.mts";
 
@@ -20,7 +21,7 @@ function grouped(company: number) {
     WITH c AS (
       SELECT ${P9("o.phone")} AS k, o.*, s.label AS shop_label
         FROM orders o JOIN shops s ON s.id = o.shop
-       WHERE s.company_id = ${company} AND o.stage NOT IN ('abandoned', 'duplicate')
+       WHERE s.company_id = ${company} AND o.stage NOT IN ('abandoned', 'duplicate') AND ${notBlocked()}
          AND length(regexp_replace(o.phone, '\\D', '', 'g')) >= 9
     ), g AS (
       SELECT k,

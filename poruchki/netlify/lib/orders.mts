@@ -2,9 +2,10 @@
 // The shop owns the order data; the waybill number is taken from the shop unless we made the waybill
 // ourselves; the parcel status belongs to the courier and is only reset when the waybill number changes.
 import { checkDuplicates } from "./duplicates.mts";
+import { applyBlocked } from "./blocked.mts";
 import { normalize } from "./cb.mts";
 import { sofiaDay } from "./dates.mts";
-import { q } from "./db.mts";
+import { one, q } from "./db.mts";
 import { rateFor, type Rates } from "./fx.mts";
 
 const COLS = [
@@ -101,6 +102,11 @@ export async function upsertOrders(shop: { id: string; currency: string }, raws:
     });
     const rows = await q<{ inserted: boolean }>(`INSERT INTO orders (${COLS.join(", ")}) VALUES ${tuples.join(", ")} ${UPSERT_TAIL}`, vals);
     for (const r of rows) r.inserted ? inserted++ : updated++;
+  }
+  // A blocked customer's order is refused and archived first – so it is nobody's duplicate either.
+  if (inserted) {
+    const s = await one<{ company_id: number }>("SELECT company_id FROM shops WHERE id = $1", [shop.id]);
+    if (s) await applyBlocked(Number(s.company_id), { shop: shop.id }).catch((e) => console.error("blocked", e.message));
   }
   // A new order from a customer who just ordered is held as a duplicate before anyone calls or ships it.
   if (inserted) await checkDuplicates(shop.id).catch((e) => console.error("duplicates", e.message));

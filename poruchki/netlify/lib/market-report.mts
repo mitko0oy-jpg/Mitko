@@ -1,3 +1,4 @@
+import { notBlocked } from "./blocked.mts";
 import {q,getSetting} from "./db.mts";
 import {companyId,cKey} from "./tenant.mts";
 import {accSettings,companyShops,countryCode,shopAcc,splitOrder} from "./sales.mts";
@@ -30,7 +31,7 @@ export async function marketReport(f:Filter,finance:boolean,bank:boolean,abroad:
        o.items,o.shipping,o.discount,o.total,o.total_eur::float AS total_eur,o.fx,o.currency,
        o.payment_method,o.paid,o.courier,o.delivery,o.shipping_name,o.courier_cost::float AS cost
        FROM orders o JOIN shops s ON s.id=o.shop WHERE ${parts.join(" AND ")}
-       AND o.stage NOT IN ('abandoned','duplicate')
+       AND o.stage NOT IN ('abandoned','duplicate') AND ${notBlocked()}
        AND ((o.stage='delivered' AND ${period(day)}) OR ${abroad?period("o.day")+" OR ":""}${period(sent)})`,params)]);
   const shopMap=new Map(shops.filter(s=>s.active).map(s=>[s.id,s]));
   const byCountry=new Map<string,ReturnType<typeof bucket>>();

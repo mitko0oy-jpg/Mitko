@@ -71,6 +71,17 @@
       </form>
     </section>
 
+    <section class="card stack" id="blockCard">
+      <h2 id="blokirani">Блокирани клиенти</h2>
+      <p class="muted small">За фалшиви поръчки и спам. Новите поръчки на клиент от списъка стават „Отказана“ (и в магазина) и отиват в архива, а количките му се скриват: без обаждане, SMS и товарителница и без да влизат в числата. Сайтовете остават отворени за всички. От поръчка се блокира с бутона „Блокирай клиента“.</p>
+      <div data-list></div>
+      <form class="row">
+        <select name="kind" aria-label="По какво"><option value="email">Имейл</option><option value="phone">Телефон</option><option value="name">Име</option></select>
+        <input type="text" name="value" maxlength="200" required aria-label="Стойност" placeholder="имейл, телефон или име и фамилия" style="flex:1 1 220px;max-width:340px">
+        <button class="btn primary">Блокирай</button>
+      </form>
+    </section>
+
     <section class="card stack" id="smsCard">
       <h2 id="sms">SMS</h2>
       <div id="mobica" class="note stack" aria-labelledby="mobicaTitle" hidden>

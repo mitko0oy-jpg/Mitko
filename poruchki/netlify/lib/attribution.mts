@@ -5,6 +5,7 @@
 //  - rollupVisits(): today's and yesterday's visits are counted per landing page, channel and campaign into
 //    visit_days, which is kept (the history of the pages).
 //  - report(): orders, taken, sent back and money by channel, campaign, ad set, ad and landing page.
+import { notBlocked } from "./blocked.mts";
 import { q } from "./db.mts";
 import { inCompany } from "./tenant.mts";
 import { channelOf, CHANNELS } from "./visits.mts";
@@ -227,7 +228,7 @@ export async function report(from: string, to: string, shop = "") {
              count(*) FILTER (WHERE o.stage IN ('new', 'prepared', 'shipped', 'at_office'))::int AS open,
              coalesce(sum(o.total_eur), 0)::float AS sum,
              coalesce(sum(o.total_eur) FILTER (WHERE o.stage = 'delivered'), 0)::float AS taken`;
-  const base = `FROM orders o WHERE ${inCompany("o.shop")} AND ${inRange} AND o.stage NOT IN ('abandoned', 'duplicate', 'archived')${shopSql}`;
+  const base = `FROM orders o WHERE ${inCompany("o.shop")} AND ${inRange} AND o.stage NOT IN ('abandoned', 'duplicate', 'archived') AND ${notBlocked()}${shopSql}`;
   const [channels, ads, pages, visits] = await Promise.all([
     q<any>(`SELECT ${CH} AS channel, ${m} ${base} GROUP BY 1 ORDER BY orders DESC`, params),
     q<any>(

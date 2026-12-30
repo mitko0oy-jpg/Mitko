@@ -20,14 +20,14 @@ export type ShopWant = {
 };
 
 const LABEL: Record<string, string> = { speedy: "Speedy", econt: "Econt", gls: "GLS", boxnow: "BOX NOW", sameday: "Sameday" };
-/** Not real shop orders (yet): a held duplicate, an abandoned cart, an archived one. */
+/** Not real shop orders (yet): a held duplicate, an abandoned cart, an archived one (but a blocked customer's refusal still goes out). */
 const SKIP = new Set(["duplicate", "abandoned", "archived"]);
 /** After this many failed tries of the same change we stop (the order's history says so). */
 export const MAX_TRIES = 4;
 
 /** What the shop should show for the order's stage here; null = leave the shop alone. */
 export function wantFor(o: any): ShopWant | null {
-  if (!(Number(o.cb_id) > 0) || o.archived_at || SKIP.has(o.stage)) return null;
+  if (!(Number(o.cb_id) > 0) || (o.archived_at && o.block_state !== "blocked") || SKIP.has(o.stage)) return null;
   // A waybill we cancelled that the shop knows about (we told it, or it still shows the number).
   const showsCanceled = !!o.canceled_no && !o.tracking_no && (o.shop_tracking === o.canceled_no || o.shop_number === o.canceled_no);
   let stage = o.stage;
@@ -87,7 +87,7 @@ export async function markShopDue(id: number) {
   await q("UPDATE orders SET cb_push_due = now() WHERE id = $1 AND cb_id > 0", [id]);
 }
 
-const ROW = `SELECT o.id, o.shop, o.cb_id, o.stage, o.cb_status, o.paid, o.courier, o.tracking_no, o.tracking_url, o.archived_at,
+const ROW = `SELECT o.id, o.shop, o.cb_id, o.stage, o.cb_status, o.paid, o.courier, o.tracking_no, o.tracking_url, o.archived_at, o.block_state,
        o.parcel_status, o.manual_stage, o.canceled_at, o.mw_status, o.cb_push, o.waybill->>'canceledNumber' AS canceled_no, o.waybill->>'shopNumber' AS shop_number,
        coalesce(o.raw->'fulfillment'->>'trackingNo', o.raw->'fulfillment'->>'tracking_no', o.raw->'fulfillment'->>'trackingNumber') AS shop_tracking
   FROM orders o WHERE o.id = $1`;
