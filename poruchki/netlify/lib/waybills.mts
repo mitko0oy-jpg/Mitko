@@ -16,6 +16,7 @@ import { env, HttpError } from "./http.mts";
 import { loadCreds } from "./track.mts";
 import { addEvent } from "./edit.mts";
 import { mergeLabels } from "./label-pdf.mts";
+import { completeSpeedyLabels, type LabelInfo, type PackLine } from "./speedy-label.mts";
 
 type Fetch = typeof fetch;
 let fetchImpl: Fetch = (...a) => fetch(...a);
@@ -159,7 +160,8 @@ const SHORT: [RegExp, string][] = [
 // Shorter still, only when the text does not fit the one line Speedy prints: the school subjects and the book of Еду Бел.
 // The black-and-white spiral book is the usual one (the colour one keeps its „цветно“).
 const COMPACT: [RegExp, string][] = [
-  [/\s*\(ъпсел\)/giu, ""],
+  [/\s*\((?:ъпсел|добавка|в комплект|с картите|към поръчката)\)/giu, ""],
+  [/\s+[–—-]\s+печатно издание/giu, ""],
   [/\s+[–—-]\s+черно-бял[аои],?\s*\(?спирала\)?/giu, ""],
   [W("книга-игра"), "Книга"],
   [/[„“”"]/gu, ""],
@@ -168,10 +170,43 @@ const COMPACT: [RegExp, string][] = [
   [W("български език"), "Бълг. език"],
   [W("математика"), "Мат."],
 ];
+// Words that say nothing to whoever packs.
+const NOISE: [RegExp, string][] = [
+  [/\s*\((?:ъпсел|добавка|в комплект|с картите|към поръчката|ултра силна формула)\)/giu, ""],
+  [/\s+[–—-]\s+печатно издание/giu, ""],
+  [/\s+[–—-]\s+черно-бял[аои],?\s*\(?спирала\)?/giu, ""],
+];
 export function shortName(name: string, compact = false) {
   let s = String(name || "");
   for (const [re, to] of compact ? [...COMPACT, ...SHORT] : SHORT) s = s.replace(re, to);
   return s.replace(/\s+/g, " ").trim();
+}
+
+// Offer words of the shop after a dash: „… – −50% към поръчка над 34,90 €“, „… – специална цена към поръчката“.
+const OFFER = /\s+[–—-]\s+[^–—]*(%|цена|поръчка|отстъпка|промо|намален)[^–—]*$/iu;
+
+/** A file, not a thing for the box – also when an edited or recovered order has lost the shop's „digital“ mark. */
+const isDigital = (i: any) => {
+  const name = String(i?.name || "").replace(/^Подарък\s*:?\s*/iu, "");
+  return !!i?.digital || /^(pdf|дигитал)/iu.test(name) || (!(Number(i?.total) > 0) && /(?<!\p{L})pdf(?!\p{L})|дигитал/iu.test(name));
+};
+
+/** The products to pack (without the digital ones, unless the order has nothing else). */
+function physicalItems(items: any[]) {
+  const all = (items || []).filter((i: any) => String(i?.name || "").trim());
+  return all.some((i: any) => !isDigital(i)) ? all.filter((i: any) => !isDigital(i)) : all;
+}
+
+/** The products for the label: the name without the shop's offer words, and a short one for when there is little room. */
+export function packLines(items: any[]): PackLine[] {
+  return physicalItems(items).flatMap((i: any) => {
+    const bare = String(i.name).replace(OFFER, "").replace(/^(?:Подарък\s*:?|Черен петък:|Добави)\s+/iu, "");
+    let name = bare;
+    for (const [re, to] of NOISE) name = name.replace(re, to);
+    name = name.replace(/\s+/g, " ").trim();
+    const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+    return name ? [{ qty: Number(i.qty) || 1, name: cap(name), short: cap(shortName(name, true) || name) }] : [];
+  });
 }
 
 /**
@@ -182,12 +217,11 @@ export function shortName(name: string, compact = false) {
  * `line` = how many characters of it the courier's label really prints (Speedy: one line); see `contentsLine`.
  */
 export function parcelContents(items: any[], max = 100, line = 0) {
-  const all = (items || []).filter((i: any) => String(i?.name || "").trim());
-  const physical = all.some((i: any) => !i.digital) ? all.filter((i: any) => !i.digital) : all;
+  const physical = physicalItems(items);
   const write = (compact: boolean, gifts: boolean) =>
     physical
       .map((i: any) => {
-        let name = String(i.name).replace(/\s+[–—-]\s+[^–—]*(%|цена|поръчка|отстъпка|промо|намален)[^–—]*$/iu, "").trim();
+        let name = String(i.name).replace(OFFER, "").trim();
         const gift = /^Подарък(?![\p{L}])/iu.test(name) || !(Number(i.total) > 0);
         name = shortName(name.replace(/^Подарък\s*:?\s*/i, ""), compact);
         const qty = Number(i.qty) || 1;
@@ -203,6 +237,8 @@ export function parcelContents(items: any[], max = 100, line = 0) {
     const bare = write(true, false);
     if (parts.join(", ").length > line && bare.join(", ").length <= line) parts = bare;
   }
+  // Short words also when that is what saves the last product from „и още N“ (Econt's 200 characters).
+  if (parts.join(", ").length > max && write(true, false).join(", ").length <= max) parts = write(true, false);
   let text = parts.join(", ");
   if (text.length <= max) return text;
   for (let n = parts.length - 1; n > 0; n--) {
@@ -210,6 +246,12 @@ export function parcelContents(items: any[], max = 100, line = 0) {
     if (text.length <= max) return text;
   }
   return parts[0].slice(0, max);
+}
+
+/** Was the text written by hand in the waybill window (not one of ours, whole or cut when the courier was changed)? */
+export function typedContents(text: string, o: OrderRow) {
+  const ours = ["speedy", "econt"].map((c) => parcelContents(o.items || [], contentsMax(c), contentsLine(c)) || `Поръчка ${o.order_no}`);
+  return !!text && !ours.some((t) => t.replace(/\s+/g, " ").startsWith(text));
 }
 
 /** What came from the browser, checked and cleaned. */
@@ -711,7 +753,7 @@ export async function createFor(id: number, input: any, userId: number | null) {
     await log(id, d.courier, "create", false, null, { error: e.message, draft: { ...d, name: undefined, phone: undefined } }, userId);
     throw e;
   }
-  const waybill = { courier: d.courier, number: made.number, shipmentId: made.shipmentId, price: made.price, currency: made.currency, cod: d.cod, pdf: made.pdf, type: d.type, officeId: d.officeId || null, ...(d.before ? { before: d.before } : {}), at: new Date().toISOString(), by: userId };
+  const waybill = { courier: d.courier, number: made.number, shipmentId: made.shipmentId, price: made.price, currency: made.currency, cod: d.cod, pdf: made.pdf, ...(typedContents(d.contents, o) ? { contents: d.contents } : {}), type: d.type, officeId: d.officeId || null, ...(d.before ? { before: d.before } : {}), at: new Date().toISOString(), by: userId };
   await q(
     `UPDATE orders SET tracking_no = $2, courier = $3, tracking_source = 'own', tracking_url = NULL, waybill = $4,
             parcel_status = 'prepared', parcel_text = 'Товарителницата е създадена', parcel_at = now(), parcel_final = false,
@@ -803,9 +845,19 @@ async function econtLabelPdf(r: { tracking_no: string; waybill: any }): Promise<
   return new Uint8Array(await res.arrayBuffer());
 }
 
+/** What Speedy's label leaves out (see speedy-label.mts). A text written by hand in the waybill window goes as it is. */
+function labelInfo(r: { tracking_no: string; waybill: any; items: any[] }): LabelInfo {
+  const own = r.waybill?.number === r.tracking_no;
+  const typed = own ? String(r.waybill.contents || "") : "";
+  return {
+    cod: own && r.waybill.cod != null ? round2(Number(r.waybill.cod)) : null,
+    items: typed ? [{ qty: 1, name: typed, short: typed }] : packLines(r.items || []),
+  };
+}
+
 /** One PDF with every label: Speedy's first, then Econt's. All or nothing – a label that fails says of which order it is. */
 export async function labelsFor(ids: number[]): Promise<Uint8Array> {
-  const rows = await q<any>(`SELECT id, order_no, courier, tracking_no, waybill FROM orders WHERE id = ANY($1) AND ${inCompany()} AND tracking_no IS NOT NULL`, [ids]);
+  const rows = await q<any>(`SELECT id, order_no, courier, tracking_no, waybill, items FROM orders WHERE id = ANY($1) AND ${inCompany()} AND tracking_no IS NOT NULL`, [ids]);
   if (!rows.length) throw fail("Няма товарителници за печат.");
   if (rows.some(o => o.waybill?.transferPending?.kind === "myspeedy" || o.waybill?.speedyTransfer))
     throw fail("Не печатай втори етикет за преизпращане през MySpeedy. Провери „Невзети пратки“.");
@@ -815,7 +867,11 @@ export async function labelsFor(ids: number[]): Promise<Uint8Array> {
   const speedyRows = rows.filter((r) => r.courier === "speedy");
   const econtRows = rows.filter((r) => r.courier === "econt");
   const { paper } = (await getDefaults()).speedy;
-  const fromSpeedy = async () => (speedyRows.length ? [await speedyLabels(await credsFor("speedy"), speedyRows.map((r) => String(r.tracking_no)), paper)] : []);
+  const fromSpeedy = async () => {
+    if (!speedyRows.length) return [];
+    const pdf = await speedyLabels(await credsFor("speedy"), speedyRows.map((r) => String(r.tracking_no)), paper);
+    return [paper === "A6" ? await completeSpeedyLabels(pdf, new Map(speedyRows.map((r) => [String(r.tracking_no), labelInfo(r)]))) : pdf];
+  };
   const fromEcont = async () => {
     const out: Uint8Array[] = [];
     // Econt gives them one by one; 8 at a time, so that 40 are ready within the function's time.
