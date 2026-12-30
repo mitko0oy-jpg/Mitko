@@ -82,6 +82,22 @@
       </form>
     </section>
 
+    <section class="card stack" id="linkCard">
+      <h2 id="potvarzhdenie">Потвърждение с линк</h2>
+      <p class="muted small">Клиентът получава имейл с личен линк и сам потвърждава или отказва поръчката си. Важи за новите поръчки след включването, само за магазините в България. Поръчка с товарителница, бележка или потвърждение не се отказва автоматично.</p>
+      <div id="linkState" class="small"></div>
+      <form id="linkForm" class="form" style="max-width:560px">
+        <label class="chk"><input type="checkbox" name="on"> Пращай линк за потвърждение</label>
+        <fieldset id="linkShops" style="border:0;margin:0;padding:0"></fieldset>
+        <label>Колко минути след поръчката<input type="number" name="after" min="0" max="1440" step="1" style="max-width:140px"></label>
+        <label class="chk"><input type="checkbox" name="cancelOn"> Отказвай автоматично непотвърдените</label>
+        <label>След колко дни (ден преди това тръгва напомняне)<input type="number" name="cancelDays" min="2" max="13" step="1" style="max-width:140px"></label>
+        <div class="row"><button class="btn primary" id="linkSave">Запиши</button></div>
+      </form>
+      <h3 style="margin:8px 0 0">Защо се отказват поръчките (30 дни)</h3>
+      <div id="linkReport" class="small"></div>
+    </section>
+
     <section class="card stack" id="smsCard">
       <h2 id="sms">SMS</h2>
       <div id="mobica" class="note stack" aria-labelledby="mobicaTitle" hidden>

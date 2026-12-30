@@ -648,6 +648,35 @@ api("/api/settings/duplicates").then(renderDup).catch((e) => say(e.message, fals
 // Блокирани клиенти.
 mountBlocked($("blockCard"), say).catch((e) => say(e.message, false));
 
+// ---- Потвърждение с линк ----
+function renderLink(d) {
+  const f = $("linkForm");
+  const s = d.settings;
+  $("linkState").innerHTML = d.email ? "" : `<span class="err">Имейлът не е свързан</span> – добави ключ от Brevo в <a href="/nezavarsheni/">Незавършени → Напомняния</a>.`;
+  $("linkShops").innerHTML = `<legend class="small" style="margin-bottom:4px">Магазини:</legend>${d.shops.map((x) => `<label class="chk"><input type="checkbox" name="shop" value="${esc(x.id)}"${s.shops.includes(x.id) ? " checked" : ""}> ${esc(x.label)}</label>`).join("") || `<span class="muted small">Няма активен магазин в България.</span>`}`;
+  f.on.checked = s.on;
+  f.cancelOn.checked = s.cancelOn;
+  f.after.value = s.after;
+  f.cancelDays.value = s.cancelDays;
+  for (const el of f.elements) el.disabled = !isAdmin;
+  const { reasons, links } = d.report;
+  $("linkReport").innerHTML = `${
+    reasons.length
+      ? `<table class="shopsTbl"><thead><tr><th>Причина</th><th>Поръчки</th><th>Сума</th></tr></thead><tbody>${reasons.map((r) => `<tr><td>${esc(r.reason)}</td><td>${num(r.n)}</td><td>${r.sum.toFixed(2).replace(".", ",")} €</td></tr>`).join("")}</tbody></table>`
+      : `<span class="muted">Няма отказани поръчки.</span>`
+  }${links.sent ? `<p class="muted">Линкове: ${num(links.sent)} пратени · ${num(links.opened)} отворени · ${num(links.yes)} потвърдени · ${num(links.no)} отказани от клиента · ${num(links.auto)} отказани автоматично</p>` : ""}`;
+}
+$("linkForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  await busy($("linkSave"), "Записвам…", async () => {
+    const shops = [...f.querySelectorAll('[name="shop"]:checked')].map((x) => x.value);
+    renderLink(await api("/api/confirm-link", { method: "POST", body: { on: f.on.checked, shops, after: f.after.value, cancelOn: f.cancelOn.checked, cancelDays: f.cancelDays.value } }));
+    say("Потвърждението с линк е записано.");
+  });
+};
+api("/api/confirm-link").then(renderLink).catch((e) => say(e.message, false));
+
 // ---- Връзка с Claude (MCP), only the owner ----
 if (isAdmin && me.owner && me.plan.level === 4) {
   const section = document.createElement("section");

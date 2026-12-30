@@ -3,6 +3,7 @@ import { phoneHtml } from "./phone-status.js";
 import { bulkCreate, cancelWaybill, openLabels, openLabelsFor, openRedirect, openWaybill, quickWaybill } from "./waybill.js";
 import { openNotePop } from "./note-pop.js";
 import { openSms } from "./sms.js";
+import { askReason } from "./cancel-reason.js";
 import { openOrderForm } from "./order-form.js";
 import { panelHtml } from "./order-panel.js";
 import { openBlock } from "./blocked.js";
@@ -570,7 +571,7 @@ async function act(what, id, btn) {
       load(true);
       if (r.call_now?.message) alert(r.call_now.message);
     } else if (what === "cancel-order") {
-      const reason = prompt("Защо е отказана? (може и празно)", "");
+      const reason = await askReason(rows.find((r) => Number(r.id) === Number(id)));
       if (reason !== null) {
         await api(`/api/orders/${id}/cancel-order`, { method: "POST", body: { reason } });
         load(true);

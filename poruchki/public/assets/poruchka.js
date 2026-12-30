@@ -4,6 +4,7 @@ import { cancelWaybill, openLabels, openRedirect, openWaybill, quickWaybill } fr
 import { openNotePop } from "./note-pop.js";
 import { mountProducts, renderHistory } from "./order-edit.js";
 import { openSms } from "./sms.js";
+import { askReason } from "./cancel-reason.js";
 import { openOrderForm } from "./order-form.js";
 import { openStageMenu } from "./stage-menu.js";
 import { openBlock } from "./blocked.js";
@@ -108,6 +109,7 @@ function render(o) {
             ? `<span class="conf ${o.confirmed_by === AI ? "ai" : "us"}" style="margin:0" title="${when(o.confirmed_at)}">${o.confirmed_by === AI ? "🤖 AI потвърдена" : `✓ Потвърдена (${esc(o.confirmed_by || "")})`}</span>`
             : `<button class="btn primary" id="confirmBtn">✓ Потвърди</button>${viewer.plan.level>=4 && o.phone && !CALL_WAIT[o.call?.state] ? `<button class="btn" id="aiBtn" title="Александра звъни на клиента за потвърждение на поръчката">📞 Обади се</button>` : CALL_WAIT[o.call?.state] ? `<span class="conf no">${CALL_WAIT[o.call.state]}</span>` : ""}`
         }
+        ${!LIMITED && o.region === "bg" && o.stage === "new" && !o.confirmed_at && !o.tracking_no && !o.paid ? `<button class="btn" id="linkBtn" title="Копира личен линк: клиентът сам потвърждава или отказва поръчката. Прати му го по Viber или SMS.">🔗 Линк за потвърждение</button>` : ""}
         <button class="btn" id="smsBtn">SMS</button>
         <button class="btn" id="invBtn" title="Издай фактура към тази поръчка">🧾 Фактура</button>
         <button class="btn" id="noteBtn">Бележка</button>
@@ -274,8 +276,8 @@ function render(o) {
   if (LIMITED) $("stageBtn").disabled = true;
   else $("stageBtn").onclick = () => openStageMenu(o, $("stageBtn"), render);
   if ($("cancelOrderBtn"))
-    $("cancelOrderBtn").onclick = () => {
-      const reason = prompt("Защо е отказана? (може и празно)", "");
+    $("cancelOrderBtn").onclick = async () => {
+      const reason = await askReason(o);
       if (reason !== null) post("cancel-order", { reason });
     };
   if ($("blockBtn"))
@@ -299,6 +301,21 @@ function render(o) {
   $("contactBtn").onclick = async () => {
     if (await openOrderForm({ mode: "contact", order: o })) reloadNow();
   };
+  if ($("linkBtn"))
+    $("linkBtn").onclick = async () => {
+      const b = $("linkBtn");
+      try {
+        const { url } = await api(`/api/confirm-link/order/${id}`, { method: "POST", body: {} });
+        try {
+          await navigator.clipboard.writeText(url);
+          b.textContent = "✓ Линкът е копиран";
+        } catch {
+          prompt("Копирай линка и го прати на клиента:", url);
+        }
+      } catch (e) {
+        alert(e.message);
+      }
+    };
   $("smsBtn").onclick = async () => {
     if (await openSms(id)) render(await api(`/api/orders/${id}`));
   };

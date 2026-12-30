@@ -35,7 +35,7 @@ export function apiLevel(path:string) {
   if(section==="orders") return sub==="ai-call"?4:1;
   if(section==="stats") return action==="alerts"?1:2;
   if(["plans","stock","products","waybills","shops","settings","kasa","bigarena","nextlevel","nekorekten"].includes(section)) return 1;
-  if(["leads","sms","klienti","recovery"].includes(section)) return 2;
+  if(["leads","sms","klienti","recovery","confirm-link"].includes(section)) return 2;
   if(["acc","invoices"].includes(section)) return 3;
   return 4;
 }

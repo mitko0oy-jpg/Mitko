@@ -229,6 +229,26 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   ]
  },
  {
+  "fn": "confirm-link",
+  "paths": [
+   "/api/confirm-link",
+   "/api/confirm-link/*"
+  ],
+  "about": "„Потвърждение с линк“ for the team: the settings, the link of one order (to paste in Viber or an SMS) and the reasons for refusals.",
+  "routes": [
+   "/api/confirm-link",
+   "/api/confirm-link/order/:x"
+  ]
+ },
+ {
+  "fn": "confirm-page",
+  "paths": [
+   "/o/*"
+  ],
+  "about": "The page behind the customer's link: /o/<16 characters>. No login, no scripts, no analytics. GET only shows – mail programs and antivirus open links by themselves; the answer is a POST from the button.",
+  "routes": []
+ },
+ {
   "fn": "dot-bridge",
   "paths": [
    "/api/dot",

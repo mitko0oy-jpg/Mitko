@@ -14,6 +14,7 @@ import { purgeLeads } from "./leads.mts";
 import { purgeCallTexts } from "./calls.mts";
 import { purgeVisits } from "./visits.mts";
 import { runCartReminders } from "./reminders.mts";
+import { runConfirmLinks } from "./confirm-link.mts";
 import { runOfficeReminders, runReorderReminders, runShippedSms } from "./auto-sms.mts";
 import { attributeOrders, rollupVisits } from "./attribution.mts";
 import { runClarity } from "./clarity.mts";
@@ -158,6 +159,7 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
   // 6) Abandoned carts into the orders list, then reminders to unfinished orders (each company that switched them on).
   const reminders: Record<number, unknown> = {};
   const abandoned: Record<number, unknown> = {};
+  const confirmLinks: Record<number, unknown> = {};
   const office: Record<number, unknown> = {}; // 6b) automatic SMS: parcel at the office, parcel on its way, time for a new order
   const sources: Record<number, unknown> = {}; // 6c) where the new orders came from, and the visits of the day by page
   for (const company of companies) {
@@ -175,6 +177,8 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
       clarity: Date.now() < deadline - 2500 ? await runClarity(deadline - 2000).catch((e) => ({ error: e.message })) : { skipped: "time" },
     }));
     reminders[company] = await withCompany(company, () => runCartReminders(deadline - 1000)).catch((e) => ({ error: e.message }));
+    // „Потвърждение с линк“: the links to the new orders, the reminders and the automatic refusals.
+    if (Date.now() < deadline - 2000) confirmLinks[company] = await withCompany(company, () => runConfirmLinks(deadline - 1200)).catch((e) => ({ error: e.message }));
     if (Date.now() > deadline - 1200) continue;
     office[company] = await withCompany(company, async () => ({
       office: await runOfficeReminders(deadline - 800).catch((e) => ({ error: e.message })),
@@ -215,7 +219,7 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
     await withCompany(Number(id), () => refreshManagerInboxes(deadline - 2000)).catch(() => {});
   }
 
-  const info = { ...c, shops: shops.length, errors, blocked, duplicates, mw, products, nekorekten, abandoned, sources, reminders, office, shopPush, accountant, ads };
+  const info = { ...c, shops: shops.length, errors, blocked, duplicates, mw, products, nekorekten, abandoned, sources, reminders, confirmLinks, office, shopPush, accountant, ads };
   await logJob(opts.job || "sync", Object.keys(errors).length === 0 && !(mw as any).error, info);
   return info;
 }
