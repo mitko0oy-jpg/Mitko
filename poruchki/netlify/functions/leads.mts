@@ -6,7 +6,7 @@ import { emailSettings, saveEmailSettings } from "../lib/email.mts";
 import { bad, body, handle, json, notFound, str, sub } from "../lib/http.mts";
 import { listLeads, setLead } from "../lib/leads.mts";
 import { getRates } from "../lib/fx.mts";
-import { cartValue, cartStream, LANG_NAMES, reminderSettings, reminderShops, remind, saveReminderSettings } from "../lib/reminders.mts";
+import { cartValue, cartStream, LANG_NAMES, reminderSettings, reminderShops, reminderStats, remind, saveReminderSettings } from "../lib/reminders.mts";
 import { smsSettings } from "../lib/sms.mts";
 
 async function reminderInfo() {
@@ -17,6 +17,7 @@ async function reminderInfo() {
     langNames: LANG_NAMES,
     email: { configured: e.configured, source: e.source, fromEmail: e.fromEmail, fromName: e.fromName },
     sms: { configured: Boolean((await smsSettings()).token) },
+    stats: await reminderStats(), // per reminder, 30 days: sent, opened, orders
   };
 }
 

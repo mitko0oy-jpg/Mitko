@@ -1450,6 +1450,15 @@ test("cart reminders: SMS and e-mail by hand, unsubscribe, automatic once per st
   const ivo = leads.find((l) => l.email === "ivo@example.com");
   assert.deepEqual(ivo.messages.map((m) => `${m.channel}:${m.step}:${m.ok}`).sort(), ["email:auto1:true", "sms:auto1:true"]);
 
+  // The numbers of each reminder come with the settings; opening the letter's picture (its real address) is counted.
+  const step1 = async () => (await api("/api/leads/reminders")).data.stats.steps.find((s) => s.step === "auto1");
+  assert.deepEqual(await step1(), { step: "auto1", sent: 2, sms: 1, email: 1, tracked: 1, opened: 0, failed: 0, orders: 0, sum: 0 });
+  const picture = /<img src="https?:\/\/[^"/]+(\/e\/[A-Za-z0-9_-]{16}\.gif)"/.exec(auto.find((x) => x.path === "/email/smtp/email").body.htmlContent)[1];
+  const seen = await fetch(B + picture);
+  assert.equal(seen.status, 200);
+  assert.equal(seen.headers.get("content-type"), "image/gif");
+  assert.equal((await step1()).opened, 1);
+
   // The stream: the open carts with their value and reminders.
   const st = (await api("/api/leads/stream")).data;
   const c = st.carts.find((x) => x.email === "ivo@example.com");

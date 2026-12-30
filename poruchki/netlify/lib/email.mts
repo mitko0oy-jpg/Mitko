@@ -73,7 +73,8 @@ const html = (text: string) =>
 
 export type Attachment = { name: string; content: string }; // content in base64
 
-export async function sendEmail(m: { to: string; name?: string; subject: string; text: string; footer?: string; html?: string; cc?: string[]; attachments?: Attachment[] }) {
+// `pixel` – the address of a 1×1 picture added to the HTML of the letter (cart reminders: was the letter opened).
+export async function sendEmail(m: { to: string; name?: string; subject: string; text: string; footer?: string; html?: string; cc?: string[]; attachments?: Attachment[]; pixel?: string }) {
   const cfg = await emailSettings();
   if (!cfg.configured) throw fail("Имейлът не е свързан. Добави ключ от Brevo и подател в Незавършени → Напомняния.");
   if (!validEmail(m.to)) throw fail("Невалиден имейл.");
@@ -86,7 +87,7 @@ export async function sendEmail(m: { to: string; name?: string; subject: string;
       ...(m.cc && m.cc.filter((e) => validEmail(e) && e !== m.to).length ? { cc: [...new Set(m.cc.filter((e) => validEmail(e) && e !== m.to))].map((email) => ({ email })) } : {}),
       subject: m.subject.slice(0, 200),
       textContent: text,
-      htmlContent: m.html || html(text),
+      htmlContent: (m.html || html(text)) + (m.pixel && /^https?:\/\/[A-Za-z0-9.:\/_-]+$/.test(m.pixel) ? `<img src="${m.pixel}" width="1" height="1" alt="" style="border:0;width:1px;height:1px">` : ""),
       ...(m.attachments && m.attachments.length ? { attachment: m.attachments } : {}),
     }),
   });

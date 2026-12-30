@@ -378,6 +378,7 @@ const SMS_LABEL: Record<string, string> = {
   "cart:manual": "Количка – ръчно",
   "cart:auto1": "Количка – 1-во напомняне",
   "cart:auto2": "Количка – 2-ро напомняне",
+  "cart:auto3": "Количка – 3-то напомняне",
 };
 export const smsLabel = (t: string) => SMS_LABEL[t] || t;
 
