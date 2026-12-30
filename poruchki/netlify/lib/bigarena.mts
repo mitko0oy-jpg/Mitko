@@ -6,13 +6,16 @@
 // /docs.openapi), `Authorization: Bearer <токен>`. Тегленето е в `runTracking` (всеки час), както Next Level.
 import { reviveAbandoned } from "./abandoned.mts";
 import type { ParcelEvent, ParcelState, ParcelStatus } from "./couriers.mts";
+import { MARKETS, shopCountry } from "./countries.mts";
 import { getSetting, one, q, setSetting } from "./db.mts";
 import { addEvent } from "./edit.mts";
 import { env, HttpError } from "./http.mts";
 import { seal, unseal } from "./secret.mts";
 import { cKey, companyId } from "./tenant.mts";
 
-type Token = { sealed: string; last4: string; at: string };
+// `old` – the token of the shop in the previous BigArena profile (from 30.12.2026: the warehouse moved from Plovdiv to
+// Slovakia, a new profile with new tokens). It is only read, until its last parcels are done; orders are sent with the new one.
+type Token = { sealed: string; last4: string; at: string; old?: Omit<Token, "old"> | null };
 type Stored = { tokens: Record<string, Token>; ok?: boolean | null; error?: string | null; last?: Record<string, unknown> | null };
 
 const KEY = () => cKey("bigarena");
@@ -21,6 +24,16 @@ async function stored(): Promise<Stored> {
   const s = await getSetting<Stored>(KEY());
   return { ...(s || {}), tokens: { ...(s?.tokens || {}) } };
 }
+
+const shown = (t: Omit<Token, "old">) => ({ last4: t.last4, at: t.at });
+const open = (t: { sealed: string } | null | undefined): string | null => {
+  if (!t) return null;
+  try {
+    return unseal<string>(t.sealed);
+  } catch {
+    return null;
+  }
+};
 
 /** The company's shops with whether each has a token (only the last 4 characters are shown). */
 export async function baInfo() {
@@ -34,7 +47,7 @@ export async function baInfo() {
     label: x.label,
     domain: x.domain,
     abroad: x.region === "abroad",
-    token: s.tokens[x.id] ? { last4: s.tokens[x.id].last4, at: s.tokens[x.id].at } : null,
+    token: s.tokens[x.id] ? { ...shown(s.tokens[x.id]), old: s.tokens[x.id].old ? shown(s.tokens[x.id].old!) : null } : null,
   }));
   return { configured: list.some((x) => x.token), shops: list, ok: s.ok ?? null, error: s.error ?? null, last: s.last || null };
 }
@@ -44,7 +57,10 @@ async function ownShop(shop: string) {
   if (!s) throw new HttpError(400, "bigarena", "Няма такъв магазин.");
 }
 
-/** Saves the token BigArena gave for one shop. */
+/**
+ * Saves the token BigArena gave for one shop. The one it had becomes the old one (still read for its parcels); with an
+ * old one already kept, only the new one is replaced (a token pasted by mistake does not push the old profile out).
+ */
 export async function saveBaToken(shop: string, token: string) {
   const t = String(token || "").replace(/\s+/g, "");
   await ownShop(shop);
@@ -52,26 +68,27 @@ export async function saveBaToken(shop: string, token: string) {
   // Saved only after BigArena has accepted it.
   await ba(t, "orders", { per_page: 1 });
   const s = await stored();
-  s.tokens[shop] = { sealed: seal(t), last4: t.slice(-4), at: new Date().toISOString() };
+  const { old, ...had } = s.tokens[shop] || {};
+  const before = old || (had.sealed ? (had as Token) : null);
+  s.tokens[shop] = { sealed: seal(t), last4: t.slice(-4), at: new Date().toISOString(), old: before && open(before) !== t ? before : null };
   await setSetting(KEY(), s);
 }
 
-export async function removeBaToken(shop: string) {
+/** Removes the shop's token (the old one, if kept, comes back) or, with `onlyOld`, just the old one. */
+export async function removeBaToken(shop: string, onlyOld = false) {
   await ownShop(shop);
   const s = await stored();
-  delete s.tokens[shop];
+  const t = s.tokens[shop];
+  if (onlyOld) {
+    if (t) t.old = null;
+  } else if (t?.old) s.tokens[shop] = { ...t.old, old: null };
+  else delete s.tokens[shop];
   await setSetting(KEY(), s);
 }
 
 /** For the sync (when the API is known): the shop's token, or null. */
 export async function baToken(shop: string): Promise<string | null> {
-  const t = (await stored()).tokens[shop];
-  if (!t) return null;
-  try {
-    return unseal<string>(t.sealed);
-  } catch {
-    return null;
-  }
+  return open((await stored()).tokens[shop]);
 }
 
 // ---------- API ----------
@@ -340,17 +357,42 @@ const TRACK_KEY = () => cKey("bigarena_track");
 const TRACK_AFTER = 20 * 3600e3; // a parcel sent less than ~a day ago is surely still on the way
 const TRACK_PACE = 550; // BigArena: 2 requests a second per shop
 
+const EXACT = /^(ODR-|И)/;
+/** The country a phone with its code belongs to („+36…“ → HU), "" without a code. */
+function phoneCountry(p: unknown): string {
+  const d = digits(p).replace(/^00/, "");
+  return d.length < 10 ? "" : Object.keys(MARKETS).find((cc) => d.startsWith(MARKETS[cc].dial)) || "";
+}
+
+type Source = { key: string; shop: string; old: boolean; token: string; name: string };
+type Found = { src: Source; b: any; state: ParcelState | null; number: string; word: string; canceled: boolean };
+
 /**
- * Every BigArena order of the last 60 days, shop by shop (each shop has its own token) → the order in OrderDesk
- * with the same number (BigArena „Ref“ = client_order_id / api_order_id), else the same phone and sum.
+ * One order in OrderDesk can be in both profiles. The parcel already followed stays, unless it was cancelled; otherwise
+ * the one with a label, from the new profile first. null = cancelled everywhere.
+ */
+function pickParcel(found: Found[], tracked: string): Found | null {
+  const live = found.filter((f) => !f.canceled);
+  const best = (list: Found[]) => [...list].sort((x, y) => Number(x.src.old) - Number(y.src.old) || Number(y.b?.id) - Number(x.b?.id))[0];
+  return live.find((f) => tracked && numbersOf(f.b).includes(tracked)) || best(live.filter((f) => f.number)) || best(live) || null;
+}
+const numbersOf = (b: any): string[] =>
+  [...(Array.isArray(b?.fulfillment) ? b.fulfillment.map((f: any) => f?.loading_num) : []), ...(Array.isArray(b?.shipping_details?.loadings) ? b.shipping_details.loadings : [])].filter(Boolean).map((x) => String(x).trim());
+
+/**
+ * Every BigArena order of the last 60 days, token by token (each shop has its own, and the old profile's one while its
+ * parcels travel) → the order in OrderDesk:
+ *   1. the same number („Ref“ = client_order_id / api_order_id) and phone – in the token's shop, else in any shop abroad
+ *      (in the new profile the orders for SI, HU, CZ, HR go out through its shop „vcelijed“);
+ *   2. the same number in the token's shop, when the phone is not from another country;
+ *   3. the same phone and sum in the token's shop.
  * The order gets the waybill number (`tracking_source = 'bigarena'`) and the parcel status. A cart made into an order
  * by hand and sent through BigArena (Ref „И<номер>“, like „ODR-…“ from Gmail) is matched only by that exact Ref and
  * stops being „Изоставена“. Parcels still „sent“ (or failed) after a day: the courier's events (`trackState`).
  */
 export async function runBigArena(deadline: number, apply: (id: number, trackingNo: string, st: ParcelState, orderedAt: string) => Promise<boolean>) {
   const s = await stored();
-  const shops = Object.keys(s.tokens);
-  if (!shops.length) return { skipped: "not connected" };
+  if (!Object.keys(s.tokens).length) return { skipped: "not connected" };
   const to = new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
   const from = new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10);
   const out = {
@@ -370,98 +412,156 @@ export async function runBigArena(deadline: number, apply: (id: number, tracking
       [o.id, st.status !== "prepared", st.at],
     );
   };
+  const shops = new Map((await q<any>("SELECT id, label, domain, currency FROM shops WHERE company_id = $1", [companyId()])).map((x) => [String(x.id), x]));
+  const sources: Source[] = Object.entries(s.tokens).flatMap(([shop, t]) =>
+    [{ t, old: false }, { t: t.old, old: true }].flatMap(({ t, old }) => {
+      const token = open(t);
+      const name = `${shops.get(shop)?.label || shop}${old ? " (стар токен)" : ""}`;
+      return token && shops.has(shop) ? [{ key: old ? `${shop}:old` : shop, shop, old, token, name }] : [];
+    }),
+  );
+
+  // The lists, a few tokens at a time (BigArena's limit is per token).
+  const lists = new Map<string, any[]>();
+  const listsEnd = deadline - 3000;
+  let allRead = true; // false = some list is missing or cut short (an error, or no time left)
+  const queue = [...sources];
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      for (let src = queue.shift(); src; src = queue.shift()) {
+        try {
+          if (Date.now() < listsEnd) lists.set(src.key, await listBaOrders(src.token, from, to, listsEnd));
+          if (Date.now() >= listsEnd) allRead = false;
+        } catch (e: any) {
+          allRead = false;
+          out.errors.push(`${src.name}: ${e.message}`);
+        }
+      }
+    }),
+  );
+
+  const mine = await q<any>(
+    `SELECT o.id, o.shop, o.order_no, o.phone, o.total::float AS total, o.ordered_at, o.tracking_no, o.tracking_source, o.parcel_final,
+            o.parcel_status, o.parcel_text, o.stage,
+            CASE WHEN jsonb_typeof(o.parcel_events) = 'array' THEN jsonb_array_length(o.parcel_events) ELSE 0 END AS ev_n
+       FROM orders o JOIN shops s ON s.id = o.shop
+      WHERE s.company_id = $2 AND (o.shop = ANY($1) OR s.region = 'abroad') AND o.ordered_at > now() - interval '75 days'
+        AND (o.stage <> 'abandoned' OR o.order_no LIKE 'И%')`,
+    [Object.keys(s.tokens), companyId()],
+  );
   // Exact Refs: Gmail orders (recovery.mts) and carts made into orders by hand („И<номер>“ – the number in OrderDesk).
-  const EXACT = /^(ODR-|И)/;
-  for (const shop of shops) {
-    if (Date.now() > deadline) break;
-    const token = await baToken(shop);
-    if (!token) continue;
-    let list: any[];
-    try {
-      list = await listBaOrders(token, from, to, deadline - 3000);
-    } catch (e: any) {
-      out.errors.push(`${shop}: ${e.message}`);
-      continue;
+  const refOf = (o: any) => (EXACT.test(String(o.order_no)) ? String(o.order_no) : o.stage === "abandoned" ? "" : digits(o.order_no));
+  const byNo = new Map<string, any>(); // shop|number
+  const byPhone = new Map<string, any[]>(); // shop|phone
+  const byBoth = new Map<string, any[]>(); // number|phone, in every shop
+  const add = (m: Map<string, any[]>, k: string, o: any) => (m.get(k) || m.set(k, []).get(k)!).push(o);
+  for (const o of mine) {
+    const ref = refOf(o);
+    if (!ref) continue;
+    const tel = key9(o.phone);
+    byNo.set(`${o.shop}|${ref}`, o);
+    if (tel.length !== 9) continue;
+    add(byBoth, `${ref}|${tel}`, o);
+    if (!EXACT.test(ref)) add(byPhone, `${o.shop}|${tel}`, o);
+  }
+  const match = (b: any, shop: string) => {
+    const raw = [b?.client_order_id, b?.api_order_id].map((x) => String(x ?? "").trim());
+    const exactRef = raw.find((x) => EXACT.test(x));
+    const refs = exactRef ? [exactRef] : raw.map(digits).filter(Boolean);
+    const tel = key9(b?.customer_telephone);
+    for (const ref of refs) {
+      const both = tel.length === 9 ? byBoth.get(`${ref}|${tel}`) || [] : [];
+      const o = both.find((x) => x.shop === shop) || (both.length === 1 ? both[0] : undefined);
+      if (o) return o;
     }
-    out.orders += list.length;
-    const mine = await q<any>(
-      `SELECT o.id, o.order_no, o.phone, o.total::float AS total, o.ordered_at, o.tracking_no, o.tracking_source, o.parcel_final,
-              o.parcel_status, o.parcel_text, o.stage,
-              CASE WHEN jsonb_typeof(o.parcel_events) = 'array' THEN jsonb_array_length(o.parcel_events) ELSE 0 END AS ev_n
-         FROM orders o JOIN shops s ON s.id = o.shop
-        WHERE o.shop = $1 AND s.company_id = $2 AND o.ordered_at > now() - interval '75 days'
-          AND (o.stage <> 'abandoned' OR o.order_no LIKE 'И%')`,
-      [shop, companyId()],
-    );
-    const exact = new Map(mine.filter((o) => EXACT.test(String(o.order_no))).map((o) => [String(o.order_no), o]));
-    const byNo = new Map<string, any>();
-    const byPhone = new Map<string, any[]>();
-    for (const o of mine) {
-      if (EXACT.test(String(o.order_no)) || o.stage === "abandoned") continue;
-      byNo.set(digits(o.order_no), o);
-      const k = key9(o.phone);
-      if (k.length === 9) (byPhone.get(k) || byPhone.set(k, []).get(k)!).push(o);
-    }
-    for (const b of list) {
-      if (Date.now() > deadline) break;
-      const refs = [b?.client_order_id, b?.api_order_id].map(digits).filter(Boolean);
-      const exactRef = [b?.client_order_id, b?.api_order_id].map((x) => String(x ?? "").trim()).find((x) => EXACT.test(x));
-      let o = exactRef ? exact.get(exactRef) : refs.map((r) => byNo.get(r)).find(Boolean);
-      if (exactRef && !o) {
-        out.unmatched++;
-        continue;
+    const there = phoneCountry(b?.customer_telephone);
+    const here = shopCountry(shops.get(shop));
+    const o = exactRef || !there || !here || there === here ? refs.map((ref) => byNo.get(`${shop}|${ref}`)).find(Boolean) : undefined;
+    if (o || exactRef) return o;
+    const sum = Number(b?.original_order_payment_amount ?? b?.payment_amount);
+    const near = (byPhone.get(`${shop}|${tel}`) || []).filter((x) => !Number.isFinite(sum) || Math.abs(x.total - sum) <= 1);
+    return near.length === 1 ? near[0] : undefined;
+  };
+
+  const orders = new Map<number, { o: any; found: Found[] }>();
+  const seenIds = new Set<string>(); // two tokens of one profile give the same orders
+  for (const src of sources) {
+    for (const b of lists.get(src.key) || []) {
+      if (b?.id) {
+        if (seenIds.has(String(b.id))) continue;
+        seenIds.add(String(b.id));
       }
-      if (!o) {
-        const sum = Number(b?.original_order_payment_amount ?? b?.payment_amount);
-        const near = (byPhone.get(key9(b?.customer_telephone)) || []).filter((x) => !Number.isFinite(sum) || Math.abs(x.total - sum) <= 1);
-        o = near.length === 1 ? near[0] : undefined;
-      }
+      out.orders++;
+      const o = match(b, src.shop);
       if (!o) {
         out.unmatched++;
         continue;
       }
       out.matched++;
-      const { state, number, word, canceled } = baState(b);
-      if (canceled) {
-        out.canceled++;
-        continue;
-      }
-      // A cart sent through BigArena by hand is an order now.
-      if (o.stage === "abandoned" && (await reviveAbandoned(Number(o.id)))) {
-        out.revived++;
-        await addEvent(Number(o.id), "create", "Изоставената количка е пратена през BigArena – вече е поръчка", { bigarena: b?.id ?? null });
-      }
-      if (word && statusOf(word) === null && !out.unknown.includes(word)) out.unknown.push(word);
-      if (!number) {
-        out.waiting++;
-        continue;
-      }
-      let no = o.tracking_no ? String(o.tracking_no) : "";
-      if (!no) {
-        const courier = String(b?.shipping_details?.courier_service || "bigarena").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 30) || "bigarena";
-        const r = await one<any>(
-          `UPDATE orders SET tracking_no = $2, courier = $3, tracking_source = 'bigarena', tracking_url = coalesce(tracking_url, $4)
-            WHERE id = $1 AND tracking_no IS NULL RETURNING id`,
-          [o.id, number, courier, String(b?.shipping_details?.tracking_url || "") || null],
-        );
-        if (!r) continue;
-        out.numbered++;
-        no = number;
-      } else if (o.tracking_source !== "bigarena" && no !== number) {
-        continue; // another waybill (Next Level, the shop) – not ours to change
-      }
-      const ours = o.tracking_source === "bigarena" || /^BigArena/.test(String(o.parcel_text || ""));
-      if (o.parcel_final) {
-        if (ours && !o.ev_n && b?.id) later.push({ shop, token, b, o, no, list: null, fix: true });
-        continue;
-      }
-      if (!state) continue;
-      // Still „sent“ (or failed) a day later, or delivered / returned without the courier's times yet: `/track` first (below).
-      const stuck = state.status === "in_transit" || (state.status === "returned" && !state.final);
-      const untimed = state.final && !o.ev_n;
-      if (b?.id && ((stuck && Date.now() - Date.parse(o.ordered_at) > TRACK_AFTER) || untimed)) later.push({ shop, token, b, o, no, list: state });
-      else await save(o, no, state);
+      const f = { src, b, ...baState(b) };
+      if (f.canceled) out.canceled++;
+      else if (f.word && statusOf(f.word) === null && !out.unknown.includes(f.word)) out.unknown.push(f.word);
+      const at = orders.get(Number(o.id)) || { o, found: [] };
+      at.found.push(f);
+      orders.set(Number(o.id), at);
     }
+  }
+
+  for (const { o, found } of orders.values()) {
+    if (Date.now() > deadline) break;
+    let no = o.tracking_no ? String(o.tracking_no) : "";
+    const pick = pickParcel(found, no);
+    if (!pick) continue;
+    const { b, state, number, src } = pick;
+    const { shop, token } = { shop: src.key, token: src.token };
+    // A cart sent through BigArena by hand is an order now.
+    if (o.stage === "abandoned" && (await reviveAbandoned(Number(o.id)))) {
+      out.revived++;
+      await addEvent(Number(o.id), "create", "Изоставената количка е пратена през BigArena – вече е поръчка", { bigarena: b?.id ?? null });
+    }
+    if (!number) {
+      out.waiting++;
+      continue;
+    }
+    const courier = String(b?.shipping_details?.courier_service || "bigarena").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 30) || "bigarena";
+    const url = String(b?.shipping_details?.tracking_url || "") || null;
+    if (!no) {
+      const r = await one<any>(
+        `UPDATE orders SET tracking_no = $2, courier = $3, tracking_source = 'bigarena', tracking_url = coalesce(tracking_url, $4)
+          WHERE id = $1 AND tracking_no IS NULL RETURNING id`,
+        [o.id, number, courier, url],
+      );
+      if (!r) continue;
+      out.numbered++;
+      no = number;
+    } else if (o.tracking_source !== "bigarena" && no !== number) {
+      continue; // another waybill (Next Level, the shop) – not ours to change
+    } else if (!o.parcel_final && allRead && found.some((f) => f.canceled) && !numbersOf(b).includes(no)) {
+      // Its parcel was cancelled in one profile and sent from the other: the order follows the new label. Only when every
+      // token was read – otherwise the old number may be alive in a list we did not see.
+      const r = await one<any>(
+        `UPDATE orders SET tracking_no = $2, courier = $3, tracking_url = $4, parcel_status = NULL, parcel_text = NULL, parcel_at = NULL,
+                parcel_final = false, parcel_events = '[]'::jsonb, office_since = NULL, delivered_at = NULL
+          WHERE id = $1 AND tracking_no = $5 AND tracking_source = 'bigarena' RETURNING id`,
+        [o.id, number, courier, url, no],
+      );
+      if (!r) continue;
+      await addEvent(Number(o.id), "waybill", `Нова товарителница от BigArena: ${no} е отказана, пратката е с ${number}`, { bigarena: b?.id ?? null });
+      Object.assign(o, { tracking_no: number, parcel_status: null, parcel_text: null, ev_n: 0 });
+      out.numbered++;
+      no = number;
+    }
+    const ours = o.tracking_source === "bigarena" || /^BigArena/.test(String(o.parcel_text || ""));
+    if (o.parcel_final) {
+      if (ours && !o.ev_n && b?.id) later.push({ shop, token, b, o, no, list: null, fix: true });
+      continue;
+    }
+    if (!state) continue;
+    // Still „sent“ (or failed) a day later, or delivered / returned without the courier's times yet: `/track` first (below).
+    const stuck = state.status === "in_transit" || (state.status === "returned" && !state.final);
+    const untimed = state.final && !o.ev_n;
+    if (b?.id && ((stuck && Date.now() - Date.parse(o.ordered_at) > TRACK_AFTER) || untimed)) later.push({ shop, token, b, o, no, list: state });
+    else await save(o, no, state);
   }
   if (later.length) {
     // The ones not read for the longest time first, so every parcel gets its turn when the time is short.

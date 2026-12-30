@@ -1,7 +1,7 @@
 // BigArena в Куриери: токен за всеки магазин (криптиран, не се връща към браузъра).
 //   GET  /api/bigarena          – магазините и кой има токен (само последните 4 знака)
 //   POST /api/bigarena/token    – { shop, token } (собственикът)
-//   POST /api/bigarena/remove   – { shop } (собственикът)
+//   POST /api/bigarena/remove   – { shop, old? } (собственикът; old – само стария токен)
 //   POST /api/bigarena/run      – „Обнови сега“
 import type { Config } from "@netlify/functions";
 import { requireUser } from "../lib/auth.mts";
@@ -27,7 +27,7 @@ export default handle(async (req) => {
   const b = await body(req);
   const shop = str(b.shop, 40);
   if (what === "token") await saveBaToken(shop, str(b.token, 2000));
-  else await removeBaToken(shop);
+  else await removeBaToken(shop, b.old === true);
   return json(await baInfo());
 });
 

@@ -150,7 +150,7 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
    "/api/bigarena",
    "/api/bigarena/*"
   ],
-  "about": "BigArena в Куриери: токен за всеки магазин (криптиран, не се връща към браузъра). GET /api/bigarena – магазините и кой има токен (само последните 4 знака) POST /api/bigarena/token – { shop, token } (собственикът) POST /api/bigarena/remove – { shop } (собственикът) POST /api/bigarena/run – „Обнови сега“",
+  "about": "BigArena в Куриери: токен за всеки магазин (криптиран, не се връща към браузъра). GET /api/bigarena – магазините и кой има токен (само последните 4 знака) POST /api/bigarena/token – { shop, token } (собственикът) POST /api/bigarena/remove – { shop, old? } (собственикът; old – само стария токен) POST /api/bigarena/run – „Обнови сега“",
   "routes": [
    "/api/bigarena",
    "/api/bigarena/remove",

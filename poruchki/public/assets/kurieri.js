@@ -306,18 +306,19 @@ function baRender(note = "") {
     .map(
       (s) => `<tr>
         <td><b>${esc(s.label)}</b><div class="sub">${esc(s.domain)}${s.abroad ? " · чужбина" : ""}</div></td>
-        <td>${s.token ? `<span class="statepill ok">Токен ••••${esc(s.token.last4)}</span><div class="sub">${esc(when(s.token.at))}</div>` : `<span class="sub">няма токен</span>`}</td>
+        <td>${s.token ? `<span class="statepill ok">Токен ••••${esc(s.token.last4)}</span><div class="sub">${esc(when(s.token.at))}</div>${s.token.old ? `<div class="sub" data-ba-oldinfo>+ стар ••••${esc(s.token.old.last4)} – чете се, докато пътуват пратките му</div>` : ""}` : `<span class="sub">няма токен</span>`}</td>
         <td>${
           isAdmin
-            ? `<div class="row" style="gap:6px;flex-wrap:nowrap"><input type="password" name="token" data-shop="${esc(s.shop)}" autocomplete="new-password" placeholder="${s.token ? "нов токен – само ако го сменяш" : "постави токена от BigArena"}" style="min-width:220px">
+            ? `<div class="row" style="gap:6px;flex-wrap:wrap"><input type="password" name="token" data-shop="${esc(s.shop)}" autocomplete="new-password" placeholder="${s.token ? "нов токен – само ако го сменяш" : "постави токена от BigArena"}" style="min-width:220px">
                <button class="btn sm primary" data-ba-save="${esc(s.shop)}">Запази</button>
-               ${s.token ? `<button class="btn sm" data-ba-del="${esc(s.shop)}">Махни</button>` : ""}</div>`
+               ${s.token ? `<button class="btn sm" data-ba-del="${esc(s.shop)}">Махни</button>` : ""}
+               ${s.token?.old ? `<button class="btn sm" data-ba-del="${esc(s.shop)}" data-old="1">Махни стария</button>` : ""}</div>`
             : ""
         }</td></tr>`,
     )
     .join("");
   $("baBody").innerHTML = `
-    ${isAdmin ? `<p class="muted small">BigArena дава по един токен за магазин (в панела на BigArena: „Generate API token“). Постави го тук сам срещу магазина му. Пази се криптиран и не излиза обратно в браузъра.</p>` : ""}
+    ${isAdmin ? `<p class="muted small">BigArena дава по един токен за магазин: в панела на BigArena → Настройки → Магазини → магазина → „Канали за продажба и API“ → „Нов токен“. Постави го тук сам срещу магазина му. Пази се криптиран и не излиза обратно в браузъра. Когато сложиш нов токен (напр. от нов профил), старият остава и пратките му се следят, докато не го махнеш.</p>` : ""}
     ${ba.error ? `<p class="err small">${esc(ba.error)}</p>` : ""}
     ${last ? `<p class="small">${last}</p>` : ""}
     ${note ? `<div class="note">${esc(note)}</div>` : ""}
@@ -351,10 +352,12 @@ function baRender(note = "") {
     (b) =>
       (b.onclick = async () => {
         const shop = b.dataset.baDel;
-        if (!confirm("Да махна ли токена на BigArena за този магазин?")) return;
+        const old = b.dataset.old === "1";
+        const back = !old && ba.shops.find((x) => x.shop === shop)?.token?.old;
+        if (!confirm(old ? "Да махна ли стария токен? Пратките от стария профил на BigArena спират да се обновяват." : back ? `Да махна ли новия токен? Остава само старият (••••${back.last4}).` : "Да махна ли токена на BigArena за този магазин?")) return;
         try {
-          ba = await api("/api/bigarena/remove", { method: "POST", body: { shop } });
-          baRender("Токенът е махнат.");
+          ba = await api("/api/bigarena/remove", { method: "POST", body: { shop, old } });
+          baRender(old ? "Старият токен е махнат." : back ? "Новият токен е махнат, остава старият." : "Токенът е махнат.");
         } catch (e) {
           $("baErr").textContent = e.message;
         }
@@ -365,7 +368,7 @@ async function baRun() {
   const b = $("baRun");
   if (b) (b.disabled = true), (b.textContent = "Обновявам…");
   try {
-    const { result, ...rest } = await api("/api/bigarena/run", { method: "POST" });
+    const { result, ...rest } = await api("/api/bigarena/run", { method: "POST", body: {} });
     ba = rest;
     baRender(result?.skipped ? "" : `Готово: ${num(result.matched || 0)} поръчки са вързани, ${num(result.numbered || 0)} получиха товарителница, ${num(result.changed || 0)} с нов статус.`);
   } catch (e) {
