@@ -65,6 +65,50 @@ export async function answerReview(token: string, a: { rating: unknown; text?: u
   return { result: saved ? "saved" : "already", review: { ...review, state: "answered" } };
 }
 
+// ---- the list in OrderDesk ----
+const LOW = "(r.rating <= 3 AND r.handled_at IS NULL)"; // asks for attention until someone looks at it
+const PER = 50;
+
+/** The answered, not hidden reviews of the company, newest first. `only`: "low" – asking for attention, "new" – not looked at. */
+export async function listReviews(f: { shop?: string; only?: string; page?: number } = {}) {
+  const params: unknown[] = [];
+  let scope = `${inCompany("o.shop")} AND r.answered_at IS NOT NULL AND NOT r.hidden`;
+  if (f.shop) {
+    params.push(f.shop);
+    scope += ` AND o.shop = $${params.length}`;
+  }
+  const where = scope + (f.only === "low" ? ` AND ${LOW}` : f.only === "new" ? " AND r.handled_at IS NULL" : "");
+  const FROM = "FROM order_reviews r JOIN orders o ON o.id = r.order_id JOIN shops s ON s.id = o.shop";
+  const page = Math.max(1, Math.round(Number(f.page) || 1));
+  const rows = await q<any>(
+    `SELECT r.id, r.order_id, o.order_no, o.shop, s.label AS shop_label, r.rating, r.text, r.publish, r.first_name, o.items, r.answered_at, r.handled_at, r.handled_by, ${LOW} AS low
+       ${FROM} WHERE ${where} ORDER BY r.answered_at DESC, r.id DESC LIMIT ${PER} OFFSET ${(page - 1) * PER}`,
+    params,
+  );
+  const total = await one<any>(`SELECT count(*)::int AS n ${FROM} WHERE ${where}`, params);
+  const t = await one<any>(`SELECT count(*)::int AS n, avg(r.rating)::float AS avg, count(*) FILTER (WHERE ${LOW})::int AS low ${FROM} WHERE ${scope}`, params);
+  return {
+    rows: rows.map((r) => ({ ...r, id: Number(r.id), order_id: Number(r.order_id), items: (Array.isArray(r.items) ? r.items : []).slice(0, 12).map((i: any) => String(i?.name || "").trim()).filter(Boolean) })),
+    total: total?.n || 0,
+    page,
+    per: PER,
+    totals: { n: t?.n || 0, avg: t?.avg == null ? null : Math.round(t.avg * 10) / 10, low: t?.low || 0 },
+  };
+}
+
+async function change(id: number, set: string, params: unknown[]) {
+  const done = await one(
+    `UPDATE order_reviews r SET ${set} FROM orders o WHERE r.id = $1 AND o.id = r.order_id AND ${inCompany("o.shop")} RETURNING r.id`,
+    [id, ...params],
+  );
+  if (!done) throw new HttpError(404, "not_found", "Няма такъв отзив.");
+}
+/** „Прегледано“ – who looked at it and when; `on = false` takes it back. */
+export const setHandled = (id: number, on: boolean, who: string) =>
+  change(id, "handled_at = CASE WHEN $2 THEN now() END, handled_by = CASE WHEN $2 THEN $3 END", [on, String(who || "").slice(0, 80)]);
+/** Hidden reviews leave the list (spam, a test); nothing is deleted. */
+export const setHidden = (id: number, on: boolean) => change(id, "hidden = $2", [on]);
+
 // The words of the page, in the language of the shop.
 type Ui = { title: string; intro: string; rate: string; text: string; consent: string; send: string; needRating: string; thanksTitle: string; thanks: string; already: string; invalidTitle: string; invalid: string; wait: string };
 export const REVIEW_UI: Record<Lang, Ui> = {

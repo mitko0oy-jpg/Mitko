@@ -302,3 +302,36 @@ test("both letters carry the tiny picture; loading it marks that letter opened",
     assert.ok((await opened()).opened_at);
   }
 });
+
+test("the numbers of each letter for 30 days: sent, opened, failed, and the reviews the invitations brought", async () => {
+  let k = 0;
+  const mail = async (shop, kind, o = {}) => {
+    const ord = await order(shop);
+    await q("INSERT INTO order_mails (order_id, kind, tracking_no, to_email, ok, error, open_key, opened_at, at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() - make_interval(days => $9))", [
+      ord.id, kind, kind === "shipped" ? "1" : "", ord.email, o.ok ?? true, o.error ?? null, (o.ok ?? true) && o.tracked !== false ? `m${String(++k).padStart(15, "0")}` : null, o.opened ? new Date() : null, o.daysAgo ?? 2,
+    ]);
+    if (o.rating) await q("INSERT INTO order_reviews (order_id, token, expires_at, rating, answered_at) VALUES ($1, $2, now() + interval '9 days', $3, now())", [ord.id, `t${String(ord.id).padStart(15, "0")}`, o.rating]);
+    return ord;
+  };
+  await mail("bg", "shipped", { opened: true });
+  await mail("bg", "shipped");
+  await mail("sk", "shipped", { tracked: false }); // a letter from before the picture
+  await mail("bg", "shipped", { ok: false, error: "bad address" });
+  await mail("bg", "shipped", { ok: false, error: "невалиден имейл" }); // a mark, not a failure
+  await mail("bg", "shipped", { daysAgo: 40 }); // too old
+  await mail("other", "shipped", { opened: true }); // another firm
+  await mail("bg", "review", { opened: true, rating: 5 });
+  await mail("bg", "review", { opened: true, rating: 2 });
+  await mail("bg", "review");
+  await mail("bg", "review", { ok: false, error: "отписан" });
+  // A review left from a link given by hand – no invitation, so not the invitations' doing.
+  const byHand = await order("bg");
+  await q("INSERT INTO order_reviews (order_id, token, expires_at, rating, answered_at) VALUES ($1, 'hhhhhhhhhhhhhhhh', now() + interval '9 days', 1, now())", [byHand.id]);
+
+  assert.deepEqual(await inFirm(() => M.mailStats()), {
+    days: 30,
+    shipped: { sent: 3, tracked: 2, opened: 1, failed: 1 },
+    review: { sent: 3, tracked: 3, opened: 2, failed: 0, answered: 2, avg: 3.5 },
+  });
+  assert.deepEqual((await withCompany(2, () => M.mailStats())).shipped, { sent: 1, tracked: 1, opened: 1, failed: 0 });
+});

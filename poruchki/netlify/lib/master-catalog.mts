@@ -249,6 +249,14 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   "routes": []
  },
  {
+  "fn": "customer-mails",
+  "paths": [
+   "/api/customer-mails"
+  ],
+  "about": "„Имейли до клиента“ за екипа: настройките на двете писма („Поръчката е изпратена“ и поканата за отзив), магазините с езика им, готовите текстове и числата за 30 дни. Променя само собственикът.",
+  "routes": []
+ },
+ {
   "fn": "dot-bridge",
   "paths": [
    "/api/dot",
@@ -662,6 +670,23 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
   "routes": [
    "/api/reklami"
   ]
+ },
+ {
+  "fn": "review-page",
+  "paths": [
+   "/r/*"
+  ],
+  "about": "Страницата за отзив зад линка от имейла: /r/<16 знака>. Без вход, без скриптове, без проследяване. GET само показва (пощите и антивирусите отварят линковете сами); отзивът е POST от бутона – веднъж на поръчка.",
+  "routes": []
+ },
+ {
+  "fn": "reviews",
+  "paths": [
+   "/api/reviews",
+   "/api/reviews/*"
+  ],
+  "about": "Отзивите на клиентите за екипа: списъкът (по магазин, „искат внимание“, непрегледани), „Прегледано“ и скриване.",
+  "routes": []
  },
  {
   "fn": "settings",

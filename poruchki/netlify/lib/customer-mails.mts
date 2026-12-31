@@ -350,3 +350,29 @@ export async function runCustomerMails(deadline: number) {
   }
   return out;
 }
+
+// Rows that only say "nothing to send it with / not to this one" – not failures of the mail service.
+const SKIPPED = ["невалиден имейл", "отписан", "вече поканен за друга поръчка"];
+
+/** The numbers of each letter for the last `days` days; for the invitation – also the reviews it brought. */
+export async function mailStats(days = 30) {
+  const d = Math.max(1, Math.min(90, Math.round(days)));
+  const rows = await q<any>(
+    `SELECT m.kind,
+            count(*) FILTER (WHERE m.ok)::int AS sent,
+            count(*) FILTER (WHERE m.ok AND m.open_key IS NOT NULL)::int AS tracked,
+            count(*) FILTER (WHERE m.ok AND m.opened_at IS NOT NULL)::int AS opened,
+            count(*) FILTER (WHERE NOT m.ok AND coalesce(m.error, '') <> ALL($2))::int AS failed,
+            count(r.id) FILTER (WHERE m.ok)::int AS answered,
+            avg(r.rating) FILTER (WHERE m.ok)::float AS avg
+       FROM order_mails m JOIN orders o ON o.id = m.order_id
+       LEFT JOIN order_reviews r ON r.order_id = m.order_id AND r.answered_at IS NOT NULL AND m.kind = 'review'
+      WHERE ${inCompany("o.shop")} AND m.at > now() - make_interval(days => $1)
+      GROUP BY m.kind`,
+    [d, SKIPPED],
+  );
+  const of = (kind: string) => rows.find((r) => r.kind === kind) || {};
+  const base = (r: any) => ({ sent: r.sent || 0, tracked: r.tracked || 0, opened: r.opened || 0, failed: r.failed || 0 });
+  const rv = of("review");
+  return { days: d, shipped: base(of("shipped")), review: { ...base(rv), answered: rv.answered || 0, avg: rv.avg == null ? null : Math.round(rv.avg * 10) / 10 } };
+}

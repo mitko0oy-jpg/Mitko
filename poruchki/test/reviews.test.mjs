@@ -139,3 +139,48 @@ test("too many requests from one address in a minute are slowed down", async () 
   assert.equal(last.status, 429);
   assert.equal((await get(t)).status, 200, "another address is not affected");
 });
+
+// ---- the list in OrderDesk ----
+async function reviewed(shop, rating, o = {}) {
+  const ord = await order(shop, o.order || {});
+  await q("INSERT INTO order_reviews (order_id, token, expires_at, rating, text, publish, first_name, answered_at, hidden) VALUES ($1, $2, now() + interval '9 days', $3, $4, $5, 'Мария', CASE WHEN $6 THEN now() - make_interval(mins => $7) END, $8)", [
+    ord.id, `v${String(ord.id).padStart(15, "0")}`, rating, o.text ?? "", o.publish ?? false, rating != null, o.minsAgo ?? 0, o.hidden ?? false,
+  ]);
+  return { ...ord, review: Number((await one("SELECT id FROM order_reviews WHERE order_id = $1", [ord.id])).id) };
+}
+
+test("the list shows the answered reviews of the firm, newest first, with what needs attention marked", async () => {
+  const a = await reviewed("bg", 5, { text: "<b>Супер</b>", publish: true, minsAgo: 30 });
+  const b = await reviewed("bg", 2, { text: "Не помогна", minsAgo: 20 });
+  const c = await reviewed("sk", 3, { minsAgo: 10 });
+  await reviewed("bg", null); // the link was made, nobody answered
+  await reviewed("bg", 1, { hidden: true });
+  const foreign = await reviewed("other", 1);
+
+  const all = await inFirm(() => R.listReviews({}));
+  assert.deepEqual(all.rows.map((r) => [r.id, r.rating, r.low]), [[c.review, 3, true], [b.review, 2, true], [a.review, 5, false]]);
+  assert.deepEqual(all.totals, { n: 3, avg: 3.3, low: 2 });
+  assert.equal(all.total, 3);
+  const first = all.rows.find((r) => r.id === a.review);
+  assert.deepEqual(
+    { order_id: first.order_id, order_no: first.order_no, shop: first.shop, shop_label: first.shop_label, text: first.text, publish: first.publish, first_name: first.first_name, items: first.items, handled_at: first.handled_at },
+    { order_id: a.id, order_no: a.order_no, shop: "bg", shop_label: "Гел BG", text: "<b>Супер</b>", publish: true, first_name: "Мария", items: ["Гел <script>"], handled_at: null },
+  );
+  assert.deepEqual((await inFirm(() => R.listReviews({ only: "low" }))).rows.map((r) => r.id), [c.review, b.review]);
+  assert.deepEqual((await inFirm(() => R.listReviews({ shop: "sk" }))).rows.map((r) => r.id), [c.review]);
+
+  // Looked at: no longer asks for attention, and it says who did.
+  await inFirm(() => R.setHandled(b.review, true, "Митко"));
+  const after = await inFirm(() => R.listReviews({}));
+  const seen = after.rows.find((r) => r.id === b.review);
+  assert.deepEqual([seen.low, seen.handled_by, Boolean(seen.handled_at), after.totals.low], [false, "Митко", true, 1]);
+  await inFirm(() => R.setHandled(b.review, false, "Митко"));
+  assert.equal((await inFirm(() => R.listReviews({}))).totals.low, 2);
+
+  // Hidden ones leave the list; another firm's review cannot be touched.
+  await inFirm(() => R.setHidden(a.review, true));
+  assert.deepEqual((await inFirm(() => R.listReviews({}))).rows.map((r) => r.id), [c.review, b.review]);
+  await assert.rejects(() => inFirm(() => R.setHandled(foreign.review, true, "Митко")));
+  await assert.rejects(() => inFirm(() => R.setHidden(foreign.review, true)));
+  assert.equal((await withCompany(2, () => R.listReviews({}))).rows.length, 1);
+});
