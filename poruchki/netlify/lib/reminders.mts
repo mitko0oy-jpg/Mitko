@@ -325,11 +325,13 @@ export async function optedOut(contact: string) {
 }
 
 // ---- was the e-mail opened (a 1×1 picture in the letter; only the first moment is kept) ----
-const openPixel = (key: string) => `${env("URL") || "https://mitko-poruchki.netlify.app"}/e/${key}.gif`;
+export const openPixel = (key: string) => `${env("URL") || "https://mitko-poruchki.netlify.app"}/e/${key}.gif`;
 /** Public (the picture in the letter): the first opening is written down; a wrong key changes nothing. */
 export async function markOpened(key: string) {
   if (!/^[A-Za-z0-9_-]{16}$/.test(key)) return;
   await q("UPDATE lead_messages SET opened_at = now() WHERE open_key = $1 AND opened_at IS NULL", [key]);
+  // The same picture is in the letters to customers („Поръчката е изпратена“, the invitation to review).
+  await q("UPDATE order_mails SET opened_at = now() WHERE open_key = $1 AND opened_at IS NULL", [key]);
 }
 
 async function loadLead(id: number) {

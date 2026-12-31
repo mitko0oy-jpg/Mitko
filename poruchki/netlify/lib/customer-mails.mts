@@ -4,6 +4,7 @@
 //  - Без залп при включване: само пратки, поети след включването (`onAt`), и поръчки, получени след него.
 //  - Не нощем. Никога до внесени от Middleware, блокирани или адрес „…@no.email“.
 //  - Клиентът вижда името на магазина като подател; текстовете са на езика на магазина.
+import { randomBytes } from "node:crypto";
 import { quietNow } from "./auto-sms.mts";
 import { notBlocked } from "./blocked.mts";
 import { trackingUrl } from "./couriers.mts";
@@ -11,7 +12,9 @@ import { getSetting, q, setSetting } from "./db.mts";
 import { addEvent } from "./edit.mts";
 import { emailSettings, sendEmail, validEmail } from "./email.mts";
 import { HttpError } from "./http.mts";
-import { LANG_NAMES, shopLang, type Lang } from "./reminders.mts";
+import { LANG_NAMES, openPixel, optedOut, shopLang, UNSUB_LINE, unsubLink, type Lang } from "./reminders.mts";
+import { reviewLink } from "./reviews.mts";
+import { DELIVERED_AT } from "./sales.mts";
 import { shopName } from "./sms.mts";
 import { cKey, inCompany } from "./tenant.mts";
 
@@ -240,6 +243,23 @@ export function shippedLetter(o: any, cfg: MailSettings) {
   return { lang, subject: fill(t.shippedSubject, values), text: fill(t.shippedText, values) };
 }
 
+/** The invitation to leave a review; `link` is the customer's own page. */
+export function reviewLetter(o: any, cfg: MailSettings, link: string) {
+  const lang = langOf(o);
+  const t = mailTexts(cfg, lang);
+  const values: Record<string, string> = {
+    "{име}": firstName(o.customer_name),
+    "{магазин}": shopName(o.shop_label, o.shop_domain),
+    "{продукти}": itemLines(o),
+    "{указания}": String(cfg.usage[o.shop] || "").trim(),
+    "{отзив}": link,
+  };
+  return { lang, subject: fill(t.reviewSubject, values), text: fill(t.reviewText, values) };
+}
+
+export const INVITE_WINDOW_DAYS = 14; // an order received longer ago than `days` + this is not asked any more
+export const INVITE_EVERY_DAYS = 60; // one invitation per customer in this many days
+
 const REAL_EMAIL = "coalesce(o.email, '') <> '' AND o.email NOT ILIKE '%@no.email'";
 const SHOP_COLS = "o.*, s.label AS shop_label, s.domain AS shop_domain, s.currency AS shop_currency";
 
@@ -265,20 +285,64 @@ export async function runCustomerMails(deadline: number) {
     );
     for (const o of rows) {
       if (Date.now() > deadline) return out;
+      const key = randomBytes(12).toString("base64url");
       const mark = (ok: boolean, error: string | null) =>
-        q("INSERT INTO order_mails (order_id, kind, tracking_no, to_email, ok, error) VALUES ($1, 'shipped', $2, $3, $4, $5) ON CONFLICT DO NOTHING", [o.id, o.tracking_no, o.email, ok, error]);
+        q("INSERT INTO order_mails (order_id, kind, tracking_no, to_email, ok, error, open_key) VALUES ($1, 'shipped', $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING", [o.id, o.tracking_no, o.email, ok, error, ok ? key : null]);
       if (!validEmail(o.email)) {
         await mark(false, "невалиден имейл"); // marked, so it is not looked at again
         continue;
       }
       try {
         const m = shippedLetter(o, cfg);
-        await sendEmail({ to: o.email, name: o.customer_name || undefined, subject: m.subject, text: m.text, fromName: shopName(o.shop_label, o.shop_domain) });
+        await sendEmail({ to: o.email, name: o.customer_name || undefined, subject: m.subject, text: m.text, fromName: shopName(o.shop_label, o.shop_domain), pixel: openPixel(key) });
         await mark(true, null);
         await addEvent(Number(o.id), "email", `Имейл „Поръчката е изпратена“ до ${o.email}`, { auto: "mail_shipped" }, null, "OrderDesk");
         out.shipped++;
       } catch (e: any) {
         // Kept, so one bad address is not tried on every run.
+        await mark(false, String(e?.message || e).slice(0, 300));
+        out.failed++;
+      }
+    }
+  }
+
+  if (reviewOn) {
+    const rows = await q<any>(
+      `SELECT ${SHOP_COLS} FROM orders o JOIN shops s ON s.id = o.shop
+        WHERE ${inCompany("o.shop")} AND s.active AND o.shop = ANY($1) AND o.source <> 'middleware' AND ${notBlocked()} AND o.stage = 'delivered'
+          AND ${DELIVERED_AT} >= $2 AND ${DELIVERED_AT} <= now() - make_interval(days => $3) AND ${DELIVERED_AT} > now() - make_interval(days => $3 + ${INVITE_WINDOW_DAYS})
+          AND ${REAL_EMAIL}
+          AND NOT EXISTS (SELECT 1 FROM order_mails m WHERE m.order_id = o.id AND m.kind = 'review')
+          AND NOT EXISTS (SELECT 1 FROM order_reviews r WHERE r.order_id = o.id AND r.answered_at IS NOT NULL)
+          AND NOT EXISTS (SELECT 1 FROM order_mails m JOIN orders o2 ON o2.id = m.order_id
+                           WHERE m.kind = 'review' AND m.ok AND lower(m.to_email) = lower(o.email) AND m.at > now() - interval '${INVITE_EVERY_DAYS} days' AND ${inCompany("o2.shop")})
+        ORDER BY o.id LIMIT 20`,
+      [cfg.review.shops, cfg.review.onAt, cfg.review.days],
+    );
+    const invited = new Set<string>();
+    for (const o of rows) {
+      if (Date.now() > deadline) return out;
+      const to = String(o.email).trim();
+      const key = randomBytes(12).toString("base64url");
+      const mark = (ok: boolean, error: string | null) =>
+        q("INSERT INTO order_mails (order_id, kind, to_email, ok, error, open_key) VALUES ($1, 'review', $2, $3, $4, $5) ON CONFLICT DO NOTHING", [o.id, to, ok, error, ok ? key : null]);
+      // Marked, so they are not looked at again: a broken address, someone who opted out, a second order of the same customer.
+      const skip = !validEmail(to) ? "невалиден имейл" : invited.has(to.toLowerCase()) ? "вече поканен за друга поръчка" : (await optedOut(to)) ? "отписан" : "";
+      if (skip) {
+        await mark(false, skip);
+        continue;
+      }
+      try {
+        const m = reviewLetter(o, cfg, await reviewLink(Number(o.id)));
+        await sendEmail({
+          to, name: o.customer_name || undefined, subject: m.subject, text: m.text, fromName: shopName(o.shop_label, o.shop_domain),
+          footer: `${UNSUB_LINE[m.lang] || UNSUB_LINE.bg} ${unsubLink(to)}`, pixel: openPixel(key),
+        });
+        await mark(true, null);
+        invited.add(to.toLowerCase());
+        await addEvent(Number(o.id), "email", `Имейл „Покана за отзив“ до ${to}`, { auto: "mail_review" }, null, "OrderDesk");
+        out.review++;
+      } catch (e: any) {
         await mark(false, String(e?.message || e).slice(0, 300));
         out.failed++;
       }

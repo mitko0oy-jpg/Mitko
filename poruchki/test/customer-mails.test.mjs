@@ -6,6 +6,7 @@ import { closeDatabase, one, q } from "../netlify/lib/db.mts";
 import { setEmailFetch, saveEmailSettings } from "../netlify/lib/email.mts";
 import { withCompany } from "../netlify/lib/tenant.mts";
 import * as M from "../netlify/lib/customer-mails.mts";
+import openPicture from "../netlify/functions/email-open.mts";
 
 const far = () => Date.now() + 60000;
 const mails = [];
@@ -29,12 +30,15 @@ async function ship(o, hoursAgo = 0.5, x = {}) {
   // The database stamps "sent now" on a new waybill; the test moves it back.
   await q("UPDATE orders SET sent_at = now() - make_interval(mins => $2) WHERE id = $1", [o.id, Math.round(hoursAgo * 60)]);
 }
-/** Fresh settings of the firm, switched on an hour ago. */
-async function settings(s) {
+/** The customer received the parcel `daysAgo`. */
+const deliver = (o, daysAgo, status = "delivered") =>
+  q("UPDATE orders SET parcel_status = $3, delivered_at = now() - make_interval(hours => $2) WHERE id = $1", [o.id, Math.round(daysAgo * 24), status]);
+/** Fresh settings of the firm, switched on `ago` (an hour by default). */
+async function settings(s, ago = "1 hour") {
   return inFirm(async () => {
     await q("DELETE FROM settings WHERE key = 'customer_mails@1'");
     const out = await M.saveMailSettings(s);
-    await q(`UPDATE settings SET value = jsonb_set(jsonb_set(value, '{shipped,onAt}', to_jsonb((now() - interval '1 hour')::text)), '{review,onAt}', to_jsonb((now() - interval '1 hour')::text)) WHERE key = 'customer_mails@1'`);
+    await q(`UPDATE settings SET value = jsonb_set(jsonb_set(value, '{shipped,onAt}', to_jsonb((now() - $1::interval)::text)), '{review,onAt}', to_jsonb((now() - $1::interval)::text)) WHERE key = 'customer_mails@1'`, [ago]);
     return out;
   });
 }
@@ -209,4 +213,92 @@ test("every language has ready letters with the tracking and the review link", (
     assert.ok(t.reviewText.includes("{отзив}") && t.reviewText.includes("{указания}"), `${lang}: the review`);
   }
   assert.ok(!M.MAIL_TEXTS.hu.shippedText.includes("{име}") && !M.MAIL_TEXTS.hu.reviewSubject.includes("{име}"), "Hungarian greets without the name");
+});
+
+// ---- the invitation to leave a review ----
+const INVITE = { review: { on: true, shops: ["bg"], days: 7 } };
+
+test("a week after the parcel was received the customer is invited once, with the link to the review page", async () => {
+  await settings({ ...INVITE, usage: { bg: "Нанасяйте два пъти дневно." } }, "40 days");
+  const o = await order("bg");
+  await deliver(o, 8);
+
+  assert.deepEqual(await run(), { shipped: 0, review: 1, failed: 0 });
+  assert.deepEqual(await run(), { shipped: 0, review: 0, failed: 0 });
+
+  const [m] = mailTo(o.email);
+  assert.equal(mailTo(o.email).length, 1);
+  assert.equal(m.sender.name, "shop.test");
+  assert.equal(m.subject, "Мария, как Ви се стори поръчката от shop.test?");
+  assert.match(m.textContent, /• Гел за масаж × 2\n• Крем × 1\n/);
+  assert.match(m.textContent, /\nНанасяйте два пъти дневно\.\n/);
+  const token = (await one("SELECT token FROM order_reviews WHERE order_id = $1", [o.id])).token;
+  assert.ok(m.textContent.includes(`\nhttps://od.test/r/${token}\n`), "the customer's own link");
+  assert.match(m.textContent, /Отпишете се: https:\/\/od\.test\/api\/unsub\?/);
+  assert.deepEqual(await log(o), ["review::true"]);
+  const events = await q("SELECT kind, text FROM order_events WHERE order_id = $1", [o.id]);
+  assert.deepEqual(events.map((e) => [e.kind, e.text]), [["email", `Имейл „Покана за отзив“ до ${o.email}`]]);
+});
+
+test("without usage notes for the shop their line is simply not there", async () => {
+  await settings(INVITE, "40 days");
+  const o = await order("bg");
+  await deliver(o, 8);
+  await run();
+  const text = mailTo(o.email)[0].textContent;
+  assert.ok(!text.includes("{") && !/\n\n\n/.test(text));
+});
+
+test("who is never invited", async () => {
+  await settings(INVITE, "40 days");
+  const again = await order("bg", { email: "twice@example.test" });
+  const earlier = await order("bg", { email: "TWICE@example.test" });
+  const answered = await order("bg");
+  const out = await order("bg", { email: "out@example.test" });
+  const cases = { "too early": [await order("bg"), 3], "too late": [await order("bg"), 30], returned: [await order("bg"), 8, "returned"], refused: [await order("bg"), 8, "refused"],
+    "no real address": [await order("bg", { email: "0888@no.email" }), 8], "from Middleware": [await order("bg", { source: "middleware" }), 8], blocked: [await order("bg", { block_state: "blocked" }), 8],
+    "shop not chosen": [await order("sk"), 8], "another firm": [await order("other"), 8], "opted out": [out, 8], "invited for another order 10 days ago": [again, 8], "already left a review": [answered, 8] };
+  for (const [o, days, status] of Object.values(cases)) await deliver(o, days, status);
+  await q("INSERT INTO optouts (company_id, contact) VALUES (1, 'out@example.test')");
+  await q("INSERT INTO order_mails (order_id, kind, to_email, ok, at) VALUES ($1, 'review', $2, true, now() - interval '10 days')", [earlier.id, earlier.email]);
+  await q("INSERT INTO order_reviews (order_id, token, expires_at, rating, answered_at) VALUES ($1, 'aaaaaaaaaaaaaaaa', now() + interval '9 days', 5, now())", [answered.id]);
+  assert.deepEqual(await run(), { shipped: 0, review: 0, failed: 0 });
+  assert.equal(mails.length, 0);
+});
+
+test("an order received before the invitations were switched on is left alone", async () => {
+  await settings(INVITE, "5 days");
+  const o = await order("bg");
+  await deliver(o, 8);
+  assert.equal((await run()).review, 0);
+});
+
+test("the same customer is invited again only after 60 days, and once for two orders in one run", async () => {
+  await settings(INVITE, "90 days");
+  const old = await order("bg", { email: "loyal@example.test" });
+  const a = await order("bg", { email: "loyal@example.test" });
+  const b = await order("bg", { email: "Loyal@example.test" });
+  await q("INSERT INTO order_mails (order_id, kind, to_email, ok, at) VALUES ($1, 'review', $2, true, now() - interval '61 days')", [old.id, old.email]);
+  await deliver(a, 9);
+  await deliver(b, 8);
+  assert.equal((await run()).review, 1);
+  assert.equal((await run()).review, 0);
+  assert.equal(mails.length, 1);
+});
+
+test("both letters carry the tiny picture; loading it marks that letter opened", async () => {
+  await settings({ shipped: { on: true, shops: ["bg"] }, ...INVITE }, "40 days");
+  const sent = await order("bg");
+  const got = await order("bg");
+  await ship(sent);
+  await deliver(got, 8);
+  await run();
+  for (const o of [sent, got]) {
+    const key = /<img src="https:\/\/od\.test\/e\/([A-Za-z0-9_-]{16})\.gif"/.exec(mailTo(o.email)[0].htmlContent)?.[1];
+    assert.ok(key, "the picture is in the letter");
+    const opened = () => one("SELECT opened_at FROM order_mails WHERE order_id = $1", [o.id]);
+    assert.equal((await opened()).opened_at, null);
+    assert.equal((await openPicture(new Request(`https://od.test/e/${key}.gif`))).status, 200);
+    assert.ok((await opened()).opened_at);
+  }
 });
