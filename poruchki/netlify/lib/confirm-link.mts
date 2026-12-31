@@ -13,6 +13,7 @@ import { addEvent } from "./edit.mts";
 import { emailSettings, sendEmail, validEmail } from "./email.mts";
 import { env, HttpError } from "./http.mts";
 import { cancelOrder, confirmOrder } from "./manage.mts";
+import { orderCard } from "./customer-mails.mts";
 import { cardLabels, type MailCard } from "./mail-card.mts";
 import { fillTemplate, shopName } from "./sms.mts";
 import { cKey, inCompany, withCompany } from "./tenant.mts";
@@ -141,16 +142,18 @@ export function letter(kind: "first" | "reminder", o: any, link: string, cancelD
   const f = (t: string) => fillTemplate(t, { ...o, total: Number(o.total) }).replace(/^Здравейте,\s*!/, "Здравейте!");
   const auto = cancelDay ? `\n\nАко не я потвърдите до ${cancelDay}, поръчката ще бъде отказана автоматично.` : "";
   const brand = shopName(o.shop_label, o.shop_domain);
-  const card: MailCard = { brand, lang: "bg", button: { label: cardLabels("bg").confirm, url: link } };
+  // velik's structure: the title, the date, the order box and who gets it; the link is the button.
+  const oc = orderCard(o, "bg");
+  const cardOf = (title: string): MailCard => ({ brand, lang: "bg", title, sub: oc.sub, order: oc.order, box: oc.box, button: { label: cardLabels("bg").confirm, url: link } });
   const from = brand ? { fromName: brand } : {};
   return kind === "first"
     ? {
-        card, ...from,
+        card: cardOf(f("Потвърдете поръчката си от {магазин}")), ...from,
         subject: f("Потвърдете поръчката си от {магазин}"),
         text: f("Здравейте, {име}!\n\nПолучихме поръчка № {номер} от {магазин} за {сума}. Плащате при получаване.\n\nМоля, потвърдете я тук:") + "\n" + link + `\n\nНа същата страница може и да я откажете.${auto}`,
       }
     : {
-        card, ...from,
+        card: cardOf(f("Поръчката Ви от {магазин} чака потвърждение")), ...from,
         subject: f("Напомняне: поръчката Ви от {магазин} чака потвърждение"),
         text: f("Здравейте, {име}!\n\nПоръчка № {номер} от {магазин} за {сума} още не е потвърдена.\n\nПотвърдете я тук:") + "\n" + link + auto,
       };

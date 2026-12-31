@@ -15,7 +15,7 @@ import { env, HttpError, tooMany } from "./http.mts";
 import { cardLabels, type MailCard } from "./mail-card.mts";
 import { LANG_NAMES, openPixel, optedOut, shopLang, UNSUB_LINE, unsubLink, type Lang } from "./reminders.mts";
 import { reviewLink } from "./reviews.mts";
-import { DELIVERED_AT } from "./sales.mts";
+import { DELIVERED_AT, payKind } from "./sales.mts";
 import { shopName } from "./sms.mts";
 import { cKey, companyId, inCompany } from "./tenant.mts";
 
@@ -223,11 +223,52 @@ const itemLines = (o: any) =>
     .map((i: any) => `• ${String(i?.name || "").trim()} × ${Number(i?.qty) || 1}`)
     .join("\n");
 
-const orderItems = (o: any) =>
-  (Array.isArray(o.items) ? o.items : [])
+const sumOf = (n: number, o: any) => {
+  const v = Math.round(n * 100) / 100;
+  return o.currency && o.currency !== "EUR" ? `${v} ${o.currency}` : `${v.toFixed(2).replace(".", ",")} €`;
+};
+/** „31.12.2026 г.“ (Sofia time) – the small line under the title, as in velik's letter. */
+const dateLine = (at: unknown, lang: Lang) => {
+  const d = at ? new Date(at as any) : null;
+  if (!d || Number.isNaN(d.getTime())) return "";
+  const s = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Sofia", day: "2-digit", month: "2-digit", year: "numeric" }).format(d).replace(/\//g, ".");
+  return lang === "bg" ? `${s} г.` : s;
+};
+export type Pic = { title: string; image: string | null };
+/** The pictures of a shop's products (by their names) – for the order box. */
+export const shopPics = (shop: string) => q<Pic>("SELECT title, image FROM products WHERE shop = $1 AND image LIKE 'https://%'", [shop]);
+
+/**
+ * The order as velik.ai's letter shows it: Продукт / Сума (each product with its picture and sum), „Доставка — Еконт“,
+ * Общо, Метод на плащане, Поръчка №; and the second box – who gets the parcel and where.
+ */
+export function orderCard(o: any, lang: Lang, pics: Pic[] = []) {
+  const l = cardLabels(lang);
+  const items = (Array.isArray(o.items) ? o.items : [])
     .slice(0, 12)
-    .map((i: any) => ({ name: String(i?.name || "").trim(), qty: Number(i?.qty) || 1 }))
+    .map((i: any) => {
+      const name = String(i?.name || "").trim();
+      const total = Number(i?.total) || 0;
+      const p = pics.find((c) => c.image && c.title === name) || pics.find((c) => c.image && c.title && name.startsWith(c.title));
+      return { name, qty: Number(i?.qty) || 1, ...(total > 0 ? { sum: sumOf(total, o) } : {}), ...(p?.image ? { img: p.image } : {}) };
+    })
     .filter((i: { name: string }) => i.name);
+  const d = o.delivery && typeof o.delivery === "object" ? o.delivery : {};
+  const office = String(d.officeName || "").trim();
+  const city = String(o.city || "").trim();
+  const place = office ? (city && !office.toLowerCase().includes(city.toLowerCase()) ? `${office}, ${city}` : office) : [String(o.address || "").trim(), city].filter(Boolean).join(", ");
+  return {
+    sub: dateLine(o.ordered_at, lang),
+    order: {
+      items,
+      ...(Number(o.shipping) > 0 ? { shipping: { name: courierName(o.courier || d.courier, lang), sum: sumOf(Number(o.shipping), o) } } : {}),
+      total: money(o),
+      method: o.paid ? l.paid : payKind(o).startsWith("cod") ? l.cod : "",
+      no: o.order_no ? `#${o.order_no}` : "",
+    },
+    box: { title: l.shipTo, name: String(o.customer_name || "").trim(), phone: String(o.phone || "").trim(), place },
+  };
+}
 
 /** Fills the fields; a line whose field is empty is left out; „Здравейте, !“ → „Здравейте!“. */
 function fill(text: string, values: Record<string, string>) {
@@ -244,7 +285,7 @@ function fill(text: string, values: Record<string, string>) {
 const langOf = (o: any): Lang => shopLang({ id: o.shop, label: o.shop_label, domain: o.shop_domain, currency: o.shop_currency });
 
 /** „Поръчката е изпратена“ for an order row (with shop_label, shop_domain, shop_currency). */
-export function shippedLetter(o: any, cfg: MailSettings) {
+export function shippedLetter(o: any, cfg: MailSettings, pics: Pic[] = []) {
   const lang = langOf(o);
   const t = mailTexts(cfg, lang);
   const values: Record<string, string> = {
@@ -257,13 +298,15 @@ export function shippedLetter(o: any, cfg: MailSettings) {
     "{проследяване}": String(o.tracking_url || trackingUrl(o.courier, o.tracking_no) || ""),
   };
   const track = values["{проследяване}"];
-  // The card: where the parcel is, the order in a box with what is paid on delivery, and one button – the tracking.
+  const subject = fill(t.shippedSubject, values);
+  // The card in velik's structure: the title, the date, the order box, who gets it, what is paid, and one button – the tracking.
+  const oc = orderCard(o, lang, pics);
   const card: MailCard = {
-    brand: values["{магазин}"], lang, step: 2,
-    order: { items: orderItems(o), total: money(o), pay: values["{плащане}"], no: String(o.order_no || "") },
+    brand: values["{магазин}"], lang, title: subject, sub: oc.sub,
+    order: { ...oc.order, pay: values["{плащане}"] }, box: oc.box,
     ...(track ? { button: { label: cardLabels(lang).track, url: track } } : {}),
   };
-  return { lang, subject: fill(t.shippedSubject, values), text: fill(t.shippedText, values), card };
+  return { lang, subject, text: fill(t.shippedText, values), card };
 }
 
 /** The invitation to leave a review; `link` is the customer's own page. */
@@ -277,8 +320,9 @@ export function reviewLetter(o: any, cfg: MailSettings, link: string) {
     "{указания}": String(cfg.usage[o.shop] || "").trim(),
     "{отзив}": link,
   };
-  const card: MailCard = { brand: values["{магазин}"], lang, step: 3, ...(link ? { button: { label: cardLabels(lang).review, url: link } } : {}) };
-  return { lang, subject: fill(t.reviewSubject, values), text: fill(t.reviewText, values), card };
+  const subject = fill(t.reviewSubject, values);
+  const card: MailCard = { brand: values["{магазин}"], lang, title: subject, ...(link ? { button: { label: cardLabels(lang).review, url: link } } : {}) };
+  return { lang, subject, text: fill(t.reviewText, values), card };
 }
 
 // ---- „Изпрати проба“ (as velik.ai's „Изпрати проба на писмото“): the letter as a customer of the chosen shop would get it,
@@ -292,18 +336,19 @@ export async function sendTestMail(kind: unknown, shopId: unknown, to: string) {
   if (!s) throw fail("Избери магазин.");
   if (!(await hit(`mailtest:${companyId()}`, 20, 3600))) throw tooMany("Много проби за един час. Опитай по-късно.");
   // What the shop really sells (the names only) makes the sample look like its own letter.
-  const last = await one<any>(`SELECT items, total, currency FROM orders o WHERE o.shop = $1 AND jsonb_typeof(o.items) = 'array' AND jsonb_array_length(o.items) > 0 AND o.total > 0 ORDER BY o.ordered_at DESC LIMIT 1`, [s.id]);
+  const last = await one<any>(`SELECT items, total, shipping, currency FROM orders o WHERE o.shop = $1 AND jsonb_typeof(o.items) = 'array' AND jsonb_array_length(o.items) > 0 AND o.total > 0 ORDER BY o.ordered_at DESC LIMIT 1`, [s.id]);
   const lang = shopLang(s);
   const o = {
     shop: s.id, shop_label: s.label, shop_domain: s.domain, shop_currency: s.currency,
     customer_name: SAMPLE_NAME[lang] || SAMPLE_NAME.bg, order_no: "1001",
-    items: last?.items?.length ? last.items.slice(0, 3).map((i: any) => ({ name: String(i?.name || ""), qty: Number(i?.qty) || 1 })) : [{ name: "Примерен продукт", qty: 1 }],
-    total: Number(last?.total) || 24.9, currency: last?.currency || s.currency || "EUR", paid: false,
-    courier: "econt", tracking_no: "1051234567890", tracking_url: "",
+    items: last?.items?.length ? last.items.slice(0, 3).map((i: any) => ({ name: String(i?.name || ""), qty: Number(i?.qty) || 1, total: Number(i?.total) || 0 })) : [{ name: "Примерен продукт", qty: 1, total: 19.9 }],
+    total: Number(last?.total) || 24.9, shipping: last ? Number(last.shipping) || 0 : 5, currency: last?.currency || s.currency || "EUR", paid: false,
+    courier: "econt", tracking_no: "1051234567890", tracking_url: "", ordered_at: new Date(),
+    phone: "0888 123 456", city: "София", address: "ул. Примерна 1", delivery: {},
   };
   const cfg = await mailSettings();
   const base = (env("URL") || "").replace(/\/$/, "");
-  const m = kind === "shipped" ? shippedLetter(o, cfg) : reviewLetter(o, cfg, `${base}/r/proba-proba-proba1`);
+  const m = kind === "shipped" ? shippedLetter(o, cfg, await shopPics(s.id)) : reviewLetter(o, cfg, `${base}/r/proba-proba-proba1`);
   await sendEmail({
     to, subject: `[Проба] ${m.subject}`, text: m.text, fromName: shopName(s.label, s.domain), card: m.card,
     ...(kind === "review" ? { footer: `${UNSUB_LINE[m.lang] || UNSUB_LINE.bg} ${base}/` } : {}),
@@ -319,6 +364,9 @@ const SHOP_COLS = "o.*, s.label AS shop_label, s.domain AS shop_domain, s.curren
 
 /** The periodic sender (from the sync, every 30 minutes). */
 export async function runCustomerMails(deadline: number) {
+  // The products' pictures, read once per shop in this run.
+  const seen = new Map<string, Promise<Pic[]>>();
+  const picsOf = (shop: string) => seen.get(shop) || (seen.set(shop, shopPics(shop).catch(() => [])), seen.get(shop)!);
   const cfg = await mailSettings();
   const shippedOn = cfg.shipped.on && cfg.shipped.shops.length > 0 && Boolean(cfg.shipped.onAt);
   const reviewOn = cfg.review.on && cfg.review.shops.length > 0 && Boolean(cfg.review.onAt);
@@ -351,7 +399,7 @@ export async function runCustomerMails(deadline: number) {
         continue;
       }
       try {
-        const m = shippedLetter(o, cfg);
+        const m = shippedLetter(o, cfg, await picsOf(String(o.shop)));
         await sendEmail({ to: o.email, name: o.customer_name || undefined, subject: m.subject, text: m.text, fromName: shopName(o.shop_label, o.shop_domain), pixel: openPixel(key), card: m.card });
         await mark(true, null);
         await addEvent(Number(o.id), "email", `Имейл „Поръчката е изпратена“ до ${o.email}`, { auto: "mail_shipped" }, null, "OrderDesk");

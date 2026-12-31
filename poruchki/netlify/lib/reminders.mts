@@ -376,7 +376,7 @@ export async function remind(id: number, channel: "sms" | "email", input: { text
       await sendEmail({
         to, name: l.name, subject, text, footer: `${UNSUB_LINE[lang] || UNSUB_LINE.bg} ${unsubLink(to)}`, pixel: openPixel(openKey!),
         ...(brand ? { fromName: brand } : {}),
-        card: { brand: brand || "", lang, ...(back && text.includes(back) ? { button: { label: cardLabels(lang).cart, url: back } } : {}) },
+        card: { brand: brand || "", lang, title: subject, ...(back && text.includes(back) ? { button: { label: cardLabels(lang).cart, url: back } } : {}) },
       });
     }
     await q("INSERT INTO lead_messages (lead_id, channel, step, text, ok, user_id, open_key) VALUES ($1, $2, $3, $4, true, $5, $6)", [id, channel, step, text, userId, openKey]);
