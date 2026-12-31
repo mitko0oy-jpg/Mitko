@@ -11,6 +11,7 @@ import openPicture from "../netlify/functions/email-open.mts";
 const far = () => Date.now() + 60000;
 const mails = [];
 let refuse = "";
+let down = ""; // "503" – the mail service answers with that status; "net" – it cannot be reached
 let db;
 let n = 0;
 const inFirm = (fn) => withCompany(1, fn);
@@ -54,6 +55,8 @@ before(async () => {
   globalThis.Netlify = { env: { get: (k) => process.env[k] } };
   setEmailFetch(async (url, init = {}) => {
     if (String(url).endsWith("/account")) return Response.json({});
+    if (down === "net") throw new TypeError("fetch failed");
+    if (down) return Response.json({ message: "try later" }, { status: Number(down) });
     const b = JSON.parse(init.body);
     if (refuse && b.to[0].email === refuse) return Response.json({ message: "bad address" }, { status: 400 });
     mails.push(b);
@@ -67,6 +70,7 @@ before(async () => {
 beforeEach(async () => {
   mails.length = 0;
   refuse = "";
+  down = "";
   process.env.REMINDER_HOURS = "0-24";
   await q("DELETE FROM orders");
   await q("DELETE FROM settings WHERE key LIKE 'customer_mails@%' OR key LIKE 'email@%'");
@@ -334,4 +338,30 @@ test("the numbers of each letter for 30 days: sent, opened, failed, and the revi
     review: { sent: 3, tracked: 3, opened: 2, failed: 0, answered: 2, avg: 3.5 },
   });
   assert.deepEqual((await withCompany(2, () => M.mailStats())).shipped, { sent: 1, tracked: 1, opened: 1, failed: 0 });
+});
+
+// ---- found in the final review ----
+test("when the mail service is down, over its limit or unreachable, no letter is lost – it goes on the next run", async () => {
+  await settings({ shipped: { on: true, shops: ["bg"] }, ...INVITE }, "40 days");
+  const sent = await order("bg");
+  const got = await order("bg");
+  await ship(sent);
+  await deliver(got, 8);
+  for (const [state, why] of [["503", /грешка 503|try later/], ["429", /429|try later/], ["net", /fetch failed/]]) {
+    down = state;
+    const r = await run();
+    assert.deepEqual([r.shipped, r.review, r.failed], [0, 0, 0], state);
+    assert.match(r.stopped, why, state);
+  }
+  assert.deepEqual([await log(sent), await log(got)], [[], []], "nothing is marked as failed");
+  down = "";
+  assert.deepEqual(await run(), { shipped: 1, review: 1, failed: 0 });
+});
+
+test("own wording with a field the letter does not have is refused, so no customer ever reads „{сума}“", async () => {
+  await assert.rejects(() => settings({ texts: { bg: { shippedText: "Тръгна № {номер}: {проследяване}" } } }), /\{номер\}/);
+  await assert.rejects(() => settings({ texts: { bg: { shippedSubject: "Оставете отзив: {отзив}" } } }), /\{отзив\}/);
+  await assert.rejects(() => settings({ texts: { sk: { reviewText: "{отзив} {плащане}" } } }), /словашки.*\{плащане\}/);
+  const ok = await settings({ texts: { bg: { reviewText: "{име}, {магазин}: {продукти}\n{указания}\n{отзив}" } } });
+  assert.equal(ok.texts.bg.reviewText.includes("{указания}"), true);
 });

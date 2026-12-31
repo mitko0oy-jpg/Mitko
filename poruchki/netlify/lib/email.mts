@@ -40,7 +40,9 @@ async function call(key: string, path: string, init: RequestInit = {}) {
     signal: AbortSignal.timeout(15000),
   });
   const data: any = await res.json().catch(() => null);
-  if (!res.ok) throw fail(`Имейл: ${res.status === 401 ? "ключът не е приет" : data?.message || `грешка ${res.status}`}`);
+  // `upstream` – the mail service's own status: 400 = it refused this letter (a bad address); anything else is an
+  // outage, a limit or the key – the caller may try the same letter again later.
+  if (!res.ok) throw Object.assign(fail(`Имейл: ${res.status === 401 ? "ключът не е приет" : data?.message || `грешка ${res.status}`}`), { upstream: res.status });
   return data;
 }
 

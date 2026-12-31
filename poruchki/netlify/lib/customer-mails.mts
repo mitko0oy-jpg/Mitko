@@ -120,6 +120,9 @@ const PAY: Record<Lang, { due: string; paid: string }> = {
   hr: { due: "Pri preuzimanju plaćate {сума}.", paid: "Narudžba je plaćena." },
 };
 
+const SHIPPED_FIELDS = ["{име}", "{магазин}", "{продукти}", "{плащане}", "{куриер}", "{товарителница}", "{проследяване}"];
+const REVIEW_FIELDS = ["{име}", "{магазин}", "{продукти}", "{указания}", "{отзив}"];
+
 export const DEFAULT_MAILS: MailSettings = { shipped: { on: false, onAt: null, shops: [] }, review: { on: false, onAt: null, shops: [], days: 7 }, usage: {}, texts: {} };
 
 export async function mailSettings(): Promise<MailSettings> {
@@ -181,6 +184,12 @@ export async function saveMailSettings(input: any): Promise<MailSettings> {
   for (const lang of LANGS) {
     const t = mailTexts(next, lang);
     const where = lang === "bg" ? "" : ` на ${LANG_NAMES[lang]}`;
+    // A field the letter does not have would reach the customer as it is written („{сума}“).
+    for (const k of KEYS) {
+      const allowed = k.startsWith("shipped") ? SHIPPED_FIELDS : REVIEW_FIELDS;
+      const unknown = (t[k].match(/\{[^{}\n]{1,30}\}/g) || []).find((x) => !allowed.includes(x));
+      if (unknown) throw fail(`${k.startsWith("shipped") ? "Писмото „изпратена“" : "Поканата за отзив"}${where}: няма поле ${unknown}. Може: ${allowed.join(" ")}.`);
+    }
     if (!t.shippedText.includes("{проследяване}")) throw fail(`Писмото „изпратена“${where} трябва да съдържа {проследяване} – линка, по който клиентът следи пратката.`);
     if (!t.reviewText.includes("{отзив}")) throw fail(`Поканата за отзив${where} трябва да съдържа {отзив} – линка към страницата за отзив.`);
   }
@@ -271,7 +280,11 @@ export async function runCustomerMails(deadline: number) {
   if (!shippedOn && !reviewOn) return { skipped: "off" };
   if (quietNow()) return { skipped: "night" };
   if (!(await emailSettings()).configured) return { skipped: "no email" };
-  const out = { shipped: 0, review: 0, failed: 0 };
+  const out: { shipped: number; review: number; failed: number; stopped?: string } = { shipped: 0, review: 0, failed: 0 };
+  // Only the mail service refusing this very letter (status 400 – a bad address) is final. An outage, the daily limit
+  // or a refused key stops the run without marking anything: the same letters are tried on the next one.
+  const final = (e: any) => e?.upstream === 400;
+  const stop = (e: any) => ({ ...out, stopped: String(e?.message || e).slice(0, 200) });
 
   if (shippedOn) {
     const rows = await q<any>(
@@ -299,6 +312,7 @@ export async function runCustomerMails(deadline: number) {
         await addEvent(Number(o.id), "email", `Имейл „Поръчката е изпратена“ до ${o.email}`, { auto: "mail_shipped" }, null, "OrderDesk");
         out.shipped++;
       } catch (e: any) {
+        if (!final(e)) return stop(e);
         // Kept, so one bad address is not tried on every run.
         await mark(false, String(e?.message || e).slice(0, 300));
         out.failed++;
@@ -343,6 +357,7 @@ export async function runCustomerMails(deadline: number) {
         await addEvent(Number(o.id), "email", `Имейл „Покана за отзив“ до ${to}`, { auto: "mail_review" }, null, "OrderDesk");
         out.review++;
       } catch (e: any) {
+        if (!final(e)) return stop(e);
         await mark(false, String(e?.message || e).slice(0, 300));
         out.failed++;
       }
