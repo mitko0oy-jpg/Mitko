@@ -7,6 +7,7 @@ import { emailSettings, sendEmail } from "./email.mts";
 import { getRates, rateFor } from "./fx.mts";
 import { env, HttpError } from "./http.mts";
 import { MATCH, ORDERED } from "./leads.mts";
+import { cardLabels } from "./mail-card.mts";
 import { gsmSafe, sendSms, shopName, smsSettings, toLatin } from "./sms.mts";
 import { cKey, companyId, inCompany } from "./tenant.mts";
 import { shopLangOf } from "./countries.mts";
@@ -369,7 +370,14 @@ export async function remind(id: number, channel: "sms" | "email", input: { text
       await sendSms(to, text);
     } else {
       const subject = fillLead(typeof input.subject === "string" && input.subject.trim() ? input.subject.trim() : last ? t.lastSubject : t.emailSubject, l);
-      await sendEmail({ to, name: l.name, subject, text, footer: `${UNSUB_LINE[lang] || UNSUB_LINE.bg} ${unsubLink(to)}`, pixel: openPixel(openKey!) });
+      // As velik.ai's letters: the customer sees the shop as the sender and its name on the card; the link back is the button.
+      const brand = shopName(l.shop_label, l.shop_domain);
+      const back = l.shop_domain ? `https://${l.shop_domain}${l.page && l.page.startsWith("/") ? l.page : "/"}` : "";
+      await sendEmail({
+        to, name: l.name, subject, text, footer: `${UNSUB_LINE[lang] || UNSUB_LINE.bg} ${unsubLink(to)}`, pixel: openPixel(openKey!),
+        ...(brand ? { fromName: brand } : {}),
+        card: { brand: brand || "", lang, ...(back && text.includes(back) ? { button: { label: cardLabels(lang).cart, url: back } } : {}) },
+      });
     }
     await q("INSERT INTO lead_messages (lead_id, channel, step, text, ok, user_id, open_key) VALUES ($1, $2, $3, $4, true, $5, $6)", [id, channel, step, text, userId, openKey]);
     return { ok: true, channel, text };

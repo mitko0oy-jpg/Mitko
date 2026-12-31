@@ -108,6 +108,12 @@ test("the courier took the parcel: one letter with the products, the sum on deli
   const [m] = mailTo(o.email);
   assert.equal(mailTo(o.email).length, 1);
   assert.equal(m.sender.name, "shop.test", "the customer sees the shop, not the firm");
+  // The card: the shop in the band, the order in a box (the money once – in its strip), the tracking as the button.
+  assert.match(m.htmlContent, /^<!DOCTYPE html>/);
+  assert.match(m.htmlContent, />shop\.test<\/td>/);
+  assert.match(m.htmlContent, />Проследи пратката<\/a>/);
+  assert.match(m.htmlContent, />Общо<\/td>/);
+  assert.ok(!m.htmlContent.includes("• "), "the product lines are in the box");
   assert.equal(m.subject, "Поръчката Ви от shop.test е изпратена");
   assert.match(m.textContent, /^Здравейте, Мария!\n/);
   assert.match(m.textContent, /• Гел за масаж × 2\n• Крем × 1\n/);

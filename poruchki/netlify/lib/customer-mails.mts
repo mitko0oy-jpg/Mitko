@@ -12,6 +12,7 @@ import { getSetting, q, setSetting } from "./db.mts";
 import { addEvent } from "./edit.mts";
 import { emailSettings, sendEmail, validEmail } from "./email.mts";
 import { HttpError } from "./http.mts";
+import { cardLabels, type MailCard } from "./mail-card.mts";
 import { LANG_NAMES, openPixel, optedOut, shopLang, UNSUB_LINE, unsubLink, type Lang } from "./reminders.mts";
 import { reviewLink } from "./reviews.mts";
 import { DELIVERED_AT } from "./sales.mts";
@@ -222,6 +223,12 @@ const itemLines = (o: any) =>
     .map((i: any) => `• ${String(i?.name || "").trim()} × ${Number(i?.qty) || 1}`)
     .join("\n");
 
+const orderItems = (o: any) =>
+  (Array.isArray(o.items) ? o.items : [])
+    .slice(0, 12)
+    .map((i: any) => ({ name: String(i?.name || "").trim(), qty: Number(i?.qty) || 1 }))
+    .filter((i: { name: string }) => i.name);
+
 /** Fills the fields; a line whose field is empty is left out; „Здравейте, !“ → „Здравейте!“. */
 function fill(text: string, values: Record<string, string>) {
   return text
@@ -249,7 +256,14 @@ export function shippedLetter(o: any, cfg: MailSettings) {
     "{товарителница}": String(o.tracking_no || ""),
     "{проследяване}": String(o.tracking_url || trackingUrl(o.courier, o.tracking_no) || ""),
   };
-  return { lang, subject: fill(t.shippedSubject, values), text: fill(t.shippedText, values) };
+  const track = values["{проследяване}"];
+  // The card: where the parcel is, the order in a box with what is paid on delivery, and one button – the tracking.
+  const card: MailCard = {
+    brand: values["{магазин}"], lang, step: 2,
+    order: { items: orderItems(o), total: money(o), pay: values["{плащане}"], no: String(o.order_no || "") },
+    ...(track ? { button: { label: cardLabels(lang).track, url: track } } : {}),
+  };
+  return { lang, subject: fill(t.shippedSubject, values), text: fill(t.shippedText, values), card };
 }
 
 /** The invitation to leave a review; `link` is the customer's own page. */
@@ -263,7 +277,8 @@ export function reviewLetter(o: any, cfg: MailSettings, link: string) {
     "{указания}": String(cfg.usage[o.shop] || "").trim(),
     "{отзив}": link,
   };
-  return { lang, subject: fill(t.reviewSubject, values), text: fill(t.reviewText, values) };
+  const card: MailCard = { brand: values["{магазин}"], lang, step: 3, ...(link ? { button: { label: cardLabels(lang).review, url: link } } : {}) };
+  return { lang, subject: fill(t.reviewSubject, values), text: fill(t.reviewText, values), card };
 }
 
 export const INVITE_WINDOW_DAYS = 14; // an order received longer ago than `days` + this is not asked any more
@@ -307,7 +322,7 @@ export async function runCustomerMails(deadline: number) {
       }
       try {
         const m = shippedLetter(o, cfg);
-        await sendEmail({ to: o.email, name: o.customer_name || undefined, subject: m.subject, text: m.text, fromName: shopName(o.shop_label, o.shop_domain), pixel: openPixel(key) });
+        await sendEmail({ to: o.email, name: o.customer_name || undefined, subject: m.subject, text: m.text, fromName: shopName(o.shop_label, o.shop_domain), pixel: openPixel(key), card: m.card });
         await mark(true, null);
         await addEvent(Number(o.id), "email", `Имейл „Поръчката е изпратена“ до ${o.email}`, { auto: "mail_shipped" }, null, "OrderDesk");
         out.shipped++;
@@ -350,7 +365,7 @@ export async function runCustomerMails(deadline: number) {
         const m = reviewLetter(o, cfg, await reviewLink(Number(o.id)));
         await sendEmail({
           to, name: o.customer_name || undefined, subject: m.subject, text: m.text, fromName: shopName(o.shop_label, o.shop_domain),
-          footer: `${UNSUB_LINE[m.lang] || UNSUB_LINE.bg} ${unsubLink(to)}`, pixel: openPixel(key),
+          footer: `${UNSUB_LINE[m.lang] || UNSUB_LINE.bg} ${unsubLink(to)}`, pixel: openPixel(key), card: m.card,
         });
         await mark(true, null);
         invited.add(to.toLowerCase());

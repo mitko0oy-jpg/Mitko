@@ -73,6 +73,8 @@ test("confirmation by link: letters, the page, one answer, the automatic refusal
     assert.equal(m.subject, "Потвърдете поръчката си от shop.test");
     assert.match(m.textContent, /24,90 €/);
     assert.match(m.textContent, /отказана автоматично/);
+    assert.equal(m.sender.name, "shop.test", "the shop is the sender");
+    assert.match(m.htmlContent, /<a href="https?:\/\/[^"]+\/o\/[A-Za-z0-9_-]{16}"[^>]*>Потвърждавам поръчката<\/a>/);
     assert.ok(!/болк|лек/i.test(m.textContent));
 
     // Opening changes nothing, shows no contacts and escapes the data.

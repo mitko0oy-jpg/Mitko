@@ -13,7 +13,8 @@ import { addEvent } from "./edit.mts";
 import { emailSettings, sendEmail, validEmail } from "./email.mts";
 import { env, HttpError } from "./http.mts";
 import { cancelOrder, confirmOrder } from "./manage.mts";
-import { fillTemplate } from "./sms.mts";
+import { cardLabels, type MailCard } from "./mail-card.mts";
+import { fillTemplate, shopName } from "./sms.mts";
 import { cKey, inCompany, withCompany } from "./tenant.mts";
 
 const fail = (m: string) => new HttpError(400, "confirm_link", m);
@@ -139,12 +140,17 @@ const day = (d: Date) => new Intl.DateTimeFormat("bg-BG", { timeZone: "Europe/So
 export function letter(kind: "first" | "reminder", o: any, link: string, cancelDay: string | null) {
   const f = (t: string) => fillTemplate(t, { ...o, total: Number(o.total) }).replace(/^Здравейте,\s*!/, "Здравейте!");
   const auto = cancelDay ? `\n\nАко не я потвърдите до ${cancelDay}, поръчката ще бъде отказана автоматично.` : "";
+  const brand = shopName(o.shop_label, o.shop_domain);
+  const card: MailCard = { brand, lang: "bg", button: { label: cardLabels("bg").confirm, url: link } };
+  const from = brand ? { fromName: brand } : {};
   return kind === "first"
     ? {
+        card, ...from,
         subject: f("Потвърдете поръчката си от {магазин}"),
         text: f("Здравейте, {име}!\n\nПолучихме поръчка № {номер} от {магазин} за {сума}. Плащате при получаване.\n\nМоля, потвърдете я тук:") + "\n" + link + `\n\nНа същата страница може и да я откажете.${auto}`,
       }
     : {
+        card, ...from,
         subject: f("Напомняне: поръчката Ви от {магазин} чака потвърждение"),
         text: f("Здравейте, {име}!\n\nПоръчка № {номер} от {магазин} за {сума} още не е потвърдена.\n\nПотвърдете я тук:") + "\n" + link + auto,
       };

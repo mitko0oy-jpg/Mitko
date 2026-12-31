@@ -98,6 +98,10 @@ test("switched on, the third reminder goes once, only after its hours, with the 
   assert.equal(mailTo(old).length, 1);
   assert.equal(mailTo(old)[0].subject, "Последно, Иво");
   assert.match(mailTo(old)[0].textContent, /^Последно: https:\/\/shop\.test\/gel\n/);
+  // As velik.ai's letters: the shop is the sender (not the firm), the letter is its card and the way back is one button.
+  assert.equal(mailTo(old)[0].sender.name, "shop.test");
+  assert.match(mailTo(old)[0].htmlContent, />shop\.test<\/td>/);
+  assert.match(mailTo(old)[0].htmlContent, /<a href="https:\/\/shop\.test\/gel"[^>]*>Завърши поръчката<\/a>/);
   assert.equal(mailTo(young).length, 0);
   assert.deepEqual((await history(old.id)).at(-1), "email:auto3:true");
   assert.equal(texts.length, 0, "no SMS when the step is e-mail only");
