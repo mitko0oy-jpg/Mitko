@@ -42,7 +42,8 @@ test("the card has velik's structure: band, title and date, the order box, the p
   // the second box
   assert.match(h, />Доставка до<\/p>\s*<p[^>]*>Мария Иванова<\/p>\s*<p[^>]*>📞 0888 123 456<\/p><p[^>]*>📍 Еконт офис Център, София<\/p>/);
   assert.ok(order(at(">Поръчка №<"), at(">Доставка до<")), "the person's box is after the order box");
-  assert.equal((h.match(/При получаване плащате 24,90 €\./g) || []).length, 1, "what is paid stands once – in its strip");
+  assert.equal((h.match(/При получаване плащате 24,90(&nbsp;| )€\./g) || []).length, 1, "what is paid stands once – in its strip");
+  assert.match(h, /💳 <strong>При получаване плащате 24,90&nbsp;€\.<\/strong>/, "the sum does not break from its currency");
   assert.ok(!h.includes("• Карти"), "the product lines gave way to the box");
   assert.equal((h.match(new RegExp(`href="${TRACK.replace(/[.?]/g, "\\$&")}"`, "g")) || []).length, 1, "one button");
   assert.match(h, />Проследи пратката<\/a>/);
