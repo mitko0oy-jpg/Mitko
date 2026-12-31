@@ -23,7 +23,7 @@ fieldset{border:0;margin:0 0 18px;padding:0}legend{font-weight:700;padding:0;mar
 input[type=radio],input[type=checkbox]{width:22px;height:22px;flex:none}label.t{display:block;font-weight:700;margin-bottom:6px}
 textarea{width:100%;min-height:120px;font:inherit;border:1px solid #d1d5db;border-radius:12px;padding:10px 12px;margin-bottom:16px}
 .c{display:flex;gap:12px;align-items:flex-start;margin-bottom:20px;font-size:16px}.c input{margin-top:2px}
-button{display:block;width:100%;min-height:56px;border-radius:14px;border:0;font:600 19px/1.2 inherit;font-family:inherit;padding:16px;background:#15803d;color:#fff;cursor:pointer}
+button{display:block;width:100%;min-height:56px;border-radius:14px;border:0;font-family:inherit;font-weight:600;font-size:19px;line-height:1.2;padding:16px;background:#15803d;color:#fff;cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #2563eb;outline-offset:2px}`;
 const page = (lang: string, title: string, inner: string, status = 200, head = false) =>
   new Response(head ? null : `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>${CSS}</style></head><body><main>${inner}</main></body></html>`, { status, headers });
