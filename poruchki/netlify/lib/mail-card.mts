@@ -123,8 +123,9 @@ function orderBox(o: NonNullable<MailCard["order"]>, l: Labels): string {
     .map((i) => {
       const qty = Number(i.qty) || 1;
       const name = esc(i.name) + (qty > 1 && i.sum ? ` <span style="color:${C.soft};font-weight:normal;">× ${qty}</span>` : "");
+      // The picture stands to the left and a long name runs beside and under it – on a phone the name keeps the whole width.
       const pic = okImg(i.img)
-        ? `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="52" valign="middle" style="width:52px;padding-right:12px;"><img src="${esc(i.img)}" width="52" height="52" alt="" style="display:block;width:52px;height:52px;border-radius:6px;border:1px solid ${C.line};object-fit:cover;background:${C.paper};"></td><td valign="middle" style="font:600 16px/1.35 ${SANS};color:${C.ink};">${name}</td></tr></table>`
+        ? `<img src="${esc(i.img)}" width="48" height="48" align="left" alt="" style="float:left;width:48px;height:48px;margin:0 12px 2px 0;border-radius:6px;border:1px solid ${C.line};object-fit:cover;background:${C.paper};">${name}`
         : name;
       return pair(pic, i.sum ? esc(i.sum) : i.qty ? `× ${qty}` : "", `font:600 16px/1.35 ${SANS};color:${C.ink};padding-bottom:10px;`, `font:bold 16px/1.35 ${SANS};color:${C.ink};padding-bottom:10px;`);
     })
@@ -132,11 +133,12 @@ function orderBox(o: NonNullable<MailCard["order"]>, l: Labels): string {
   const ship = o.shipping
     ? pair(`${esc(l.shipping)}${o.shipping.name ? ` <span style="font-size:13px;color:${C.soft};">— ${esc(o.shipping.name)}</span>` : ""}`, esc(o.shipping.sum), `font:15px/1.4 ${SANS};color:${C.ink};padding-bottom:10px;`, `font:bold 15px/1.4 ${SANS};color:${C.ink};padding-bottom:10px;`)
     : "";
-  const rule = `<tr><td colspan="2" style="border-top:1px solid ${C.line};padding-top:10px;font-size:0;line-height:0;">&nbsp;</td></tr>`;
+  // Two tables: „Наложен платеж“ in the lower one must not widen the column of the sums and squeeze the products' names.
+  const rule = `</table><div style="border-top:1px solid ${C.line};margin:0 0 10px;font-size:0;line-height:0;">&nbsp;</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">`;
   const total = o.total ? pair(esc(l.total), esc(o.total), `font:600 15px/1.4 ${SANS};color:${C.soft};`, `font:bold 19px/1.3 ${SANS};color:${C.ink};`) : "";
   const method = o.method ? pair(esc(l.method), esc(o.method), `${small}padding-top:6px;`, `font:600 14px/1.4 ${SANS};color:${C.ink};padding-top:6px;`) : "";
   const no = o.no ? pair(esc(l.orderNo), esc(o.no), `${small}padding-top:6px;`, `font:600 14px/1.4 ${SANS};color:${C.ink};padding-top:6px;`) : "";
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;${GREY_BOX}"><tr><td style="padding:18px 20px;">
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;${GREY_BOX}"><tr><td style="padding:16px 16px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${head}${rows}${ship}${rule}${total}${method}${no}</table></td></tr></table>`;
 }
 
@@ -144,7 +146,7 @@ function orderBox(o: NonNullable<MailCard["order"]>, l: Labels): string {
 function personBox(b: NonNullable<MailCard["box"]>): string {
   const lines = [b.phone ? `📞 ${esc(b.phone)}` : "", b.place ? `📍 ${esc(b.place)}` : ""].filter(Boolean);
   if (!b.name && !lines.length) return "";
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;${GREY_BOX}"><tr><td style="padding:18px 20px;">
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;${GREY_BOX}"><tr><td style="padding:16px 16px;">
 <p style="margin:0 0 8px;font:bold 12px/1.3 ${SANS};color:${C.ink};text-transform:uppercase;letter-spacing:1.5px;">${esc(b.title)}</p>
 ${b.name ? `<p style="margin:0;font:bold 16px/1.4 ${SANS};color:${C.ink};">${esc(b.name)}</p>` : ""}
 ${lines.map((x) => `<p style="margin:5px 0 0;font:15px/1.4 ${SANS};color:${C.soft};">${x}</p>`).join("")}</td></tr></table>`;
@@ -170,7 +172,8 @@ export function cardHtml(text: string, card: MailCard, opt: { footer?: string; c
   const own = !card.title && first && first.kind === "p" && first.lines.length === 1 && first.lines[0].length <= 70 ? first.lines[0] : "";
   const heading = card.title || own || card.titleIfNone || "";
   const body = own ? bl.slice(1) : bl;
-  const strip = card.order?.pay ? `<p style="margin:20px 0;padding:14px 18px;${GREY_BOX}font:16px/1.4 ${SANS};color:${C.ink};">💳 <strong>${esc(card.order.pay)}</strong></p>` : "";
+  // „24,90 €“ stays on one line.
+  const strip = card.order?.pay ? `<p style="margin:20px 0;padding:14px 16px;${GREY_BOX}font:16px/1.4 ${SANS};color:${C.ink};">💳 <strong>${esc(card.order.pay).replace(/(\d)\s(€|[A-Z]{3}\b)/g, "$1&nbsp;$2")}</strong></p>` : "";
   const box = (card.order ? orderBox(card.order, l) : "") + (card.box ? personBox(card.box) : "") + strip;
   let boxPlaced = !box;
   const parts: string[] = [];
@@ -207,7 +210,7 @@ export function cardHtml(text: string, card: MailCard, opt: { footer?: string; c
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.mist};"><tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:${C.paper};border-radius:12px;overflow:hidden;border:1px solid ${C.line};">
 <tr><td align="center" style="background:${C.band};padding:22px 28px;font:bold 21px/1.2 ${SANS};color:#FFFFFF;">${esc(card.brand)}</td></tr>
-<tr><td style="padding:30px 28px 14px;">
+<tr><td style="padding:28px 24px 14px;">
 ${heading ? `<h1 style="margin:0 0 ${card.sub ? 6 : 16}px;font:bold 25px/1.25 ${SANS};color:${C.ink};">${esc(heading)}</h1>` : ""}${card.sub ? `<p style="margin:0 0 20px;font:16px/1.4 ${SANS};color:${C.soft};">${esc(card.sub)}</p>` : ""}
 ${parts.join("\n")}
 </td></tr>

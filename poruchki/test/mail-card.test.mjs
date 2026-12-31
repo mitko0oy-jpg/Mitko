@@ -31,7 +31,7 @@ test("the card has velik's structure: band, title and date, the order box, the p
   // the order box, in velik's order
   const at = (x) => h.indexOf(x);
   assert.match(h, />Продукт<\/td><td[^>]*>Сума<\/td>/);
-  assert.match(h, /<img src="https:\/\/edubel\.bg\/img\/karti\.jpg" width="52" height="52"/);
+  assert.match(h, /<img src="https:\/\/edubel\.bg\/img\/karti\.jpg" width="48" height="48" align="left"[^>]*>Карти<\/td>/);
   assert.ok(!h.includes("not-secure.test"), "a picture that is not https is left out");
   assert.match(h, />Тетрадка <span[^>]*>× 2<\/span><\/td><td[^>]*>10,00 €<\/td>/);
   assert.match(h, />Доставка <span[^>]*>— Еконт<\/span><\/td><td[^>]*>5,00 €<\/td>/);
