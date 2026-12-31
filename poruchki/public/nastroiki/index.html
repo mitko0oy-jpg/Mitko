@@ -98,6 +98,31 @@
       <div id="linkReport" class="small"></div>
     </section>
 
+    <section class="card stack" id="mailsCard">
+      <h2 id="imeili">Имейли до клиента</h2>
+      <p class="muted small">Две писма на езика на магазина: „Поръчката е изпратена“ – когато куриерът поеме пратката, с линк за проследяване; и покана за отзив няколко дни след получаване. Важат само за пратки и поръчки след включването, тръгват между 9 и 21 ч. и стигат само до клиенти с имейл. Клиентът вижда името на магазина като подател. Отзивите са в <a href="/otzivi/">Клиенти → Отзиви</a>.</p>
+      <div id="mailsState" class="small"></div>
+      <form id="mailsForm" class="form" style="max-width:640px">
+        <label class="chk"><input type="checkbox" name="shippedOn"> <span><b>„Поръчката е изпратена“</b> – веднъж на пратка</span></label>
+        <fieldset id="mailsShipped" class="mailshops"></fieldset>
+        <div class="mailnum muted small" data-kind="shipped"></div>
+        <label class="chk"><input type="checkbox" name="reviewOn"> <span><b>Покана за отзив</b> – веднъж на поръчка, най-много една на клиент за 60 дни</span></label>
+        <fieldset id="mailsReview" class="mailshops"></fieldset>
+        <label>Колко дни след получаването<input type="number" name="days" min="1" max="30" step="1" style="max-width:140px"></label>
+        <div class="mailnum muted small" data-kind="review"></div>
+        <details id="mailsUsageBox"><summary>Указания за употреба по магазин (влизат в поканата)</summary>
+          <p class="muted small">Два-три реда как се ползва продуктът, на езика на магазина. Празно – редът го няма в писмото.</p>
+          <div id="mailsUsage" class="stack"></div>
+        </details>
+        <details id="mailsTexts"><summary>Текстове на писмата</summary>
+          <div class="seg maillangs" role="tablist"></div>
+          <div id="mailsLangs"></div>
+          <p class="muted small">Полета: {име}, {магазин}, {продукти}; в „изпратена“ – {плащане}, {куриер}, {товарителница}, {проследяване}; в поканата – {указания}, {отзив}. Ред с празно поле не се показва. Изтрий текста, за да върнеш готовия.</p>
+        </details>
+        <div class="row"><button class="btn primary" id="mailsSave">Запиши</button></div>
+      </form>
+    </section>
+
     <section class="card stack" id="smsCard">
       <h2 id="sms">SMS</h2>
       <div id="mobica" class="note stack" aria-labelledby="mobicaTitle" hidden>

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Отзиви – OrderDesk</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/icon-180.png">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#151a20" media="(prefers-color-scheme: dark)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="OrderDesk">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="description" content="Поръчките от всички магазини, товарителници, склад и незавършени колички на едно място.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="OrderDesk">
+  <meta property="og:title" content="Отзиви – OrderDesk">
+  <meta property="og:description" content="Поръчките от всички магазини, товарителници, склад и незавършени колички на едно място.">
+  <meta property="og:image" content="https://mitko-poruchki.netlify.app/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="OrderDesk – поръчки, товарителници и склад">
+  <meta property="og:locale" content="bg_BG">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/theme.js"></script>
+</head>
+<body>
+  <main class="stack" id="app">
+    <div class="pagehead">
+      <div class="row"><h1>Отзиви</h1></div>
+      <div class="head-tools">
+        <select id="shop" aria-label="Магазин"><option value="">Всички магазини</option></select>
+        <select id="only" aria-label="Покажи">
+          <option value="">Всички</option>
+          <option value="low">Искат внимание</option>
+          <option value="new">Непрегледани</option>
+        </select>
+        <button class="btn" id="reload">Обнови</button>
+      </div>
+    </div>
+
+    <section class="tiles" id="tiles" aria-label="Накратко"></section>
+    <p class="muted small" style="margin:0">Отзивите идват от линка в писмото „Как е продуктът?“ (<a href="/nastroiki/#imeili">Настройки → Имейли до клиента</a>). За страниците и рекламите са само тези с „Може да се публикува“ – клиентът е дал съгласие да се покаже с малкото му име.</p>
+    <section id="list" class="stack" aria-live="polite"></section>
+    <div class="row spread small"><span class="muted" id="count"></span><span class="row" style="gap:6px"><button class="btn sm" id="prev">‹ Назад</button><button class="btn sm" id="next">Напред ›</button></span></div>
+  </main>
+  <div id="toast" class="pg-toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="/assets/otzivi.js"></script>
+</body>
+</html>

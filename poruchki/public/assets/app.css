@@ -1094,6 +1094,17 @@ h2.sect { font-size: 15px; margin: 4px 0 10px; }
 .autodot.on { background: #22a447; box-shadow: 0 0 0 3px rgb(34 164 71 / 0.2); }
 .remstep { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .remnum { margin: 2px 0 10px 26px; }
+/* Имейли до клиента (Настройки) и Отзиви */
+.mailshops { border: 0; margin: 0 0 0 26px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.mailshops legend { width: 100%; }
+.mailnum { margin: 0 0 10px 26px; }
+.maillangs { margin: 8px 0; }
+.rv-card { gap: 8px; }
+.rv-card.low { border-left: 4px solid var(--bad); }
+.rv-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rv-stars { color: #d97706; font-size: 20px; letter-spacing: 2px; line-height: 1; }
+.rv-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; }
+.rv-meta { margin: 0; }
 .remshops { width: 100%; border-collapse: collapse; font-size: 14px; }
 .remshops th { text-align: left; font-weight: 600; color: var(--text-2); font-size: 12.5px; padding: 4px 6px; border-bottom: 1px solid var(--line); }
 .remshops td { padding: 5px 6px; border-bottom: 1px solid var(--line); }

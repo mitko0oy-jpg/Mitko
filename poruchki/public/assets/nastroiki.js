@@ -1,5 +1,6 @@
 import { ago, api, esc, num, shell } from "./app.js";
 import { mountBlocked } from "./blocked.js";
+import { LANG_SHORT } from "./countries.js";
 
 const $ = (id) => document.getElementById(id);
 const me = await shell("nastroiki");
@@ -676,6 +677,68 @@ $("linkForm").onsubmit = async (e) => {
   });
 };
 api("/api/confirm-link").then(renderLink).catch((e) => say(e.message, false));
+
+// ---- Имейли до клиента ----
+const MAIL_LANGS = ["bg", "sk", "sl", "hu", "cs", "pl", "ro", "el", "hr"];
+const MAIL_FIELDS = [["shippedSubject", "Тема на „Поръчката е изпратена“", 0], ["shippedText", "Писмо „Поръчката е изпратена“", 9], ["reviewSubject", "Тема на поканата за отзив", 0], ["reviewText", "Покана за отзив", 9]];
+/** „За 30 дни: 12 изпратени · 40% отворени · 3 отзива (средно 4,7)“ */
+function mailNumbers(x) {
+  if (!x || !x.sent) return "За 30 дни: още няма изпратени";
+  const parts = [x.sent === 1 ? "1 изпратено" : `${num(x.sent)} изпратени`];
+  if (x.tracked) parts.push(`${Math.round((x.opened / x.tracked) * 100)}% отворени`);
+  if (x.failed) parts.push(x.failed === 1 ? "1 неуспешно" : `${num(x.failed)} неуспешни`);
+  if (x.answered !== undefined) parts.push(x.answered ? `${x.answered === 1 ? "1 отзив" : `${num(x.answered)} отзива`} (средно ${x.avg.toFixed(1).replace(".", ",")})` : "0 отзива");
+  return `За 30 дни: ${parts.join(" · ")}`;
+}
+function renderMails(d) {
+  const f = $("mailsForm");
+  const s = d.settings;
+  $("mailsState").innerHTML = d.email.configured ? "" : `<span class="err">Имейлът не е свързан</span> – добави ключ от Brevo в <a href="/nezavarsheni/">Незавършени → Напомняния</a>.`;
+  const ticks = (kind, chosen) =>
+    `<legend class="small" style="margin-bottom:4px">Магазини:</legend>${d.shops.map((x) => `<label class="chk"><input type="checkbox" data-kind="${kind}" value="${esc(x.id)}"${chosen.includes(x.id) ? " checked" : ""}> ${esc(x.label)}</label>`).join("")}`;
+  $("mailsShipped").innerHTML = ticks("shipped", s.shipped.shops);
+  $("mailsReview").innerHTML = ticks("review", s.review.shops);
+  f.shippedOn.checked = s.shipped.on;
+  f.reviewOn.checked = s.review.on;
+  f.days.value = s.review.days;
+  f.querySelector('.mailnum[data-kind="shipped"]').textContent = mailNumbers(d.stats.shipped);
+  f.querySelector('.mailnum[data-kind="review"]').textContent = mailNumbers(d.stats.review);
+  $("mailsUsage").innerHTML = d.shops
+    .map((x) => `<label>${esc(x.label)} <span class="muted small">(${esc(LANG_SHORT[x.lang] || x.lang)})</span><textarea name="usage_${esc(x.id)}" rows="2" maxlength="600">${esc(s.usage[x.id] || "")}</textarea></label>`)
+    .join("");
+  const used = new Set(d.shops.map((x) => x.lang));
+  const langs = MAIL_LANGS.filter((k) => used.has(k) || s.texts[k]);
+  f.querySelector(".maillangs").innerHTML = langs.map((k, i) => `<button type="button" data-lang="${k}" class="${i ? "" : "on"}">${esc(LANG_SHORT[k] || k)}</button>`).join("");
+  $("mailsLangs").innerHTML = langs
+    .map((k, i) => {
+      const t = { ...d.texts[k], ...(s.texts[k] || {}) };
+      return `<div class="mailtexts stack" data-lang="${k}"${i ? " hidden" : ""}>${MAIL_FIELDS.map(([key, label, rows]) =>
+        rows ? `<label>${label}<textarea name="${key}_${k}" rows="${rows}">${esc(t[key])}</textarea></label>` : `<label>${label}<input type="text" name="${key}_${k}" value="${esc(t[key])}"></label>`,
+      ).join("")}</div>`;
+    })
+    .join("");
+  f.querySelectorAll(".maillangs button").forEach(
+    (b) =>
+      (b.onclick = () => {
+        f.querySelectorAll(".maillangs button").forEach((x) => x.classList.toggle("on", x === b));
+        f.querySelectorAll(".mailtexts").forEach((x) => (x.hidden = x.dataset.lang !== b.dataset.lang));
+      }),
+  );
+  for (const el of f.elements) el.disabled = !isAdmin;
+}
+$("mailsForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  await busy($("mailsSave"), "Записвам…", async () => {
+    const shops = (kind) => [...f.querySelectorAll(`input[data-kind="${kind}"]:checked`)].map((x) => x.value);
+    const usage = Object.fromEntries([...f.querySelectorAll('textarea[name^="usage_"]')].map((x) => [x.name.slice(6), x.value]));
+    const texts = {};
+    for (const box of f.querySelectorAll(".mailtexts")) texts[box.dataset.lang] = Object.fromEntries(MAIL_FIELDS.map(([key]) => [key, f[`${key}_${box.dataset.lang}`].value]));
+    renderMails(await api("/api/customer-mails", { method: "POST", body: { shipped: { on: f.shippedOn.checked, shops: shops("shipped") }, review: { on: f.reviewOn.checked, shops: shops("review"), days: f.days.value }, usage, texts } }));
+    say("Имейлите до клиента са записани.");
+  });
+};
+api("/api/customer-mails").then(renderMails).catch((e) => say(e.message, false));
 
 // ---- Връзка с Claude (MCP), only the owner ----
 if (isAdmin && me.owner && me.plan.level === 4) {

@@ -297,6 +297,7 @@ function menuGroups(u) {
         ["/klienti/", "Всички клиенти", "klienti", ICONS.users, "История, риск, VIP"],
         ["/kol-centar/", "Кол център", "kolcentar", ICONS.phone, "Обаждания, SMS, ъпсел, повторни поръчки", "calls"],
         ["/chat/", "Чат", "chat", ICONS.bubble, "Въпроси от сайтовете", "chats"],
+        ["/otzivi/", "Отзиви", "otzivi", ICONS.chat, "Какво казват клиентите след покупка"],
       ],
     },
     { k: "sklad", t: "Склад", h: "/sklad/", ic: ICONS.box, phone: "Поръчки" },
