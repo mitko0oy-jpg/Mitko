@@ -8,12 +8,12 @@
 <section class="section">
   <div class="wrap narrow center" id="thanks">
     <h1>Благодарим! Поръчката е приета ✓</h1>
-    <p class="lead" id="order-no"></p>
-    <p class="lead">Скоро ще ти се обади <b>Александра – нашият дигитален асистент</b>, за да я потвърди.</p>
+    <p class="lead" id="order-sum"></p>
+    <p class="lead">Скоро ще ти се обадят <b>от нашия колцентър</b> за потвърждение на поръчката.</p>
   </div>
   <div class="wrap narrow">
     <div class="grid g3 steps">
-      <div class="step"><div class="num">1</div><h3>Обажда се Александра</h3><p>Нашият дигитален асистент потвърждава адреса и поръчката. Искаш да промениш или добавиш нещо? Просто ѝ кажи.</p></div>
+      <div class="step"><div class="num">1</div><h3>Обаждат се от колцентъра</h3><p>По телефона потвърждават адреса и поръчката. Искаш да промениш или добавиш нещо? Просто им кажи.</p></div>
       <div class="step"><div class="num">2</div><h3>Изпращаме</h3><p>Пратката тръгва с Еконт или Спиди и пристига за 1–2 работни дни.</p></div>
       <div class="step"><div class="num">3</div><h3>Плащаш на куриера</h3><p>Преглеждаш пратката и плащаш при получаване.</p></div>
     </div>
@@ -2646,14 +2646,13 @@ function showMenuGift() {
 function renderThanks() {
   try { const t = +localStorage.getItem(MENU_KEY); if (t && Date.now() - t < 2 * 864e5) showMenuGift(); } catch (e) {}
   mark('order_done');
-  // номерът и сумата идват от магазина (последната поръчка от този браузър)
-  const el = $('#order-no');
+  // сумата идва от магазина (последната поръчка от този браузър); номерът на поръчката не се показва (31.12.2026)
+  const el = $('#order-sum');
   (function wait(n) {
     const O = cbReady() && W().Store.Orders;
     if (!O || !O.getLastOrder) { if (n < 40) setTimeout(() => wait(n + 1), 250); return; }
     Promise.resolve(O.getLastOrder()).then(o => {
-      const no = o && (o.no || o.number || o.orderNumber || o.id); // no = номерът на фактурата, който показва ConvertBuilder
-      if (el && no) el.innerHTML = `Номер на поръчката: <b>${esc(no)}</b>${o.total ? ` · за плащане при получаване: <b>${fmt(+o.total)}</b>` : ''}`;
+      if (el && o && +o.total) el.innerHTML = `За плащане при получаване: <b>${fmt(+o.total)}</b>`;
       if (o && hasPatchCombo(o.items || o.products)) showMenuGift();
     }).catch(() => {});
   })(0);

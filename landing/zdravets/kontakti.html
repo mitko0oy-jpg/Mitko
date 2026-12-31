@@ -2645,14 +2645,13 @@ function showMenuGift() {
 function renderThanks() {
   try { const t = +localStorage.getItem(MENU_KEY); if (t && Date.now() - t < 2 * 864e5) showMenuGift(); } catch (e) {}
   mark('order_done');
-  // номерът и сумата идват от магазина (последната поръчка от този браузър)
-  const el = $('#order-no');
+  // сумата идва от магазина (последната поръчка от този браузър); номерът на поръчката не се показва (31.12.2026)
+  const el = $('#order-sum');
   (function wait(n) {
     const O = cbReady() && W().Store.Orders;
     if (!O || !O.getLastOrder) { if (n < 40) setTimeout(() => wait(n + 1), 250); return; }
     Promise.resolve(O.getLastOrder()).then(o => {
-      const no = o && (o.no || o.number || o.orderNumber || o.id); // no = номерът на фактурата, който показва ConvertBuilder
-      if (el && no) el.innerHTML = `Номер на поръчката: <b>${esc(no)}</b>${o.total ? ` · за плащане при получаване: <b>${fmt(+o.total)}</b>` : ''}`;
+      if (el && o && +o.total) el.innerHTML = `За плащане при получаване: <b>${fmt(+o.total)}</b>`;
       if (o && hasPatchCombo(o.items || o.products)) showMenuGift();
     }).catch(() => {});
   })(0);
