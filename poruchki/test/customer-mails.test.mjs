@@ -111,7 +111,8 @@ test("the courier took the parcel: one letter with the products, the sum on deli
   // The card: the shop in the band, the order in a box (the money once – in its strip), the tracking as the button.
   assert.match(m.htmlContent, /^<!DOCTYPE html>/);
   assert.match(m.htmlContent, />shop\.test<\/td>/);
-  assert.match(m.htmlContent, new RegExp(`<h1[^>]*>${m.subject}</h1>`), "the subject is the title");
+  assert.match(m.htmlContent, /<h1[^>]*>Здравейте, Мария!<\/h1>/, "the greeting is the title – the subject is not said again");
+  assert.ok(!m.htmlContent.includes(`>${m.subject}<`));
   assert.match(m.htmlContent, />Проследи пратката<\/a>/);
   assert.match(m.htmlContent, />Продукт<\/td><td[^>]*>Сума<\/td>/);
   assert.match(m.htmlContent, />Общо<\/td>/);
@@ -391,7 +392,7 @@ test("„Изпрати проба“: the letter with a made-up order goes to t
     await M.sendTestMail("review", "bg", "owner@example.test");
     const rv = mailTo("owner@example.test")[1];
     assert.match(rv.htmlContent, />Остави отзив<\/a>/);
-    assert.match(rv.htmlContent, /<h1[^>]*>Мария, как Ви се стори поръчката от shop\.test\?<\/h1>/);
+    assert.match(rv.htmlContent, /<h1[^>]*>Здравейте, Мария!<\/h1>/);
 
     await assert.rejects(() => M.sendTestMail("other", "bg", "owner@example.test"), /Избери кое писмо/);
     await assert.rejects(() => M.sendTestMail("shipped", "nyama", "owner@example.test"), /Избери магазин/);

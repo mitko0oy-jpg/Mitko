@@ -376,7 +376,22 @@ export async function remind(id: number, channel: "sms" | "email", input: { text
       await sendEmail({
         to, name: l.name, subject, text, footer: `${UNSUB_LINE[lang] || UNSUB_LINE.bg} ${unsubLink(to)}`, pixel: openPixel(openKey!),
         ...(brand ? { fromName: brand } : {}),
-        card: { brand: brand || "", lang, title: subject, ...(back && text.includes(back) ? { button: { label: cardLabels(lang).cart, url: back } } : {}) },
+        card: {
+          brand: brand || "", lang, titleIfNone: subject,
+          // The cart in the same grey box as an order: „Име · бр. · цена“ → the product, × N and its price; an older line stays as it is.
+          ...(Array.isArray(l.cart) && l.cart.length
+            ? {
+                order: {
+                  items: l.cart.slice(0, 12).map((c: unknown) => {
+                    const p = String(c || "").split(" · ").map((x) => x.trim());
+                    return p.length >= 3 ? { name: p[0], qty: Math.max(1, parseInt(p[1], 10) || 1), sum: p.slice(2).join(" · ") } : { name: String(c || "").trim() };
+                  }),
+                  ...(String(l.total || "").trim() ? { total: String(l.total).trim() } : {}),
+                },
+              }
+            : {}),
+          ...(back && text.includes(back) ? { button: { label: cardLabels(lang).cart, url: back } } : {}),
+        },
       });
     }
     await q("INSERT INTO lead_messages (lead_id, channel, step, text, ok, user_id, open_key) VALUES ($1, $2, $3, $4, true, $5, $6)", [id, channel, step, text, userId, openKey]);

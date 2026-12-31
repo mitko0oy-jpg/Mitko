@@ -11,8 +11,14 @@ export type MailCard = {
   brand: string;
   /** The language of the labels (bg, sk, sl, hu, cs, pl, ro, el, hr); unknown → bg. */
   lang?: string;
-  /** The big line under the band; left out – the first short line of the letter. */
+  /** The big line under the band; left out – the first short line of the letter (its greeting). */
   title?: string;
+  /**
+   * The title only for a letter that does not start with a short line. A customer letter must not say the same thing
+   * twice („Мария, поръчката Ви не е завършена“ and then „Видяхме, че не завършихте поръчката си“ – Митко, 01.01.2027),
+   * so its title is its own greeting and the subject is used only when there is none.
+   */
+  titleIfNone?: string;
   /** The small grey line under the title (the date of the order). */
   sub?: string;
   /** The order in a grey box; it takes the place of the „• product × 2“ lines of the letter. */
@@ -72,6 +78,8 @@ function blocks(text: string, card: MailCard): Block[] {
       // „Проследете пратката тук: https://…“ → the button says it; words that are more than a lead-in stay.
       const rest = line.split(url).join("").trim();
       const leadIn = !rest || (/[:：]$/.test(rest) && rest.length <= 60);
+      // „Моля, потвърдете я тук:“ on the line before a bare link is the same lead-in – the button says it.
+      if (!rest && cur && cur.kind === "p" && cur.lines.length && /[:：]$/.test(cur.lines[cur.lines.length - 1]) && cur.lines[cur.lines.length - 1].length <= 60) cur.lines.pop();
       flush();
       if (!leadIn) out.push({ kind: "p", lines: [rest] });
       if (!placed) out.push({ kind: "button" });
@@ -79,6 +87,8 @@ function blocks(text: string, card: MailCard): Block[] {
       continue;
     }
     if (card.order?.pay && line.trim() === card.order.pay.trim()) continue; // shown in its own strip
+    // „Общо: 12,90 €“ under the products: the box already has its „Общо“ row.
+    if (card.order?.total && line.trim().endsWith(card.order.total.trim()) && line.trim().length <= card.order.total.trim().length + 20) continue;
     if (/^\s*[•\-–]\s+/.test(line)) {
       line = line.replace(/^\s*[•\-–]\s+/, "");
       if (!cur || cur.kind !== "list") {
@@ -116,7 +126,7 @@ function orderBox(o: NonNullable<MailCard["order"]>, l: Labels): string {
       const pic = okImg(i.img)
         ? `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="52" valign="middle" style="width:52px;padding-right:12px;"><img src="${esc(i.img)}" width="52" height="52" alt="" style="display:block;width:52px;height:52px;border-radius:6px;border:1px solid ${C.line};object-fit:cover;background:${C.paper};"></td><td valign="middle" style="font:600 16px/1.35 ${SANS};color:${C.ink};">${name}</td></tr></table>`
         : name;
-      return pair(pic, i.sum ? esc(i.sum) : `× ${qty}`, `font:600 16px/1.35 ${SANS};color:${C.ink};padding-bottom:10px;`, `font:bold 16px/1.35 ${SANS};color:${C.ink};padding-bottom:10px;`);
+      return pair(pic, i.sum ? esc(i.sum) : i.qty ? `× ${qty}` : "", `font:600 16px/1.35 ${SANS};color:${C.ink};padding-bottom:10px;`, `font:bold 16px/1.35 ${SANS};color:${C.ink};padding-bottom:10px;`);
     })
     .join("");
   const ship = o.shipping
@@ -144,16 +154,21 @@ const buttonHtml = (b: NonNullable<MailCard["button"]>) =>
   `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0;"><tr><td style="border-radius:8px;background:${C.go};">
 <a href="${esc(b.url)}" style="display:inline-block;padding:14px 26px;font:bold 17px/1.2 ${SANS};color:#FFFFFF;text-decoration:none;border-radius:8px;">${esc(b.label)}</a></td></tr></table>`;
 
+// „Ако имате въпрос, отговорете на този имейл.“ in the nine languages of the letters: with the contact address shown below
+// („Имате въпроси? Пишете ни на …“) it would be said twice, so the card leaves that one line out.
+const REPLY_RE = /отговорете|odpoveda|odpovedz|odpovědět|odpovězte|odgovorite|válaszolj|odpowied|răspundeți|απαντήστε/i;
+const replyLine = (b: Block) => b.kind === "p" && b.lines.length === 1 && b.lines[0].length <= 110 && REPLY_RE.test(b.lines[0]);
+
 /**
  * The whole letter as HTML. `text` is the same text that goes as plain text: the „• …“ lines give way to the order box
  * (with the person's box and the money strip after it), the line with the button's link becomes the button.
  */
 export function cardHtml(text: string, card: MailCard, opt: { footer?: string; contact?: string; pixel?: string } = {}): string {
   const l = cardLabels(card.lang);
-  const bl = blocks(text, card);
+  const bl = blocks(text, card).filter((b) => !(opt.contact && replyLine(b)));
   const first = bl[0];
   const own = !card.title && first && first.kind === "p" && first.lines.length === 1 && first.lines[0].length <= 70 ? first.lines[0] : "";
-  const heading = card.title || own;
+  const heading = card.title || own || card.titleIfNone || "";
   const body = own ? bl.slice(1) : bl;
   const strip = card.order?.pay ? `<p style="margin:20px 0;padding:14px 18px;${GREY_BOX}font:16px/1.4 ${SANS};color:${C.ink};">💳 <strong>${esc(card.order.pay)}</strong></p>` : "";
   const box = (card.order ? orderBox(card.order, l) : "") + (card.box ? personBox(card.box) : "") + strip;

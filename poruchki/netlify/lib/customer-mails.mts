@@ -299,10 +299,11 @@ export function shippedLetter(o: any, cfg: MailSettings, pics: Pic[] = []) {
   };
   const track = values["{проследяване}"];
   const subject = fill(t.shippedSubject, values);
-  // The card in velik's structure: the title, the date, the order box, who gets it, what is paid, and one button – the tracking.
+  // The card in velik's structure: the greeting as the title, the order box, who gets it, what is paid, and one button – the
+  // tracking. The subject is not repeated as a title: the letter says once that the parcel is on its way.
   const oc = orderCard(o, lang, pics);
   const card: MailCard = {
-    brand: values["{магазин}"], lang, title: subject, sub: oc.sub,
+    brand: values["{магазин}"], lang, titleIfNone: subject,
     order: { ...oc.order, pay: values["{плащане}"] }, box: oc.box,
     ...(track ? { button: { label: cardLabels(lang).track, url: track } } : {}),
   };
@@ -321,7 +322,7 @@ export function reviewLetter(o: any, cfg: MailSettings, link: string) {
     "{отзив}": link,
   };
   const subject = fill(t.reviewSubject, values);
-  const card: MailCard = { brand: values["{магазин}"], lang, title: subject, ...(link ? { button: { label: cardLabels(lang).review, url: link } } : {}) };
+  const card: MailCard = { brand: values["{магазин}"], lang, titleIfNone: subject, ...(link ? { button: { label: cardLabels(lang).review, url: link } } : {}) };
   return { lang, subject, text: fill(t.reviewText, values), card };
 }
 

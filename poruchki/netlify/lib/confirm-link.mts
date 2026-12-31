@@ -142,9 +142,9 @@ export function letter(kind: "first" | "reminder", o: any, link: string, cancelD
   const f = (t: string) => fillTemplate(t, { ...o, total: Number(o.total) }).replace(/^Здравейте,\s*!/, "Здравейте!");
   const auto = cancelDay ? `\n\nАко не я потвърдите до ${cancelDay}, поръчката ще бъде отказана автоматично.` : "";
   const brand = shopName(o.shop_label, o.shop_domain);
-  // velik's structure: the title, the date, the order box and who gets it; the link is the button.
+  // velik's structure: the greeting as the title, the order box and who gets it; the link is the button.
   const oc = orderCard(o, "bg");
-  const cardOf = (title: string): MailCard => ({ brand, lang: "bg", title, sub: oc.sub, order: oc.order, box: oc.box, button: { label: cardLabels("bg").confirm, url: link } });
+  const cardOf = (title: string): MailCard => ({ brand, lang: "bg", titleIfNone: title, order: oc.order, box: oc.box, button: { label: cardLabels("bg").confirm, url: link } });
   const from = brand ? { fromName: brand } : {};
   return kind === "first"
     ? {

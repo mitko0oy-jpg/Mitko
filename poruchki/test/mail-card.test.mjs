@@ -64,6 +64,37 @@ test("the card: nothing from the letter becomes HTML; a letter without an order 
   assert.ok(!h.includes(">Продукт<") && !h.includes("📞"), "no order – no boxes");
 });
 
+test("the card says a thing once: the greeting is the title, the lead-in of a bare link and the total under the list are not repeated", () => {
+  const link = "https://shop.test/gel";
+  const text = `Здравейте, Мария!\n\nВидяхме, че не завършихте поръчката си в shop.test:\n• Гел · 2 · 19,80 €\n• Крем 12,90 €\nОбщо: 32,70 €\n\nМоля, довършете я тук:\n${link}\n\nАко имате въпрос, отговорете на този имейл.`;
+  const h = cardHtml(text, {
+    brand: "shop.test", lang: "bg", titleIfNone: "Мария, поръчката Ви в shop.test не е завършена",
+    order: { items: [{ name: "Гел", qty: 2, sum: "19,80 €" }, { name: "Крем 12,90 €" }], total: "32,70 €" },
+    button: { label: "Завърши поръчката", url: link },
+  });
+  assert.match(h, /<h1[^>]*>Здравейте, Мария!<\/h1>/);
+  assert.ok(!h.includes("поръчката Ви в shop.test не е завършена"), "the subject is not a second title");
+  // (the hidden first line that mail programs show beside the subject repeats the lead on purpose – it is not on the page)
+  const seen = h.replace(/<div style="display:none[\s\S]*?<\/div>/, "");
+  assert.equal((seen.match(/не завършихте поръчката си/g) || []).length, 1);
+  assert.match(h, />Гел <span[^>]*>× 2<\/span><\/td><td[^>]*>19,80 €<\/td>/);
+  assert.match(h, />Крем 12,90 €<\/td><td[^>]*><\/td>/, "a line of the old kind stays whole, with nothing made up beside it");
+  assert.equal((h.match(/32,70 €/g) || []).length, 1, "the total stands once – in the box");
+  assert.ok(!h.includes("довършете я тук"), "the lead-in before the bare link is the button now");
+  assert.match(h, />Завърши поръчката<\/a>/);
+  // „…отговорете на този имейл“ stays while there is no contact address, and gives way to „Имате въпроси? Пишете ни на …“
+  assert.match(h, /Ако имате въпрос, отговорете на този имейл\./);
+  const withContact = cardHtml(text, { brand: "shop.test", lang: "bg" }, { contact: "pomosht@example.test" });
+  assert.ok(!withContact.includes("отговорете на този имейл"), "the question line is not said twice");
+  assert.match(withContact, /Имате въпроси\? Пишете ни на/);
+  for (const line of ["Ak máte otázku, stačí odpovedať na tento e-mail.", "Če imate vprašanje, preprosto odgovorite na to sporočilo.", "Ha kérdése van, egyszerűen válaszoljon erre az e-mailre.", "Pokud máte dotaz, stačí odpovědět na tento e-mail.", "W razie pytań wystarczy odpowiedzieć na tę wiadomość.", "Dacă aveți întrebări, răspundeți simplu la acest e-mail.", "Αν έχετε κάποια ερώτηση, απλώς απαντήστε σε αυτό το e-mail.", "Ako imate pitanje, samo odgovorite na ovaj e-mail.", "Ak niečo nie je v poriadku, odpovedzte na tento e-mail a pomôžeme vám.", "Pokud něco není v pořádku, odpovězte na tento e-mail a pomůžeme vám."])
+    assert.ok(!cardHtml(`Dobrý deň!\n\nText.\n\n${line}`, { brand: "x" }, { contact: "a@b.test" }).includes(line.slice(0, 20)), line);
+  assert.match(cardHtml("Здравейте!\n\nПоздрави,\nЕкипът", { brand: "x" }, { contact: "a@b.test" }), /Поздрави,<br>Екипът/, "other closing lines stay");
+  // a letter that does not begin with a short line takes the subject as its title
+  const long = cardHtml("Jó napot! Észrevettük, hogy a megkezdett rendelését nem fejezte be, ezért küldjük ezt az emlékeztetőt.", { brand: "x", lang: "hu", titleIfNone: "Befejezetlen rendelés" });
+  assert.match(long, /<h1[^>]*>Befejezetlen rendelés<\/h1>/);
+});
+
 test("the card: the boxes and the button stand even if the letter has no product lines; labels for every language", () => {
   const h = cardHtml("Dobrý deň!\n\nVaša objednávka je na ceste.", { brand: "vcelijed.eu", lang: "sk", title: "Vaša objednávka je na ceste", order: { items: [{ name: "Gél", qty: 3 }], total: "39,90 €", method: cardLabels("sk").cod }, button: { label: cardLabels("sk").track, url: "https://t.test/1" } });
   assert.match(h, /href="https:\/\/t\.test\/1"[^>]*>Sledovať zásielku<\/a>/);
