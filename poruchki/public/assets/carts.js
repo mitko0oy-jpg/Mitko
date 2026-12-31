@@ -131,6 +131,7 @@ export async function openReminderSettings(isAdmin) {
             <label>Ключ (API key)<input type="password" name="key" placeholder="${r.email.source === "app" ? "сложен е – само за смяна" : "xkeysib-…"}" ${dis}></label>
             <label>Имейл на подателя<input type="text" name="fromEmail" value="${esc(r.email.fromEmail || "")}" placeholder="shop@beevenom.bg" ${dis}></label>
             <label>Име на подателя<input type="text" name="fromName" value="${esc(r.email.fromName || "")}" placeholder="BeeVenom" ${dis}></label>
+            <label>Имейл за въпроси от клиентите<input type="text" name="contact" value="${esc(r.email.contact || "")}" placeholder="pomosht@magazin.bg" ${dis}></label>
           </div>
         </details>
       </fieldset>
@@ -213,8 +214,8 @@ export async function openReminderSettings(isAdmin) {
     $("remSave").disabled = true;
     $("remErr").textContent = "";
     try {
-      if (f.key.value.trim() || f.fromEmail.value.trim() !== (r.email.fromEmail || "") || f.fromName.value.trim() !== (r.email.fromName || ""))
-        await api("/api/leads/email", { method: "POST", body: { key: f.key.value, fromEmail: f.fromEmail.value, fromName: f.fromName.value } });
+      if (f.key.value.trim() || f.fromEmail.value.trim() !== (r.email.fromEmail || "") || f.fromName.value.trim() !== (r.email.fromName || "") || f.contact.value.trim() !== (r.email.contact || ""))
+        await api("/api/leads/email", { method: "POST", body: { key: f.key.value, fromEmail: f.fromEmail.value, fromName: f.fromName.value, contact: f.contact.value } });
       await api("/api/leads/reminders", {
         method: "POST",
         body: {

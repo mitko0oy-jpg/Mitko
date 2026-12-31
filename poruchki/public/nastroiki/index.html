@@ -121,6 +121,15 @@
         </details>
         <div class="row"><button class="btn primary" id="mailsSave">Запиши</button></div>
       </form>
+      <div id="mailsTestBox" class="stack" style="max-width:640px" hidden>
+        <h3>Виж писмото в пощата си</h3>
+        <p class="muted small">Пробата идва на твоя имейл с примерна поръчка от избрания магазин. До клиент не тръгва нищо.</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+          <select id="mailsTestShop" aria-label="Магазин"></select>
+          <select id="mailsTestKind" aria-label="Писмо"><option value="shipped">„Поръчката е изпратена“</option><option value="review">Покана за отзив</option></select>
+          <button type="button" class="btn" id="mailsTest">Изпрати проба</button>
+        </div>
+      </div>
     </section>
 
     <section class="card stack" id="smsCard">

@@ -254,7 +254,9 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
    "/api/customer-mails"
   ],
   "about": "„Имейли до клиента“ за екипа: настройките на двете писма („Поръчката е изпратена“ и поканата за отзив), магазините с езика им, готовите текстове и числата за 30 дни. Променя само собственикът.",
-  "routes": []
+  "routes": [
+   "/api/customer-mails"
+  ]
  },
  {
   "fn": "dot-bridge",
@@ -686,7 +688,11 @@ export const CATALOG: { fn: string; paths: string[]; schedule?: string; about: s
    "/api/reviews/*"
   ],
   "about": "Отзивите на клиентите за екипа: списъкът (по магазин, „искат внимание“, непрегледани), „Прегледано“ и скриване.",
-  "routes": []
+  "routes": [
+   "/api/reviews",
+   "/api/reviews/:x/handled",
+   "/api/reviews/:x/hide"
+  ]
  },
  {
   "fn": "settings",

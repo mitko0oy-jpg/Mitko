@@ -725,7 +725,15 @@ function renderMails(d) {
       }),
   );
   for (const el of f.elements) el.disabled = !isAdmin;
+  // „Изпрати проба“ – само за собственика и само със свързан имейл.
+  $("mailsTestShop").innerHTML = d.shops.map((x) => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join("");
+  $("mailsTestBox").hidden = !isAdmin || !d.email.configured || !d.shops.length;
 }
+$("mailsTest").onclick = () =>
+  busy($("mailsTest"), "Изпращам…", async () => {
+    const r = await api("/api/customer-mails", { method: "POST", body: { test: $("mailsTestKind").value, shop: $("mailsTestShop").value } });
+    say(`Пробата е изпратена до ${r.to}.`);
+  });
 $("mailsForm").onsubmit = async (e) => {
   e.preventDefault();
   const f = e.target;

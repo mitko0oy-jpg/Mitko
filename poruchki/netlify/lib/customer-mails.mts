@@ -8,16 +8,16 @@ import { randomBytes } from "node:crypto";
 import { quietNow } from "./auto-sms.mts";
 import { notBlocked } from "./blocked.mts";
 import { trackingUrl } from "./couriers.mts";
-import { getSetting, q, setSetting } from "./db.mts";
+import { getSetting, hit, one, q, setSetting } from "./db.mts";
 import { addEvent } from "./edit.mts";
 import { emailSettings, sendEmail, validEmail } from "./email.mts";
-import { HttpError } from "./http.mts";
+import { env, HttpError, tooMany } from "./http.mts";
 import { cardLabels, type MailCard } from "./mail-card.mts";
 import { LANG_NAMES, openPixel, optedOut, shopLang, UNSUB_LINE, unsubLink, type Lang } from "./reminders.mts";
 import { reviewLink } from "./reviews.mts";
 import { DELIVERED_AT } from "./sales.mts";
 import { shopName } from "./sms.mts";
-import { cKey, inCompany } from "./tenant.mts";
+import { cKey, companyId, inCompany } from "./tenant.mts";
 
 const fail = (m: string) => new HttpError(400, "customer_mails", m);
 
@@ -279,6 +279,36 @@ export function reviewLetter(o: any, cfg: MailSettings, link: string) {
   };
   const card: MailCard = { brand: values["{магазин}"], lang, step: 3, ...(link ? { button: { label: cardLabels(lang).review, url: link } } : {}) };
   return { lang, subject: fill(t.reviewSubject, values), text: fill(t.reviewText, values), card };
+}
+
+// ---- „Изпрати проба“ (as velik.ai's „Изпрати проба на писмото“): the letter as a customer of the chosen shop would get it,
+// with a made-up order – to the person who asks, never to a customer. Nothing is written to any order.
+const SAMPLE_NAME: Record<string, string> = { bg: "Мария Иванова", sk: "Mária Kováčová", sl: "Marija Novak", hu: "Kovács Mária", cs: "Marie Nováková", pl: "Maria Kowalska", ro: "Maria Popescu", el: "Μαρία Παπαδοπούλου", hr: "Marija Horvat" };
+export async function sendTestMail(kind: unknown, shopId: unknown, to: string) {
+  if (kind !== "shipped" && kind !== "review") throw fail("Избери кое писмо да пробваш.");
+  if (!validEmail(to)) throw fail("В профила ти няма имейл – пробата няма къде да отиде.");
+  if (!(await emailSettings()).configured) throw fail("Имейлът още не е свързан. Добави ключ от Brevo и подател в Незавършени → Напомняния.");
+  const s = await one<any>(`SELECT id, label, domain, currency FROM shops WHERE id = $1 AND ${inCompany("id")} AND active`, [String(shopId || "")]);
+  if (!s) throw fail("Избери магазин.");
+  if (!(await hit(`mailtest:${companyId()}`, 20, 3600))) throw tooMany("Много проби за един час. Опитай по-късно.");
+  // What the shop really sells (the names only) makes the sample look like its own letter.
+  const last = await one<any>(`SELECT items, total, currency FROM orders o WHERE o.shop = $1 AND jsonb_typeof(o.items) = 'array' AND jsonb_array_length(o.items) > 0 AND o.total > 0 ORDER BY o.ordered_at DESC LIMIT 1`, [s.id]);
+  const lang = shopLang(s);
+  const o = {
+    shop: s.id, shop_label: s.label, shop_domain: s.domain, shop_currency: s.currency,
+    customer_name: SAMPLE_NAME[lang] || SAMPLE_NAME.bg, order_no: "1001",
+    items: last?.items?.length ? last.items.slice(0, 3).map((i: any) => ({ name: String(i?.name || ""), qty: Number(i?.qty) || 1 })) : [{ name: "Примерен продукт", qty: 1 }],
+    total: Number(last?.total) || 24.9, currency: last?.currency || s.currency || "EUR", paid: false,
+    courier: "econt", tracking_no: "1051234567890", tracking_url: "",
+  };
+  const cfg = await mailSettings();
+  const base = (env("URL") || "").replace(/\/$/, "");
+  const m = kind === "shipped" ? shippedLetter(o, cfg) : reviewLetter(o, cfg, `${base}/r/proba-proba-proba1`);
+  await sendEmail({
+    to, subject: `[Проба] ${m.subject}`, text: m.text, fromName: shopName(s.label, s.domain), card: m.card,
+    ...(kind === "review" ? { footer: `${UNSUB_LINE[m.lang] || UNSUB_LINE.bg} ${base}/` } : {}),
+  });
+  return { ok: true, to, kind, shop: String(s.id) };
 }
 
 export const INVITE_WINDOW_DAYS = 14; // an order received longer ago than `days` + this is not asked any more

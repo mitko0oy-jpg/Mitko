@@ -15,7 +15,7 @@ async function reminderInfo() {
     settings: await reminderSettings(),
     shops: await reminderShops(),
     langNames: LANG_NAMES,
-    email: { configured: e.configured, source: e.source, fromEmail: e.fromEmail, fromName: e.fromName },
+    email: { configured: e.configured, source: e.source, fromEmail: e.fromEmail, fromName: e.fromName, contact: e.contact },
     sms: { configured: Boolean((await smsSettings()).token) },
     stats: await reminderStats(), // per reminder, 30 days: sent, opened, orders
   };

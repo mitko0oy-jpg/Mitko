@@ -371,3 +371,31 @@ test("own wording with a field the letter does not have is refused, so no custom
   const ok = await settings({ texts: { bg: { reviewText: "{име}, {магазин}: {продукти}\n{указания}\n{отзив}" } } });
   assert.equal(ok.texts.bg.reviewText.includes("{указания}"), true);
 });
+
+test("„Изпрати проба“: the letter with a made-up order goes to the one who asks, in the shop's language; nothing is written", async () => {
+  await inFirm(async () => {
+    const before = Number((await one("SELECT count(*)::int AS n FROM order_mails")).n);
+    const r = await M.sendTestMail("shipped", "sk", "owner@example.test");
+    assert.deepEqual(r, { ok: true, to: "owner@example.test", kind: "shipped", shop: "sk" });
+    const m = mailTo("owner@example.test")[0];
+    assert.match(m.subject, /^\[Проба\] /);
+    assert.equal(m.sender.name, "vcelijed.test", "as the customer of this shop would see it");
+    assert.match(m.htmlContent, />Sledovať zásielku<\/a>/);
+    assert.match(m.htmlContent, />Spolu<\/td>/);
+    assert.equal(Number((await one("SELECT count(*)::int AS n FROM order_mails")).n), before, "a sample is not a letter to an order");
+
+    await M.sendTestMail("review", "bg", "owner@example.test");
+    const rv = mailTo("owner@example.test")[1];
+    assert.match(rv.htmlContent, />Остави отзив<\/a>/);
+    assert.match(rv.htmlContent, /Доставена/);
+
+    await assert.rejects(() => M.sendTestMail("other", "bg", "owner@example.test"), /Избери кое писмо/);
+    await assert.rejects(() => M.sendTestMail("shipped", "nyama", "owner@example.test"), /Избери магазин/);
+    await assert.rejects(() => M.sendTestMail("shipped", "bg", "mitko"), /няма имейл/);
+  });
+  // Another firm cannot send itself a sample of this firm's shop.
+  await withCompany(2, async () => {
+    await saveEmailSettings({ key: "k", fromEmail: "other@example.test" });
+    await assert.rejects(() => M.sendTestMail("shipped", "bg", "x@example.test"), /Избери магазин/);
+  });
+});
