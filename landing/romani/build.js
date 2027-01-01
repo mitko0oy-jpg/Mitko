@@ -103,7 +103,7 @@ window.SELO_FORM = function (P) {
     busy = false; btn.disabled = false; btn.innerHTML = label;
     if (!ok) { msg.textContent = P.fail; return; }
     msg.textContent = ''; f.hidden = true; done.hidden = false; done.focus({ preventScroll: true }); done.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    if (typeof window.fbq === 'function') window.fbq('trackSingle', '1518404300204306', 'Lead', { content_name: 'seloto-' + P.lang, value: P.val, currency: P.cur });
+    // Събитието Lead го праща самата форма на ConvertBuilder, второ не трябва
   });
 };
 window.SELO_CSS = `
