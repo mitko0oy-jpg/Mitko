@@ -82,7 +82,7 @@ window.SELO_FORM = function (P) {
   // Полетата на страницата попълват скритата форма на ConvertBuilder (на български), тя пази поръчката в „Изпратени форми“
   const f = document.querySelector('#offer-form'), btn = f.querySelector('button'), msg = f.querySelector('.po-msg'), done = document.querySelector('#po-done');
   const native = () => [...document.querySelectorAll('.formWidget')].find(x => /Поръчка/.test(x.textContent));
-  const park = () => { const n = native(); if (n) { const c = n.closest('.grid-column') || n; c.classList.add('po-native'); c.inert = true; } return n; }; park(); addEventListener('load', park);
+  const park = () => { const n = native(); if (n) { const g = n.closest('.grid-column'), c = g && !g.querySelector('#bp-root') ? g : n; c.classList.add('po-native'); c.inert = true; } return n; }; park(); addEventListener('load', park);
   const el = n => f.elements[n], err = (i, t) => { i.parentElement.classList.toggle('bad', !!t); i.parentElement.querySelector('em').textContent = t || ''; i.setAttribute('aria-invalid', t ? 'true' : 'false'); };
   const names = ['name', 'phone', 'email', 'address', 'zip', 'city'];
   const test = n => { const i = el(n), v = i.value.trim(); let t = ''; if (!v) t = P.e[0]; else if (n === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) t = P.e[1]; else if (n === 'phone' && v.replace(/\D/g, '').length < 8) t = P.e[2]; err(i, t); return !t; };
@@ -96,7 +96,7 @@ window.SELO_FORM = function (P) {
     busy = true; btn.disabled = true; msg.textContent = P.send;
     const val = { 'Име': el('name').value, 'Email': el('email').value, 'Телефон': intl(el('phone').value), 'Град': el('city').value, 'Пощенски код': el('zip').value, 'Адрес': el('address').value, 'Поръчка': P.land + ' · „Селото“ 1 бр. · ' + P.price + ' + доставка ' + P.ship + ' = ' + P.total };
     const put = (i, v) => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i), 'value').set.call(i, v.trim()); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); };
-    let ok = true; n.querySelectorAll('.form-field').forEach(r => { const k = r.textContent.replace(/[*\s]+/g, ' ').trim(), key = Object.keys(val).find(x => k.startsWith(x)), i = r.querySelector('input,textarea'); if (key && i) { put(i, val[key]); delete val[key]; } });
+    let ok = true; n.querySelectorAll('.form-field').forEach(r => { const k = r.textContent.replace(/[*\s]+/g, ' ').trim(), key = Object.keys(val).find(x => k.startsWith(x)), i = r.querySelector('.iti__tel-input') || r.querySelector('input,textarea'); if (key && i) { put(i, val[key]); delete val[key]; } });
     if (Object.keys(val).length) ok = false;
     const go = n.querySelector('.widget-form a.theme-button, .widget-form button, .widget-form [type=submit]');
     if (ok && go) { go.click(); ok = await new Promise(r => { const t0 = Date.now(), tick = setInterval(() => { if (!n.isConnected || /Благодар/.test(n.textContent) || !n.querySelector('.form-field')) { clearInterval(tick); r(true); } else if (Date.now() - t0 > 15000) { clearInterval(tick); r(false); } }, 200); }); } else ok = false;
