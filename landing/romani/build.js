@@ -75,7 +75,7 @@ window.SELO_BUILD = function (src, nodes, M, lang, base) {
   js = js.replace(/\\s\*от\\s\*/g, '\\D+').replace(/"slug":\s*"seloto"/, '"slug": "seloto-' + lang + '"').replace(/dk-(consent|edit|yes|no)\b/g, 'eu-$1').replace("save('yes');", "save('yes');if(typeof window.clarity==='function')window.clarity('consent');");
   const scan = (s, n) => s.split('\n').forEach((l, i) => { if (cyr.test(l)) err.push(n + ' ' + (i + 1) + ': ' + (l.match(/.{0,25}[А-Яа-я].{0,40}/) || [''])[0]); });
   const noStyle = html.replace(/<style[\s\S]*?<\/style>/g, ''); scan(noStyle, 'HTML'); scan(js.replace(JSON.stringify(L.land), ''), 'JS');
-  return { HTML: html, CSS: (styles + '\n' + src.CSS).replace(/dk-(consent|edit|yes|no)\b/g, 'eu-$1') + window.SELO_CSS, JS: js, err };
+  return { HTML: html, CSS: (src.CSS + '\n' + styles).replace(/dk-(consent|edit|yes|no)\b/g, 'eu-$1') + window.SELO_CSS, JS: js, err };
 };
 window.SELO_FORM = function (P) {
   // Полетата на страницата попълват скритата форма на ConvertBuilder (на български), тя пази поръчката в „Изпратени форми“
