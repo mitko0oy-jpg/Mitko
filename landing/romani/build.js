@@ -98,8 +98,8 @@ window.SELO_FORM = function (P) {
     const put = (i, v) => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i), 'value').set.call(i, v.trim()); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); };
     let ok = true; n.querySelectorAll('.form-field').forEach(r => { const k = r.textContent.replace(/[*\s]+/g, ' ').trim(), key = Object.keys(val).find(x => k.startsWith(x)), i = r.querySelector('.iti__tel-input') || r.querySelector('input,textarea'); if (key && i) { put(i, val[key]); delete val[key]; } });
     if (Object.keys(val).length) ok = false;
-    const go = n.querySelector('.widget-form a.theme-button, .widget-form button, .widget-form [type=submit]');
-    if (ok && go) { go.click(); ok = await new Promise(r => { const t0 = Date.now(), tick = setInterval(() => { if (!n.isConnected || /Благодар/.test(n.textContent) || !n.querySelector('.form-field')) { clearInterval(tick); r(true); } else if (Date.now() - t0 > 15000) { clearInterval(tick); r(false); } }, 200); }); } else ok = false;
+    const go = n.querySelector('.widget-form a.theme-button') || n.querySelector('.widget-form [data-role="submit"]');
+    if (ok && go) { go.click(); ok = await new Promise(r => { const t0 = Date.now(), tick = setInterval(() => { if (!n.isConnected || /Благодар/.test(n.textContent) || !n.querySelector('.form-field') || getComputedStyle(n.querySelector('.widget-form')).display === 'none') { clearInterval(tick); r(true); } else if (Date.now() - t0 > 15000) { clearInterval(tick); r(false); } }, 200); }); } else ok = false;
     busy = false; btn.disabled = false; btn.innerHTML = label;
     if (!ok) { msg.textContent = P.fail; return; }
     msg.textContent = ''; f.hidden = true; done.hidden = false; done.focus({ preventScroll: true }); done.scrollIntoView({ block: 'center', behavior: 'smooth' });
