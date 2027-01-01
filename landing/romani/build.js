@@ -66,7 +66,7 @@ window.SELO_BUILD = function (src, nodes, M, lang, base) {
   const done = d.createElement('div'); done.id = 'po-done'; done.hidden = true; done.tabIndex = -1; done.innerHTML = '<p class="by">' + M[0] + '</p><h2>' + L.ok[0] + '</h2><p>' + L.ok[1] + '</p>'; form.after(done);
   txt(q('#pg-now'), '1–2' + L.of + '8'); txt(q('#fs-down'), 'A−'); txt(q('#fs-up'), 'A+');
   const root = q('#bp-root'); root.setAttribute('lang', W);
-  let html = ([...d.head.children].map(e => e.outerHTML).join('\n') + '\n' + [...d.body.children].filter(e => e !== root && /^(STYLE|LINK)$/.test(e.tagName)).map(e => e.outerHTML).join('\n') + root.outerHTML).replace(/dk-(consent|edit|yes|no)\b/g, 'eu-$1');
+  const styles = [...d.querySelectorAll('style')].map(s => { const t = s.textContent; s.remove(); return t; }).join('\n'), links = [...d.head.querySelectorAll('link')].map(e => e.outerHTML).join('\n'); let html = (links + root.outerHTML).replace(/dk-(consent|edit|yes|no)\b/g, 'eu-$1');
   // 5. Код
   let js = src.JS.replace(/\/\*[\s\S]*?\*\//g, ''), cut = (a, b, r) => { const i = js.indexOf(a), j = js.indexOf(b, i); if (i < 0 || j < 0) return err.push('не намирам в кода: ' + a); js = js.slice(0, i) + r + js.slice(j); };
   cut("$('#play').addEventListener", "const T = B.title", '');
@@ -75,7 +75,7 @@ window.SELO_BUILD = function (src, nodes, M, lang, base) {
   js = js.replace(/\\s\*от\\s\*/g, '\\D+').replace(/"slug":\s*"seloto"/, '"slug": "seloto-' + lang + '"').replace(/dk-(consent|edit|yes|no)\b/g, 'eu-$1').replace("save('yes');", "save('yes');if(typeof window.clarity==='function')window.clarity('consent');");
   const scan = (s, n) => s.split('\n').forEach((l, i) => { if (cyr.test(l)) err.push(n + ' ' + (i + 1) + ': ' + (l.match(/.{0,25}[А-Яа-я].{0,40}/) || [''])[0]); });
   const noStyle = html.replace(/<style[\s\S]*?<\/style>/g, ''); scan(noStyle, 'HTML'); scan(js.replace(JSON.stringify(L.land), ''), 'JS');
-  return { HTML: html, CSS: src.CSS + window.SELO_CSS, JS: js, err };
+  return { HTML: html, CSS: (styles + '\n' + src.CSS).replace(/dk-(consent|edit|yes|no)\b/g, 'eu-$1') + window.SELO_CSS, JS: js, err };
 };
 window.SELO_FORM = function (P) {
   // Полетата на страницата попълват скритата форма на ConvertBuilder (на български), тя пази поръчката в „Изпратени форми“
