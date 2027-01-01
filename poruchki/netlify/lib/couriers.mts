@@ -162,7 +162,7 @@ export async function speedyCheck(creds: Creds) {
 
 const econtBase = () => env("ECONT_API_URL") || (env("ECONT_DEMO") === "1" ? "https://demo.econt.com/ee/services" : "https://ee.econt.com/services");
 
-async function econt(path: string, creds: Creds, body: Record<string, unknown>) {
+export async function econt(path: string, creds: Creds, body: Record<string, unknown>) {
   const res = await fetchImpl(econtBase() + path, {
     method: "POST",
     headers: {

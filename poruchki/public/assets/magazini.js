@@ -47,7 +47,8 @@ function render() {
   $("table").innerHTML = `<thead><tr><th>Име</th><th>Статус</th><th>Платформа</th><th>Куриер</th><th>Връзка</th><th class="r">Поръчки</th><th>Създаден</th><th>Бележка</th><th></th></tr></thead><tbody>${list
     .map(
       (s) => `<tr>
-      <td><div class="shopcell"><span class="shoplogo" aria-hidden="true">${esc(s.label.slice(0, 1).toUpperCase())}</span><div><b>${esc(s.label)}</b><div><a href="https://${esc(s.domain)}" target="_blank" rel="noopener">${esc(s.domain)}</a></div></div></div></td>
+      <td><div class="shopcell"><span class="shoplogo" aria-hidden="true">${esc(s.label.slice(0, 1).toUpperCase())}</span><div><b>${esc(s.label)}</b><div><a href="https://${esc(s.domain)}" target="_blank" rel="noopener">${esc(s.domain)}</a></div>${isAdmin && s.id === "edubelbg" && s.domain === "edubel.bg" && s.active
+        ? `<div><button type="button" class="btn small" data-edu>Достъп до 27 теми</button></div>` : ""}</div></div></td>
       <td><span class="statepill ${s.active ? "ok" : "off"}">${s.active ? "Активен" : "Спрян"}</span></td>
       <td><span class="platform">ConvertBuilder</span>${s.source === "netlify" ? `<div class="sub">ключ в Netlify</div>` : s.source === "none" ? `<div class="sub err">без ключ</div>` : ""}</td>
       <td>${s.couriers.length ? s.couriers.map((c) => `<div>${esc(COURIER[c] || c)}</div>`).join("") : `<span class="sub">няма свързан</span>`}</td>
@@ -146,6 +147,28 @@ const KIND = {
   "econt-address": { title: "Еконт – до адрес", hint: "напр. „До адрес Еконт“", office: false },
 };
 const tglHtml = (name, on, text) => `<label class="tgl"><input type="checkbox" name="${name}" ${on ? "checked" : ""}><span class="sw" aria-hidden="true"></span><span>${text}</span></label>`;
+
+async function eduStatus() {
+  const d = $("dlg");
+  d.innerHTML = `<form method="dialog" class="mh"><h2>Литературата оживява · 27 теми</h2><button class="iconbtn" aria-label="Затвори">✕</button></form>
+    <div class="mb" id="eduStatus" aria-live="polite">Проверявам връзката с ЕДУ БЕЛ…</div>
+    <form method="dialog" class="mf"><button class="btn">Затвори</button></form>`;
+  const target = $("eduStatus");
+  d.showModal();
+  try {
+    const r = await api("/api/shops/edubelbg/access");
+    if (!r.connected) { target.textContent = "Провери връзката с edubel.bg в настройките на магазина."; return; }
+    const checks = [["product","Продукт с наложен платеж"], ["group","Група за 27-те теми"], ["members","Профили в ЕДУ БЕЛ"],
+      ["speedy","Настройки за Спиди"], ["econt","Настройки за Еконт"]];
+    if (r.method !== null) checks.push(["method","Начин на плащане по последната пратка с наложен платеж"]);
+    const last = r.last ? "Последна автоматична проверка на " + esc(when(r.last)) : "Очаква се първата автоматична проверка.";
+    target.innerHTML = `<p>Преди изпращане провери дали клиентът има профил с имейла от поръчката. След получаване на пратката OrderDesk добавя достъпа автоматично.</p>
+      <div>${checks.map(([key,label])=>`<p>${r[key] ? '<span class="okmark">✓</span>' : '<span class="err">Провери</span>'} ${label}</p>`).join("")}</div>
+      <p class="muted small">Проверка на всеки 5 минути. ${last}</p>
+      <p><b>${num(r.opened)}</b> с потвърден достъп · <b>${num(r.pending)}</b> изчакват</p>
+      <p class="muted small">При липсващ профил или разминаване виж историята на поръчката. Тук само проверяваш връзката.</p>`;
+  } catch { target.textContent = "Неуспешна проверка на връзката. Опитай отново."; }
+}
 
 async function kasaDialog(id) {
   const d = $("dlg");
@@ -336,6 +359,7 @@ $("tabs").onclick = (e) => {
   if (b) ((tab = b.dataset.tab), render());
 };
 $("table").onclick = async (e) => {
+  if (e.target.closest("[data-edu]")) return eduStatus();
   const sync = e.target.closest("[data-sync]");
   const edit = e.target.closest("[data-edit]");
   const tog = e.target.closest("[data-toggle]");

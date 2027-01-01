@@ -15,7 +15,8 @@ import { connectHook, hookOrigin } from "../lib/cb-hooks.mts";
 import { ensureShops } from "../lib/shops.mts";
 import { runSync } from "../lib/sync.mts";
 import { courierInfo } from "../lib/track.mts";
-import { companyId } from "../lib/tenant.mts";
+import { EDU_SHOP, eduCheck } from "../lib/edu-access.mts";
+import { companyId, ENV_COMPANY } from "../lib/tenant.mts";
 import { marketDefaults } from "../lib/countries.mts";
 
 const cleanDomain = (d: unknown) =>
@@ -88,6 +89,8 @@ export default handle(async (req) => {
   const user = await requireUser(req);
   const [id, action] = sub(req, "/api/shops/");
   if (req.method === "GET" && !id) return json({ shops: await list() });
+  if (req.method === "GET" && id === EDU_SHOP && action === "access" && user.role === "admin" && companyId() === ENV_COMPANY)
+    return json(await eduCheck());
   if (req.method !== "POST") throw notFound();
   const b = await body(req);
 
