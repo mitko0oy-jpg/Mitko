@@ -2,10 +2,10 @@
 // build(src, nodes, M, lang, base): src = {HTML, CSS, JS} от редактора, nodes = българските текстове по номер, M = превод по номер.
 window.SELO_L = {
   sk: { land: 'Словакия', price: '19,90 €', ship: '4,50 €', total: '24,40 €', val: 24.4, cur: 'EUR', of: ' z ', cc: '+421',
-    t: ['Doručenie na adresu', 'Spolu pri doručení', 'Meno a priezvisko', 'Telefón', 'E-mail', 'Ulica a číslo', 'PSČ', 'Mesto'],
+    t: ['Doručenie na adresu', 'Pri doručení zaplatíte', 'Meno a priezvisko', 'Telefón', 'E-mail', 'Ulica a číslo domu', 'PSČ', 'Mesto alebo obec'],
     e: ['Vyplňte, prosím, toto pole.', 'Skontrolujte, prosím, e-mail.', 'Skontrolujte, prosím, telefónne číslo.'], send: 'Odosielam…',
-    ok: ['Ďakujeme, predobjednávku máme.', 'Keď bude kniha hotová, napíšeme vám na e-mail. Zaplatíte až pri doručení.'], fail: 'Nepodarilo sa odoslať. Skúste to, prosím, znova.',
-    who: 'Predávajúci: DD Dimitrov 26 EOOD, Sofia, Bulharsko, IČO 208651506. Údaje použijeme len na túto predobjednávku.',
+    ok: ['Ďakujeme, vašu predobjednávku sme prijali.', 'Keď bude kniha hotová, pošleme vám e-mail. Zaplatíte až pri doručení.'], fail: 'Predobjednávku sa nepodarilo odoslať. Skúste to, prosím, znova.',
+    who: 'Predávajúci: DD Dimitrov 26 EOOD, Sofia, Bulharsko, IČO 208651506. Vaše údaje použijeme len na vybavenie tejto predobjednávky.',
     a: ['Kniha v ruke', 'Otvorená kniha', 'Kniha na stole', 'Zobraziť fotografiu', 'Menší text', 'Väčší text', 'Strany prvej kapitoly', 'Fotografie knihy', 'Zavrieť', 'Predchádzajúca fotografia', 'Ďalšia fotografia', 'Žena v červenom kabáte kráča k dedine v hmle'] },
   cz: { land: 'Чехия', price: '489 Kč', ship: '119 Kč', total: '608 Kč', val: 608, cur: 'CZK', of: ' z ', cc: '+420',
     t: ['Doručení na adresu', 'Celkem při doručení', 'Jméno a příjmení', 'Telefon', 'E-mail', 'Ulice a číslo', 'PSČ', 'Město'],
