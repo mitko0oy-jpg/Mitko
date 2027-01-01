@@ -86,17 +86,19 @@ window.SELO_FORM = function (P) {
   const names = ['name', 'phone', 'email', 'address', 'zip', 'city'];
   const test = n => { const i = el(n), v = i.value.trim(); let t = ''; if (!v) t = P.e[0]; else if (n === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) t = P.e[1]; else if (n === 'phone' && v.replace(/\D/g, '').length < 8) t = P.e[2]; err(i, t); return !t; };
   names.forEach(n => { el(n).addEventListener('blur', () => { if (el(n).value.trim()) test(n); }); el(n).addEventListener('input', () => { if (el(n).parentElement.classList.contains('bad')) test(n); }); });
+  // „0905…“ става „+421905…“, за да не го вземе формата за български номер
+  const intl = v => { let d = v.replace(/[^\d+]/g, '').replace(/^00/, '+'); if (d[0] === '+') return d; const code = P.cc.slice(1); if (d.startsWith(code) && d.length > 9) return '+' + d; return P.cc + d.replace(P.lang === 'hu' ? /^06/ : /^0/, ''); };
   let busy = false;
   f.addEventListener('submit', async e => {
     e.preventDefault(); if (busy) return; const bad = names.filter(n => !test(n)); if (bad.length) { el(bad[0]).focus(); return; }
     const n = park(), label = btn.innerHTML; if (!n) { msg.textContent = P.fail; return; }
     busy = true; btn.disabled = true; msg.textContent = P.send;
-    const val = { 'Име': el('name').value, 'Email': el('email').value, 'Телефон': el('phone').value, 'Град': el('city').value, 'Пощенски код': el('zip').value, 'Адрес': el('address').value, 'Поръчка': P.land + ' · „Селото“ 1 бр. · ' + P.price + ' + доставка ' + P.ship + ' = ' + P.total };
+    const val = { 'Име': el('name').value, 'Email': el('email').value, 'Телефон': intl(el('phone').value), 'Град': el('city').value, 'Пощенски код': el('zip').value, 'Адрес': el('address').value, 'Поръчка': P.land + ' · „Селото“ 1 бр. · ' + P.price + ' + доставка ' + P.ship + ' = ' + P.total };
     const put = (i, v) => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i), 'value').set.call(i, v.trim()); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); };
     let ok = true; n.querySelectorAll('.form-field').forEach(r => { const k = r.textContent.replace(/[*\s]+/g, ' ').trim(), key = Object.keys(val).find(x => k.startsWith(x)), i = r.querySelector('input,textarea'); if (key && i) { put(i, val[key]); delete val[key]; } });
     if (Object.keys(val).length) ok = false;
-    const go = n.querySelector('button, input[type=submit], a.button, .submit-btn, [type=submit]');
-    if (ok && go) { go.click(); ok = await new Promise(r => { const t0 = Date.now(), tick = setInterval(() => { const x = native(), s = (x || document.body).textContent; if (!x || /Благодар/.test(s)) { clearInterval(tick); r(true); } else if (Date.now() - t0 > 15000) { clearInterval(tick); r(false); } }, 200); }); } else ok = false;
+    const go = n.querySelector('.widget-form a.theme-button, .widget-form button, .widget-form [type=submit]');
+    if (ok && go) { go.click(); ok = await new Promise(r => { const t0 = Date.now(), tick = setInterval(() => { if (!n.isConnected || /Благодар/.test(n.textContent) || !n.querySelector('.form-field')) { clearInterval(tick); r(true); } else if (Date.now() - t0 > 15000) { clearInterval(tick); r(false); } }, 200); }); } else ok = false;
     busy = false; btn.disabled = false; btn.innerHTML = label;
     if (!ok) { msg.textContent = P.fail; return; }
     msg.textContent = ''; f.hidden = true; done.hidden = false; done.focus({ preventScroll: true }); done.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -105,6 +107,8 @@ window.SELO_FORM = function (P) {
 };
 window.SELO_CSS = `
 /* Страница за чужбина: кодът е на цялата ширина, формата на ConvertBuilder стои скрита и само записва поръчката */
+.page-layout:has(#bp-root){overflow:clip!important}
+.grid-content:has(#bp-root){width:100%!important;max-width:none!important;padding:0!important;margin:0!important;display:block!important;min-height:0!important}
 .grid-row:has(#bp-root),.content:has(> .grid-row #bp-root),.content-wrapper:has(#bp-root),.content:has(#bp-root){max-width:none!important;width:100%!important;padding:0!important;margin:0!important;display:block!important;min-height:0!important}
 .grid-column:has(#bp-root){width:100%!important;max-width:none!important;flex:none!important;padding:0!important;margin:0!important;float:none!important}
 .grid-column:has(#bp-root) .widget-row,.grid-column:has(#bp-root) .widget{width:100%!important;max-width:none!important;padding:0!important;margin:0!important}
