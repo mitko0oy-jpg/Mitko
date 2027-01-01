@@ -57,10 +57,10 @@ function localOrder(o: any) {
 }
 
 // Resolve the group by its unique name, never by product ID. No customer data in job logs.
-async function groupId(site: Site) {
+async function groupId(site: Site, name = GROUP) {
   const g = await cb(site,"/member-groups",{timeoutMs:5500});
-  const found = (Array.isArray(g) ? g : g?.items ?? []).filter((x:any) => x.name === GROUP);
-  return found.length === 1 && id(found[0].id) ? found[0].id as number : null;
+  const found = (Array.isArray(g) ? g : g?.items ?? []).filter((x:any) => x.name === name);
+  return found.length === 1 && (id(found[0].id) || (name === "Basic Members" && found[0].id === 0)) ? found[0].id as number : null;
 }
 const search = async (site: Site, email: string) =>
   unwrap(await cb(site,"/members/search-by-email",{query:{email},timeoutMs:5500}));
@@ -144,7 +144,7 @@ async function scan(courier:CourierId, creds:Creds, numbers:string[]) {
 
 // Both the scheduler and the worker enforce scope. Do not select by invoice number or generic "delivered" stage.
 // The record in order_events is permanent, including after a refund or subsequent manual removal of access.
-const SELECT = `SELECT o.id,o.cb_id,o.email,o.phone,o.total,o.payment_method,o.items,o.raw,o.courier,o.tracking_source,
+const SELECT = `SELECT o.id,o.order_no,o.customer_name,o.cb_id,o.email,o.phone,o.total,o.payment_method,o.items,o.raw,o.courier,o.tracking_source,
   o.tracking_no,o.ordered_at,o.parcel_status,o.waybill-'pdf' AS waybill
  FROM orders o JOIN shops s ON s.id=o.shop
  WHERE s.company_id=$1 AND s.id=$2 AND lower(s.domain)=$3 AND s.active AND o.cb_id>0
@@ -162,6 +162,9 @@ const SELECT = `SELECT o.id,o.cb_id,o.email,o.phone,o.total,o.payment_method,o.i
          OR o.raw->'items' @> '[{"productId":"76"}]')
    AND NOT EXISTS (SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.kind='edu_access' AND e.info->>'done'='true')`;
 const params = [ENV_COMPANY,EDU_SHOP,HOST];
+
+// The packing worker shares the same shop, product and order checks, never the paid-group writer.
+export const eduPack = { shop, pack, matches, localOrder, mail, unwrap, memberOK, search, GROUP, SELECT, params };
 
 async function record(run:typeof q, orderId:string, result:Result) {
   // Avoid repeating "not registered" or transient issues at every check.
@@ -265,8 +268,8 @@ export async function runEduAccess(deadline:number) {
 export async function eduCheck() {
   const site=await shop();
   if (!site) return {connected:false};
-  const [group,product,heartbeat,creds,summary,method]=await Promise.all([
-    groupId(site).catch(()=>null),
+  const [group,basic,product,heartbeat,creds,summary,method]=await Promise.all([
+    groupId(site).catch(()=>null),groupId(site,"Basic Members").catch(()=>null),
     cb(site,"/products/"+PRODUCT,{timeoutMs:5500}).then(unwrap).catch(()=>null),
     one("SELECT updated_at FROM settings WHERE key=$1",[statusKey]),loadCreds(),
     one(`SELECT count(*)::int AS opened FROM orders o WHERE o.shop=$1 AND ${inCompany("o.shop")}
@@ -287,7 +290,7 @@ export async function eduCheck() {
     } else members=Array.isArray(data?.items) && data.totalCount===0;
   } catch { /* No remote error text in the response. */ }
   return {
-    connected:true,group:!!group,members,method:method ? isCod(method.payment_method) : null,product:Number(product?.id)===PRODUCT &&
+    connected:true,group:!!group,basic:basic!==null && basic!==group && (env("SECRET_KEY") || "").length>=32,members,method:method ? isCod(method.payment_method) : null,product:Number(product?.id)===PRODUCT &&
       product?.type?.toLowerCase()==="physical" && (product?.sku===SKU || !!product?.variants?.some((v:any)=>v.sku===SKU)),
     speedy:!!creds.speedy,econt:!!creds.econt && env("ECONT_DEMO")!=="1",
     last:heartbeat?.updated_at || null,opened:summary?.opened ?? 0,

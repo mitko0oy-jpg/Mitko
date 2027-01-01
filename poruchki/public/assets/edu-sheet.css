@@ -1,0 +1,77 @@
+/* A5 insert. On A4, mark the edges of the same insert for trimming. */
+:root {
+  --ink: #091e29;
+  --teal: #0a3b46;
+  --gold: #ab731b;
+  --muted: #415d64;
+  font: 10.8pt/1.4 Arial, "Helvetica Neue", sans-serif;
+  color: var(--ink);
+  background: white;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  -webkit-text-size-adjust: 100%;
+}
+*, *::before { box-sizing: border-box; }
+body, h1, p, dl, dd, ol { margin: 0; }
+body.a4 { padding-top: 43.5mm; }
+.a4 article { outline: .2mm dashed #a7b9b9; }
+article {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2.4mm;
+  width: 148mm;
+  height: 209.5mm;
+  margin: 0 auto;
+  padding: 10mm 11mm 9.5mm;
+  break-inside: avoid;
+}
+article > * { flex: none; }
+header, footer { display: flex; align-items: center; justify-content: space-between; color: var(--teal); }
+header { border-bottom: .47mm solid var(--teal); padding-bottom: 3.1mm; }
+header img { width: 18mm; height: auto; }
+header span { font-size: 8.6pt; letter-spacing: .13em; text-transform: uppercase; font-weight: bold; }
+header span::before { content: ""; display: inline-block; width: 7mm; margin: 0 2.1mm 1mm 0; border-top: .5mm solid var(--gold); }
+h1 { font: bold 23pt/1.1 Georgia, "Times New Roman", serif; letter-spacing: -.025em; color: var(--teal); }
+.subtitle { font-size: 11pt; color: var(--muted); margin-top: 1.25mm; }
+.portal { display: grid; grid-template-columns: 34mm 1fr; align-items: center; gap: 4mm; color: var(--muted); }
+.portal img { width: 34mm; height: 34mm; border: .24mm solid #c5d3d4; }
+.portal b { display: block; font-size: 14pt; letter-spacing: -.02em; line-height: 1.2; margin-top: 1.8mm; }
+dl {
+  border: .35mm solid #84a1a5;
+  border-left: 1.1mm solid var(--gold);
+  border-radius: 1mm;
+  padding: 3mm 4mm;
+  background: #f8faf9;
+}
+dl div + div { margin-top: 2.4mm; }
+dt { font-weight: bold; font-size: 9.5pt; line-height: 1.28; color: var(--muted); }
+dd {
+  margin-top: .7mm;
+  font: 11.2pt/1.34 "Lucida Console", "DejaVu Sans Mono", Consolas, monospace;
+  font-variant-ligatures: none;
+  overflow-wrap: anywhere;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.small { font-size: 9pt; }
+.plain { font: 10.7pt/1.35 Arial, sans-serif; }
+ol { display: grid; gap: 2.65mm; list-style: none; padding: 0; counter-reset: step; }
+li { display: grid; grid-template-columns: 6mm 1fr; column-gap: 2.8mm; align-items: start; font-size: 10.5pt; line-height: 1.38; }
+li::before {
+  content: counter(step);
+  counter-increment: step;
+  width: 6mm;
+  height: 6mm;
+  text-align: center;
+  line-height: 5.4mm;
+  font-size: 10pt;
+  border: .3mm solid var(--teal);
+  border-radius: 50%;
+  font-weight: bold;
+  color: var(--teal);
+}
+b { color: var(--teal); }
+footer { border-top: .33mm solid #adbec1; padding-top: 3mm; gap: 2.6mm; line-height: 1.35; }
+footer p { font-size: 9.5pt; max-width: 79mm; color: var(--muted); }
+footer b { font-size: 12.4pt; white-space: nowrap; letter-spacing: .012em; }

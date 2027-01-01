@@ -3,6 +3,7 @@
 //          fiscal receipt lines, "test before paying", the sender pays the courier, ref1 = order number.
 // Econt  – sender's profile, sender's office, cash on delivery under the COD agreement, SMS to the receiver,
 //          the sender pays.
+import { EDU_SHOP, eduPack } from "./edu-access.mts";
 import { createHash } from "node:crypto";
 import { recipientMatch, suggestRecipients, clean, phoneKey } from "./redirect-match.mts";
 import { econtState } from "./couriers.mts";
@@ -753,7 +754,11 @@ export async function createFor(id: number, input: any, userId: number | null) {
     await log(id, d.courier, "create", false, null, { error: e.message, draft: { ...d, name: undefined, phone: undefined } }, userId);
     throw e;
   }
-  const waybill = { courier: d.courier, number: made.number, shipmentId: made.shipmentId, price: made.price, currency: made.currency, cod: d.cod, pdf: made.pdf, ...(typedContents(d.contents, o) ? { contents: d.contents } : {}), type: d.type, officeId: d.officeId || null, ...(d.before ? { before: d.before } : {}), at: new Date().toISOString(), by: userId };
+  // Only a freshly issued label for the purchaser can start account preparation.
+  const eduSheet = companyId()===ENV_COMPANY && o.shop===EDU_SHOP && !o.paid && d.cod>0 &&
+    Array.isArray(o.items) && o.items.some((i:any)=>eduPack.pack(i,true)) &&
+    clean(d.name)===clean(o.customer_name) && phoneKey(d.phone)===phoneKey(o.phone);
+  const waybill = { ...(eduSheet ? {eduRecipient:true} : {}), courier: d.courier, number: made.number, shipmentId: made.shipmentId, price: made.price, currency: made.currency, cod: d.cod, pdf: made.pdf, ...(typedContents(d.contents, o) ? { contents: d.contents } : {}), type: d.type, officeId: d.officeId || null, ...(d.before ? { before: d.before } : {}), at: new Date().toISOString(), by: userId };
   await q(
     `UPDATE orders SET tracking_no = $2, courier = $3, tracking_source = 'own', tracking_url = NULL, waybill = $4,
             parcel_status = 'prepared', parcel_text = 'Товарителницата е създадена', parcel_at = now(), parcel_final = false,
@@ -767,7 +772,7 @@ export async function createFor(id: number, input: any, userId: number | null) {
   await addEvent(id, "waybill", `Създадена товарителница ${d.courier === "speedy" ? "Спиди" : "Еконт"} № ${made.number} ${where}, наложен платеж ${d.cod.toFixed(2).replace(".", ",")} €`, {}, userId);
   // The shop's order shows it too: „изпратена“ with the courier and the number.
   await syncShopNow(id);
-  return { number: made.number, courier: d.courier, price: made.price, currency: made.currency };
+  return { number: made.number, courier: d.courier, price: made.price, currency: made.currency, ...(eduSheet ? {eduSheet:true} : {}) };
 }
 
 export async function cancelFor(id: number, userId: number | null) {

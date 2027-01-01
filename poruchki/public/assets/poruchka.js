@@ -321,9 +321,14 @@ function render(o) {
   };
   const courier = o.courier || o.delivery?.courier;
   const canShip = o.stage !== "duplicate" && !o.tracking_no && o.region === "bg" && (o.currency || "EUR") === "EUR" && !["canceled", "delivered", "returned"].includes(o.stage);
+  const hasInsert = !LIMITED && o.shop === "edubelbg" && o.tracking_source === "own" &&
+    o.tracking_no && o.stage === "prepared" && !o.archived_at && !o.canceled_at &&
+    (o.waybill?.eduRecipient === true || [o.lines, o.items].some(lines =>
+      Array.isArray(lines) && lines.some(i => i?.sku === "EDU-LIT27-COD")));
   $("wbActs").innerHTML = [
     canShip ? `<button class="btn primary sm" id="wbNew">Създай товарителница</button><button class="btn sm" id="wbEdit" title="Отвори прозореца – друг куриер, офис, сума или тегло">С промени…</button>` : "",
     o.tracking_no && (courier === "speedy" || courier === "econt") ? `<button class="btn sm" id="wbPrint">Етикет</button>` : "",
+    hasInsert ? `<a class="btn sm" href="/pechat/#edu-${id}" target="_blank" rel="noopener">Лист за достъп</a>` : "",
     o.tracking_source === "own" && ["prepared", "shipped", "new"].includes(o.stage) ? `<button class="btn sm danger" id="wbCancel">Анулирай</button>` : "",
     o.tracking_no && ["shipped", "at_office"].includes(o.stage) && o.courier === "econt" ? `<button class="btn sm" id="wbRedirect">Пренасочи</button>` : "",
   ].join("");

@@ -47,6 +47,17 @@ function toast(html, buttons = []) {
   later();
 }
 
+// Only the server knows whether a newly created label also needs an access insert.
+function insertActions(orders) {
+  const sheets = orders.filter(o => o.eduSheet === true);
+  if (!sheets.length) return [];
+  const target = sheets.length === 1 ? "#edu-" + Number(sheets[0].id) : "#edu";
+  return [{
+    label: sheets.length === 1 ? "Лист за достъп" : `Листове за достъп (${sheets.length})`,
+    onclick: () => window.open("/pechat/" + target, "_blank", "noopener"),
+  }];
+}
+
 /** The most labels in one print (the same as MAX_LABELS on the server). */
 export const MAX_LABELS = 40;
 
@@ -100,7 +111,7 @@ export async function quickWaybill(orderId, btn) {
     }
     toast(
       `<span class="ok">✓</span> Товарителница <b>№ ${esc(r.number)}</b> (${COURIER_NAME[r.courier] || esc(r.courier)}) за № ${esc(o.order_no)}${r.price ? ` · ${eur(r.price, true)}` : ""}`,
-      [{ label: "Печат", primary: true, onclick: () => openLabels([orderId]) }],
+      [{ label: r.eduSheet ? "Етикет" : "Печат", primary: true, onclick: () => openLabels([orderId]) }, ...insertActions([{ id: orderId, eduSheet: r.eduSheet }])],
     );
     return r;
   } finally {
@@ -307,7 +318,7 @@ export async function openWaybill(orderId, note = "") {
         d.close();
         toast(
           `<span class="ok">✓</span> Товарителница <b>№ ${esc(r.number)}</b> (${COURIER_NAME[r.courier] || esc(r.courier)}) за № ${esc(o.order_no)}${r.price ? ` · ${eur(r.price, true)}` : ""}`,
-          [{ label: "Печат", primary: true, onclick: () => openLabels([o.id]) }],
+          [{ label: r.eduSheet ? "Етикет" : "Печат", primary: true, onclick: () => openLabels([o.id]) }, ...insertActions([{ id: o.id, eduSheet: r.eduSheet }])],
         );
       } catch (e) {
         d.querySelector("#wbErr").textContent = e.message;
@@ -353,7 +364,7 @@ export async function bulkCreate(orders, onDone) {
       try {
         const r = await api("/api/waybills/create", { method: "POST", body: { orderId: o.id } });
         line.innerHTML = `№ ${esc(o.order_no)} – <span class="ok">${COURIER_NAME[r.courier]} № ${esc(r.number)}</span>`;
-        made.push({ id: o.id, courier: r.courier });
+        made.push({ id: o.id, courier: r.courier, eduSheet: r.eduSheet });
       } catch (err) {
         line.innerHTML = `№ ${esc(o.order_no)} – <span class="err">${esc(err.message)}</span>`;
       }
@@ -364,6 +375,7 @@ export async function bulkCreate(orders, onDone) {
       d.close();
       toast(`<span class="ok">✓</span> Създадени ${made.length} ${made.length === 1 ? "товарителница" : "товарителници"}`, [
         { label: `Печат на етикетите (${made.length})`, primary: true, onclick: () => openLabelsFor(made) },
+        ...insertActions(made),
       ]);
       return;
     }
@@ -374,6 +386,13 @@ export async function bulkCreate(orders, onDone) {
       p.textContent = `Печат на етикетите (${made.length})`;
       p.onclick = () => openLabelsFor(made);
       d.querySelector(".mf").prepend(p);
+      for (const action of insertActions(made)) {
+        const insert = document.createElement("button");
+        insert.className = "btn";
+        insert.textContent = action.label;
+        insert.onclick = action.onclick;
+        p.after(insert);
+      }
     }
   };
 }
