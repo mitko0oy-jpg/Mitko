@@ -123,12 +123,13 @@ export const STORE_ID = { "lit-1": 3, "lit-2": 4, "ezik-1": 5, "ezik-2": 6, duo:
 // From 22.12.2026 „Избери тестетата“ (bundle.js) shows them as a pair of covers under the decks, each at
 // 9,90 € only with the cards; with one picked the order goes to the cart checkout
 // (KASA?p=<package>&x=<extra>,<extra>), which adds the extra's product (store) after the package.
-// "was" is the price of the book on its own page (14,90 €); the same products (9,90 €) are the order bumps
-// in the card checkouts in ConvertBuilder. "with": the decks an extra goes with (the cart in the menu).
+// "was" is the price of the book on its own page; the same products are the order bumps
+// in the card checkouts in ConvertBuilder. From 1.1.2027 the exams are 9,90 € on their own and 7,90 € with the
+// cards, while the stock lasts ("left" says so on the cover's tile and in the cart). "with": the decks an extra goes with (the cart in the menu).
 // "card": the small cover; "add", "pages", "why" and "short": the words of the pair in the picker.
 export const EXTRAS = {
-  // the printed workbook for the 7th grade; on its own it is product 71 (14,90 €), with the cards – product 72 (9,90 €)
-  izpiti: { title: "Помагало „10 пробни изпита по БЕЛ“", sub: "7. клас · 118 стр., А4 · с ключ и критерии", price: 990, was: 1490, img: "pomagala/10-probni-izpita-card.webp", card: "pomagala/10-probni-izpita-card.webp", store: 72, with: ["lit", "ezik", "mat"], isNew: true,
+  // the printed workbook for the 7th grade; on its own it is product 71 (9,90 €), with the cards – product 72 (7,90 €)
+  izpiti: { title: "Помагало „10 пробни изпита по БЕЛ“", sub: "7. клас · 118 стр., А4 · с ключ и критерии", price: 790, was: 990, left: "До изчерпване на наличностите", img: "pomagala/10-probni-izpita-card.webp", card: "pomagala/10-probni-izpita-card.webp", store: 72, with: ["lit", "ezik", "mat"], isNew: true,
     add: "10 пробни изпита по БЕЛ", pages: "118 страници · А4", why: "Виж къде детето губи точки – преди НВО.", short: "10 пробни изпита" },
   dos: { title: "Книгата-игра „Литературни досиета“", sub: "68 стр. · цветна корица, черно-бели страници · спирала", price: 990, was: 1490, img: "dosieta/knizhka-korica.webp", card: "dosieta/knizhka-korica-card.webp", store: 60, with: ["lit", "ezik", "mat"],
     add: "Литературни досиета", pages: "68 страници · спирала", why: "Детето преговаря 22-те творби, докато играе на детектив.", short: "Литературни досиета" },

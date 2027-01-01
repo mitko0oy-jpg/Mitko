@@ -87,6 +87,7 @@ function mount(box) {
       <b class="bx-book-n">${e.add}</b>
       <small class="bx-book-pp">${e.pages}</small>
       <small class="bx-book-w">${e.why}</small>
+      ${e.left ? `<small class="bx-book-l">${e.left}</small>` : ""}
       <span class="bx-book-p">${e.was > e.price ? `<s>${eur(e.was)}</s>` : ""}<b>${eur(e.price)}</b></span>
       <span class="bx-book-b" aria-hidden="true"><i class="no">${ICON.plus}Добави</i><i class="yes">${ICON.check}Добавена</i></span>
     </label>`;
@@ -99,7 +100,9 @@ function mount(box) {
     <p class="bx-tip" aria-live="polite"></p>
     ${XS.length ? `<div class="bx-books" role="group" aria-label="Книжки към картите">
       <p class="bx-books-t">Добави книжка към картите</p>
-      <p class="bx-books-s">Само с картите: <b>${eur(EXTRAS[XS[0]].price)}</b> вместо ${eur(EXTRAS[XS[0]].was)}</p>
+      <p class="bx-books-s">Само с картите: ${XS.every((x) => EXTRAS[x].price === EXTRAS[XS[0]].price && EXTRAS[x].was === EXTRAS[XS[0]].was)
+        ? `<b>${eur(EXTRAS[XS[0]].price)}</b> вместо ${eur(EXTRAS[XS[0]].was)}`
+        : `<b>от ${eur(Math.min(...XS.map((x) => EXTRAS[x].price)))}</b>, по-евтино, отколкото поотделно`}</p>
       <div class="bx-pair">${XS.map(book).join("")}</div>
       <p class="bx-books-free" aria-live="polite" hidden></p>
     </div>` : ""}
@@ -143,14 +146,16 @@ function mount(box) {
     const freeLine = $(".bx-books-free");
     if (freeLine) {
       const near = count && freeFrom && p < freeFrom;
-      const first = XS.length ? EXTRAS[XS[0]].price : 0;
+      // the cheapest book with which the order reaches the free delivery (not every book does)
+      const way = near && !add ? XS.filter((x) => p + EXTRAS[x].price >= freeFrom).sort((a, b) => EXTRAS[a].price - EXTRAS[b].price)[0] : null;
+      const any = way && XS.every((x) => p + EXTRAS[x].price >= freeFrom);
       const more = (sum) => short(sum - p - delivery);
       const got = near && add && total >= freeFrom;
-      const hint = near && !add && p + first >= freeFrom;
+      const hint = Boolean(way);
       freeLine.hidden = !(got || hint);
       freeLine.innerHTML = got
         ? `${ICON.truck}<span><b>Доставката вече е безплатна!</b> С ${xs.length > 1 ? "двете книжки" : "книжката"} плащаш само ${more(total)} повече, отколкото без ${xs.length > 1 ? "тях" : "нея"}.</span>`
-        : hint ? `${ICON.truck}<span><b>Добави една книжка и доставката е безплатна</b> – плащаш само ${more(p + first)} повече.</span>` : "";
+        : hint ? `${ICON.truck}<span><b>Добави ${any ? "една книжка" : `„${EXTRAS[way].add}“`} и доставката е безплатна</b> – плащаш само ${more(p + EXTRAS[way].price)} повече.</span>` : "";
     }
     for (const el of box.querySelectorAll(".bx-deck")) {
       const q = c[el.dataset.k];
