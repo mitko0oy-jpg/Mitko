@@ -64,8 +64,9 @@ window.SELO_BUILD = function (src, nodes, M, lang, base) {
   form.querySelector('.fine').before(box); form.setAttribute('novalidate', ''); const btn = form.querySelector('button[type=submit], .btn.light'); btn.setAttribute('type', 'submit');
   const who = d.createElement('p'); who.className = 'po-who'; who.textContent = L.who; btn.after(who); const msg = d.createElement('p'); msg.className = 'po-msg'; msg.setAttribute('role', 'status'); btn.after(msg);
   const done = d.createElement('div'); done.id = 'po-done'; done.hidden = true; done.tabIndex = -1; done.innerHTML = '<p class="by">' + M[0] + '</p><h2>' + L.ok[0] + '</h2><p>' + L.ok[1] + '</p>'; form.after(done);
+  txt(q('#pg-now'), '1–2' + L.of + '8'); txt(q('#fs-down'), 'A−'); txt(q('#fs-up'), 'A+');
   const root = q('#bp-root'); root.setAttribute('lang', W);
-  let html = root.outerHTML.replace(/dk-(consent|edit|yes|no)\b/g, 'eu-$1');
+  let html = ([...d.head.children].map(e => e.outerHTML).join('\n') + '\n' + [...d.body.children].filter(e => e !== root && /^(STYLE|LINK)$/.test(e.tagName)).map(e => e.outerHTML).join('\n') + root.outerHTML).replace(/dk-(consent|edit|yes|no)\b/g, 'eu-$1');
   // 5. Код
   let js = src.JS.replace(/\/\*[\s\S]*?\*\//g, ''), cut = (a, b, r) => { const i = js.indexOf(a), j = js.indexOf(b, i); if (i < 0 || j < 0) return err.push('не намирам в кода: ' + a); js = js.slice(0, i) + r + js.slice(j); };
   cut("$('#play').addEventListener", "const T = B.title", '');
