@@ -17,7 +17,7 @@
   const price = cents => (cents / 100).toFixed(2).replace('.', ',') + ' €';
   function offer(mask) {
     const count = decks.filter((_, i) => mask & (1 << i)).length;
-    const book = count ? 990 : 1490;
+    const book = count ? 790 : 990;
     const cards = [0, 2490, 3990, 4980][count];
     return { count, book, cards, total: book + cards,
       href: count ? '/komplekt/poruchka?p=' + packages[mask] + '&x=izpiti' : '#poruchka10' };
@@ -93,20 +93,26 @@
       const choices = document.createElement('div');
       choices.className = 'pick10';
       choices.innerHTML = `<div><a class="btn10" href="#poruchka10">Поръчай книгата</a>
-        <p class="note10">118 страници · А4<br>До офис 4,90 € · До адрес 5,90 €<br>Можеш да платиш при получаване.</p></div>
+        <p class="note10">118 страници · А4 · до изчерпване на наличностите<br>До офис 4,90 € · До адрес 5,90 €<br>Можеш да платиш при получаване.</p></div>
         <div><a class="btn10 pdf10" href="${pdfPath}">Вземи PDF</a>
-        <p class="note10">По имейл след плащане с карта или по банков път. Без такса за доставка.</p></div>`;
+        <p class="note10">72 страници за разпечатване · задачи 1–25, без преразказ<br>По имейл след плащане с карта или по банков път. Без такса за доставка.</p></div>`;
       order.querySelector('.note10')?.remove();
       paper.replaceWith(choices);
       const first = root.querySelector('.why10 p');
-      if (first) first.textContent = 'Детето попълва отговорите в книгата или направо в PDF файла. Можеш да разпечаташ и само един изпит.';
+      if (first) first.textContent = 'Детето попълва отговорите направо в книгата. PDF файла разпечатваш вкъщи – целия или само един изпит.';
+      // the PDF has the first part of the exam only (tasks 1–25), the retellings are in the printed book
+      const retell = Array.from(root.querySelectorAll('.why10 h3')).find(h => /за преразказ/.test(h.textContent));
+      if (retell) retell.textContent = '10 текста за преразказ в печатната книга';
+      const marks = Array.from(root.querySelectorAll('.why10 h3')).find(h => /Ключ и критерии/.test(h.textContent));
+      const marksText = marks && marks.parentElement.querySelector('p');
+      if (marksText) marksText.textContent = 'Проверявате отговорите по ключа. В книгата има и опорни моменти и критерии, по които да оцените преразказа.';
       const faq = Array.from(root.querySelectorAll('details summary')).find(s => /Как ще получа/.test(s.textContent));
       if (faq) {
         faq.textContent = 'Как ще получа изпитите?';
-        faq.parentElement.querySelector('p').innerHTML = '<strong>Печатна книга.</strong> С доставка до офис на Спиди или Еконт плащаш общо 19,80 €. До адрес със Спиди сумата е 20,80 €. Можеш да платиш и при получаване.';
-        faq.parentElement.insertAdjacentHTML('beforeend', '<p><strong>Дигитален вариант (PDF).</strong> Плащаш 14,90 € с карта или по банков път. След потвърждение на плащането получаваш линк по имейл. Попълваш отговорите в Adobe Acrobat Reader или разпечатваш изпитите.</p>');
+        faq.parentElement.querySelector('p').innerHTML = '<strong>Печатна книга.</strong> С доставка до офис на Спиди или Еконт плащаш общо 14,80 €. До адрес със Спиди сумата е 15,80 €. Можеш да платиш и при получаване.';
+        faq.parentElement.insertAdjacentHTML('beforeend', '<p><strong>Дигитален вариант (PDF).</strong> Плащаш 9,90 € с карта или по банков път. След потвърждение на плащането получаваш линк по имейл и разпечатваш изпитите. В PDF файла са задачите от 1 до 25 с листове за отговори, ключ и критерии. Преразказите са само в печатната книга.</p>');
       }
-      checkout.querySelector('h2')?.parentElement.insertAdjacentHTML('beforeend', '<a class="switch10" href="' + pdfPath + '">Предпочиташ PDF? Вземи го за 14,90 €</a>');
+      checkout.querySelector('h2')?.parentElement.insertAdjacentHTML('beforeend', '<a class="switch10" href="' + pdfPath + '">Предпочиташ PDF? Вземи го за 9,90 €</a>');
     }
     order.appendChild(links);
     const section = document.createElement('section');
@@ -114,7 +120,7 @@
     section.setAttribute('aria-labelledby', 'karti10-title');
     section.innerHTML = `<div class="wrap10">
       <h2 id="karti10-title">Добави карти за НВО към печатната книга</h2>
-      <p>С карти книгата струва <strong>9,90 €</strong> вместо 14,90 €. Избери по кои предмети да преговаря детето.</p>
+      <p>С карти книгата струва <strong>7,90 €</strong> вместо 9,90 €. Избери по кои предмети да преговаря детето.</p>
       <div class="decks10" role="group" aria-labelledby="karti10-title">
       ${decks.map(([title, n, image], i) => `<label>
         <img src="${media}kutiya-${image}-mini.webp" width="72" height="94" alt="" loading="lazy">

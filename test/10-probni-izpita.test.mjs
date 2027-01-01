@@ -40,7 +40,7 @@ test('One optional book with each verified selection of decks; clear restores pr
   assert.equal(cta.hidden,true);
   assert.equal(print.href,'#poruchka10');
   const expected=['','lit-1','ezik-1','duo','mat-1','lit-mat','ezik-mat','trio'];
-  const total=['','34,80','34,80','49,80','34,80','49,80','49,80','59,70'];
+  const total=['','32,80','32,80','47,80','32,80','47,80','47,80','57,70'];
   for(let m=7;m>=0;m--){
     fields.forEach((f,i)=>f.checked=!!(m & (1<<i)));
     offer.change();
@@ -54,8 +54,8 @@ test('One optional book with each verified selection of decks; clear restores pr
     assert.equal(cta.hidden,false);
     assert.equal(cta.href,'/komplekt/poruchka?p='+expected[m]+'&x=izpiti');
     assert.equal(cta.textContent.endsWith(total[m]+' €'),true);
-    assert.equal(summary.textContent.includes('9,90 €'),true);
-    assert.equal(shipping.textContent.includes('Безплатна'),total[m]!=='34,80');
+    assert.equal(summary.textContent.includes('7,90 €'),true);
+    assert.equal(shipping.textContent.includes('Безплатна'),m===7);
     assert.equal(print.href,'#karti10');
     assert.equal(header.textContent,'Само печатната книга');
   }
@@ -67,5 +67,6 @@ test('No PDF button without a dedicated local path',()=>{
   const {print,header}=fixture('/test-pdf-checkout');
   assert.match(print.replaced.innerHTML,/href="\/test-pdf-checkout"/);
   assert.match(print.replaced.innerHTML,/с карта или по банков път/);
-  assert.match(header.parentElement.innerHTML,/14,90 €/);
+  assert.match(header.parentElement.innerHTML,/9,90\s€/);
+  assert.match(print.replaced.innerHTML,/без преразказ/);
 });
