@@ -89,6 +89,17 @@ const tracks = {
 };
 let trackDown = false;
 
+// GET /inventory/stock, two pages: the same warehouse for every shop's token.
+const TOKEN_CZ = "3270|ba-token-cz-0123456789abcdef";
+const sk = { code: "SK01", name: "Slovakia" };
+const stock = [
+  [{ product_id: 1, variant_id: null, sku: "bvg_1", barcode: "b1", quantities: [{ warehouse: sk, on_hand: 549, reserved: 81, available: 468 }] }],
+  [
+    { product_id: 2, variant_id: null, sku: "jmp_1", barcode: "b2", quantities: [{ warehouse: sk, on_hand: 295, reserved: 20, available: 275 }] },
+    { product_id: 3, variant_id: 7, sku: "", barcode: "b3", quantities: [{ warehouse: sk, on_hand: 5, reserved: 1 }] },
+  ],
+];
+
 const calls = [];
 const fake = createServer((req, res) => {
   const u = new URL(req.url, "http://x");
@@ -100,9 +111,15 @@ const fake = createServer((req, res) => {
     if (trackDown) return json({ message: "Too Many Attempts." }, 429);
     return tracks[tr[1]] ? json(tracks[tr[1]]) : json({ message: "No query results for model." }, 404);
   }
+  if (u.pathname === "/api/v1/inventory/stock") {
+    calls.push({ stock: u.searchParams.get("page") });
+    if (![`Bearer ${TOKEN}`, `Bearer ${TOKEN_CZ}`].includes(req.headers.authorization)) return json({ message: "Unauthenticated." }, 401);
+    const page = Number(u.searchParams.get("page")) || 1;
+    return json({ data: stock[page - 1] || [], links: { next: page < stock.length ? "next" : null }, meta: { current_page: page, last_page: stock.length } });
+  }
   if (u.pathname === "/api/v1/orders") {
     calls.push(Object.fromEntries(u.searchParams));
-    if (req.headers.authorization !== `Bearer ${TOKEN}`) return json({ message: "Unauthenticated." }, 401);
+    if (![`Bearer ${TOKEN}`, `Bearer ${TOKEN_CZ}`].includes(req.headers.authorization)) return json({ message: "Unauthenticated." }, 401);
     const per = Number(u.searchParams.get("per_page")) || 100;
     return json({ data: Number(u.searchParams.get("page")) === 1 ? baOrders.slice(0, per) : [], meta: { current_page: 1, last_page: 1, total: baOrders.length } });
   }
@@ -262,6 +279,21 @@ test("BigArena: a token per shop, checked, kept secret; orders get waybill and s
   assert.equal(ok.data.shops.find((s) => s.shop === "sk").token.last4, "cdef");
   assert.equal(ok.data.shops.find((s) => s.shop === "bg").token, null);
   assert.ok(!JSON.stringify(ok.data).includes(TOKEN), "the token never goes back to the browser");
+
+  // The warehouse abroad through „Връзка с Claude“: both pages, and two shops with one warehouse are not summed.
+  const link = (await api("/api/mcp", { action: "new" })).data.url;
+  const readStock = async () => (await (await fetch(B + new URL(link).pathname, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "bigarena_stock", arguments: {} } }) })).json()).result;
+  const want = [
+    { sku: "bvg_1", warehouse: "Slovakia", on: 549, res: 81, free: 468 },
+    { sku: "jmp_1", warehouse: "Slovakia", on: 295, res: 20, free: 275 },
+    { sku: "b3", warehouse: "Slovakia", on: 5, res: 1, free: 4 },
+  ];
+  assert.deepEqual(JSON.parse((await readStock()).content[0].text).items, want);
+  assert.equal((await api("/api/bigarena/token", { shop: "bg", token: TOKEN_CZ })).status, 200);
+  const both = JSON.parse((await readStock()).content[0].text);
+  assert.deepEqual(both.items, want, "one warehouse read with two tokens is counted once");
+  assert.equal(both.failed, 0);
+  assert.equal((await api("/api/bigarena/remove", { shop: "bg" })).status, 200);
 
   const run = await api("/api/bigarena/run", {});
   assert.equal(run.status, 200, JSON.stringify(run.data));

@@ -2174,7 +2174,7 @@ test("Claude connection (MCP): a secret link made by the owner; tools listed and
   assert.equal((await rpc({ jsonrpc: "2.0", method: "notifications/initialized" })).status, 202);
   const list = await (await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list" })).json();
   const names = list.result.tools.map((t) => t.name);
-  for (const n of ["search_orders", "get_order", "get_customer", "list_customers", "sales_dashboard", "ads_report", "customer_journey", "warehouse", "open_carts"]) assert.ok(names.includes(n), n);
+  for (const n of ["search_orders", "get_order", "get_customer", "list_customers", "sales_dashboard", "ads_report", "customer_journey", "warehouse", "bigarena_stock", "open_carts"]) assert.ok(names.includes(n), n);
   assert.ok(list.result.tools.every((t) => t.annotations.readOnlyHint && t.inputSchema.type === "object"));
 
   const call = async (name, args) => {

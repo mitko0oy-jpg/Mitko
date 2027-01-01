@@ -123,6 +123,45 @@ export async function listBaOrders(token: string, from: string, to: string, dead
   return out;
 }
 
+/**
+ * What is in BigArena's warehouse now: one row per SKU and warehouse. Read with the shops' current tokens only (the old
+ * profile's warehouse is closed). The shops share one warehouse, so the same row comes back for each token: it is taken
+ * once, never summed. A token that fails is counted in `failed`; with none working it throws.
+ */
+export async function baStock(deadline = Date.now() + 20_000) {
+  const s = await stored();
+  const tokens = [...new Set(Object.values(s.tokens).map((t) => open(t)).filter((t): t is string => Boolean(t)))];
+  if (!tokens.length) throw new HttpError(400, "bigarena", "Няма токен от BigArena.");
+  const items = new Map<string, { sku: string; warehouse: string; on: number; res: number; free: number }>();
+  let failed = 0;
+  let error: unknown = null;
+  await Promise.all(
+    tokens.map(async (token) => {
+      try {
+        for (let page = 1; page <= 50; page++) {
+          const r: any = await ba(token, "inventory/stock", { per_page: 100, page }, Math.max(1000, deadline - Date.now()));
+          const rows: any[] = Array.isArray(r?.data) ? r.data : [];
+          for (const x of rows)
+            for (const w of Array.isArray(x?.quantities) ? x.quantities : []) {
+              const sku = String(x.sku || x.barcode || x.product_id || "");
+              const warehouse = String(w?.warehouse?.name || w?.warehouse?.code || "");
+              const on = Number(w?.on_hand) || 0;
+              const res = Number(w?.reserved) || 0;
+              if (sku) items.set(`${sku}|${w?.warehouse?.code || warehouse}`, { sku, warehouse, on, res, free: w?.available == null ? on - res : Number(w.available) || 0 });
+            }
+          const last = Number(r?.meta?.last_page) || 0;
+          if (!rows.length || (last ? page >= last : !r?.links?.next)) break;
+        }
+      } catch (e) {
+        failed++;
+        error = e;
+      }
+    }),
+  );
+  if (failed === tokens.length) throw error;
+  return { at: new Date().toISOString(), failed, items: [...items.values()].sort((a, b) => b.on - a.on || a.sku.localeCompare(b.sku)) };
+}
+
 // ---------- statuses ----------
 
 // BigArena gives words, not codes (seen in their docs: pending, processing, process, processed, fulfillment_validation,

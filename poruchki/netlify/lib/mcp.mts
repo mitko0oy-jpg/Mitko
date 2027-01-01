@@ -4,6 +4,7 @@
 // Streamable HTTP without streams: every JSON-RPC request gets one JSON answer; notifications get 202.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { report as adsReport } from "./attribution.mts";
+import { baStock } from "./bigarena.mts";
 import { journeyReport } from "./journey.mts";
 import { customerOrders, listCustomers } from "./customers.mts";
 import { daysBetween, isDay } from "./dates.mts";
@@ -243,6 +244,13 @@ export const TOOLS = [
     description: "The warehouse: each product with the quantity in stock, the cost value and for how many days it lasts at the sales of the last 30 days.",
     inputSchema: { type: "object", properties: {} },
     run: () => stockOverview(),
+  },
+  {
+    name: "bigarena_stock",
+    title: "Склад в чужбина",
+    description: "BigArena, the warehouse abroad (Slovakia), read live: for each SKU and warehouse `on` = on hand, `res` = reserved for accepted orders, `free` = available.",
+    inputSchema: { type: "object", properties: {} },
+    run: () => baStock(),
   },
   {
     name: "open_carts",
