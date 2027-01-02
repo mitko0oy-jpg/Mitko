@@ -191,7 +191,7 @@ export function orderValue(row: any, shop: ShopRow | undefined, acc: AccSettings
 }
 
 /** Поръчките от последните `days` дни с всичко за сметката (само тези магазини, ако са дадени). */
-export async function econOrders(opts: { shops?: string[]; days?: number; set?: ProfitSettings } = {}) {
+export async function econOrders(opts: { shops?: string[]; ids?: number[]; days?: number; set?: ProfitSettings } = {}) {
   const co = companyId();
   const set = opts.set || (await profitSettings());
   const days = opts.days || set.days;
@@ -199,6 +199,7 @@ export async function econOrders(opts: { shops?: string[]; days?: number; set?: 
   const shopOf = new Map<string, ShopRow>(shopRows.map((s) => [s.id, s]));
   const params: unknown[] = [co, days];
   if (opts.shops) params.push(opts.shops);
+  const onlyIds = opts.ids ? `AND o.id = ANY($${params.push(opts.ids)}::bigint[])` : "";
   const rows = await q<any>(
     `WITH c AS (SELECT lower(btrim(l.product)) AS p, CASE WHEN bool_and(coalesce(i.unit_cost,0)>0) THEN sum(l.units * i.unit_cost)::float END AS cost
                   FROM stock_links l JOIN stock_items i ON i.id = l.item_id WHERE i.company_id = $1 GROUP BY 1)
@@ -220,7 +221,7 @@ export async function econOrders(opts: { shops?: string[]; days?: number; set?: 
       ) x
       WHERE s.company_id = $1 AND o.ordered_at >= now() - ($2::int * interval '1 day')
         AND o.stage NOT IN ('abandoned', 'duplicate', 'archived') AND o.archived_at IS NULL
-        ${opts.shops ? "AND o.shop = ANY($3::text[])" : ""}`,
+        ${opts.shops ? "AND o.shop = ANY($3::text[])" : ""} ${onlyIds}`,
     params,
   );
   const countryOf = new Map<string, { country: string; vat: number }>();

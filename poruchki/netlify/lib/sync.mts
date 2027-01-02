@@ -27,6 +27,7 @@ import { runMonthlyMail } from "./accmail.mts";
 import { runNekChecks } from "./nekorekten.mts";
 import { upsertOrders } from "./orders.mts";
 import { runAds } from "./ads.mts";
+import { dailyPriorities } from "./priority-trial.mts";
 import { refreshPickupDeadlines } from "./pickup-watch.mts";
 import { refreshManagerInboxes } from "./manager-inbox.mts";
 import { runDailyAi } from "./ads-ai.mts";
@@ -221,6 +222,11 @@ export async function runSync(opts: { deadline: number; job?: string; onlyShop?:
   for (const id of Object.keys(ads)) {
     if (Date.now() + 6000 >= deadline) break;
     await withCompany(Number(id), () => refreshManagerInboxes(deadline - 2000)).catch(() => {});
+  }
+
+  // Private comparison only, after normal work. No new scheduled function or external calls.
+  if (!opts.onlyShop && opts.job==="sync" && companies.includes(ENV_COMPANY) && deadline>Date.now()+8000) {
+    await withCompany(ENV_COMPANY,()=>dailyPriorities()).catch(()=>console.warn("Pickup comparison skipped"));
   }
 
   const info = { ...c, shops: shops.length, errors, blocked, duplicates, mw, products, nekorekten, abandoned, sources, reminders, confirmLinks, customerMails, office, shopPush, accountant, ads };

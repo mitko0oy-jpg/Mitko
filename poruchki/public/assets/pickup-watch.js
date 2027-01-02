@@ -35,7 +35,7 @@ function render(){
     ${canTest&&r.pilotEligible&&[5,6,7].includes(r.day)?`<button type="button" class="btn link" data-pilot="${Number(r.id)}">Тест с Елена</button>`:""}</div>
   </article>`).join("") || `<div class="card">${!visibleRows.length&&heldIds.size?"Няма други пратки за преглед.":visibleRows.length?"Няма пратки по тези филтри.":"Няма пратки, които чакат от поне 5 дни или са отказани по телефона."}</div>`;
 }
-async function load(){
+async function load(manual=false){
   const n=++last;
   $("reload").disabled=true;
   const ready=loadTransfers(n);
@@ -49,8 +49,10 @@ async function load(){
     rows=data.rows;
     $("asof").textContent="Към "+clock(data.now);
     render();
+    priorities?.then(panel=>panel?.refresh(manual)).catch(()=>{});
   } catch(e) {
     if(n!==last)return;
+    priorities?.then(panel=>panel?.clear()).catch(()=>{});
     canTest=false;$("demoPilot").hidden=true;
     rows=[];
     $("pwQueue").innerHTML="";
@@ -328,6 +330,10 @@ function showPilot(o) {
 }
 
 const user=await shell("nevzeti");
+// Optional owner panel. Never delay the existing list or its courier actions.
+const priorities=user?.owner && user.role==="admin"
+  ? import("./pickup-priorities.js").then(m=>m.mountPriorities()).catch(()=>null)
+  : null;
 let canTest=false;
 $("demoPilot").onclick=()=>showPilot(null);
 
@@ -340,7 +346,7 @@ document.addEventListener("od-speedy-ready",connectionStatus);
 connectionStatus();
 $("pwQueue").onclick=e=>{const b=e.target.closest("[data-key]");if(b){filter=b.dataset.key;render()}};
 $("query").oninput=$("carrier").onchange=render;
-$("reload").onclick=()=>{notify("");return load()};
+$("reload").onclick=()=>{notify("");return load(true)};
 $("list").onclick=e=>{
   const test=e.target.closest("[data-pilot]");
   if(test){const row=rows.find(r=>r.id===Number(test.dataset.pilot));if(row?.pilotEligible)showPilot(row);return}
