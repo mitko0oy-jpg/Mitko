@@ -1,0 +1,200 @@
+{
+ "sk": {
+  "html": [
+   [
+    "Takto bude vyzerať slovenské vydanie",
+    "Slovenské vydanie"
+   ],
+   [
+    "Predobjednajte si slovenské vydanie",
+    "Objednajte si slovenské vydanie"
+   ],
+   [
+    "Slovenské vydanie pripravujeme. Teraz nič neplatíte. Keď bude kniha hotová, pošleme vám e-mail. Zaplatíte až pri doručení.",
+    "Knihu tlačíme na objednávku. Keď ju odošleme, pošleme vám e-mail. Platíte až pri doručení."
+   ],
+   [
+    "Predobjednať ·",
+    "Objednať ·"
+   ],
+   [
+    "Predobjednať",
+    "Objednať"
+   ]
+  ],
+  "js": [
+   [
+    "vašu predobjednávku sme prijali",
+    "vašu objednávku sme prijali"
+   ],
+   [
+    "Keď bude kniha hotová, pošleme vám e-mail. Zaplatíte až pri doručení.",
+    "Knihu tlačíme na objednávku. Keď ju odošleme, pošleme vám e-mail. Platíte až pri doručení."
+   ],
+   [
+    "Predobjednávku sa nepodarilo odoslať",
+    "Objednávku sa nepodarilo odoslať"
+   ],
+   [
+    "vybavenie tejto predobjednávky",
+    "vybavenie tejto objednávky"
+   ]
+  ]
+ },
+ "cz": {
+  "html": [
+   [
+    "Takhle bude vypadat české vydání",
+    "České vydání"
+   ],
+   [
+    "Předobjednejte si české vydání",
+    "Objednejte si české vydání"
+   ],
+   [
+    "České vydání připravujeme. Teď nic neplatíte. Jakmile bude kniha hotová, dáme vám vědět e-mailem. Zaplatíte až při doručení.",
+    "Knihu tiskneme na objednávku. Jakmile ji odešleme, dáme vám vědět e-mailem. Platíte až při doručení."
+   ],
+   [
+    "Předobjednat ·",
+    "Objednat ·"
+   ],
+   [
+    "Předobjednat",
+    "Objednat"
+   ]
+  ],
+  "js": [
+   [
+    "vaši předobjednávku jsme přijali",
+    "vaši objednávku jsme přijali"
+   ],
+   [
+    "Jakmile bude kniha hotová, dáme vám vědět e-mailem. Zaplatíte až při doručení.",
+    "Knihu tiskneme na objednávku. Jakmile ji odešleme, dáme vám vědět e-mailem. Platíte až při doručení."
+   ],
+   [
+    "vyřízení vaší předobjednávky",
+    "vyřízení vaší objednávky"
+   ]
+  ]
+ },
+ "si": {
+  "html": [
+   [
+    "Tako bo videti slovenska izdaja",
+    "Slovenska izdaja"
+   ],
+   [
+    "Prednaročite slovensko izdajo",
+    "Naročite slovensko izdajo"
+   ],
+   [
+    "Slovenska izdaja je v pripravi. Ob prednaročilu ne plačate ničesar. Ko bo knjiga na voljo, vas bomo obvestili po e-pošti. Plačate šele ob dostavi.",
+    "Knjigo tiskamo po naročilu. Ko jo odpošljemo, vas obvestimo po e-pošti. Plačate šele ob dostavi."
+   ],
+   [
+    "Prednaročite ·",
+    "Naročite ·"
+   ],
+   [
+    "Prednaročite",
+    "Naročite"
+   ]
+  ],
+  "js": [
+   [
+    "Pošiljanje prednaročila …",
+    "Pošiljanje naročila …"
+   ],
+   [
+    "vaše prednaročilo smo prejeli",
+    "vaše naročilo smo prejeli"
+   ],
+   [
+    "Ko bo knjiga na voljo, vas bomo obvestili po e-pošti. Plačate šele ob dostavi.",
+    "Knjigo tiskamo po naročilu. Ko jo odpošljemo, vas obvestimo po e-pošti. Plačate šele ob dostavi."
+   ],
+   [
+    "obdelavo tega prednaročila",
+    "obdelavo tega naročila"
+   ]
+  ]
+ },
+ "hr": {
+  "html": [
+   [
+    "Ovako će izgledati hrvatsko izdanje",
+    "Hrvatsko izdanje"
+   ],
+   [
+    "Prednaruči hrvatsko izdanje",
+    "Naruči hrvatsko izdanje"
+   ],
+   [
+    "Hrvatsko je izdanje u pripremi. Sada ne plaćaš ništa. Kad knjiga bude spremna, javit ćemo ti se e-poštom. Plaćaš tek pri dostavi.",
+    "Knjigu tiskamo po narudžbi. Kad je pošaljemo, javit ćemo ti se e-poštom. Plaćaš tek pri dostavi."
+   ],
+   [
+    "Prednaruči ·",
+    "Naruči ·"
+   ],
+   [
+    "Prednaruči",
+    "Naruči"
+   ]
+  ],
+  "js": [
+   [
+    "primili smo tvoju prednarudžbu",
+    "primili smo tvoju narudžbu"
+   ],
+   [
+    "Kad knjiga bude spremna, javit ćemo ti se e-poštom. Plaćaš tek pri dostavi.",
+    "Knjigu tiskamo po narudžbi. Kad je pošaljemo, javit ćemo ti se e-poštom. Plaćaš tek pri dostavi."
+   ],
+   [
+    "obradu ove prednarudžbe",
+    "obradu ove narudžbe"
+   ]
+  ]
+ },
+ "hu": {
+  "html": [
+   [
+    "Így fog kinézni a magyar kiadás",
+    "Magyar kiadás"
+   ],
+   [
+    "Rendelje elő a magyar kiadást",
+    "Rendelje meg a magyar kiadást"
+   ],
+   [
+    "A magyar kiadás még készül. Most nem kell fizetnie, csak a könyv átvételekor. Amint elkészül a könyv, e-mailben értesítjük.",
+    "A könyvet megrendelésre nyomtatjuk. Amint feladtuk, e-mailben értesítjük. Csak átvételkor kell fizetnie."
+   ],
+   [
+    "Előrendelés ·",
+    "Megrendelés ·"
+   ],
+   [
+    "Előrendelés",
+    "Megrendelés"
+   ]
+  ],
+  "js": [
+   [
+    "megkaptuk az előrendelését",
+    "megkaptuk a megrendelését"
+   ],
+   [
+    "Amint elkészül a könyv, e-mailben értesítjük. Csak átvételkor kell fizetnie.",
+    "A könyvet megrendelésre nyomtatjuk. Amint feladtuk, e-mailben értesítjük. Csak átvételkor kell fizetnie."
+   ],
+   [
+    "kizárólag az előrendelés kezelésére",
+    "kizárólag a megrendelés kezelésére"
+   ]
+  ]
+ }
+}
