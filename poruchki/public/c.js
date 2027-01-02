@@ -227,6 +227,19 @@
       for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
       return String(c.textContent || "").replace(/\s+/g, " ").trim() || text(el);
     };
+    // Our checkouts draw the product's name „Крем – 2 туби“ as <strong>2 туби</strong><small>Крем</small>; back to the
+    // shop's own name, so OrderDesk finds the product (its picture and article).
+    var rowName = function (el) {
+      var k = el.children || [];
+      if (k.length === 2 && k[0].tagName === "STRONG" && k[1].tagName === "SMALL" && text(k[0]) && text(k[1])) return text(k[1]) + " – " + text(k[0]);
+      return text(el);
+    };
+    // A checkout where the customer picks one of several packs („Изберете опция“) lists them all as rows of the cart;
+    // only the ones marked „checked“ are ordered.
+    var notChosen = function (row) {
+      var c = row.classList;
+      return !!c && c.contains("checkout-item-cbx") && !c.contains("checked");
+    };
     // A ConvertBuilder cart row → "Име · бройки · цена на реда"; anything else – the row's text as it is.
     var cartRow = function (row) {
       try {
@@ -235,7 +248,7 @@
         if (sum && name && text(name)) {
           var q = row.querySelector("input.cart-row-quantity, input[type=number]");
           var qty = Math.max(1, Math.min(99, parseInt((q && q.value) || "1", 10) || 1));
-          return text(name).slice(0, 120) + " · " + qty + " · " + price(sum).slice(0, 30);
+          return rowName(name).slice(0, 120) + " · " + qty + " · " + price(sum).slice(0, 30);
         }
       } catch (e) {}
       return text(row).slice(0, 160);
@@ -246,6 +259,7 @@
         var rows = [];
         var kids = tables[i].children;
         for (var j = 0; j < kids.length && rows.length < 10; j++) {
+          if (notChosen(kids[j])) continue;
           var t = cartRow(kids[j]);
           if (t) rows.push(t);
         }
