@@ -306,6 +306,7 @@ function menuGroups(u) {
       ic: ICONS.megaphone,
       items: [
         ["/menidzhar/", "Рекламен мениджър", "menidzhar", ICONS.target, "Meta реклами: бюджети, решения, автоматика"],
+        u.owner === true && u.role === "admin" && u.shops == null && ["/studio/", "Видео студио", "studio", ICONS.megaphone, "Сценарии, монтаж и поръчки по видео"],
         ["/zhivo/", "На живо", "zhivo", ICONS.live, "Кой е в сайтовете сега"],
         ["/reklami/", "Реклами", "reklami", ICONS.chart, "Поръчки по реклама и страница"],
         ["/pat/", "Път на клиента", "pat", ICONS.route, "Откъде идват поръчките"],
